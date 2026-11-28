@@ -3,7 +3,7 @@
 <!-- This is the live execution log for the story. Mutate freely.
      Do not store contract material here — that belongs in US-009.md. -->
 
-**Environment:** `win32:F:\Projects\harness-scaffold@9e3558e`
+**Environment:** `win32:F:\Projects\harness-scaffold@0617210`
 
 ## Plan
 
@@ -60,20 +60,24 @@
 - Resolution: **needs ratification at the `human_review` gate.** Revert is a
   handful of small edits if declined.
 
-### D2 — Executable bits restored in a separate commit (status: open)
+### D2 — Executable bits restored in follow-up commits (status: open)
 
 - Planned: one implementation commit for the story.
 - Actual / proposed: `819ef54` carried an unintended `100755 → 100644` mode
   change on `scripts/validate.sh` and `scripts/harness-check.sh` (this
-  checkout reports `core.filemode=false`, so the worktree mode is not tracked).
-  `9e3558e` restores both modes and changes nothing else — `git show --stat`
-  is `0 insertions, 0 deletions`.
+  checkout reports `core.filemode=false`, so the worktree mode is not tracked
+  and an editor rewrite re-applies `100644`). `9e3558e` restored both modes and
+  changed nothing else (`git show --stat`: `0 insertions, 0 deletions`); the
+  follow-up rewrite of `harness-check.sh` re-introduced `100644` on that one
+  file, and `0617210` restores it in the same commit as the content change.
+  Final tree: all four `scripts/*.sh` are `100755`; `git status` clean.
 - Crosses invariant: none in the product; it corrects a packaging mistake that
   would have broken direct `./scripts/validate.sh` invocation downstream.
 - Why: without the mode, an executable-bit-respecting install would ship
   non-executable scripts.
-- Resolution: **needs ratification** — either accept the two-commit shape, or
-  squash `9e3558e` into `819ef54` before push.
+- Resolution: **needs ratification** — either accept the three-commit shape
+  (`819ef54`, `9e3558e`, `0617210`), or squash `9e3558e` into `819ef54`
+  before push.
 
 ## Notes
 
