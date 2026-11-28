@@ -33,7 +33,7 @@ Read in this order:
 9. `docs/decisions/` for why important choices were made.
 10. `.claude/skills/` for skill contracts:
     - `harness-intake` — feature intake, lane classification, story location (invoke at task start)
-    - `harness-git-commit`, `harness-git-push`, `harness-git-pull` — git workflow contracts (use these, not the global commit-commands skills). `harness-git-land` is deprecated (Decision 0009) — stories push directly to `main` and move to `done` without a PR to land.
+    - `harness-git-commit`, `harness-git-push`, `harness-git-pull` — git workflow contracts (use these, not the global commit-commands skills). `harness-git-land` is deprecated — stories push directly to `main` and move to `done` without a PR to land.
 
 This harness does not ship with a project-specific `SPEC.md`. When the human
 provides a spec for a new project, treat that spec as input material for the

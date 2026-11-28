@@ -56,15 +56,18 @@ gate, or default.
   violation; supporting artifacts under `<epic>/artifacts/` and workpad
   siblings produce no findings; high-risk `execplan.md` discovery still
   works and a root-only repo still reports exactly its root packets.
-- AC3: No shipped file (`scripts/install-harness.sh` manifest) references a
-  numbered decision record path as a required read; the five adjusted
-  citations resolve to `docs/HARNESS.md` sections (Enforcement, State
-  Machine, Growth Rule). No L2/L3 semantics change.
+- AC3: No shipped file (`scripts/install-harness.sh` manifest, plus the
+  separately merged `CLAUDE.md`) makes an unresolvable decision-record
+  reference — neither a numbered path (`docs/decisions/0008-...`) nor a bare
+  name — as a required read; the adjusted citations resolve to
+  `docs/HARNESS.md` sections (Enforcement, State Machine, Growth Rule). No
+  L2/L3 semantics change.
 - AC4: `README.md` has `## Reference Sources` immediately before
-  `## Product Sources`, listing repository-harness, Harness², pstack,
-  Symphony SPEC, and the internal chronicler precedent, each with a public
-  link pinned to the revision read and an explicit "snapshot read, not the
-  historical pin" note.
+  `## Product Sources`, listing repository-harness, Harness², pstack, the
+  Symphony SPEC, and the internal chronicler precedent — each with a public
+  link pinned to the revision read where a public source exists, the internal
+  one named without a URL, and an explicit "snapshot read, not the historical
+  pin" note.
 - AC5: `docs/ADOPTION.md` has `## Optional: Choosing a Subagent Workflow`
   immediately before `## Shared Checkpoints`, opening with the
   optional/not-a-gate sentence, covering roles, when each wins, switch
@@ -118,6 +121,7 @@ docs/stories/US-009-harden-harness-validation-and-adoption.md
 docs/stories/US-009-harden-harness-validation-and-adoption.workpad.md
 docs/TEST_MATRIX.md
 docs/HARNESS.md
+docs/HARNESS_BACKLOG.md
 scripts/validate.sh
 scripts/harness-check.sh
 docs/stories/README.md

@@ -305,8 +305,10 @@ checkable outcomes.
   exceeds its scope, or touches an invariant; a second failure returns to the
   lead.
 - `harness-supervise`'s fresh, independent rerun and every existing human gate
-  stay in force. Reviewing the plan does not replace the final review, and plan
-  review does not authorize the merge.
+  stay in force. Reviewing the plan does not replace the final review, a green
+  test is evidence rather than a review, and plan review does not authorize the
+  merge: an L3-category touch still needs the human confirmation
+  `docs/HARNESS.md` → `**Enforcement.**` reserves for it.
 
 **Compare before adopting.** Measure A and B as pairs on the same snapshot, AC,
 conditions, and holdouts, scored independently; keep model and effort fixed

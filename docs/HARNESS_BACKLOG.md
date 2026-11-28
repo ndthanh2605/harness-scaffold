@@ -268,3 +268,57 @@ done — the heredoc list in `scripts/install-harness.sh` remains hand-maintaine
 so the check detects drift after the fact rather than preventing it
 structurally. That root-cause item stays open.
 
+## Missing Harness Capability
+
+### Title
+
+Shipped Files Can Cite Decision Records the Installer Does Not Ship
+
+### Discovered While
+
+US-009 (`harden-harness-validation-and-adoption`), closing the downstream
+report that an installed `harness-supervise` pointed at
+`docs/decisions/0008-tiered-enforcement.md`, a file the installer deliberately
+excludes.
+
+### Current Pain
+
+`install-harness.sh` ships `.claude/skills/**` and `docs/**` templates but no
+numbered decision records, and `harness-check.sh` only verifies that a decision
+path cited in `docs/HARNESS.md` exists in the *source* repo. Nothing checks the
+reverse direction — that a *shipped* file does not cite a decision record the
+installer omits — so a consumer gets a citation it cannot resolve. The class
+recurred three times across US-006, US-007, and US-009, each found by a human or
+a downstream install, never by a check.
+
+### Suggested Improvement
+
+Add a direction to `harness-check.sh`: for every path in the manifest (plus the
+separately merged `CLAUDE.md`), fail if it cites `docs/decisions/<NNNN>-*.md`
+or a bare `Decision <NNNN>` / `ADR-<NNNN>` name. Cheap, language-agnostic, and
+it makes the invariant mechanical instead of convention. A shipped file that
+genuinely needs to reference a decision record should cite the
+`docs/HARNESS.md` section that states the operative rule instead.
+
+### Risk
+
+Normal — one added check in the L0 self-check. It can only go red on a real
+dangling citation, but it will fail immediately on any pre-existing shipped file
+that cites a decision path, so the first run may require fixing those first.
+
+### Evidence
+
+`grep -Hn 'docs/decisions/[0-9]'` over every manifest path plus `CLAUDE.md` at
+`3eb597b` returns six shipped files: `harness-supervise`,
+`principle-enforcement-tiers`, `harness-git-push`, `harness-git-land`,
+`harness-intake/references/pstack-routing.md`, and `CLAUDE.md`'s managed-block
+comment. A grep for bare `Decision <NNNN>` names adds
+`harness-intake/SKILL.md` — so a path-only check would have missed a real
+occurrence. After US-009 both greps return nothing, and an install into a temp
+dir confirmed the installed tree carries no `docs/decisions/<NNNN>-*` reference
+(verified 2026-11-28).
+
+### Status
+
+proposed
+

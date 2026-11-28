@@ -163,8 +163,8 @@ fully met. Never advance status optimistically.
 | From | To | Gate |
 |---|---|---|
 | `todo` | `in_progress` | Agent creates workpad sibling, runs `harness-git-pull`, begins implementation |
-| `in_progress` | `human_review` | Workpad Plan + AC checked off, validation green, any plan deviations recorded and ratified (see Plan Deviation Protocol), no uncommitted changes. The `harness-supervise` skill (L2, see Enforcement below) runs here — additive: the gate itself is unchanged, the human now receives a pre-triaged report alongside the agent's summary. No PR is required (Decision 0009) — the agent presents the work (commits, diff, summary) in chat. |
-| `human_review` | `merging` | Human approves in chat; the agent records the approval in the workpad Notes (Decision 0009) |
+| `in_progress` | `human_review` | Workpad Plan + AC checked off, validation green, any plan deviations recorded and ratified (see Plan Deviation Protocol), no uncommitted changes. The `harness-supervise` skill (L2, see Enforcement below) runs here — additive: the gate itself is unchanged, the human now receives a pre-triaged report alongside the agent's summary. No PR is required — the agent presents the work (commits, diff, summary) in chat. |
+| `human_review` | `merging` | Human approves in chat; the agent records the approval in the workpad Notes |
 | `human_review` | `rework` | Human posts actionable feedback |
 | `rework` | `in_progress` | Agent resets workpad, re-implements |
 | `merging` | `done` | Changes pushed to `origin/main`, test matrix row updated, Evidence complete |

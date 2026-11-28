@@ -107,7 +107,7 @@ if [ -f docs/HARNESS.md ]; then
   done < <(grep -oE 'docs/decisions/[0-9]{4}-[a-z0-9-]+\.md' docs/HARNESS.md | sort -u)
 fi
 
-# --- Install manifest ⇄ shipped skills drift (Decision 0008 L0) ---------------
+# --- Install manifest ⇄ shipped skills drift (L0) -----------------------------
 # Both directions: every shipped SKILL.md must be in the manifest, and every
 # manifest entry under .claude/skills/ (SKILL.md or any other shipped file,
 # e.g. a references/*.md) must point to a file that exists. The unconditional

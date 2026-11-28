@@ -112,9 +112,9 @@ was written. Sources marked internal are named without a public URL.
 | Source | Revision read | What was taken |
 | --- | --- | --- |
 | [repository-harness cutover](https://github.com/hoangnb24/repository-harness/commit/485fd4062be1c71b27c1c9e5585ac4cd2faa7e06) | `485fd40` (historical alias `harness-experimental`) | Explicit skill invocation, the managed `CLAUDE.md` block, and the consumer workflow shape |
-| [Harness² components](https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/README.md#harness-components) | `6868817` | Component decomposition — preparation vs. execution surfaces |
-| [Harness² `has_experience`](https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/harness2/core/library.py#L43-L47) | `6868817` | Experience records require `cue`, `lesson`, `evidence` — the evidence field is not optional |
-| [pstack `poteto-mode`](https://github.com/cursor/plugins/blob/9e278fe4d4ecd8bfe98b1b79bf4be662efb338cc/pstack/skills/poteto-mode/SKILL.md) | `9e278fe` (plugin version 0.15.48) | A thin optional router over external skills, with a fallback for every touchpoint; its autonomy default is explicitly rejected |
+| [Harness² components](https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/README.md#harness-components) | `6868817` | The component inventory and its grouping (context construction, tool interface, delegation, middleware) — surfaces vs. evidence |
+| [Harness² `has_experience`](https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/harness2/core/library.py#L43-L47) | `6868817` | Experience records require non-empty `cue`, `lesson`, `evidence` — the evidence field is not optional |
+| [pstack `poteto-mode`](https://github.com/cursor/plugins/blob/9e278fe4d4ecd8bfe98b1b79bf4be662efb338cc/pstack/skills/poteto-mode/SKILL.md) | `9e278fe` | A thin optional router over external skills, with a fallback for every touchpoint; its autonomy default is explicitly rejected |
 | [Symphony SPEC](https://github.com/openai/symphony/blob/be10a1b79df723d6d7612b5651c8522704dafb2e/SPEC.md) | `be10a1b` | The workspace/story execution shape behind the state machine and workpad sibling |
 | chronicler ADR 0006 (internal precedent) | internal record | The plan-deviation and invariant-marker conventions |
 
