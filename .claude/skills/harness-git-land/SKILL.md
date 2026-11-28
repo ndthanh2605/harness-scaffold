@@ -1,7 +1,7 @@
 ---
 name: harness-git-land
 description: >
-  DEPRECATED (see docs/decisions/0009-retire-pr-gate.md). This project no
+  DEPRECATED (see docs/HARNESS.md → State Machine). This project no
   longer uses a PR-based merge gate — stories push directly to main via
   harness-git-push and move to done without a PR to land. Kept as optional
   reference only, for the rare story that deliberately chose to work on a
@@ -10,12 +10,11 @@ description: >
 
 # Harness Git Land
 
-> **Deprecated.** This skill described the PR-based merge step from before
-> Decision 0009 retired the PR gate (2026-11-01). Normal stories push
-> directly to `main` via `harness-git-push` and move `human_review →
-> merging → done` without a PR. This file is kept only as optional
-> reference for the rare story that chose to work on its own branch and
-> still needs the merge-and-cleanup shape below.
+> **Deprecated.** Normal stories push directly to `main` via
+> `harness-git-push` and move `human_review → merging → done` without a PR
+> (see `docs/HARNESS.md` → `### State Machine`). This file is kept only as an
+> optional reference for the rare story that chose to work on its own branch
+> and still needs the merge-and-cleanup shape below.
 
 ## Goal
 

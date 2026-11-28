@@ -27,7 +27,19 @@ field_status() {
 }
 
 # --- Collect story packets, excluding index files and workpad siblings ---------
-mapfile -t normal_stories < <(find docs/stories -maxdepth 1 -name 'US-*.md' ! -name '*.workpad.md' 2>/dev/null | sort)
+# Normal-lane packets live at docs/stories/ root OR directly inside an epic
+# folder (docs/stories/README.md documents both). `-maxdepth 1` per location
+# keeps `artifacts/` subtrees out; `-type f` keeps directories and symlinks out.
+# No Status/AC-based filtering: a real packet missing `## Status` must fail.
+mapfile -t normal_stories < <(
+  {
+    find docs/stories -maxdepth 1 -type f -name 'US-*.md' ! -name '*.workpad.md' 2>/dev/null
+    for epic in docs/stories/epics/E[0-9][0-9]-*; do
+      [ -d "$epic" ] || continue
+      find "$epic" -maxdepth 1 -type f -name 'US-*.md' ! -name '*.workpad.md' 2>/dev/null
+    done
+  } | sort
+)
 mapfile -t hr_execplans  < <(find docs/stories -mindepth 2 -name 'execplan.md' 2>/dev/null | sort)
 
 packet_count=$(( ${#normal_stories[@]} + ${#hr_execplans[@]} ))

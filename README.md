@@ -101,6 +101,26 @@ Each skill lives at `.claude/skills/<name>/SKILL.md`:
 Skills cross-reference each other: `harness-git-push` calls `harness-git-pull` on
 rejection; `harness-git-land` calls `harness-git-push` and checks CI before merging.
 
+## Reference Sources
+
+This harness was not designed in a vacuum. The index below records what was
+read, at which revision, and what was actually taken from it. Each link is a
+snapshot pinned to the revision inspected — it is a survey record, not a claim
+that the harness was derived from that commit at the time an earlier decision
+was written. Sources marked internal are named without a public URL.
+
+| Source | Revision read | What was taken |
+| --- | --- | --- |
+| [repository-harness cutover](https://github.com/hoangnb24/repository-harness/commit/485fd4062be1c71b27c1c9e5585ac4cd2faa7e06) | `485fd40` (historical alias `harness-experimental`) | Explicit skill invocation, the managed `CLAUDE.md` block, and the consumer workflow shape |
+| [Harness² components](https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/README.md#harness-components) | `6868817` | Component decomposition — preparation vs. execution surfaces |
+| [Harness² `has_experience`](https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/harness2/core/library.py#L43-L47) | `6868817` | Experience records require `cue`, `lesson`, `evidence` — the evidence field is not optional |
+| [pstack `poteto-mode`](https://github.com/cursor/plugins/blob/9e278fe4d4ecd8bfe98b1b79bf4be662efb338cc/pstack/skills/poteto-mode/SKILL.md) | `9e278fe` (plugin version 0.15.48) | A thin optional router over external skills, with a fallback for every touchpoint; its autonomy default is explicitly rejected |
+| [Symphony SPEC](https://github.com/openai/symphony/blob/be10a1b79df723d6d7612b5651c8522704dafb2e/SPEC.md) | `be10a1b` | The workspace/story execution shape behind the state machine and workpad sibling |
+| chronicler ADR 0006 (internal precedent) | internal record | The plan-deviation and invariant-marker conventions |
+
+Nothing in this table is a dependency. No link here is fetched at install time,
+and the harness works with none of these repositories present.
+
 ## Product Sources
 
 No product contract is currently defined.
@@ -124,6 +144,9 @@ a real project supplies one.
 - `docs/FEATURE_INTAKE.md`: tiny, normal, and high-risk work classification.
 - `docs/ARCHITECTURE.md`: generic architecture discovery and boundary rules.
 - `docs/HARNESS_BACKLOG.md`: proposed harness improvements.
+- [Optional subagent workflows](docs/ADOPTION.md#optional-choosing-a-subagent-workflow):
+  when a lead-led implementation beats draft-review-delegate, and how to
+  compare them before adopting one.
 - `docs/templates/`: reusable spec-intake, story, workpad, decision, and
   validation templates.
 - `.claude/skills/`: skill contracts — `harness-intake` plus the `harness-git-*`

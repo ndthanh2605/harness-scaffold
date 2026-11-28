@@ -271,6 +271,62 @@ capture it. Agents should be adding items there when they hit repeated confusion
 
 ---
 
+## Optional: Choosing a Subagent Workflow
+
+This is an optional reference, not an execution gate. The consumer repository
+owns model selection, tool permissions, and workflow. Nothing below changes the
+state machine, the validation ladder, or any human gate; the harness works with
+no subagents at all.
+
+Model names below are placeholders that happen to be current — substitute your
+own. Subagents are useful once a task splits into units with independent,
+checkable outcomes.
+
+| | A — Lead-led implementation | B — Draft, review, then delegate |
+| --- | --- | --- |
+| Roles | A strong lead model (e.g. Opus) writes the plan, the main code, and the integration; the orchestrating agent runs checks and collects evidence; a script replaces an agent whenever the command and its expected result are already known. | The orchestrating agent and a drafting model read the repo and draft the plan; a strong reviewer critiques it; a fast/cheap model implements the approved units; the lead integrates and decides accept/escalate. The planner does not re-slice work mid-run. |
+| When it pays off | The safe starting point for small repos, one-shot changes, shared state, or invariants that cross several branches. Example: changing the installer's merge/override contract. It also pays off when a worker does something mechanical under a settled contract (build a fixture to spec) while the lead keeps the code that joins the branches. | Only try it with enough work to amortize review turns: several independent units with their own tests, touching no shared file or state. Example: fixing several independent adapters against one agreed contract and one agreed fixture pattern. |
+| When to switch | A unit that fails its contract goes back to the lead, not to a pre-baked solution handed to the worker. | If the only problem is a wrong citation or one missing test case, revise the plan for one round and review the delta. If the reviewer has to re-derive callers, or invariants/AC must be re-fixed, or the work has to be re-split — move to A and call it a replan. If the plan is good but the code cannot be separated that way, keep the plan and let the lead write the code (`B-plan/A-execute`); that is not a full B result. |
+
+**Small units and verification (both workflows).**
+
+- Describe before/after and the files a unit may touch (at most two is a useful
+  pilot rule), and include one test that fails for the right reason before
+  handing it off. No UI, design, or policy decision may still be open.
+- The worker codes in its own worktree and does not commit or push. A worktree
+  is not a sandbox — it does not bound what the worker can reach.
+- The lead reads the whole diff and runs 1–3 holdouts that were never in the
+  prompt. A green worker test is not a review.
+- Worker test evidence records: revision SHA, input/fixture, command, exit
+  status, observed output, and what was **not** tested. Re-running that test is
+  not a final review.
+- One retry is allowed for a local mistake when the contract and the proof are
+  unchanged. Stop immediately if the worker loosens a test or an expectation,
+  exceeds its scope, or touches an invariant; a second failure returns to the
+  lead.
+- `harness-supervise`'s fresh, independent rerun and every existing human gate
+  stay in force. Reviewing the plan does not replace the final review, and plan
+  review does not authorize the merge.
+
+**Compare before adopting.** Measure A and B as pairs on the same snapshot, AC,
+conditions, and holdouts, scored independently; keep model and effort fixed
+within each arm and report how many cases were missing or blocked. Measure
+quality, first-pass rate, and rework before lead time, wall time, and
+tokens/requests per accepted task — including plan review, replanning, tests,
+fixes, and failed turns. Do not infer cost from a shared wallet balance. Five
+pairs of the same kind is a reasonable initial pilot threshold, not universal
+evidence. Widen B only within the kind of work already measured, and only when
+quality holds and lead time drops; never switch the whole project's default.
+
+**What this is based on, qualitatively:** test-green code still needs holdouts
+and semantic review — two already-tested units in one pilot were caught by a
+diff/holdout pass, and snippet-level review missed the exact lines in three
+correctness defects. A strong reviewer also recommended A as the safe starting
+baseline and B per work type. There is no controlled A/B result yet; treat the
+recommendation as a hypothesis to test, not a benchmark or a project rule.
+
+---
+
 ## Shared Checkpoints
 
 Regardless of greenfield or brownfield, the harness is working when:

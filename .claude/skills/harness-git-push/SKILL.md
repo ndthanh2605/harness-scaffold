@@ -3,8 +3,8 @@ name: harness-git-push
 description: >
   Push committed work to origin/main, with a pre-push security scan and
   story packet Evidence linking. Use instead of commit-commands:commit-push-pr
-  in this project — no PR is created (Decision 0009: solo-maintainer
-  workflow, review happens in chat). Invoke after committing to push work.
+  in this project — no PR is created (review happens in chat). Invoke after
+  committing to push work.
 ---
 
 # Harness Git Push
@@ -12,7 +12,7 @@ description: >
 ## Goal
 
 Push the current branch (in practice, almost always `main` — see
-`docs/decisions/0009-retire-pr-gate.md`) to origin, and record what was
+`docs/HARNESS.md` → `### State Machine`) to origin, and record what was
 pushed in the story packet Evidence section.
 
 ## Inputs

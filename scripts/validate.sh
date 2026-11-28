@@ -17,7 +17,8 @@
 #   other rungs  run `.harness/<rung>` if present and executable; its exit code is
 #                the result. If the hook is absent the rung is "not configured"
 #                and FAILS (exit non-zero) — never a false green. A hook may opt
-#                out by printing `skip` as its only output (treated as pass).
+#                out by printing `skip` as its only output AND exiting 0
+#                (treated as pass); printing `skip` and failing is a failure.
 #
 # This is harness automation, not application code, and an unconfigured rung is
 # honest (non-zero), so it does not violate the "no fake validation" rule in
@@ -38,9 +39,11 @@ run_hook() {  # $1 = rung; returns hook exit code, or 127 if the hook is absent
   [ -f "$hook" ] || return 127
   [ -x "$hook" ] || fail "hook '$hook' exists but is not executable (chmod +x $hook)"
   log "=== .harness/$rung ==="
-  # Run once; capture so a single-line `skip` sentinel can opt out.
+  # Run once; capture so a single-line `skip` sentinel can opt out. The opt-out
+  # is valid only on a clean exit: a hook that prints `skip` and still fails is
+  # a failure, not a pass.
   out="$("$hook" 2>&1)"; rc=$?
-  if [ "$(printf '%s' "$out" | tr -d '[:space:]')" = "skip" ]; then
+  if [ "$rc" -eq 0 ] && [ "$(printf '%s' "$out" | tr -d '[:space:]')" = "skip" ]; then
     log "skip: rung '$rung' opted out by its hook"
     return 0
   fi

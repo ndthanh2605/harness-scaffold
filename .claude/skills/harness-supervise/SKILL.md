@@ -5,7 +5,7 @@ description: >
   confirm Declared Files match what was actually touched, every workpad
   Deviation is ratified (not open), every Validation command actually passes
   when rerun, and any Evidence field genuinely substantiates its claim.
-  Mechanizes Decision 0008's L2 enforcement tier (evidence + independent
+  Mechanizes the harness's L2 enforcement tier (evidence + independent
   rerun). Produces a verification report, never an approval — must escalate,
   never resolve, anything touching an L3 category. Invoke before a story
   moves to human_review, or when closing a HARNESS_BACKLOG.md item.
@@ -20,7 +20,7 @@ confirm everything that is mechanically checkable about a finished story or
 backlog claim, and name — without resolving — anything that genuinely needs
 human judgment.
 
-This skill exists so L2 enforcement (`docs/decisions/0008-tiered-enforcement.md`)
+This skill exists so L2 enforcement (`docs/HARNESS.md` → `**Enforcement.**`)
 is a real, invocable procedure, not informal "trust the implementing agent"
 guidance. Run it with **no shared context** from the work being checked — a
 fresh invocation, not a continuation of the session that did the work.

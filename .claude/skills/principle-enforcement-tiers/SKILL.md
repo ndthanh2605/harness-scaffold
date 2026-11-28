@@ -27,5 +27,4 @@ Never let a weaker level imply a stronger one. Four levels, cheaper first:
 The goal is cheaper gates wherever one catches the same failure, not fewer
 gates — every level still catches what it always caught.
 
-Full text and rationale: `docs/HARNESS.md` → `**Enforcement.**`,
-`docs/decisions/0008-tiered-enforcement.md`.
+Full text and rationale: `docs/HARNESS.md` → `**Enforcement.**`.

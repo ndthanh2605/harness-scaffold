@@ -1,5 +1,5 @@
 <!-- HARNESS:BEGIN -->
-<!-- Managed by the harness-install skill (docs/decisions/0007). Content
+<!-- Managed by the harness-install skill. Content
      inside these markers is owned by the harness-scaffold template and is
      overwritten on reinstall/update — do not hand-edit it expecting the
      change to survive an update without recording a deviation. Content
