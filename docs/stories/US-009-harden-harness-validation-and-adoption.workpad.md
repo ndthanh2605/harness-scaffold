@@ -18,7 +18,7 @@
 - [x] 8. Run all fixtures; record outputs and exit codes here
 - [x] 9. Add `docs/TEST_MATRIX.md` row; `bash scripts/validate.sh quick` green
 - [x] 10. Fresh `harness-supervise` run; apply its findings, re-verify
-- [ ] 11. Hand off at `human_review` (deviation D1 needs ratification)
+- [x] 11. Hand off at `human_review` (deviation D1 needs ratification)
 
 ## Acceptance Criteria
 
