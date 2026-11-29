@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 ## Lane
 
@@ -175,6 +175,8 @@ Execution state lives in
 `docs/stories/US-009-harden-harness-validation-and-adoption.workpad.md`.
 
 ## Evidence
+
+Pushed on 2026-11-29 to `origin/main`, starting at `d2f9157` (previous tip `3eb597b`).
 
 See the workpad `## Validation` and `## Evidence` entries for the exact
 commands, outputs, and exit codes.

@@ -196,4 +196,22 @@ note: no .harness/quick hook — quick = harness-check only (harness-only repo).
 exit 0
 ```
 
+### Push (2026-11-29)
+
+Story work was pushed fast-forward onto `main` starting at `d2f9157` (previous
+tip `3eb597b`). The three close-out docs commits were then squashed into one
+and force-pushed with `--force-with-lease`, which rewrote only that tail: the
+squash itself was content-neutral, and the only later edit was this evidence
+section, so `git diff --stat pre-squash-us009 HEAD` shows nothing but this
+workpad.
+
+```
+$ git rev-list --left-right --count origin/main...HEAD
+0	0
+```
+
+Pre-push security scan over `origin/main..HEAD` returned no matches on the
+first push; the sync check (`git log HEAD..origin/main`) was empty both times.
+The pre-squash tip is kept locally as tag `pre-squash-us009` for recovery.
+
 ## Confusions
