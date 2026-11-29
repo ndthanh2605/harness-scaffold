@@ -3,7 +3,7 @@
 <!-- This is the live execution log for the story. Mutate freely.
      Do not store contract material here — that belongs in US-009.md. -->
 
-**Environment:** `win32:F:\Projects\harness-scaffold@0617210`
+**Environment:** `win32:F:\Projects\harness-scaffold@88f9c9a`
 
 ## Plan
 
@@ -38,7 +38,7 @@
 
 ## Deviations
 
-### D1 — Shipped files outside the plan's named five (status: open)
+### D1 — Shipped files outside the plan's named five (status: ratified)
 
 - Planned: the plan named five shipped files for citation cleanup
   (`harness-supervise`, `principle-enforcement-tiers`, `harness-git-push`,
@@ -57,27 +57,31 @@
   that a consumer cannot resolve, so fixing only the five named files would
   have shipped the same defect. `docs/HARNESS.md` also documented the `skip`
   opt-out in the form AC1 just made wrong.
-- Resolution: **needs ratification at the `human_review` gate.** Revert is a
-  handful of small edits if declined.
+- Resolution: **ratified by the human on 2026-11-29** at the `human_review`
+  gate — the widened scope stands (shipped bare `Decision <NNNN>` names are
+  the same defect as shipped paths, and `docs/HARNESS.md` must describe the
+  `skip` contract the AC1 change actually implements).
 
-### D2 — Executable bits restored in follow-up commits (status: open)
+### D2 — Executable bits restored, then folded into the main commit (status: ratified)
 
 - Planned: one implementation commit for the story.
 - Actual / proposed: `819ef54` carried an unintended `100755 → 100644` mode
   change on `scripts/validate.sh` and `scripts/harness-check.sh` (this
   checkout reports `core.filemode=false`, so the worktree mode is not tracked
-  and an editor rewrite re-applies `100644`). `9e3558e` restored both modes and
-  changed nothing else (`git show --stat`: `0 insertions, 0 deletions`); the
-  follow-up rewrite of `harness-check.sh` re-introduced `100644` on that one
-  file, and `0617210` restores it in the same commit as the content change.
-  Final tree: all four `scripts/*.sh` are `100755`; `git status` clean.
+  and an editor rewrite re-applies `100644`). A follow-up commit restored both
+  modes as its only change, and the later rewrite of `harness-check.sh`
+  re-introduced `100644` on that file within the same commit as its content.
 - Crosses invariant: none in the product; it corrects a packaging mistake that
   would have broken direct `./scripts/validate.sh` invocation downstream.
 - Why: without the mode, an executable-bit-respecting install would ship
   non-executable scripts.
-- Resolution: **needs ratification** — either accept the three-commit shape
-  (`819ef54`, `9e3558e`, `0617210`), or squash `9e3558e` into `819ef54`
-  before push.
+- Resolution: **ratified by the human on 2026-11-29** — the mode-only commit
+  was squashed into the main implementation commit before push, so the story's
+  history is `d2f9157` (all content plus `100755` intact from the start), then
+  `cfe0846`, `605cb93`, `88f9c9a`. Verified the rebase was content-neutral: the
+  post-squash tree hash equals the pre-squash tree hash
+  (`5a78e5555875f929cae9d33a55f21bef13b6d8c8`), and no commit in the range now
+  carries a mode change.
 
 ## Notes
 
