@@ -325,7 +325,8 @@ it, and stop at the first layer that works:
 4. Prose in `CLAUDE.md` or a doc, last. Write down why layers 1–3 cannot
    catch it.
 
-A pattern earns a rule only after it recurs three times or causes a real bug,
+A pattern earns a rule only after it recurs in three distinct locations
+(different files, or later sweeps; repeats inside one file count once) or causes a real bug,
 flaky run, or revert. Until then, fix the occurrence and record a tally. The
 `harness-gardener` skill runs this routine periodically and keeps the tallies
 in `docs/GARDEN_LEDGER.md`. This ordering selects a layer only. It does not

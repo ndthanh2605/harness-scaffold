@@ -47,13 +47,13 @@ Pulled (tally only)
 | --- | --- | --- | --- |
 | crlf-justification-comment | justification-comment | scripts/harness-check.sh manifest-drift block | replace the 10-line defence with a CRLF fixture; keep one line |
 | status-gate-prose | token-cost | CLAUDE.md Task Loop step 6 | candidate L0 check: `done` packet with `## Evidence` "Pending" fails |
+| xxx-marker-matches-placeholder | token-cost | scripts/new-story.sh (1 location) | tighten `MARKER_RE` (backlog, tiny) |
 
 Promoted (Rule of Three met)
 
 | id | kind | count / impact | layer | proposed change |
 | --- | --- | --- | --- | --- |
 | l1-scan-noop-on-main | unverifiable | 1 / reproduced false-green gate | L1 | backlog "deviation-scan Is a No-Op in the Push-to-Main Workflow" |
-| xxx-marker-matches-placeholder | token-cost | 3 | L1 | backlog "deviation-scan MARKER_RE Matches the US-XXX Placeholder" |
 
 Prune: no prose rule in CLAUDE.md or shipped skills is fully duplicated by an existing check. No `warn:` budget lines on the real repo (largest skill 169 lines; managed block 103 lines after this story).
 
@@ -69,3 +69,5 @@ All L0–L2 checks confirmed (Declared Files 12/12, no open deviations, quick gr
 
 Non-weeds checked: the 10 `|| true` uses are grep-no-match guards under `pipefail`, not swallowed errors.
 - 2026-12-07: Supervise fixes committed; status in_progress → human_review. Awaiting human approval in chat and a decision on Rule-of-Three counting (supervise finding 3).
+- 2026-12-07: Human decided supervise finding 3: Rule-of-Three `count` = distinct locations (files + later sweeps), repeats in one file count once. Applied to SKILL.md Step 4, Growth Rule, both ledgers; `xxx-marker-matches-placeholder` demoted to `tallied` (count 1). [FLEX] wording; no invariant crossed.
+- 2026-12-07: Human approved US-010 in chat ("Duyệt và push"). Status human_review → merging.

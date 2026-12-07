@@ -74,10 +74,13 @@ matches. Recurrence counting depends on stable ids.
 
 ## Step 4 — Rule of Three
 
-For each weed, update its ledger row (`count` += occurrences found this run,
-`last seen` = today), then decide:
+`count` measures recurrence, not volume. It is the number of distinct
+locations: each different file where the weed appears, plus each later sweep
+that finds it again. Several hits in one file during one sweep count as 1.
+For each weed, add the new locations to its ledger row, set `last seen` to
+today, then decide:
 
-- **Promote** when `count >= 3` across the ledger history, **or** the weed
+- **Promote** when `count >= 3`, **or** the weed
   has caused a real bug, flaky run, or revert (cite it under `impact`).
 - **Otherwise pull it.** Propose the removal as a tiny-lane fix and leave
   the row at `tallied`. Do not write a rule for a one-off.

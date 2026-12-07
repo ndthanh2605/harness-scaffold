@@ -555,7 +555,8 @@ deviation-scan MARKER_RE Matches the US-XXX Placeholder
 ### Discovered While
 
 US-010 dogfood `harness-gardener` sweep (ledger id
-`xxx-marker-matches-placeholder`, count 3).
+`xxx-marker-matches-placeholder`; tallied at count 1, so this is a
+tiny-lane pull, not a promoted rule).
 
 ### Current Pain
 

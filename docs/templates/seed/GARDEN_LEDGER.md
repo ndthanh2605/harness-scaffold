@@ -9,5 +9,6 @@ Last sweep: none
 | id | kind | count | first seen | last seen | impact | status | enforced at |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 
+`count`: distinct locations (files, plus later sweeps that find it again); repeats inside one file in one sweep count once
 `kind`: workaround | justification-comment | nondeterministic | unverifiable | token-cost
 `status`: tallied | proposed (promotion filed, not yet shipped) | promoted-structure | promoted-L0 | promoted-L1 | promoted-skill | promoted-prose | retired
