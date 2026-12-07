@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 ## Lane
 
@@ -154,3 +154,7 @@ warn at `HARNESS_BUDGET_CLAUDE_MD=50`), manifest drift fixture (gardener
 line removed → rc 1), `bash scripts/validate.sh quick` green with 10
 packets. Dogfood sweep report and exact outputs: workpad `## Validation` and
 `### Garden Report`.
+
+Pushed: `9c1d1e7`, `452b78e`, `dacd2fe` to `origin/main` on 2026-12-07
+(previous tip `8034422`). Independent `harness-supervise` rerun confirmed
+all L0–L2 checks; its findings are recorded in the workpad.

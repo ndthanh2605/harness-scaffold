@@ -71,3 +71,4 @@ Non-weeds checked: the 10 `|| true` uses are grep-no-match guards under `pipefai
 - 2026-12-07: Supervise fixes committed; status in_progress → human_review. Awaiting human approval in chat and a decision on Rule-of-Three counting (supervise finding 3).
 - 2026-12-07: Human decided supervise finding 3: Rule-of-Three `count` = distinct locations (files + later sweeps), repeats in one file count once. Applied to SKILL.md Step 4, Growth Rule, both ledgers; `xxx-marker-matches-placeholder` demoted to `tallied` (count 1). [FLEX] wording; no invariant crossed.
 - 2026-12-07: Human approved US-010 in chat ("Duyệt và push"). Status human_review → merging.
+- 2026-12-07: Pushed 8034422..dacd2fe to origin/main via harness-git-push (secret scan clean). Status merging → done.
