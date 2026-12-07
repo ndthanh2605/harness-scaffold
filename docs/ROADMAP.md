@@ -53,7 +53,9 @@ needed.
 - [ ] **Check failure messages state the fix** (tiny). Backlog: "Check
   Failure Messages Must State the Fix". Append a remedy to every `viol`
   message in `scripts/harness-check.sh`, and state the convention in
-  `.harness/README.md`.
+  `.harness/README.md`. Also make every `exit` in a shipped hook print a
+  message first: ledger `silent-exit-under-pipefail` (US-011 hit it 3
+  times in `.harness/deviation-scan.example`) is the same failure class.
 - [ ] **Mechanical check for unshipped decision citations** (normal).
   Backlog: "Shipped Files Can Cite Decision Records the Installer Does Not
   Ship". Turn the US-009 manual grep into a `harness-check.sh` rule over the
@@ -62,6 +64,10 @@ needed.
   `scripts/harness-check.sh` with a CRLF fixture (ledger
   `crlf-justification-comment`, tallied at count 1). Do it only if Phase 2
   is touching that file anyway.
+- [ ] **deviation-scan marker-scans untracked files** (tiny). Backlog:
+  "deviation-scan Does Not Scan Untracked Files for Markers" (US-011
+  supervise finding 3, pre-existing). Today an untracked, declared
+  `src/d.py` with `# FIXME` passes until it is committed.
 
 ## Phase 3 — Make the gardener a routine
 
@@ -105,6 +111,22 @@ backlog item holds:
 - [ ] **`harness-cli` deviation/intervention record + `story verify`
   gate.** Backlog: "Mechanical Plan-Deviation Enforcement via
   `harness-cli`".
+
+## Working Notes (gotchas hit in earlier sessions)
+
+- Prove `.harness/deviation-scan.example` changes in a temp clone, never in
+  this repo: `git clone` into `mktemp -d`, `git config core.autocrlf false`
+  (otherwise every commit prints CRLF warnings), copy the hook to
+  `.harness/deviation-scan`, commit fixtures, and simulate a push with
+  `git update-ref refs/remotes/origin/main HEAD`. US-011's fixture list is
+  in its TEST_MATRIX row.
+- Shell gates run under `set -euo pipefail`. A loop whose last command is
+  `[ test ] && cmd`, a pipe into `head`, or a failing `find` in a pipeline
+  kills the script with no message. Use `if` bodies and print before every
+  `exit`.
+- The scan is live on this repo: `bash .harness/deviation-scan.example`
+  resolves the one `in_progress` packet and uses its workpad's first
+  `HEAD: <sha>` as base. Two stories `in_progress` at once make it exit 1.
 
 ## Open Decisions
 
