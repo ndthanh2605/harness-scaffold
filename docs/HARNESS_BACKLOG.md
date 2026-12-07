@@ -544,7 +544,7 @@ Normal (opt-in L1 hook; makes it stricter, removes nothing).
 
 ### Status
 
-proposed
+done (US-011)
 
 ## Missing Harness Capability
 
@@ -582,4 +582,4 @@ Tiny.
 
 ### Status
 
-proposed
+done (US-011)

@@ -10,10 +10,16 @@
 #  scripts/harness-check.sh, so it is not repeated here.)
 #
 # Copy to `.harness/deviation-scan`, `chmod +x`, set SOURCE_RE/EXT_RE for your
-# layout, and call it from `.harness/quick`. It is a NO-OP off story branches.
+# layout, and call it from `.harness/quick`.
+#
+# Active story: on a `story/<ID>-<slug>` branch, the packet with that exact ID;
+# otherwise the single packet whose `## Status` is `in_progress` (push-to-main
+# workflow). No in_progress story -> prints `skip`, exits 0. Several -> exits 1.
+# Diff base: the first `HEAD: <sha>` in the story's workpad (off story branches),
+# else the merge-base with main.
 #
 # Overrides for testing:
-#   STORY_DIR=<path>            force the active story-packet directory
+#   STORY_DIR=<path>            force the active story: every *.md in <path>
 #   DEVIATION_BASE=<git ref>    force the diff base (default: merge-base with main)
 #
 set -euo pipefail
@@ -24,26 +30,77 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
 SOURCE_RE='^(src|lib|app)/'                    # e.g. '^(frontend|backend)/'
 EXT_RE='\.(ts|tsx|js|jsx|py|rs|go|java|rb)$'
 EXCLUDE_RE='(node_modules|\.venv|/target/|/dist/|/build/|__pycache__|\.lock$|-lock\.)'
-MARKER_RE='(TODO|FIXME|HACK|XXX|unimplemented!|todo!|#\[allow\(|type:[[:space:]]*ignore|noqa|except:[[:space:]]*pass|@ts-ignore|@ts-nocheck|eslint-disable)'
+MARKER_RE='(TODO|FIXME|HACK|(^|[^-A-Za-z])XXX([^A-Za-z]|$)|unimplemented!|todo!|#\[allow\(|type:[[:space:]]*ignore|noqa|except:[[:space:]]*pass|@ts-ignore|@ts-nocheck|eslint-disable)'
 # ----------------------------------------------------------------------------
 
 note() { printf '%s\n' "$*"; }
 
-BASE="${DEVIATION_BASE:-}"
-[ -n "$BASE" ] || BASE="$(git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD main 2>/dev/null || true)"
-[ -n "$BASE" ] || { note "deviation-scan: no main base — skipping."; exit 0; }
+# --- Resolve the active story packet -----------------------------------------
+# Packets are discovered the way scripts/harness-check.sh does: normal US-*.md
+# (not *.workpad.md) at docs/stories/ root or directly in an epic folder, and
+# high-risk bundles via their execplan.md.
+all_packets() {
+  { find docs/stories -maxdepth 1 -type f -name 'US-*.md' ! -name '*.workpad.md'
+    for epic in docs/stories/epics/E[0-9][0-9]-*; do
+      [ -d "$epic" ] && find "$epic" -maxdepth 1 -type f -name 'US-*.md' ! -name '*.workpad.md'
+    done
+    find docs/stories -mindepth 2 -name 'execplan.md'
+  } 2>/dev/null | sort
+}
+field_status() { awk '/^## Status/{f=1; next} f && NF {print; exit}' "$1" | tr -d '[:space:]'; }
+# The id of a packet: US-011 from .../US-011-slug.md or .../US-011-slug/execplan.md.
+packet_id() {
+  local p="$1"; [ "$(basename "$p")" = execplan.md ] && p="$(dirname "$p")"
+  basename "$p" | grep -oE '^[A-Za-z]+-[0-9]+' || true
+}
 
-# Resolve the active story packet from the branch (story/<id>-<slug>).
-if [ -z "${STORY_DIR:-}" ]; then
-  branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '')"
-  case "$branch" in
-    story/*) id="${branch#story/}"; id="${id%%-*}"
-             match="$(find docs/stories -iname "*${id}*" 2>/dev/null | head -n1 || true)"
-             [ -n "$match" ] && STORY_DIR="$(dirname "$match")" ;;
-  esac
+branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '')"
+PACKET=""
+if [ -n "${STORY_DIR:-}" ]; then
+  [ -d "$STORY_DIR" ] || { note "deviation-scan: STORY_DIR '$STORY_DIR' is not a directory."; exit 1; }
+elif [[ "$branch" == story/* ]]; then
+  # story/<ID>-<slug>: match the exact id, never a substring (US-01 ≠ US-010).
+  id="$(printf '%s' "${branch#story/}" | grep -oE '^[A-Za-z]+-[0-9]+' || true)"
+  [ -n "$id" ] || { note "deviation-scan: branch '$branch' has no story id — skip."; exit 0; }
+  PACKET="$(all_packets | while IFS= read -r p; do if [ "$(packet_id "$p")" = "$id" ]; then printf '%s\n' "$p"; fi; done | head -n1)"
+  [ -n "$PACKET" ] || { note "deviation-scan: no packet for $id (branch $branch) — fix the branch name or add the packet."; exit 1; }
+else
+  # Push-to-main workflow: the active story is the one packet in_progress.
+  active="$(all_packets | while IFS= read -r p; do if [ "$(field_status "$p")" = in_progress ]; then printf '%s\n' "$p"; fi; done)"
+  n="$(printf '%s' "$active" | grep -c . || true)"
+  [ "$n" -gt 0 ] || { note "deviation-scan: no in_progress story — skip."; exit 0; }
+  if [ "$n" -gt 1 ]; then
+    note "deviation-scan: $n stories are in_progress; the scan needs exactly one. Move all but one out of in_progress, or set STORY_DIR:"
+    printf '%s\n' "$active" | sed 's/^/    /'
+    exit 1
+  fi
+  PACKET="$active"
 fi
-[ -n "${STORY_DIR:-}" ] && [ -d "${STORY_DIR:-}" ] || { note "deviation-scan: no story packet for this branch — skipping."; exit 0; }
-note "deviation-scan: story packet = $STORY_DIR (base ${BASE:0:12})"
+
+# Files whose ```files fences declare the story's scope.
+if [ -n "$PACKET" ] && [ "$(basename "$PACKET")" = execplan.md ]; then STORY_DIR="$(dirname "$PACKET")"; fi
+if [ -n "${STORY_DIR:-}" ]; then
+  PACKET_FILES="$(find "$STORY_DIR" -maxdepth 1 -type f -name '*.md' | sort)"
+  WORKPAD="$STORY_DIR/workpad.md"
+else
+  PACKET_FILES="$PACKET"
+  WORKPAD="${PACKET%.md}.workpad.md"
+fi
+SCOPE="${STORY_DIR:-$PACKET}"
+
+# --- Resolve the diff base ---------------------------------------------------
+# On main after a push, merge-base with origin/main is HEAD, so the story's own
+# start point is used instead: the first `HEAD: <sha>` the pull skill recorded
+# in the workpad.
+merge_base() { git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD main 2>/dev/null || true; }
+BASE="${DEVIATION_BASE:-}"
+if [ -z "$BASE" ] && [[ "$branch" != story/* ]] && [ -f "$WORKPAD" ]; then
+  sha="$(grep -oE 'HEAD: *[0-9a-f]{7,40}' "$WORKPAD" | head -n1 | grep -oE '[0-9a-f]{7,40}$' || true)"
+  [ -n "$sha" ] && git cat-file -e "${sha}^{commit}" 2>/dev/null && BASE="$sha"
+fi
+[ -n "$BASE" ] || BASE="$(merge_base)"
+[ -n "$BASE" ] || { note "deviation-scan: no diff base (no workpad sync SHA, no main) — set DEVIATION_BASE."; exit 1; }
+note "deviation-scan: story packet = $SCOPE (base ${BASE:0:12})"
 
 filter_src() { grep -E "$SOURCE_RE" | grep -Ev "$EXCLUDE_RE" || true; }
 violations=0
@@ -62,12 +119,12 @@ while IFS= read -r f; do
 done <<< "$changed"
 
 # --- Check 2: new source files not in `## Declared Files` --------------------
-declared="$(for md in "$STORY_DIR"/*.md; do [ -f "$md" ] && awk '/^```files/{f=1;next} /^```/{f=0} f' "$md"; done 2>/dev/null | sed 's/[[:space:]]*$//' | grep -Ev '(^$|<)' | sort -u || true)"
+declared="$(printf '%s\n' "$PACKET_FILES" | while IFS= read -r md; do [ -f "$md" ] && awk '/^```files/{f=1;next} /^```/{f=0} f' "$md"; done 2>/dev/null | sed 's/[[:space:]]*$//' | grep -Ev '(^$|<)' | sort -u || true)"
 new="$({ git diff --diff-filter=A --name-only "$BASE" HEAD; git diff --cached --diff-filter=A --name-only; git ls-files --others --exclude-standard; } 2>/dev/null | sort -u | filter_src || true)"
 while IFS= read -r f; do
   [ -n "$f" ] || continue
   if ! printf '%s\n' "$declared" | grep -qxF "$f"; then
-    note "FAIL — new source file not in $STORY_DIR ## Declared Files: $f"
+    note "FAIL — new source file not in $SCOPE ## Declared Files: $f"
     violations=$((violations + 1))
   fi
 done <<< "$new"

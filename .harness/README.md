@@ -50,3 +50,15 @@ Plan Deviation Protocol (`docs/HARNESS.md`) mechanically: it fails on workaround
 markers added without a `DEVIATION:` annotation and on new source files missing
 from the active story's `## Declared Files`. Configure its source globs at the top
 of the file, then call it from your `quick` hook if you want it.
+
+How it picks what to check:
+
+- **Active story.** On a `story/<ID>-<slug>` branch, the packet whose ID is
+  exactly `<ID>`. Otherwise (the push-to-main workflow), the one packet whose
+  `## Status` is `in_progress`. No `in_progress` story → prints `skip`, exits 0.
+  Several → lists them and exits 1. `STORY_DIR=<dir>` forces every `*.md` in
+  `<dir>`.
+- **Diff base.** Off a story branch, the first `HEAD: <sha>` the
+  `harness-git-pull` skill recorded in the story's workpad, so the scan still
+  sees the story's commits after they are pushed. On a story branch, or with no
+  recorded SHA, the merge-base with `main`. `DEVIATION_BASE=<ref>` overrides.

@@ -29,7 +29,7 @@ The L1 gate is currently green while it checks nothing. Every later phase
 relies on it, so fix it before adding anything new ("don't automate a bad
 loop").
 
-- [ ] **US-011 deviation-scan resolves the active story correctly** (normal
+- [x] **US-011 deviation-scan resolves the active story correctly** (normal
   lane). Closes the backlog items "deviation-scan Is a No-Op in the
   Push-to-Main Workflow" (both defects: the `main` skip and the `US-010` →
   `US` id truncation) and "deviation-scan MARKER_RE Matches the US-XXX
