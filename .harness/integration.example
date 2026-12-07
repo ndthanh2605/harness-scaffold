@@ -5,6 +5,8 @@
 # To opt out (no integration layer): replace the body with `echo skip`.
 #
 set -euo pipefail
+# Never exit silently: report the line of any command that trips set -e.
+trap 'rc=$?; echo "integration: FAIL — line $LINENO exited $rc with no message; fix that command, or guard it with if/|| true" >&2' ERR
 
 # Examples:
 # npm run test:integration

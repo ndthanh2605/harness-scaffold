@@ -5,6 +5,8 @@
 # To opt out: replace the body with `echo skip`.
 #
 set -euo pipefail
+# Never exit silently: report the line of any command that trips set -e.
+trap 'rc=$?; echo "release: FAIL — line $LINENO exited $rc with no message; fix that command, or guard it with if/|| true" >&2' ERR
 
 # Examples — typically compose the lower rungs plus release-only checks:
 # bash scripts/validate.sh quick

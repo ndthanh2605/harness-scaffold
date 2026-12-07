@@ -411,7 +411,13 @@ Tiny.
 
 ### Status
 
-proposed
+implemented — 2026-12-07, tiny lane (no story packet): every `viol` message
+in `scripts/harness-check.sh` now ends with ` — <fix>`, `.harness/README.md`
+states the convention for project hooks, and every shipped
+`.harness/*.example` carries a `trap ... ERR` so no `set -e` exit is silent
+(ledger `silent-exit-under-pipefail`). Proved in a temp clone: broken status
+fixtures print the remedies; `deviation-scan` skip/violation paths are
+unchanged; an injected `false` prints the trap line and exits 1.
 
 ## Missing Harness Capability
 

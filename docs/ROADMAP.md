@@ -9,7 +9,8 @@ the full proposal, `Evidence`, and suggested diff for each item. This file
 holds only order, dependencies, and entry conditions. When an item ships,
 tick it here and set its backlog `### Status`.
 
-Last updated: 2026-12-07, at `1f6d379` (US-011 done).
+Last updated: 2026-12-07, after `7e316c5` (Phase 2 "check failure messages
+state the fix" done, tiny lane).
 
 ## Resume Checklist (start of every session)
 
@@ -50,7 +51,7 @@ loop").
 Tiny or small-normal items that only touch harness scripts. No consumer repo
 needed.
 
-- [ ] **Check failure messages state the fix** (tiny). Backlog: "Check
+- [x] **Check failure messages state the fix** (tiny). Backlog: "Check
   Failure Messages Must State the Fix". Append a remedy to every `viol`
   message in `scripts/harness-check.sh`, and state the convention in
   `.harness/README.md`. Also make every `exit` in a shipped hook print a
@@ -144,3 +145,6 @@ backlog item holds:
 - US-011 `deviation-scan` resolves the active story on `main` (single
   `in_progress` packet, exact-id branch match, workpad sync SHA as base),
   `US-XXX` no longer a marker (`51833d9..1f6d379`, 2026-12-07).
+- Tiny lane: every `harness-check.sh` failure states its fix; every shipped
+  `.harness/*.example` has a `trap ... ERR` against silent `set -e` exits
+  (2026-12-07).

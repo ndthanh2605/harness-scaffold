@@ -43,6 +43,16 @@ Commit your real hooks — they are project policy. The `*.example` files are
 shipped by the scaffold and are safe to keep alongside your real hooks; a
 re-install never overwrites a hook you have created.
 
+## Writing a hook: failure messages
+
+- Every failure line states the fix, as `<what is wrong> — <what to do>`.
+  `scripts/harness-check.sh` follows the same convention, so an agent can act
+  on the message without looking up prose.
+- A hook never exits silently. Print a message before every `exit` that is not
+  0. Keep the `trap ... ERR` line the examples carry after `set -euo pipefail`:
+  it reports the line number of any command that trips `set -e` (a failing
+  `[ test ] && cmd` ending a loop, a pipe into `head`, a failing `find`).
+
 ## Optional: plan-deviation marker gate
 
 `deviation-scan.example` is an opt-in, language-agnostic check that enforces the

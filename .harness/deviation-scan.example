@@ -23,6 +23,8 @@
 #   DEVIATION_BASE=<git ref>    force the diff base (default: merge-base with main)
 #
 set -euo pipefail
+# Never exit silently: report the line of any command that trips set -e.
+trap 'rc=$?; echo "deviation-scan: FAIL — line $LINENO exited $rc with no message; fix that command, or guard it with if/|| true" >&2' ERR
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
 
 # --- CONFIGURE FOR YOUR PROJECT ---------------------------------------------

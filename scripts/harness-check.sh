@@ -51,21 +51,21 @@ check_packet() {
   local f="$1" workpad="$2" require_ac="$3" st
   [ -f "$f" ] || return 0
 
-  grep -qE '^## Status' "$f" || viol "$f: missing '## Status'"
+  grep -qE '^## Status' "$f" || viol "$f: missing '## Status' — add the heading and a status value from docs/templates/story.md"
   if [ "$require_ac" -eq 1 ]; then
-    grep -qE '^## Acceptance Criteria' "$f" || viol "$f: missing '## Acceptance Criteria'"
+    grep -qE '^## Acceptance Criteria' "$f" || viol "$f: missing '## Acceptance Criteria' — add the section from docs/templates/story.md with at least one AC"
   fi
 
   st="$(field_status "$f")"
   if [ -z "$st" ]; then
-    viol "$f: '## Status' has no value"
+    viol "$f: '## Status' has no value — put one status on the line below it (todo, in_progress, human_review, merging, rework, done, blocked)"
   elif ! printf '%s' "$st" | grep -qE "$VALID_STATUS_RE"; then
-    viol "$f: invalid status '$st'"
+    viol "$f: invalid status '$st' — use one of todo, in_progress, human_review, merging, rework, done, blocked (docs/HARNESS.md → State Machine)"
   fi
 
   # Workpad sibling is required only while a story is in_progress.
   if [ "$st" = "in_progress" ] && [ ! -f "$workpad" ]; then
-    viol "$f: status is in_progress but workpad '$workpad' is missing"
+    viol "$f: status is in_progress but workpad '$workpad' is missing — create it from docs/templates/story.workpad.md, or move the story back to todo"
   fi
 
   # Declared Files fence, if present, must be closed (lenient — optional section).
@@ -76,7 +76,7 @@ check_packet() {
       /^```files/       { infiles=1; next }
       infiles && /^```/ { infiles=0; next }
       END               { exit infiles }
-    ' "$f" || viol "$f: a '\`\`\`files' fence is not closed"
+    ' "$f" || viol "$f: a '\`\`\`files' fence is not closed — add a closing \`\`\` line after the last declared file"
   fi
 
   # A done story must not carry an unratified (open) deviation in its workpad.
@@ -85,7 +85,7 @@ check_packet() {
   # entries match — not the placeholder (the ' |' after open defeats the '\)').
   if [ "$st" = "done" ] && [ -f "$workpad" ]; then
     if grep -qiE 'status:[[:space:]]*open[[:space:]]*\)' "$workpad"; then
-      viol "$workpad: a '## Deviations' entry is still open on a done story"
+      viol "$workpad: a '## Deviations' entry is still open on a done story — get it ratified and set '(status: ratified)', or move the story out of done"
     fi
   fi
 }
@@ -103,7 +103,7 @@ done
 if [ -f docs/HARNESS.md ]; then
   while IFS= read -r ref; do
     [ -n "$ref" ] || continue
-    [ -f "$ref" ] || viol "docs/HARNESS.md references missing decision record '$ref'"
+    [ -f "$ref" ] || viol "docs/HARNESS.md references missing decision record '$ref' — restore the record, or fix the reference to an existing docs/decisions/ file"
   done < <(grep -oE 'docs/decisions/[0-9]{4}-[a-z0-9-]+\.md' docs/HARNESS.md | sort -u)
 fi
 
@@ -133,19 +133,19 @@ if [ -f scripts/install-harness.sh ]; then
   for sf in "${actual_skill_files[@]:-}"; do
     [ -n "$sf" ] || continue
     printf '%s\n' "${manifest_skill_entries[@]:-}" | grep -qxF "$sf" \
-      || viol "scripts/install-harness.sh: manifest is missing '$sf' (shipped but not installed downstream)"
+      || viol "scripts/install-harness.sh: manifest is missing '$sf' (shipped but not installed downstream) — add it to the manifest heredoc in scripts/install-harness.sh"
   done
 
   for me in "${manifest_skills_dir_entries[@]:-}"; do
     [ -n "$me" ] || continue
-    [ -f "$me" ] || viol "scripts/install-harness.sh: manifest entry '$me' does not exist in this repo"
+    [ -f "$me" ] || viol "scripts/install-harness.sh: manifest entry '$me' does not exist in this repo — remove the entry from the manifest heredoc, or restore the file"
   done
 fi
 
 # --- Test matrix shape ---------------------------------------------------------
 if [ -f docs/TEST_MATRIX.md ]; then
-  grep -qE '^## Matrix'                 docs/TEST_MATRIX.md || viol "docs/TEST_MATRIX.md: missing '## Matrix' section"
-  grep -qE '^\| Story \| Contract \|'   docs/TEST_MATRIX.md || viol "docs/TEST_MATRIX.md: matrix header row not found"
+  grep -qE '^## Matrix'                 docs/TEST_MATRIX.md || viol "docs/TEST_MATRIX.md: missing '## Matrix' section — restore the '## Matrix' heading above the table"
+  grep -qE '^\| Story \| Contract \|'   docs/TEST_MATRIX.md || viol "docs/TEST_MATRIX.md: matrix header row not found — restore the header row starting '| Story | Contract |'"
 fi
 
 # --- Rule budget (warn only, never a violation) --------------------------------
