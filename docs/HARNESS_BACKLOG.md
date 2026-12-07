@@ -521,11 +521,20 @@ Reproduced 2026-12-07 at `8034422`: clone, `cp
 output is `deviation-scan: no story packet for this branch — skipping.` and
 rc=0. Expected: a marker finding plus an undeclared-file finding.
 
+A second defect sits in the same block (found by the US-010
+`harness-supervise` rerun): on a `story/*` branch, `id="${id%%-*}"` cuts
+`story/US-010-harness-gardener` down to `US`. `find docs/stories -iname
+"*US*"` then matches any packet, so `STORY_DIR` becomes `docs/stories` and
+the Declared Files check pools every story's `files` fence. Observed output:
+`deviation-scan: story packet = docs/stories`.
+
 ### Suggested Improvement
 
 Diff against `.harness/deviation-scan.example`: when not on a `story/*`
 branch, resolve `STORY_DIR` from the single packet whose `## Status` is
-`in_progress` (fail loudly if there are several). Use `HEAD~N` or the
+`in_progress` (fail loudly if there are several). On a `story/*` branch, take
+the id as `US-<digits>` and match `<id>-*.md` or `<id>-*/execplan.md`
+exactly, never a substring. Use `HEAD~N` or the
 packet's recorded sync SHA from the workpad as `BASE`. Print `skip` only
 when no story is `in_progress`.
 

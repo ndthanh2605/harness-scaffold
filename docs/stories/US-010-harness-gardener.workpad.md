@@ -10,7 +10,7 @@
 - [x] 4. Rule-budget warning in `scripts/harness-check.sh` + fixture
 - [x] 5. Backlog proposals (C–G); pstack-routing row; CLAUDE.md skill list
 - [x] 6. Dogfood one sweep; seed ledger with findings
-- [ ] 7. Validate, TEST_MATRIX row, harness-supervise
+- [x] 7. Validate, TEST_MATRIX row, harness-supervise
 
 ## Acceptance Criteria
 
@@ -23,7 +23,7 @@
 
 ## Validation
 
-- [x] budget fixture (temp copy, fake 250-line skill listed in manifest) — `warn: ... over budget (200)` rc 0; `HARNESS_BUDGET_SKILL=300` → 0 warns rc 0; 10-line skill → 0 warns rc 0; `HARNESS_BUDGET_CLAUDE_MD=50` → managed-block warn (102 lines)
+- [x] budget fixture (temp copy, fake 250-line skill listed in manifest) — `warn: ... over budget (200)` rc 0; `HARNESS_BUDGET_SKILL=300` → 0 warns rc 0; 10-line skill → 0 warns rc 0; `HARNESS_BUDGET_CLAUDE_MD=50` → managed-block warn (103 lines); `HARNESS_BUDGET_SKILL=abc` → single warn naming the bad value, default used, rc 0
 - [x] manifest drift fixture — gardener line removed → `FAIL: ... manifest is missing '.claude/skills/harness-gardener/SKILL.md'` rc 1
 - [x] `bash scripts/validate.sh quick` — green, 10 packets
 
@@ -59,4 +59,13 @@ Prune: no prose rule in CLAUDE.md or shipped skills is fully duplicated by an ex
 
 Needs human decision (L3): none.
 
+### harness-supervise (2026-12-07, fresh agent, range 8034422..9c1d1e7)
+
+All L0–L2 checks confirmed (Declared Files 12/12, no open deviations, quick green, budget/drift/installer/dogfood fixtures reproduced). No L3 items. Findings and actions:
+1. Non-numeric `HARNESS_BUDGET_*` produced shell errors + false warns → fixed: `budget_or_default` validates and falls back (fixture below).
+2. Evidence counts off (102 vs 103 lines; "8" vs 6+1 backlog changes) → corrected in TEST_MATRIX and this workpad.
+3. Rule-of-Three counting read broadly (3 hits in one file/one sweep; impact = reproduced fixture, not an observed bug) → escalated to human; not resolved here.
+4. Pre-existing `deviation-scan` story-id parse bug (`US-010-...` → `US`, STORY_DIR = docs/stories) → appended to the existing backlog item's Evidence and Suggested Improvement.
+
 Non-weeds checked: the 10 `|| true` uses are grep-no-match guards under `pipefail`, not swallowed errors.
+- 2026-12-07: Supervise fixes committed; status in_progress → human_review. Awaiting human approval in chat and a decision on Rule-of-Three counting (supervise finding 3).

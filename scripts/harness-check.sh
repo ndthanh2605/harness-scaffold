@@ -153,9 +153,16 @@ fi
 # line for harness-gardener to act on; the exit code is unaffected so an adopting
 # repo with a large existing skill does not go red on install. Only the managed
 # HARNESS:BEGIN/END block of CLAUDE.md is counted, not the consumer's own content.
-budget_skill="${HARNESS_BUDGET_SKILL:-200}"
-budget_claude_md="${HARNESS_BUDGET_CLAUDE_MD:-150}"
 warn() { printf 'warn: %s\n' "$*"; }
+budget_or_default() {  # $1 = env value, $2 = default, $3 = env name
+  case "$1" in
+    '') printf '%s' "$2" ;;
+    *[!0-9]*) warn "$3='$1' is not a whole number; using $2." >&2; printf '%s' "$2" ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+budget_skill="$(budget_or_default "${HARNESS_BUDGET_SKILL:-}" 200 HARNESS_BUDGET_SKILL)"
+budget_claude_md="$(budget_or_default "${HARNESS_BUDGET_CLAUDE_MD:-}" 150 HARNESS_BUDGET_CLAUDE_MD)"
 
 while IFS= read -r sf; do
   [ -n "$sf" ] || continue
