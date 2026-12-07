@@ -458,6 +458,7 @@ done <<'EOF'
 .claude/skills/harness-git-pull/SKILL.md
 .claude/skills/harness-git-land/SKILL.md
 .claude/skills/harness-supervise/SKILL.md
+.claude/skills/harness-gardener/SKILL.md
 .claude/skills/principle-plan-deviation/SKILL.md
 .claude/skills/principle-invariant-markers/SKILL.md
 .claude/skills/principle-default-posture/SKILL.md
@@ -469,6 +470,7 @@ docs/HARNESS.md
 docs/templates/seed/HARNESS_BACKLOG.md:docs/HARNESS_BACKLOG.md
 docs/README.md
 docs/templates/seed/TEST_MATRIX.md:docs/TEST_MATRIX.md
+docs/templates/seed/GARDEN_LEDGER.md:docs/GARDEN_LEDGER.md
 docs/decisions/README.md
 docs/product/README.md
 docs/stories/README.md

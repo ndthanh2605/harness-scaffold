@@ -148,6 +148,28 @@ if [ -f docs/TEST_MATRIX.md ]; then
   grep -qE '^\| Story \| Contract \|'   docs/TEST_MATRIX.md || viol "docs/TEST_MATRIX.md: matrix header row not found"
 fi
 
+# --- Rule budget (warn only, never a violation) --------------------------------
+# Prose rules cost tokens on every agent run. Over-budget files print a `warn:`
+# line for harness-gardener to act on; the exit code is unaffected so an adopting
+# repo with a large existing skill does not go red on install. Only the managed
+# HARNESS:BEGIN/END block of CLAUDE.md is counted, not the consumer's own content.
+budget_skill="${HARNESS_BUDGET_SKILL:-200}"
+budget_claude_md="${HARNESS_BUDGET_CLAUDE_MD:-150}"
+warn() { printf 'warn: %s\n' "$*"; }
+
+while IFS= read -r sf; do
+  [ -n "$sf" ] || continue
+  n=$(wc -l < "$sf" | tr -d '[:space:]')
+  [ "$n" -le "$budget_skill" ] \
+    || warn "$sf: $n lines, over budget ($budget_skill). Move detail to references/ or replace prose with a check (HARNESS_BUDGET_SKILL overrides)."
+done < <(find .claude/skills -mindepth 2 -maxdepth 2 -name 'SKILL.md' 2>/dev/null | sort)
+
+if [ -f CLAUDE.md ] && grep -q 'HARNESS:BEGIN' CLAUDE.md; then
+  n=$(awk '/HARNESS:BEGIN/{c=1;next} /HARNESS:END/{c=0} c' CLAUDE.md | wc -l | tr -d '[:space:]')
+  [ "$n" -le "$budget_claude_md" ] \
+    || warn "CLAUDE.md managed block: $n lines, over budget ($budget_claude_md). Demote prose rules to checks (HARNESS_BUDGET_CLAUDE_MD overrides)."
+fi
+
 # --- Report --------------------------------------------------------------------
 printf '\n'
 if [ "$violations" -eq 0 ]; then

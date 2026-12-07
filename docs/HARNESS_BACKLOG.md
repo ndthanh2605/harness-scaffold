@@ -144,6 +144,15 @@ own working tree from the moment an agent claims it.
 Normal — touches story state machine and two existing skills, but no
 application code. Testable by running two agents against different stories.
 
+### Precondition (added by US-010)
+
+Do not accept this item until the single-agent inner loop is measurably
+clean. Parallel agents multiply whatever the inner loop produces, weeds
+included ("don't automate a bad loop", Lauren Tan, *All Code Is Slop*).
+Proposed bar: across the last 5 done stories, no reverted commit, and
+`harness-supervise` found no undeclared file or unratified deviation;
+the latest `harness-gardener` sweep promoted no new weed.
+
 ### Status
 
 proposed
@@ -322,3 +331,245 @@ dir confirmed the installed tree carries no `docs/decisions/<NNNN>-*` reference
 
 proposed
 
+
+## Missing Harness Capability
+
+### Title
+
+Detect Justification Comments in `deviation-scan`
+
+### Discovered While
+
+US-010 (harness-gardener), mapping Lauren Tan's *All Code Is Slop* talk onto
+the harness.
+
+### Current Pain
+
+`.harness/deviation-scan.example` catches workaround *markers* (`TODO`,
+`@ts-ignore`, ...). It misses a prose comment that defends a shortcut ("we
+use setTimeout here because the panel mounts late"). The talk reports that
+such comments led agents to copy roughly 200 timers across one app. A
+comment that argues for a workaround spreads it further than an unexplained
+workaround does.
+
+### Evidence
+
+Not yet observed in this repository (no application code). External
+evidence only: the talk's Cursor timer incident. Re-evaluate after the first
+`harness-gardener` sweep on a consumer repo with source; promote when the
+ledger shows `justification-comment` at count >= 3.
+
+### Suggested Improvement
+
+Diff against `.harness/deviation-scan.example`: add `TIMING_RE`
+(`setTimeout\(|requestAnimationFrame\(|sleep\(`) and fail when an added
+timing call sits within 3 lines of an added comment, unless a `DEVIATION:`
+note is present. Failure message: "move the timing into the sanctioned
+helper or record a DEVIATION; do not justify it in a comment".
+
+### Risk
+
+Normal (opt-in L1 hook, no change to L0).
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+Check Failure Messages Must State the Fix
+
+### Discovered While
+
+US-010 (harness-gardener). The talk replaces reminders with 160+ lint rules
+whose error text says how to fix the root cause.
+
+### Current Pain
+
+Some `harness-check.sh` messages name only the violation (for example
+`missing '## Status'`). The agent then has to look up the fix in prose. That
+puts a prose read back on the hot path a check was meant to remove.
+
+### Evidence
+
+`scripts/harness-check.sh` at US-010 time: the `check_packet` messages state
+what is missing but not the action. The new rule-budget `warn:` lines do
+state the action. No measured agent confusion yet.
+
+### Suggested Improvement
+
+Diff against `scripts/harness-check.sh`: append a short remedy to each
+`viol` message (for example `missing '## Status' — add it from
+docs/templates/story.md`). Diff against `.harness/README.md`: state the same
+convention for project hooks.
+
+### Risk
+
+Tiny.
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+Feature Map Template and Verification Artifacts as Evidence
+
+### Discovered While
+
+US-010 (harness-gardener). The talk describes a "Feature Map" (shared
+user-facing vocabulary for every feature) plus a CLI, so agents can launch
+the app and record screenshots or video of the changed flow as review
+evidence. About 70% of the speaker's tokens go to verification.
+
+### Current Pain
+
+Story `## Evidence` and `TEST_MATRIX.md` accept text only. There is no
+place for a run artifact (screenshot, recording, trace). There is also no
+shared name list for UI features, so "the button in the left bar" is
+ambiguous between human and agent.
+
+### Evidence
+
+Not observed here (harness-only repo, no UI). Proposed so the first
+consumer with a UI has a slot ready. Promote when a story's review needs a
+visual proof that text evidence could not carry.
+
+### Suggested Improvement
+
+Diff against `docs/templates/`: add `product/FEATURE_MAP.md` (feature id,
+user-facing name, entry point, owning product doc). Diff against
+`docs/templates/story.md` `## Evidence`: allow `artifacts/<US-ID>/<file>`
+links. Diff against `.harness/e2e.example`: show writing screenshots into
+that folder.
+
+### Risk
+
+Normal.
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+Model / Property Validation Row (TLA+, Lean, Property-Based Testing)
+
+### Discovered While
+
+US-010 (harness-gardener). The talk uses TLA+ for multi-device sync state,
+Lean for a virtualization library, and UI fuzzing for property-based tests.
+With agents doing the heavy writing, these are now affordable.
+
+### Current Pain
+
+The story `## Validation` table has Unit / Integration / E2E / Platform /
+Release only. A story whose risk is a state machine or concurrency has no
+row that asks "is there a model or property proof?".
+
+### Evidence
+
+Not observed here. The installed pstack plugin already ships
+`create-formal-verification-skill`, so tooling exists to route to.
+
+### Suggested Improvement
+
+Diff against `docs/templates/story.md` and
+`docs/templates/high-risk-story/validation.md`: add a `Model/Property` row
+(optional, "— unless the story owns a state machine, protocol, or invariant
+library"). Diff against
+`.claude/skills/harness-intake/references/pstack-routing.md`: add a row
+pointing at `pstack:create-formal-verification-skill`.
+
+### Risk
+
+Normal (adds an optional row; removes nothing).
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+deviation-scan Is a No-Op in the Push-to-Main Workflow
+
+### Discovered While
+
+US-010 dogfood `harness-gardener` sweep (ledger id `l1-scan-noop-on-main`).
+
+### Current Pain
+
+`.harness/deviation-scan.example` resolves the active story only from a
+`story/<id>-*` branch name and exits 0 ("no story packet for this branch —
+skipping") otherwise. Since US-006, stories push directly to `main`, so in
+the documented workflow the L1 gate never fires. It is green while
+checking nothing.
+
+### Evidence
+
+Reproduced 2026-12-07 at `8034422`: clone, `cp
+.harness/deviation-scan.example .harness/deviation-scan`, commit
+`src/a.py` containing `# HACK: workaround` on `main`, run the scan. The
+output is `deviation-scan: no story packet for this branch — skipping.` and
+rc=0. Expected: a marker finding plus an undeclared-file finding.
+
+### Suggested Improvement
+
+Diff against `.harness/deviation-scan.example`: when not on a `story/*`
+branch, resolve `STORY_DIR` from the single packet whose `## Status` is
+`in_progress` (fail loudly if there are several). Use `HEAD~N` or the
+packet's recorded sync SHA from the workpad as `BASE`. Print `skip` only
+when no story is `in_progress`.
+
+### Risk
+
+Normal (opt-in L1 hook; makes it stricter, removes nothing).
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+deviation-scan MARKER_RE Matches the US-XXX Placeholder
+
+### Discovered While
+
+US-010 dogfood `harness-gardener` sweep (ledger id
+`xxx-marker-matches-placeholder`, count 3).
+
+### Current Pain
+
+`MARKER_RE` contains bare `XXX`, which matches the `US-XXX` placeholder in
+`scripts/new-story.sh` (lines 10, 38, 42) and in every template. A project
+whose `SOURCE_RE` covers scripts or templates gets false findings, and
+agents learn to ignore the gate.
+
+### Evidence
+
+`grep -nE 'XXX' scripts/new-story.sh` at `8034422` returns three lines, all
+the placeholder and none of them a workaround marker.
+
+### Suggested Improvement
+
+Diff against `.harness/deviation-scan.example`: replace `XXX` in
+`MARKER_RE` with `(^|[^-A-Za-z])XXX([^A-Za-z]|$)` so `US-XXX` does not
+match.
+
+### Risk
+
+Tiny.
+
+### Status
+
+proposed

@@ -2,7 +2,7 @@
 
 This file maps specific harness-workflow moments to specific skills from the
 `pstack` Claude Code plugin, for agents who happen to have it installed. The
-mapping is deliberately scoped narrow — five touchpoints, not every `pstack`
+mapping is deliberately scoped narrow — six touchpoints, not every `pstack`
 skill (see `docs/HARNESS.md` → `**Enforcement.**` for why this harness keeps
 its own L2 mechanism rather than an overlay's).
 
@@ -24,4 +24,5 @@ of where it comes from.
 | Mining a finished story's transcript for Growth Rule lessons | `pstack:reflect` | At story close, looking for a `HARNESS_BACKLOG.md`-worthy pattern | Write the backlog entry by hand, with its mandatory `Evidence` field (see Growth Rule in docs/HARNESS.md) |
 | Critiquing work before the `in_progress → human_review` gate | `pstack:interrogate` | As an extra adversarial pass alongside, never instead of, `harness-supervise` | `harness-supervise` alone (it is the harness's own, non-optional L2 mechanism — see `principle-enforcement-tiers`) |
 | Parallel research or multi-option exploration | `pstack:swarm` / `pstack:arena` | Comparing several independent approaches before committing to one | Dispatch ordinary fresh subagents/forks, one per option |
+| Reviewing comment weeds found by a `harness-gardener` sweep | `pstack:no-comments` | When a sweep finds `justification-comment` weeds; a reviewer who did not write the comments judges them | Classify by hand with `harness-gardener` Step 3 |
 | Generating a project's `.harness/<rung>` validation hooks | `pstack:create-verification-skill` | Onboarding a new consumer project's stack-specific validation | Copy `.harness/*.example` to the real name by hand and fill in commands |

@@ -314,6 +314,23 @@ When an agent is confused, repeats manual reasoning, needs a new validation
 command, discovers a missing rule, or sees a recurring failure pattern, it must
 either improve the harness directly or add a proposal to `HARNESS_BACKLOG.md`.
 
+**Where a lesson lands.** Put each lesson in the cheapest layer that catches
+it, and stop at the first layer that works:
+
+1. Structure: delete or wrap the misusable API, a type, or a folder/import
+   boundary, so the mistake cannot be written.
+2. An L0/L1 check (`harness-check.sh`, a `.harness/` hook, `deviation-scan`)
+   whose failure message states the fix.
+3. A skill or playbook, when detection needs judgment.
+4. Prose in `CLAUDE.md` or a doc, last. Write down why layers 1–3 cannot
+   catch it.
+
+A pattern earns a rule only after it recurs three times or causes a real bug,
+flaky run, or revert. Until then, fix the occurrence and record a tally. The
+`harness-gardener` skill runs this routine periodically and keeps the tallies
+in `docs/GARDEN_LEDGER.md`. This ordering selects a layer only. It does not
+change the L0–L3 enforcement levels above.
+
 Editable harness surfaces are a closed, named list: skills (`.claude/skills/`),
 docs, templates (`docs/templates/`), validation hooks (`.harness/`), and
 decision records (`docs/decisions/`) — explicitly **not** application source,
