@@ -9,14 +9,14 @@ the full proposal, `Evidence`, and suggested diff for each item. This file
 holds only order, dependencies, and entry conditions. When an item ships,
 tick it here and set its backlog `### Status`.
 
-Last updated: 2026-12-07, at `bc67c19` (US-010 done).
+Last updated: 2026-12-07, at `1f6d379` (US-011 done).
 
 ## Resume Checklist (start of every session)
 
 1. `git pull` (via `harness-git-pull` once a story is open), then
    `bash scripts/validate.sh quick`. It must be green before new work starts.
 2. Read this file, then the newest story workpad
-   (`docs/stories/US-010-harness-gardener.workpad.md` at the time of writing)
+   (`docs/stories/US-011-deviation-scan-story-resolution.workpad.md` at the time of writing)
    for open decisions.
 3. Pick the first unticked item below. Run `harness-intake` on it.
 4. When the story is done, run `harness-gardener diff <previous tip>` on the
@@ -119,3 +119,6 @@ backlog item holds:
 - US-010 `harness-gardener` skill, garden ledger, Growth Rule placement
   order, rule-budget warning, talk-derived backlog
   (`8034422..bc67c19`, 2026-12-07).
+- US-011 `deviation-scan` resolves the active story on `main` (single
+  `in_progress` packet, exact-id branch match, workpad sync SHA as base),
+  `US-XXX` no longer a marker (`51833d9..1f6d379`, 2026-12-07).

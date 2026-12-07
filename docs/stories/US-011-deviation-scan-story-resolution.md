@@ -2,7 +2,7 @@
 
 ## Status
 
-human_review
+done
 
 <!-- State machine: see docs/HARNESS.md → ### State Machine (stories push to
      main directly; no PR gate). -->
@@ -145,3 +145,4 @@ Execution state lives in
   marker-scanned, pre-existing) filed in `docs/HARNESS_BACKLOG.md`.
 - Dogfood on this repo: resolves US-011, base `51833d9`, clean.
   `bash scripts/validate.sh quick` green (11 packets).
+- Pushed: `51833d9..1f6d379` on 2026-12-07 (human approved in chat).

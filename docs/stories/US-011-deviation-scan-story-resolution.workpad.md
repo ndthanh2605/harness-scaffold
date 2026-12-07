@@ -46,3 +46,21 @@ All L0–L2 checks confirmed: Declared Files 8/8, no open deviations, quick gree
 4. Base equal to HEAD scans nothing silently → fixed: printed warning.
 Also: Evidence was still `Pending.` → filled.
 - 2026-12-07: Supervise fixes 1, 2, 4 verified by fixtures (SUP1 list rc 1, SUP2 skip rc 0, SUP4 warning); all AC fixtures rerun green; quick green. [FLEX] internal code. Status in_progress → human_review. Awaiting human approval in chat.
+- 2026-12-07: Human approved US-011 in chat ("duyet"). Status human_review → merging.
+- 2026-12-07: Pushed 51833d9..1f6d379 to origin/main via harness-git-push (secret scan clean). Status merging → done.
+
+### Garden Report — 2026-12-07 — diff 51833d9...HEAD @ 1f6d379
+
+Pulled (tally only)
+
+| id | kind | where | proposed fix |
+| --- | --- | --- | --- |
+| silent-exit-under-pipefail | unverifiable | .harness/deviation-scan.example (3 hits, 1 location) | already fixed in US-011; tally only |
+
+Promoted: none. All marker-regex hits in the range are documentation of markers (regex, ACs, evidence), not workarounds. No timing patterns. No `warn:` budget lines. The 11 `|| true` in the hook are grep-no-match guards under `pipefail` (non-weeds, as in US-010).
+
+Prune: none new.
+
+Needs human decision (L3): none.
+
+Ledger: `l1-scan-noop-on-main` → promoted-L1 (done in story); `xxx-marker-matches-placeholder` note updated; `silent-exit-under-pipefail` added at count 1; `Last sweep` → 1f6d379.
