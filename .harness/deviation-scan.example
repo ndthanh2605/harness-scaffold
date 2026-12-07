@@ -54,6 +54,7 @@ packet_id() {
   basename "$p" | grep -oE '^[A-Za-z]+-[0-9]+' || true
 }
 
+[ -d docs/stories ] || { note "deviation-scan: no docs/stories directory — skip."; exit 0; }
 branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '')"
 PACKET=""
 if [ -n "${STORY_DIR:-}" ]; then
@@ -62,8 +63,13 @@ elif [[ "$branch" == story/* ]]; then
   # story/<ID>-<slug>: match the exact id, never a substring (US-01 ≠ US-010).
   id="$(printf '%s' "${branch#story/}" | grep -oE '^[A-Za-z]+-[0-9]+' || true)"
   [ -n "$id" ] || { note "deviation-scan: branch '$branch' has no story id — skip."; exit 0; }
-  PACKET="$(all_packets | while IFS= read -r p; do if [ "$(packet_id "$p")" = "$id" ]; then printf '%s\n' "$p"; fi; done | head -n1)"
+  PACKET="$(all_packets | while IFS= read -r p; do if [ "$(packet_id "$p")" = "$id" ]; then printf '%s\n' "$p"; fi; done)"
   [ -n "$PACKET" ] || { note "deviation-scan: no packet for $id (branch $branch) — fix the branch name or add the packet."; exit 1; }
+  if [ "$(printf '%s\n' "$PACKET" | grep -c .)" -gt 1 ]; then
+    note "deviation-scan: several packets carry id $id; give each story a unique id, or set STORY_DIR:"
+    printf '%s\n' "$PACKET" | sed 's/^/    /'
+    exit 1
+  fi
 else
   # Push-to-main workflow: the active story is the one packet in_progress.
   active="$(all_packets | while IFS= read -r p; do if [ "$(field_status "$p")" = in_progress ]; then printf '%s\n' "$p"; fi; done)"
@@ -101,6 +107,9 @@ fi
 [ -n "$BASE" ] || BASE="$(merge_base)"
 [ -n "$BASE" ] || { note "deviation-scan: no diff base (no workpad sync SHA, no main) — set DEVIATION_BASE."; exit 1; }
 note "deviation-scan: story packet = $SCOPE (base ${BASE:0:12})"
+if [ "$(git rev-parse "$BASE" 2>/dev/null)" = "$(git rev-parse HEAD)" ]; then
+  note "deviation-scan: warning — base is HEAD, so only uncommitted changes are scanned. Record \`HEAD: <sha>\` in the workpad (harness-git-pull) or set DEVIATION_BASE."
+fi
 
 filter_src() { grep -E "$SOURCE_RE" | grep -Ev "$EXCLUDE_RE" || true; }
 violations=0

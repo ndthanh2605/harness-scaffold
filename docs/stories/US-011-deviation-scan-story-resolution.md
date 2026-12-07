@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+human_review
 
 <!-- State machine: see docs/HARNESS.md → ### State Machine (stories push to
      main directly; no PR gate). -->
@@ -119,6 +119,8 @@ workpad `## Deviations`, do not silently work around — when any of these occur
 
 - `.harness/deviation-scan.example` resolves the active story in the
   push-to-main workflow; ledger `l1-scan-noop-on-main` → `promoted-L1`.
+- Backlog: "deviation-scan Does Not Scan Untracked Files for Markers"
+  (supervise finding 3).
 
 ## Workpad
 
@@ -127,4 +129,19 @@ Execution state lives in
 
 ## Evidence
 
-Pending.
+- Commit `b299aef` (hook, README, ledger, backlog, matrix, packet), then the
+  supervise-fix commit that follows it.
+- Temp-clone fixtures, before the fix: every `main` case printed `no story
+  packet for this branch — skipping.` rc 0; `story/US-010-*` resolved
+  `docs/stories`.
+- After the fix: AC1 rc 1 with marker + undeclared findings, unchanged after
+  advancing `origin/main` (base = workpad SHA `51833d9`); AC2 resolves
+  `docs/stories/US-010-harness-gardener.md`; AC3 none → `skip` rc 0, two →
+  listed rc 1; AC4 `US-XXX` no finding, `# XXX broken` finding; AC5
+  `.harness/README.md` "How it picks what to check".
+- Supervise findings fixed: duplicate id on a story branch → listed rc 1
+  (was silent rc 141); no `docs/stories` → `skip` rc 0 (was silent rc 1);
+  base equal to HEAD → printed warning. Finding 3 (untracked files not
+  marker-scanned, pre-existing) filed in `docs/HARNESS_BACKLOG.md`.
+- Dogfood on this repo: resolves US-011, base `51833d9`, clean.
+  `bash scripts/validate.sh quick` green (11 packets).

@@ -9,7 +9,7 @@
 - [x] 3. Document resolution in `.harness/README.md`
 - [x] 4. Fixtures AC1–AC4; `validate.sh quick`
 - [x] 5. TEST_MATRIX row, backlog statuses, ledger, ROADMAP tick
-- [ ] 6. harness-supervise
+- [x] 6. harness-supervise
 
 ## Acceptance Criteria
 
@@ -36,3 +36,13 @@ None.
 - 2026-12-07: First run of the new hook: AC2 and AC3-none exited 1 silently. Cause: `[ test ] && printf` as the last loop command makes the `while` return 1, and `set -e` + `pipefail` abort the command substitution. Fixed with `if` bodies. [FLEX] internal code.
 - 2026-12-07: All fixtures pass (see TEST_MATRIX US-011 row); extra fixtures for the `STORY_DIR` override and an in_progress high-risk bundle. Dogfood on the real repo resolves US-011, base 51833d9, clean. `validate.sh quick` green (11 packets).
 - 2026-12-07: `xxx-marker-matches-placeholder` stays `tallied` (ledger rule: a pulled weed stays tallied); its `enforced at` cell names US-011.
+
+### harness-supervise (2026-12-07, fresh agent, range 51833d9..b299aef)
+
+All L0–L2 checks confirmed: Declared Files 8/8, no open deviations, quick green, AC1–AC5 reproduced with the agent's own fixtures (plus `story/US-01-x` → no packet rc 1, epic-folder packet, CRLF packet/workpad, invalid workpad SHA → merge-base fallback). No L3 items. Findings:
+1. Duplicate id on a `story/*` branch → silent rc 141 (`head` + pipefail) → fixed: all matches collected, several → listed, rc 1.
+2. Missing `docs/stories` → silent rc 1 → fixed: early `skip` rc 0.
+3. Untracked files never marker-scanned (pre-existing) → backlog item, not fixed here.
+4. Base equal to HEAD scans nothing silently → fixed: printed warning.
+Also: Evidence was still `Pending.` → filled.
+- 2026-12-07: Supervise fixes 1, 2, 4 verified by fixtures (SUP1 list rc 1, SUP2 skip rc 0, SUP4 warning); all AC fixtures rerun green; quick green. [FLEX] internal code. Status in_progress → human_review. Awaiting human approval in chat.
