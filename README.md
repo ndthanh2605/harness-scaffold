@@ -144,6 +144,7 @@ a real project supplies one.
 - `docs/FEATURE_INTAKE.md`: tiny, normal, and high-risk work classification.
 - `docs/ARCHITECTURE.md`: generic architecture discovery and boundary rules.
 - `docs/HARNESS_BACKLOG.md`: proposed harness improvements.
+- `docs/ROADMAP.md`: ordered plan for continuing harness work across sessions (scaffold-local, not installed).
 - [Optional subagent workflows](docs/ADOPTION.md#optional-choosing-a-subagent-workflow):
   when a lead-led implementation beats draft-review-delegate, and how to
   compare them before adopting one.
