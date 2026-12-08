@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+human_review
 
 <!-- State machine: see docs/HARNESS.md → ### State Machine (stories push to
      main directly; no PR gate). -->
@@ -120,4 +120,17 @@ Execution state lives in
 
 ## Evidence
 
-Pending.
+- Commit `f6a9d40` (rule, HARNESS.md L0, matrix, packet), then the
+  supervise-fix commit that follows it.
+- Pre-check: a grep over all 45 manifest sources plus the `CLAUDE.md`
+  managed block found 0 citations, so the rule starts green.
+- Temp-clone fixtures on the final rule: AC1 `decisions/0008-tiered-enforcement.md`
+  in `harness-supervise/SKILL.md` → FAIL rc 1; AC2 `Decision 0009`,
+  `adr-0009`, `ADR 0003`, `ADR0004` in `docs/templates/story.md` and
+  `decision 0005` in the seed `TEST_MATRIX.md` → 5 FAILs rc 1; AC3 inside the
+  managed block → FAIL, outside → none; AC4 ROADMAP, a story, a decision
+  record → rc 0; AC5 installer removed → rc 0; AC6 `validate.sh quick` green
+  on this repo, HARNESS.md L0 names the rule.
+- harness-supervise (fresh agent) reproduced AC1–AC6 independently and found
+  4 gaps (marker lines skipped, loose marker match, 6 missed citation forms,
+  year false positives). All fixed and re-proved; see the workpad.
