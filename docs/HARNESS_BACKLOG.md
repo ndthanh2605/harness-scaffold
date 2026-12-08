@@ -122,6 +122,15 @@ for creating an isolated workspace per story before work begins. This means:
 - The harness cannot support autonomous task pickup (agent selects a `todo`
   story and starts work) without first solving workspace isolation.
 
+### Evidence
+
+Consumer evidence (2026-12-08, read-only survey of `F:\Projects\DienChan`, which runs an older harness install, 66 `done` stories):
+the maintainer already runs 6 story worktrees there through Orca
+(`e03-us008`, `e07-us002`, ...). Parallel worktrees that merge back to the
+main branch can leave two packets `in_progress` at once, and the US-011
+`deviation-scan` then exits 1 by design. The worktree design must say which
+story a worktree owns, so the scan does not have to guess from status.
+
 ### Suggested Improvement
 
 Add a `worktree.md` skill to `.claude/skills/` that:
@@ -327,6 +336,14 @@ occurrence. After US-009 both greps return nothing, and an install into a temp
 dir confirmed the installed tree carries no `docs/decisions/<NNNN>-*` reference
 (verified 2026-11-28).
 
+Consumer evidence (2026-12-08, read-only survey of `F:\Projects\DienChan`, which runs an older harness install, 66 `done` stories):
+its own `docs/HARNESS_BACKLOG.md` logged this failure 3 times from the
+consumer side: `harness-supervise` cites `docs/decisions/0008-tiered-enforcement.md`,
+which does not exist there; `CLAUDE.md` cites "Decision 0009" for the PR-gate
+retirement; and the same 0009 drift spread to `HARNESS.md:167` and both
+git-land/git-push skills. US-009 fixed the scaffold side by hand. Nothing
+stops the next shipped file from reintroducing it.
+
 ### Status
 
 proposed
@@ -358,6 +375,18 @@ Not yet observed in this repository (no application code). External
 evidence only: the talk's Cursor timer incident. Re-evaluate after the first
 `harness-gardener` sweep on a consumer repo with source; promote when the
 ledger shows `justification-comment` at count >= 3.
+
+Consumer evidence (2026-12-08, read-only survey of `F:\Projects\DienChan`, which runs an older harness install, 66 `done` stories):
+a heuristic grep (`workaround|because|otherwise|on purpose|deliberately|must
+not|kept for|...` in comments) over the 63 tracked source files finds 16
+lines in 9 files. A sample read (`app/src/app.js:181`, `app/src/data.js:45`,
+`scripts/android/drive.mjs:582`, `scripts/face3d/overlay_real_photos.py:1393`)
+shows domain rationale, not defended workarounds. Count of real
+`justification-comment` weeds: 0. Do not promote. The same sweep did find a
+different recurring weed: `# noqa: E402` on 10 lines in 8 `scripts/` files,
+each after a `sys.path.insert` sibling import. That is a structure fix in
+the consumer (make `scripts/` a package, run with `python -m`), not a scan
+rule here.
 
 ### Suggested Improvement
 
@@ -445,6 +474,14 @@ Not observed here (harness-only repo, no UI). Proposed so the first
 consumer with a UI has a slot ready. Promote when a story's review needs a
 visual proof that text evidence could not carry.
 
+Consumer evidence (2026-12-08, read-only survey of `F:\Projects\DienChan`, which runs an older harness install, 66 `done` stories):
+the consumer built this unprompted. E07 US-004 created a feature map
+(`scripts/android/features/`, a `README.md` index plus one file per
+feature) so cheap workers can drive and verify the APK, and E07 US-007
+attached before-measurements, mockups, and emulator proof as story
+evidence. The entry condition holds. Derive the template from that layout
+rather than inventing one.
+
 ### Suggested Improvement
 
 Diff against `docs/templates/`: add `product/FEATURE_MAP.md` (feature id,
@@ -483,6 +520,13 @@ row that asks "is there a model or property proof?".
 
 Not observed here. The installed pstack plugin already ships
 `create-formal-verification-skill`, so tooling exists to route to.
+
+Consumer evidence (2026-12-08, read-only survey of `F:\Projects\DienChan`, which runs an older harness install, 66 `done` stories):
+E07 US-007 owns a state machine: the Android BACK-button layer stack
+(`app/src/layers.js`). It took 5 review rounds of fixes (`aefa6a7`,
+`2000a23`, `1584873`, `4cc8dea`, `9df7b03`), and the final proof,
+`scripts/check-layers.mjs`, already uses holdouts and mutants, a
+hand-rolled property test. The entry condition holds.
 
 ### Suggested Improvement
 
@@ -622,6 +666,86 @@ as added (`sed 's/^/+/' "$f"`).
 ### Risk
 
 Tiny (opt-in L1 hook; stricter, removes nothing).
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+deviation-scan Fallback Base Assumes the Main Branch Is `main`
+
+### Discovered While
+
+2026-12-08 consumer survey of `F:\Projects\DienChan` (US-011 scan run in a
+temp clone).
+
+### Current Pain
+
+When a workpad records no `HEAD: <sha>`, or on a `story/*` branch, the scan
+falls back to `git merge-base HEAD origin/main`, then `main`. A consumer whose
+main branch is `master` gets the wrong base. In DienChan, `origin/main` is a
+stale branch that diverged on 2026-11-22, so the fallback diffs against an
+old fork point and reports every file added since then.
+
+### Evidence
+
+DienChan: current branch `master`, `origin/main` last commit `edc2fb0`
+(2026-11-22), 26 of 66 workpads record a `HEAD:` SHA. The other 40 would hit
+the fallback. With a workpad SHA (E07 US-007, base `31a04d4`) the scan was
+correct: no false positive over the story's real commits, and an injected
+`// HACK` in an undeclared `app/x.js` gave both findings.
+
+### Suggested Improvement
+
+Diff against `.harness/deviation-scan.example`: resolve the default branch
+from `git symbolic-ref refs/remotes/origin/HEAD`, then `main`, then `master`,
+and print which ref became the base. Allow a `DEVIATION_MAIN=<ref>` override.
+
+### Risk
+
+Tiny to normal (opt-in L1 hook; changes the base only when no SHA is
+recorded).
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+Story IDs Are Unique Only Within an Epic
+
+### Discovered While
+
+2026-12-08 consumer survey of `F:\Projects\DienChan`.
+
+### Current Pain
+
+`scripts/new-story.sh` and the story README let each epic restart at
+`US-001`. Anything that resolves a story by id alone then becomes
+ambiguous: the US-011 scan on a `story/US-007-*` branch exits 1 with
+"several packets carry id US-007".
+
+### Evidence
+
+DienChan reuses 14 ids across its 8 epics (`US-001` to `US-013`, `US-027`).
+`US-007` alone names 4 packets (E02, E03, E05, E07). Not hit in practice
+yet, because DienChan branches are named `e07-us002`, not `story/*`.
+
+### Suggested Improvement
+
+Pick one: (a) make the canonical id epic-qualified (`E07-US-007`) in the
+branch convention and in `packet_id`, or (b) have the scan accept an
+epic-qualified branch (`story/E07-US-007-*`) and match on epic + id.
+(a) touches the story-naming contract, so it needs a human decision.
+
+### Risk
+
+Normal (naming contract).
 
 ### Status
 

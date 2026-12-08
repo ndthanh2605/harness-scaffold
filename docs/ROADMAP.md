@@ -9,8 +9,8 @@ the full proposal, `Evidence`, and suggested diff for each item. This file
 holds only order, dependencies, and entry conditions. When an item ships,
 tick it here and set its backlog `### Status`.
 
-Last updated: 2026-12-07, after `7e316c5` (Phase 2 "check failure messages
-state the fix" done, tiny lane).
+Last updated: 2026-12-08, after `5d151d3` (DienChan consumer survey
+recorded; Phase 4 entry conditions re-evaluated).
 
 ## Resume Checklist (start of every session)
 
@@ -60,7 +60,8 @@ needed.
 - [ ] **Mechanical check for unshipped decision citations** (normal).
   Backlog: "Shipped Files Can Cite Decision Records the Installer Does Not
   Ship". Turn the US-009 manual grep into a `harness-check.sh` rule over the
-  install manifest.
+  install manifest. Next up (US-012). DienChan logged this failure 3 times
+  from the consumer side (see the backlog item's consumer evidence).
 - [ ] Optional tiny pull: replace the 10-line CRLF justification comment in
   `scripts/harness-check.sh` with a CRLF fixture (ledger
   `crlf-justification-comment`, tallied at count 1). Do it only if Phase 2
@@ -69,6 +70,12 @@ needed.
   "deviation-scan Does Not Scan Untracked Files for Markers" (US-011
   supervise finding 3, pre-existing). Today an untracked, declared
   `src/d.py` with `# FIXME` passes until it is committed.
+- [ ] **deviation-scan fallback base for a non-`main` default branch**
+  (tiny/normal). Backlog: "deviation-scan Fallback Base Assumes the Main
+  Branch Is `main`". Found in DienChan (`master`, stale `origin/main`).
+- [ ] **Story ids unique only within an epic** (normal, needs a human
+  naming decision). Backlog: "Story IDs Are Unique Only Within an Epic".
+  DienChan reuses 14 ids; a `story/US-007-*` branch is ambiguous there.
 
 ## Phase 3 — Make the gardener a routine
 
@@ -84,19 +91,26 @@ needed.
 
 ## Phase 4 — Talk-derived items that need a consumer repo with code
 
-These proposals have no in-repo evidence yet, because harness-scaffold has
-no application code. Run them against a real consumer, such as the
-previously used `F:\Projects\LeanGoes-Dict`. Entry condition for each item:
-a gardener sweep there records real ledger evidence first.
+These proposals have no in-repo evidence, because harness-scaffold has no
+application code. The trial consumer is `F:\Projects\DienChan` (decided
+2026-12-08). Entry condition for each item: real evidence from that repo.
+The 2026-12-08 read-only survey (an older harness install, 66 `done`
+stories) recorded it on each backlog item under "Consumer evidence".
 
 - [ ] **Justification-comment detection** in `deviation-scan` (after
   US-011). Promote when the ledger shows `justification-comment` at count
-  3 or more.
+  3 or more. DienChan survey: 0 real hits (16 heuristic lines, all domain
+  rationale). Stays parked.
 - [ ] **Feature Map template + verification artifacts** as story evidence.
   Promote when a story's review needs visual proof that text cannot carry.
+  **Entry condition met**: DienChan E07 US-004 built a feature map
+  (`scripts/android/features/`) and E07 US-007 used emulator proof. Derive
+  the template from that layout.
 - [ ] **Model/Property validation row** (TLA+, Lean, property-based tests),
   plus a `pstack-routing.md` row to `create-formal-verification-skill`.
-  Promote when a story owns a state machine or protocol.
+  Promote when a story owns a state machine or protocol. **Entry condition
+  met**: DienChan E07 US-007 BACK-button layer stack, 5 review rounds,
+  `scripts/check-layers.mjs` with holdouts and mutants.
 
 ## Phase 5 — Outer loop (gated)
 
@@ -134,7 +148,7 @@ backlog item holds:
 | Decision | Raised in | Needed before |
 | --- | --- | --- |
 | Gardener cadence and runner (cloud schedule vs. per-story) | US-010 | Phase 3 |
-| Which consumer repo hosts Phase 4 trials | US-010 | Phase 4 |
+| ~~Which consumer repo hosts Phase 4 trials~~ — decided 2026-12-08: `F:\Projects\DienChan` | US-010 | Phase 4 |
 | Whether rule-budget `warn:` should ever become a violation | US-010 (kept as warn by choice) | after 3 or more sweeps show the warning being ignored |
 
 ## Done
