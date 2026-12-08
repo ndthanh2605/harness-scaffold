@@ -43,6 +43,17 @@ toolchain — that keeps the scaffold general.
   matrix). Needs no product code; it is the always-on base of `validate:quick`.
 - **`new-story.sh <US-ID> <slug> [--high-risk]`** — scaffolds a story packet (and
   workpad) from `docs/templates/`.
+- **`secret-scan.sh --staged | <base>..<head>`** — refuses secret-looking file
+  paths (`.env*`, `id_rsa`, `*.key`, `*.pem`, `secrets/`, ...) before a commit
+  (`--staged`) or a push (a range). It holds the only copy of the pattern. Exit 1
+  on a match, exit 2 when there is nothing to scan (an empty or unresolvable
+  range fails closed). Called by `harness-git-commit` and `harness-git-push`.
+- **`commit-lint.sh --message-file <f>`** — checks a commit message before
+  `git commit -F <f>`: conventional type, subject of 72 characters or fewer, and
+  a `Why:` line. Called by `harness-git-commit`; never run over a push range.
+
+This repository also has `tests/run.sh`, a regression suite for these scripts,
+run by its repo-local `.harness/quick`. Neither is installed downstream.
 
 A project adapts validation by editing `.harness/` hooks, never these scripts.
 

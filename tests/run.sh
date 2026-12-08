@@ -1,0 +1,440 @@
+#!/usr/bin/env bash
+#
+# tests/run.sh — regression suite for this repository's own gate scripts.
+#
+# One case per past gate defect, a golden install test, and the contracts of
+# scripts/secret-scan.sh and scripts/commit-lint.sh (US-013). Repo-local: run by
+# .harness/quick, never installed downstream.
+#
+# Usage: bash tests/run.sh                    run every case
+#        TESTS_ONLY="case1 case2" bash tests/run.sh   run the named cases
+#        TESTS_JOBS=<n> bash tests/run.sh     cases run in parallel (default 4)
+#
+# Each case works in its own temp copy of the working tree (uncommitted changes
+# included) and never writes to the repository. Prints one `ok:` or `FAIL:` line
+# per case. Exit 1 if any case fails, 0 otherwise.
+#
+set -euo pipefail
+trap 'printf "tests/run.sh: error on line %s: %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+# --- Base fixture: a copy of the working tree --------------------------------
+# Tracked and untracked-but-not-ignored files that exist on disk. This repo's
+# own story packets are removed: they are not under test, and harness-check
+# runs slowly on Git Bash in proportion to the number of packets.
+BASE="$WORK/base"
+mkdir -p "$BASE"
+(
+  cd "$ROOT"
+  git ls-files -co --exclude-standard -z | while IFS= read -r -d '' f; do
+    if [ -f "$f" ]; then printf '%s\0' "$f"; fi
+  done | tar --null -T - -cf - | tar -xf - -C "$BASE"
+)
+rm -rf "$BASE"/docs/stories/US-* "$BASE"/docs/handoff
+
+# --- Helpers -------------------------------------------------------------------
+# A fresh git repo holding a copy of the base fixture; prints its path.
+new_fixture() {
+  local d
+  d="$(mktemp -d "$WORK/fx.XXXXXX")"
+  cp -R "$BASE/." "$d/"
+  git -C "$d" init -q
+  git -C "$d" config core.autocrlf false
+  printf '%s\n' "$d"
+}
+
+# An empty git repo; prints its path.
+new_repo() {
+  local d
+  d="$(mktemp -d "$WORK/repo.XXXXXX")"
+  git -C "$d" init -q
+  git -C "$d" config core.autocrlf false
+  printf '%s\n' "$d"
+}
+
+gcommit() {  # $1 = repo, $2 = message; commits whatever is staged
+  git -C "$1" -c user.name=tests -c user.email=tests@example.invalid commit -q -m "$2"
+}
+
+to_crlf() {  # $1 = file, rewritten with CRLF line endings
+  local l
+  while IFS= read -r l || [ -n "$l" ]; do printf '%s\r\n' "$l"; done < "$1" > "$1.crlf"
+  mv "$1.crlf" "$1"
+}
+
+# run <cmd...>: sets OUT (stdout+stderr) and RC.
+run() {
+  if OUT="$("$@" 2>&1)"; then RC=0; else RC=$?; fi
+}
+
+# Expectation failures end the case with a message for the summary line.
+case_fail() { printf '%s\n' "$*" > "$CASE_MSG"; exit 1; }
+expect_rc() {  # $1 = expected exit code, $2 = what was run
+  [ "$RC" -eq "$1" ] || case_fail "$2: expected exit $1, got $RC; output: $(printf '%s' "$OUT" | tail -n 3 | tr '\n' ' ')"
+}
+expect_out() {  # $1 = fixed string expected in OUT, $2 = what was run
+  printf '%s' "$OUT" | grep -qF -- "$1" || case_fail "$2: expected output containing '$1', got: $(printf '%s' "$OUT" | tail -n 3 | tr '\n' ' ')"
+}
+expect_no_out() {  # $1 = fixed string that must not be in OUT, $2 = what was run
+  if printf '%s' "$OUT" | grep -qF -- "$1"; then
+    case_fail "$2: expected no '$1' in output, got: $(printf '%s' "$OUT" | grep -F -- "$1" | head -n 1)"
+  fi
+}
+
+# --- AC2: one case per fixed gate defect ---------------------------------------
+
+# d2f9157: `skip` + non-zero exit was reported as a pass.
+case_validate_skip_nonzero() {
+  local d; d="$(new_fixture)"
+  printf '#!/bin/sh\necho skip\nexit 3\n' > "$d/.harness/integration"
+  chmod +x "$d/.harness/integration"
+  run bash "$d/scripts/validate.sh" integration
+  expect_rc 1 "validate.sh integration (hook prints skip, exits 3)"
+  expect_out "hook exit 3" "validate.sh integration (hook prints skip, exits 3)"
+  printf '#!/bin/sh\necho skip\nexit 0\n' > "$d/.harness/integration"
+  run bash "$d/scripts/validate.sh" integration
+  expect_rc 0 "validate.sh integration (hook prints skip, exits 0)"
+  expect_out "opted out" "validate.sh integration (hook prints skip, exits 0)"
+}
+
+# d2f9157: packets inside docs/stories/epics/E01-*/ were never validated.
+case_epic_packet_missing_status() {
+  local d; d="$(new_fixture)"
+  mkdir -p "$d/docs/stories/epics/E01-demo"
+  printf '# US-901 Demo\n\n## Acceptance Criteria\n\n- AC1: x\n' > "$d/docs/stories/epics/E01-demo/US-901-demo.md"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (epic packet without Status)"
+  expect_out "docs/stories/epics/E01-demo/US-901-demo.md: missing '## Status'" "harness-check (epic packet without Status)"
+}
+
+# 8ea0076: a trailing \r on the manifest marker lines made the manifest parse
+# capture nothing. MSYS gawk strips \r on read, which hides the defect on Git
+# Bash; an awk shim with BINMODE=3 keeps \r there, as every other awk does.
+case_crlf_manifest_and_packet() {
+  local d real_awk; d="$(new_fixture)"
+  real_awk="$(command -v awk)"
+  mkdir -p "$d/.shim"
+  printf '#!/usr/bin/env bash\nexec "%s" -v BINMODE=3 "$@"\n' "$real_awk" > "$d/.shim/awk"
+  chmod +x "$d/.shim/awk"
+  to_crlf "$d/scripts/install-harness.sh"
+  printf '# US-902 Crlf\n\n## Status\n\ntodo\n\n## Acceptance Criteria\n\n- AC1: x\n\n## Declared Files\n\n```files\ndocs/x.md\n```\n' > "$d/docs/stories/US-902-crlf.md"
+  to_crlf "$d/docs/stories/US-902-crlf.md"
+  run env PATH="$d/.shim:$PATH" bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (CRLF manifest + CRLF packet, CR-preserving awk)"
+  printf '# US-903 Crlf\n\n## Acceptance Criteria\n\n- AC1: x\n' > "$d/docs/stories/US-903-crlf.md"
+  to_crlf "$d/docs/stories/US-903-crlf.md"
+  run env PATH="$d/.shim:$PATH" bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (CRLF packet without Status)"
+  expect_out "US-903-crlf.md: missing '## Status'" "harness-check (CRLF packet without Status)"
+}
+
+# 452b78e: a non-numeric budget printed shell errors and false warnings.
+case_budget_non_numeric() {
+  local d n; d="$(new_fixture)"
+  run env HARNESS_BUDGET_SKILL=abc bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (HARNESS_BUDGET_SKILL=abc)"
+  n="$(printf '%s\n' "$OUT" | grep -c "^warn: HARNESS_BUDGET_SKILL='abc' is not a whole number" || true)"
+  [ "$n" -eq 1 ] || case_fail "harness-check (HARNESS_BUDGET_SKILL=abc): expected 1 'warn:' line for the bad value, got $n"
+  expect_no_out "integer expression expected" "harness-check (HARNESS_BUDGET_SKILL=abc)"
+  expect_no_out "over budget (abc)" "harness-check (HARNESS_BUDGET_SKILL=abc)"
+}
+
+# f6a9d40: shipped files cited decision records the installer does not ship.
+case_decision_citation() {
+  local d; d="$(new_fixture)"
+  cp "$d/docs/ARCHITECTURE.md" "$d/arch.orig"
+  printf '\nSee docs/decisions/0008-tiers.md.\n' >> "$d/docs/ARCHITECTURE.md"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (shipped file cites docs/decisions/0008-*.md)"
+  expect_out "docs/ARCHITECTURE.md:" "harness-check (shipped file cites docs/decisions/0008-*.md)"
+  expect_out "cites decision record" "harness-check (shipped file cites docs/decisions/0008-*.md)"
+  cp "$d/arch.orig" "$d/docs/ARCHITECTURE.md"
+  printf '\nThis follows Decision 0009.\n' >> "$d/docs/ARCHITECTURE.md"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (shipped file cites Decision 0009)"
+  expect_out "cites decision record 'Decision 0009'" "harness-check (shipped file cites Decision 0009)"
+}
+
+# 26c95be: a retired skill could ship again; a new skill could miss the manifest.
+case_manifest_local_only_and_missing() {
+  local d m; d="$(new_fixture)"
+  m="$d/scripts/install-harness.sh"
+  cp "$m" "$d/install.orig"
+  awk '{print} /^done <<.EOF.$/ {print ".claude/skills/harness-git-land/SKILL.md"}' "$d/install.orig" > "$m"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (local-only skill in manifest)"
+  expect_out "manifest ships local-only skill '.claude/skills/harness-git-land/SKILL.md'" "harness-check (local-only skill in manifest)"
+  cp "$d/install.orig" "$m"
+  mkdir -p "$d/.claude/skills/harness-new"
+  printf -- '---\nname: harness-new\ndescription: x\n---\n' > "$d/.claude/skills/harness-new/SKILL.md"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (new skill not in manifest)"
+  expect_out "manifest is missing '.claude/skills/harness-new/SKILL.md'" "harness-check (new skill not in manifest)"
+}
+
+# --- AC3: golden install --------------------------------------------------------
+
+case_install_fresh_and_idempotent() {
+  local d t; d="$(new_fixture)"; t="$(new_repo)"
+  run bash "$d/scripts/install-harness.sh" --directory "$t" --yes
+  expect_rc 0 "install-harness.sh --yes (fresh repo)"
+  run bash "$t/scripts/harness-check.sh"
+  expect_rc 0 "harness-check inside the fresh install"
+  [ ! -e "$t/.claude/skills/harness-git-land" ] || case_fail "fresh install: retired skill harness-git-land was installed"
+  [ -f "$t/scripts/secret-scan.sh" ] || case_fail "fresh install: scripts/secret-scan.sh not installed"
+  [ -f "$t/scripts/commit-lint.sh" ] || case_fail "fresh install: scripts/commit-lint.sh not installed"
+  [ ! -e "$t/tests" ] || case_fail "fresh install: repo-local tests/ was installed"
+  [ ! -e "$t/.harness/quick" ] || case_fail "fresh install: repo-local .harness/quick was installed"
+  git -C "$t" add -A
+  gcommit "$t" "install"
+  run bash "$d/scripts/install-harness.sh" --directory "$t" --merge --yes
+  expect_rc 0 "install-harness.sh --merge --yes (second run)"
+  run git -C "$t" status --porcelain
+  [ -z "$OUT" ] || case_fail "second install run is not idempotent: $(printf '%s' "$OUT" | head -n 3 | tr '\n' ' ')"
+}
+
+# 1f76407: override moved a consumer's own docs/ and CLAUDE.md content away.
+case_install_merge_keeps_own_content() {
+  local d t; d="$(new_fixture)"; t="$(new_repo)"
+  mkdir -p "$t/docs"
+  printf '# My project\n\nKeep this line.\n' > "$t/CLAUDE.md"
+  printf 'own doc\n' > "$t/docs/own.md"
+  cp "$t/docs/own.md" "$WORK/own.$$"
+  run bash "$d/scripts/install-harness.sh" --directory "$t" --merge --yes
+  expect_rc 0 "install-harness.sh --merge --yes (repo with own CLAUDE.md and docs/own.md)"
+  cmp -s "$t/docs/own.md" "$WORK/own.$$" || case_fail "merge install changed docs/own.md"
+  grep -qF 'Keep this line.' "$t/CLAUDE.md" || case_fail "merge install dropped CLAUDE.md content outside the managed block"
+  grep -qF '# My project' "$t/CLAUDE.md" || case_fail "merge install dropped the CLAUDE.md heading outside the managed block"
+  grep -qF '<!-- HARNESS:BEGIN -->' "$t/CLAUDE.md" || case_fail "merge install did not add the managed block to CLAUDE.md"
+}
+
+# --- AC8: scripts/secret-scan.sh --------------------------------------------------
+
+SECRET_PATHS=".env .env.local .envrc .env_local app.env config/.env.prod id_rsa id_rsa.pub server.key cert.pem a.p12 ca.crt x.secret secrets/token deploy/secrets/a.txt"
+CLEAN_PATHS="README.md environment.md docs/envelope.md keys.md"
+# The push regex before US-013 (harness-git-push step 4). The new pattern must
+# match every path this one matched.
+OLD_PUSH_RE='(\.env([./]|$)|id_rsa|\.(key|pem|p12|crt|secret)$|(^|/)secrets/)'
+
+add_files() {  # $1 = repo, rest = paths to create and stage
+  local r="$1" p; shift
+  for p in "$@"; do
+    mkdir -p "$r/$(dirname "$p")"
+    printf 'x\n' > "$r/$p"
+    git -C "$r" add -- "$p"
+  done
+}
+
+case_secret_scan_staged() {
+  local r p n; r="$(new_repo)"
+  add_files "$r" $SECRET_PATHS $CLEAN_PATHS
+  run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' --staged"
+  expect_rc 1 "secret-scan.sh --staged (secret and clean paths)"
+  for p in $SECRET_PATHS; do expect_out "FAIL: $p matches" "secret-scan.sh --staged ($p)"; done
+  for p in $CLEAN_PATHS; do expect_no_out "FAIL: $p " "secret-scan.sh --staged ($p)"; done
+  expect_out "git restore --staged" "secret-scan.sh --staged (fix message)"
+  n="$(printf '%s\n' "$OUT" | grep -c '^FAIL: ' || true)"
+  [ "$n" -eq 15 ] || case_fail "secret-scan.sh --staged: expected 15 FAIL lines, got $n"
+  r="$(new_repo)"
+  add_files "$r" $CLEAN_PATHS
+  run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' --staged"
+  expect_rc 0 "secret-scan.sh --staged (clean paths only)"
+  expect_out "ok: secret-scan: 4 path(s) checked" "secret-scan.sh --staged (clean paths only)"
+}
+
+case_secret_scan_superset_of_old_regex() {
+  local r p; r="$(new_repo)"
+  add_files "$r" $SECRET_PATHS $CLEAN_PATHS
+  run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' --staged"
+  for p in $SECRET_PATHS $CLEAN_PATHS; do
+    if printf '%s\n' "$p" | grep -qE "$OLD_PUSH_RE"; then
+      expect_out "FAIL: $p matches" "secret-scan.sh --staged ($p, matched by the old push regex)"
+    fi
+  done
+}
+
+case_secret_scan_range() {
+  local r c1 c2; r="$(new_repo)"
+  add_files "$r" README.md; gcommit "$r" "c1"; c1="$(git -C "$r" rev-parse HEAD)"
+  add_files "$r" .env; gcommit "$r" "c2"; c2="$(git -C "$r" rev-parse HEAD)"
+  run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' '$c1..HEAD'"
+  expect_rc 1 "secret-scan.sh c1..HEAD (adds .env)"
+  expect_out "FAIL: .env matches" "secret-scan.sh c1..HEAD (adds .env)"
+  add_files "$r" docs/a.md; gcommit "$r" "c3"
+  run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' '$c2..HEAD'"
+  expect_rc 0 "secret-scan.sh c2..HEAD (clean)"
+}
+
+case_secret_scan_fail_closed() {
+  local r a; r="$(new_repo)"
+  add_files "$r" README.md; gcommit "$r" "c1"
+  for a in "..HEAD" "HEAD..HEAD" "nope..HEAD" "HEAD"; do
+    run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' '$a'"
+    expect_rc 2 "secret-scan.sh '$a'"
+    expect_out "Error: " "secret-scan.sh '$a'"
+  done
+  run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' 'nope..HEAD'"
+  expect_out "does not resolve" "secret-scan.sh 'nope..HEAD'"
+  run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh'"
+  expect_rc 2 "secret-scan.sh (no argument)"
+  run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' --staged"
+  expect_rc 2 "secret-scan.sh --staged (nothing staged)"
+  expect_out "nothing is staged" "secret-scan.sh --staged (nothing staged)"
+}
+
+# --- AC9: scripts/commit-lint.sh --------------------------------------------------
+
+lint() {  # $1 = message text; runs commit-lint on it
+  local f; f="$(mktemp "$WORK/msg.XXXXXX")"
+  printf '%s' "$1" > "$f"
+  run bash "$BASE/scripts/commit-lint.sh" --message-file "$f"
+}
+
+case_commit_lint_valid() {
+  local f
+  lint $'feat(US-013): add secret scan\n\nWhy: one pattern list.\n\n🤖\n'
+  expect_rc 0 "commit-lint (valid, with 🤖)"
+  lint $'docs: tidy\n\nWhy: clearer.\n'
+  expect_rc 0 "commit-lint (valid, no 🤖, no scope)"
+  f="$(mktemp "$WORK/msg.XXXXXX")"
+  # A 72-character subject: a CR left on it would make it 73.
+  printf 'fix(x): %s\r\n\r\nWhy: z.\r\n' "$(printf 'a%.0s' $(seq 64))" > "$f"
+  run bash "$BASE/scripts/commit-lint.sh" --message-file "$f"
+  expect_rc 0 "commit-lint (valid, CRLF, 72-character subject)"
+}
+
+case_commit_lint_type() {
+  lint $'update(x): y\n\nWhy: z.\n'
+  expect_rc 1 "commit-lint (type 'update')"
+  expect_out "feat, fix, docs, refactor, test, chore" "commit-lint (type 'update')"
+  lint $'Merge branch x\n\nWhy: z.\n'
+  expect_rc 1 "commit-lint (non-conventional merge subject)"
+}
+
+case_commit_lint_length() {
+  local s72
+  # 'docs: ' (6) + 66 characters, 20 of them two-byte: 72 characters, 92 bytes.
+  s72="docs: $(printf 'é%.0s' $(seq 20))$(printf 'a%.0s' $(seq 46))"
+  lint "$s72"$'\n\nWhy: z.\n'
+  expect_rc 0 "commit-lint (72-character subject with multi-byte characters)"
+  lint "docs: $(printf 'a%.0s' $(seq 67))"$'\n\nWhy: z.\n'
+  expect_rc 1 "commit-lint (73-character subject)"
+  expect_out "73 characters, over 72" "commit-lint (73-character subject)"
+}
+
+case_commit_lint_why() {
+  lint $'feat(x): y\n\nBecause reasons.\n'
+  expect_rc 1 "commit-lint (no Why: line)"
+  expect_out "add a body line 'Why:" "commit-lint (no Why: line)"
+}
+
+case_commit_lint_usage() {
+  run bash "$BASE/scripts/commit-lint.sh" --message-file "$WORK/does-not-exist"
+  expect_rc 2 "commit-lint (missing file)"
+  lint $'\n  \n'
+  expect_rc 2 "commit-lint (empty message)"
+  run bash "$BASE/scripts/commit-lint.sh"
+  expect_rc 2 "commit-lint (no arguments)"
+}
+
+# --- AC10: skills call the scripts; the pattern lives only in the script -----------
+
+case_skills_call_scripts() {
+  local c="$BASE/.claude/skills/harness-git-commit/SKILL.md" p="$BASE/.claude/skills/harness-git-push/SKILL.md" f
+  grep -qF 'bash scripts/secret-scan.sh --staged' "$c" || case_fail "harness-git-commit does not call 'bash scripts/secret-scan.sh --staged'"
+  grep -qF 'bash scripts/commit-lint.sh --message-file' "$c" || case_fail "harness-git-commit does not call 'bash scripts/commit-lint.sh --message-file'"
+  grep -qF 'git commit -F' "$c" || case_fail "harness-git-commit does not commit with 'git commit -F'"
+  grep -qF 'bash scripts/secret-scan.sh "$BASE..HEAD"' "$p" || case_fail "harness-git-push does not call 'bash scripts/secret-scan.sh \"\$BASE..HEAD\"'"
+  for f in "$BASE"/.claude/skills/*/SKILL.md; do
+    if grep -qE 'id_rsa|\\\.env' "$f"; then
+      case_fail "${f#"$BASE"/} carries a copy of the secret-file pattern — point at scripts/secret-scan.sh instead"
+    fi
+  done
+  for f in scripts/secret-scan.sh scripts/commit-lint.sh; do
+    grep -qxF "$f" "$BASE/scripts/install-harness.sh" || case_fail "install manifest does not ship $f"
+  done
+}
+
+# --- Runner --------------------------------------------------------------------------
+
+ALL_CASES=(
+  validate_skip_nonzero
+  epic_packet_missing_status
+  crlf_manifest_and_packet
+  budget_non_numeric
+  decision_citation
+  manifest_local_only_and_missing
+  install_fresh_and_idempotent
+  install_merge_keeps_own_content
+  secret_scan_staged
+  secret_scan_superset_of_old_regex
+  secret_scan_range
+  secret_scan_fail_closed
+  commit_lint_valid
+  commit_lint_type
+  commit_lint_length
+  commit_lint_why
+  commit_lint_usage
+  skills_call_scripts
+)
+
+if [ -n "${TESTS_ONLY:-}" ]; then
+  read -r -a CASES <<< "$TESTS_ONLY"
+  for c in "${CASES[@]}"; do
+    declare -F "case_$c" >/dev/null || { printf 'Error: unknown case %s\n' "$c" >&2; exit 2; }
+  done
+else
+  CASES=("${ALL_CASES[@]}")
+fi
+JOBS="${TESTS_JOBS:-4}"
+case "$JOBS" in ''|*[!0-9]*|0) printf 'Error: TESTS_JOBS must be a positive whole number\n' >&2; exit 2 ;; esac
+
+start_case() {  # $1 = case name; runs it in the background, recording rc
+  local c="$1"
+  {
+    set +e
+    (
+      set -e
+      CASE_MSG="$WORK/$c.msg"
+      trap 'printf "line %s: %s
+" "$LINENO" "$BASH_COMMAND" > "$CASE_MSG"' ERR
+      "case_$c"
+    ) > "$WORK/$c.log" 2>&1
+    echo $? > "$WORK/$c.rc"
+  } &
+}
+
+running=0
+for c in "${CASES[@]}"; do
+  if [ "$running" -ge "$JOBS" ]; then
+    wait -n || true
+    running=$((running - 1))
+  fi
+  start_case "$c"
+  running=$((running + 1))
+done
+wait || true
+
+failed=0
+for c in "${CASES[@]}"; do
+  if [ "$(cat "$WORK/$c.rc" 2>/dev/null || echo 1)" = "0" ]; then
+    printf 'ok: %s\n' "$c"
+  else
+    failed=$((failed + 1))
+    if [ -s "$WORK/$c.msg" ]; then
+      printf 'FAIL: %s: %s\n' "$c" "$(cat "$WORK/$c.msg")"
+    else
+      printf 'FAIL: %s: exited without an expectation message; log tail: %s\n' "$c" "$(tail -n 3 "$WORK/$c.log" | tr '\n' ' ')"
+    fi
+  fi
+done
+
+printf '\n'
+if [ "$failed" -gt 0 ]; then
+  printf 'tests/run.sh: %d of %d case(s) failed.\n' "$failed" "${#CASES[@]}"
+  exit 1
+fi
+printf 'tests/run.sh: all %d case(s) passed.\n' "${#CASES[@]}"

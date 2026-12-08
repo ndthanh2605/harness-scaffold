@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+#
+# .harness/quick — this repository's own quick hook (repo-local, not installed).
+# Runs the regression suite for the gate scripts (US-013).
+#
+set -euo pipefail
+trap 'rc=$?; echo "quick: FAIL — line $LINENO exited $rc with no message; fix that command, or guard it with if/|| true" >&2' ERR
+
+bash "$(dirname "$0")/../tests/run.sh"

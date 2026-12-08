@@ -44,22 +44,21 @@ describes the default flow), and record what was pushed.
    git log --oneline "$BASE..HEAD"
    ```
 
-   **If `BASE` is empty, stop.** It means there is no upstream and
-   `refs/remotes/origin/HEAD` is missing. Run `git remote set-head origin -a`,
-   then repeat this step. An empty `BASE` makes the step 4 scan check nothing,
-   so it would pass silently. Every listed commit is pushed, including commits made by other agent
-   sessions on this branch. That is accepted. Do not stop for it, but record
+   An empty `BASE` (no upstream and no `refs/remotes/origin/HEAD`) makes the
+   step 4 scan fail closed; run `git remote set-head origin -a` and repeat
+   this step. Every listed commit is pushed, including commits made by other
+   agent sessions on this branch. That is accepted. Do not stop for it, but record
    the whole range in step 6.
 
-4. Check for sensitive files about to be pushed:
+4. Scan the paths about to be pushed:
 
    ```bash
-   git diff --name-only "$BASE..HEAD" \
-     | grep -E '(\.env([./]|$)|id_rsa|\.(key|pem|p12|crt|secret)$|(^|/)secrets/)'
+   bash scripts/secret-scan.sh "$BASE..HEAD"
    ```
 
-   No output (grep exits 1) is the passing case. If any file is listed:
-   abort, remove or `.gitignore` the file, re-commit, then return to step 1.
+   Exit 0 passes. Exit 1 lists each matching file with its fix: remove or
+   `.gitignore` it, re-commit, then return to step 1. Exit 2 means the range
+   is empty or does not resolve: fix the range in step 3.
 
 5. Push the current branch:
 

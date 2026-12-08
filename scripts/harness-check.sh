@@ -23,7 +23,7 @@ ok()   { printf 'ok: %s\n' "$*"; }
 
 # First non-empty token after a '## Status' heading, whitespace-stripped.
 field_status() {
-  awk '/^## Status/{f=1; next} f && NF {print; exit}' "$1" | tr -d '[:space:]'
+  awk '{ sub(/\r$/, "") } /^## Status/{f=1; next} f && NF {print; exit}' "$1" | tr -d '[:space:]'
 }
 
 # --- Collect story packets, excluding index files and workpad siblings ---------
@@ -110,13 +110,8 @@ fi
 # --- Install manifest ⇄ shipped skills drift (L0) -----------------------------
 # Both directions: every shipped SKILL.md must be in the manifest, and every
 # manifest entry under .claude/skills/ (SKILL.md or any other shipped file,
-# e.g. a references/*.md) must point to a file that exists. The unconditional
-# `sub(/\r$/, "")` first rule strips a trailing \r from every line BEFORE the
-# marker patterns are matched against it — stripping only inside the capture
-# block (as an earlier version of this check did) is not enough, because the
-# `/^done <<.EOF.$/` and `/^EOF$/` marker lines themselves would still carry
-# their own trailing \r on a literal CRLF checkout read by a non-MSYS awk,
-# and never match, silently capturing nothing.
+# e.g. a references/*.md) must point to a file that exists.
+# CRLF handling is proven by tests/run.sh case_crlf_manifest_and_packet.
 if [ -f scripts/install-harness.sh ]; then
   mapfile -t manifest_entries < <(awk '
     { sub(/\r$/, "") }

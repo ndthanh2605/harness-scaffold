@@ -85,7 +85,8 @@ keep the gates honest have no committed tests. Do this before Phase 3, so
 every later sweep and check runs on proven gates.
 
 - [ ] **Committed tests + golden install test + commit-lint/secret-scan**
-  (do first). Story: `docs/stories/US-013-harness-script-tests.md` (todo).
+  (do first). Story: `docs/stories/US-013-harness-script-tests/` (high-risk
+  bundle, in_progress).
   Lane B of US-014 (`scripts/commit-lint.sh`, `scripts/secret-scan.sh`)
   folds in by human decision on 2026-12-08. Its audit/security hard gate
   makes US-013 high-risk.

@@ -27,8 +27,7 @@ message that explains both what changed and why.
 ## Steps
 
 1. Run `git status` to review all changed files. Confirm only intended files
-   will be committed. Never include `.env*`, `id_rsa*`, `*.key`, `*.pem`,
-   `*.p12`, `*.crt`, `*.secret`, or anything under `secrets/`.
+   will be committed. Secret-looking files are refused in step 3.
 
 2. **Stage explicitly.** Use `git add <file>` for each intended file.
    Never use `git add -A` or `git add .` — both pick up unintended changes
@@ -36,7 +35,13 @@ message that explains both what changed and why.
 
 3. Run `git diff --staged` and review the exact changes that will be
    committed. If anything unintended is present, unstage it with
-   `git restore --staged <file>` and return to step 2.
+   `git restore --staged <file>` and return to step 2. Then scan the staged
+   paths; a non-zero exit stops the commit, and each `FAIL:` line says how to
+   fix it:
+
+   ```bash
+   bash scripts/secret-scan.sh --staged
+   ```
 
 4. **Plan-deviation self-check.** Review the staged diff for an undocumented
    workaround, a `TODO`/`FIXME`/`HACK` or suppressed warning, a new file not in
@@ -48,35 +53,33 @@ message that explains both what changed and why.
    undeclared files mechanically. Without it, this step is the agent's own
    legibility check.
 
-5. Draft the commit message using conventional commit format:
-
-   ```
-   type(scope): short summary under 72 chars
-
-   Why: one or two sentences explaining the reason for this change.
-
-   🤖
-   ```
-
-   Valid types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`.
-
-   The `Why:` line is required. "fix bug" or "add feature" with no rationale
-   is not acceptable output. The closing `🤖` line marks an agent-made commit.
-   A named `Co-Authored-By` model trailer is not required. If the project or
-   the agent's harness supplies its own attribution line, it may replace the
-   `🤖` line.
-
-6. Commit using a heredoc to preserve formatting:
+5. Write the message to a temp file and lint it. The subject is
+   `type(scope): summary` (types `feat`, `fix`, `docs`, `refactor`, `test`,
+   `chore`), at most 72 characters, and a `Why:` line giving the reason is
+   required. Fix the message and rerun until it passes; each `FAIL:` line
+   states the rule and its fix:
 
    ```bash
-   git commit -m "$(cat <<'EOF'
+   MSG="$(mktemp)"
+   cat > "$MSG" <<'EOF'
    type(scope): summary
 
-   Why: reason.
+   Why: the reason for this change.
 
    🤖
    EOF
-   )"
+   bash scripts/commit-lint.sh --message-file "$MSG"
+   ```
+
+   The closing `🤖` line marks an agent-made commit. A named
+   `Co-Authored-By` model trailer is not required. If the project or the
+   agent's harness supplies its own attribution line, it may replace the `🤖`
+   line.
+
+6. Commit from the linted file:
+
+   ```bash
+   git commit -F "$MSG"
    ```
 
 7. Run `git log -1 --oneline` to verify the commit was created correctly.

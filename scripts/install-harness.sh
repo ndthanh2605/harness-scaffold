@@ -206,15 +206,21 @@ merge_claude_md() {
     if [ "$DRY_RUN" -eq 1 ]; then
       log "merge    CLAUDE.md (replace managed block; content outside untouched)"
     else
-      local backup="$BACKUP_DIR/CLAUDE.md"
-      mkdir -p "$(dirname "$backup")"
-      cp -p "$target" "$backup"
       awk -v blockfile="$block_file" '
         BEGIN { n = 0; while ((getline line < blockfile) > 0) block[++n] = line; close(blockfile) }
         /<!-- HARNESS:BEGIN -->/ { inblock = 1; for (i = 1; i <= n; i++) print block[i]; next }
         /<!-- HARNESS:END -->/   { inblock = 0; next }
         !inblock { print }
       ' "$target" > "${target}.harness-tmp"
+      if cmp -s "${target}.harness-tmp" "$target"; then
+        rm -f "${target}.harness-tmp" "$block_file"
+        log "skip     CLAUDE.md (managed block already current)"
+        SKIPPED=$((SKIPPED + 1))
+        return
+      fi
+      local backup="$BACKUP_DIR/CLAUDE.md"
+      mkdir -p "$(dirname "$backup")"
+      cp -p "$target" "$backup"
       mv "${target}.harness-tmp" "$target"
       log "merged   CLAUDE.md (replaced managed block, backup: ${backup#$TARGET_DIR/})"
     fi
@@ -488,6 +494,8 @@ scripts/README.md
 scripts/validate.sh
 scripts/harness-check.sh
 scripts/new-story.sh
+scripts/secret-scan.sh
+scripts/commit-lint.sh
 .harness/README.md
 .harness/quick.example
 .harness/integration.example
