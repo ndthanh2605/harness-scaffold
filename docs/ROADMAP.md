@@ -9,15 +9,15 @@ the full proposal, `Evidence`, and suggested diff for each item. This file
 holds only order, dependencies, and entry conditions. When an item ships,
 tick it here and set its backlog `### Status`.
 
-Last updated: 2026-12-08, after `f6a9d40` (seven-layer codebase audit
-recorded as Phase 2b and backlog items).
+Last updated: 2026-12-08, after `7fb5ffa` (US-014 done; its lane B
+folded into US-013, which is next and is now high-risk).
 
 ## Resume Checklist (start of every session)
 
 1. `git pull` (via `harness-git-pull` once a story is open), then
    `bash scripts/validate.sh quick`. It must be green before new work starts.
 2. Read this file, then the newest story workpad
-   (`docs/stories/US-011-deviation-scan-story-resolution.workpad.md` at the time of writing)
+   (`docs/stories/US-014-git-skills-branch-agnostic.workpad.md` at the time of writing)
    for open decisions.
 3. Pick the first unticked item below. Run `harness-intake` on it.
 4. When the story is done, run `harness-gardener diff <previous tip>` on the
@@ -84,15 +84,17 @@ The audit found that 6 of 13 `fix` commits were defects caught by
 keep the gates honest have no committed tests. Do this before Phase 3, so
 every later sweep and check runs on proven gates.
 
-- [ ] **Committed tests + golden install test** (normal, do first). Story:
-  `docs/stories/US-013-harness-script-tests.md` (todo).
+- [ ] **Committed tests + golden install test + commit-lint/secret-scan**
+  (do first). Story: `docs/stories/US-013-harness-script-tests.md` (todo).
+  Lane B of US-014 (`scripts/commit-lint.sh`, `scripts/secret-scan.sh`)
+  folds in by human decision on 2026-12-08. Its audit/security hard gate
+  makes US-013 high-risk.
   Backlog: "Harness Scripts Have No Committed Tests (Including a Golden
   Install Test)". One fixture per past defect. Proof: reverting each
   original fix makes its fixture fail.
-- [ ] **Git skills branch-agnostic + push gate** (normal). Story:
-  `docs/stories/US-014-git-skills-branch-agnostic.md`. Lane B
-  (`commit-lint.sh` + `secret-scan.sh`, high-risk) awaits acknowledgement;
-  backlog "Commit Message Rules and Secret Patterns Live Only in Skill Prose".
+- [x] **Git skills branch-agnostic + push gate** (normal). Story:
+  `docs/stories/US-014-git-skills-branch-agnostic.md`, done 2026-12-08.
+  Its lane B moved into US-013.
 - [ ] **shellcheck in this repo's `.harness/quick`** (tiny, after the tests
   story creates the hook). Backlog: "Shell Gates Are Not Linted".
 - [ ] **Linux CI for `validate.sh quick`** (normal, own story). Backlog:
@@ -202,3 +204,7 @@ backlog item holds:
   (2026-12-07).
 - US-012 `harness-check.sh` fails when a shipped file cites a numbered
   decision record (`76d7605..aacbd95`, 2026-12-08).
+- 2026-12-08 audit: backlog + Phase 2b (`ab1fcdd`); `harness-git-land`
+  dropped from the payload and Growth Rule ladder at six rungs (`26c95be`).
+- US-014 git skills branch-agnostic, `🤖` commit line, gated push that
+  records the pushed range (`533e6dc..7fb5ffa`, 2026-12-08).

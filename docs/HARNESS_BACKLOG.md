@@ -1176,4 +1176,5 @@ patterns live). Awaiting human acknowledgement. Proposed to fold into US-013.
 
 ### Status
 
-proposed
+accepted (human acknowledged the high-risk lane on 2026-12-08 and asked to
+fold it into US-013, `docs/stories/US-013-harness-script-tests.md`)

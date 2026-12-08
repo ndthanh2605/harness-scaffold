@@ -2,7 +2,7 @@
 
 ## Status
 
-human_review
+done
 
 <!-- State machine: see docs/HARNESS.md → ### State Machine (stories push to
      main directly; no PR gate). -->
@@ -141,6 +141,7 @@ workpad `## Deviations`, do not silently work around — when any of these occur
 - Pushed: `533e6dc..0bd0032` to origin/main on 2026-12-08, using the new
   push skill steps (gate green, `BASE=origin/main`, secret scan clean). No
   commits from other sessions were in the range.
+- Human approved in chat on 2026-12-08 ("duyet US 014"); moved to `done`.
 
 ## Workpad
 
