@@ -84,7 +84,8 @@ The audit found that 6 of 13 `fix` commits were defects caught by
 keep the gates honest have no committed tests. Do this before Phase 3, so
 every later sweep and check runs on proven gates.
 
-- [ ] **Committed tests + golden install test** (normal, do first).
+- [ ] **Committed tests + golden install test** (normal, do first). Story:
+  `docs/stories/US-013-harness-script-tests.md` (todo).
   Backlog: "Harness Scripts Have No Committed Tests (Including a Golden
   Install Test)". One fixture per past defect. Proof: reverting each
   original fix makes its fixture fail.
