@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+human_review
 
 <!-- State machine: see docs/HARNESS.md → ### State Machine (stories push to
      main directly; no PR gate). -->
@@ -131,7 +131,16 @@ workpad `## Deviations`, do not silently work around — when any of these occur
 
 ## Evidence
 
-Pending.
+- Validation: all AC1–AC8 proofs in the workpad `## Validation`.
+  `bash scripts/validate.sh quick` is green. A fresh install puts the 3
+  skills in byte-identical to source.
+- harness-supervise (fresh agent) reran every claim: green, 9/9 declared
+  files, no deviations, no L3. Its 4 findings, including a fail-open secret
+  scan range introduced by this story, were fixed in `0bd0032` and
+  re-proved (see workpad Notes).
+- Pushed: `533e6dc..0bd0032` to origin/main on 2026-12-08, using the new
+  push skill steps (gate green, `BASE=origin/main`, secret scan clean). No
+  commits from other sessions were in the range.
 
 ## Workpad
 
