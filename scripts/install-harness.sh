@@ -456,7 +456,6 @@ done <<'EOF'
 .claude/skills/harness-git-commit/SKILL.md
 .claude/skills/harness-git-push/SKILL.md
 .claude/skills/harness-git-pull/SKILL.md
-.claude/skills/harness-git-land/SKILL.md
 .claude/skills/harness-supervise/SKILL.md
 .claude/skills/harness-gardener/SKILL.md
 .claude/skills/principle-plan-deviation/SKILL.md

@@ -130,10 +130,24 @@ if [ -f scripts/install-harness.sh ]; then
 
   mapfile -t actual_skill_files < <(find .claude/skills -mindepth 2 -maxdepth 2 -name 'SKILL.md' 2>/dev/null | sort)
 
+  # Skills kept in this repository as reference only and never installed
+  # downstream (retired skills). Each must also stay out of the manifest.
+  local_only_skills=(
+    .claude/skills/harness-git-land/SKILL.md
+  )
+  for lo in "${local_only_skills[@]}"; do
+    if printf '%s\n' "${manifest_skill_entries[@]:-}" | grep -qxF "$lo"; then
+      viol "scripts/install-harness.sh: manifest ships local-only skill '$lo' — remove it from the manifest heredoc, or drop it from local_only_skills in scripts/harness-check.sh if it should ship again"
+    fi
+  done
+
   for sf in "${actual_skill_files[@]:-}"; do
     [ -n "$sf" ] || continue
+    if printf '%s\n' "${local_only_skills[@]}" | grep -qxF "$sf"; then
+      continue
+    fi
     printf '%s\n' "${manifest_skill_entries[@]:-}" | grep -qxF "$sf" \
-      || viol "scripts/install-harness.sh: manifest is missing '$sf' (shipped but not installed downstream) — add it to the manifest heredoc in scripts/install-harness.sh"
+      || viol "scripts/install-harness.sh: manifest is missing '$sf' (shipped but not installed downstream) — add it to the manifest heredoc in scripts/install-harness.sh, or to local_only_skills in scripts/harness-check.sh if it must not ship"
   done
 
   for me in "${manifest_skills_dir_entries[@]:-}"; do

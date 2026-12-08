@@ -91,15 +91,13 @@ Each skill lives at `.claude/skills/<name>/SKILL.md`:
   lane, locate or propose the story packet (invoke at task start)
 - `harness-git-commit/SKILL.md` — conventional commit with explicit staging and
   required rationale
-- `harness-git-push/SKILL.md` — push branch, create or update PR, link PR to story
-  packet
+- `harness-git-push/SKILL.md` — push to `origin/main` after a secret scan, record
+  the pushed SHA in the story packet (no PR)
 - `harness-git-pull/SKILL.md` — sync with `origin/main`, record result in workpad
   Notes
-- `harness-git-land/SKILL.md` — safe merge after approval, with branch-protection
-  detection
-
 Skills cross-reference each other: `harness-git-push` calls `harness-git-pull` on
-rejection; `harness-git-land` calls `harness-git-push` and checks CI before merging.
+rejection. `harness-git-land` is retired: it stays in this repository as reference
+only and is not installed into consumer repos.
 
 ## Reference Sources
 
@@ -166,9 +164,8 @@ project/
     skills/
       harness-intake/SKILL.md        feature intake and lane classification
       harness-git-commit/SKILL.md    conventional commit skill
-      harness-git-push/SKILL.md      push + PR skill
+      harness-git-push/SKILL.md      push to main skill
       harness-git-pull/SKILL.md      sync with main skill
-      harness-git-land/SKILL.md      safe merge skill
   .harness/                          project-owned validation hooks
     README.md
     quick.example                    hook templates per ladder rung

@@ -955,7 +955,14 @@ workflow is an L3 category).
 
 ### Status
 
-proposed
+implemented (human decision 2026-12-08: drop from the payload and keep
+in this repo as reference). The manifest no longer lists it, and
+`harness-check.sh` holds it in `local_only_skills`, failing if it is
+re-added to the manifest. Proof: a temp-copy fixture that re-adds it fails
+with "manifest ships local-only skill", a new unlisted skill still fails,
+and a fresh `install-harness.sh -y` into an empty repo installs 10 skills
+without `harness-git-land`, with `harness-check` green there. Consumers that
+installed earlier keep their copy. The installer does not delete files.
 
 ## Missing Harness Capability
 
@@ -1112,4 +1119,8 @@ Needs human decision (changes the Growth Rule placement order).
 
 ### Status
 
-proposed
+implemented (human decision 2026-12-08). `docs/HARNESS.md` →
+`## Growth Rule` and gardener Step 5 now have six rungs: structure, check,
+test or fixture, invariant or model, skill, prose. The ledger status values
+gain `promoted-test` and `promoted-invariant` (in this repo and in the seed
+template).

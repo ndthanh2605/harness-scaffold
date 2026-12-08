@@ -16,4 +16,4 @@ Last sweep: 1f6d379 (2026-12-07, US-011 diff 51833d9...HEAD)
 
 `count`: distinct locations (files, plus later sweeps that find it again); repeats inside one file in one sweep count once
 `kind`: workaround | justification-comment | nondeterministic | unverifiable | token-cost
-`status`: tallied | proposed (promotion filed, not yet shipped) | promoted-structure | promoted-L0 | promoted-L1 | promoted-skill | promoted-prose | retired
+`status`: tallied | proposed (promotion filed, not yet shipped) | promoted-structure | promoted-L0 | promoted-L1 | promoted-test | promoted-invariant | promoted-skill | promoted-prose | retired

@@ -325,8 +325,13 @@ it, and stop at the first layer that works:
    boundary, so the mistake cannot be written.
 2. An L0/L1 check (`harness-check.sh`, a `.harness/` hook, `deviation-scan`)
    whose failure message states the fix.
-3. A skill or playbook, when detection needs judgment.
-4. Prose in `CLAUDE.md` or a doc, last. Write down why layers 1–3 cannot
+3. A committed test or fixture that reproduces the failure and runs in a
+   validation rung, when no pattern can express it but a reproduction can.
+4. A runtime assertion, property test, or model check (TLA+, Lean, Z3), only
+   when the work owns a state machine, protocol, or invariant that example
+   tests cannot cover.
+5. A skill or playbook, when detection needs judgment.
+6. Prose in `CLAUDE.md` or a doc, last. Write down why layers 1–5 cannot
    catch it.
 
 A pattern earns a rule only after it recurs in three distinct locations

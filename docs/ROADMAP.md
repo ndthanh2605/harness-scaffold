@@ -98,8 +98,10 @@ every later sweep and check runs on proven gates.
   "HARNESS_BACKLOG.md Grows Without Bound".
 - [ ] **Gardener `audit` mode** (normal). Backlog: "Gardener Has No One-Shot
   Audit Mode". Run it first on DienChan as the Phase 4 baseline.
-- [ ] Human decisions (see Open Decisions): drop `harness-git-land` from
-  the payload; add test/runtime/formal rungs to the Growth Rule ladder.
+- [x] Human decisions (2026-12-08): `harness-git-land` dropped from the
+  payload (kept local, guarded by `local_only_skills` in
+  `harness-check.sh`); Growth Rule ladder now has six rungs (adds test and
+  invariant/model).
 - Deferred: Task Loop step 6 prose → checks, until `status-gate-prose`
   reaches count 3 (Backlog: "Task Loop Step 6 Questions Are Prose That
   Checks Could Answer").
@@ -179,8 +181,8 @@ backlog item holds:
 | Gardener cadence and runner (cloud schedule vs. per-story) | US-010 | Phase 3 |
 | ~~Which consumer repo hosts Phase 4 trials~~ — decided 2026-12-08: `F:\Projects\DienChan` | US-010 | Phase 4 |
 | Whether rule-budget `warn:` should ever become a violation | US-010 (kept as warn by choice) | after 3 or more sweeps show the warning being ignored |
-| Drop deprecated `harness-git-land` from the install payload | 2026-12-08 audit | Phase 2b |
-| Add test/fixture and runtime/formal rungs to the Growth Rule placement ladder | 2026-12-08 audit | Phase 2b gardener `audit` mode |
+| ~~Drop deprecated `harness-git-land` from the install payload~~ — decided 2026-12-08: yes | 2026-12-08 audit | Phase 2b |
+| ~~Add test/fixture and runtime/formal rungs to the Growth Rule placement ladder~~ — decided 2026-12-08: yes | 2026-12-08 audit | Phase 2b gardener `audit` mode |
 
 ## Done
 

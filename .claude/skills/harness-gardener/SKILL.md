@@ -5,8 +5,8 @@ description: >
   justification comments, non-deterministic or unverifiable code, token-heavy
   prose rules), tallies them in docs/GARDEN_LEDGER.md, and promotes only
   recurring or harmful weeds (Rule of Three) to a durable rule at the cheapest
-  layer that can catch them: structure, then an L0/L1 check, then a skill,
-  prose last. Also prunes prose rules a check already enforces. Read-only and
+  layer that can catch them: structure, then an L0/L1 check, then a test,
+  then an invariant or model, then a skill, prose last. Also prunes prose rules a check already enforces. Read-only and
   report-only. Invoke on a schedule, on a new diff/PR, or when asked to
   "garden", "weed", or "sweep" the repo.
 ---
@@ -95,10 +95,17 @@ Try each layer in order. Stop at the first one that can catch the weed:
 2. **L0/L1 check.** Use a `harness-check.sh` rule, a `.harness/quick` lint,
    or a `deviation-scan` pattern. The failure message must state the fix,
    not only the violation. A check costs zero tokens at agent run time.
-3. **Skill or playbook.** Use this only when detection needs judgment a
+3. **Test or fixture.** A committed reproduction of the weed's failure that
+   runs in a validation rung. Use it when no pattern can express the weed
+   but a reproduction can (example: a CRLF fixture instead of a comment
+   defending a CRLF strip).
+4. **Invariant or model.** A runtime assertion, property test, or model
+   check (TLA+, Lean, Z3). Use it only when the weed sits in a state machine,
+   protocol, or invariant that example tests cannot cover.
+5. **Skill or playbook.** Use this only when detection needs judgment a
    pattern cannot express.
-4. **Prose rule** in `CLAUDE.md` or a doc. Use this last, and only with a
-   one-line reason why layers 1–3 cannot catch the weed. Include one
+6. **Prose rule** in `CLAUDE.md` or a doc. Use this last, and only with a
+   one-line reason why layers 1–5 cannot catch the weed. Include one
    concrete example of the failure.
 
 Write the chosen layer and its location into the ledger row (`promoted-L1`,
