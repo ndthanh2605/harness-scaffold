@@ -140,6 +140,30 @@ if [ -f scripts/install-harness.sh ]; then
     [ -n "$me" ] || continue
     [ -f "$me" ] || viol "scripts/install-harness.sh: manifest entry '$me' does not exist in this repo — remove the entry from the manifest heredoc, or restore the file"
   done
+
+  # Shipped files must not cite a numbered decision record: the installer ships
+  # none, so every consumer would get a citation it cannot resolve. A seed entry
+  # reads `src:dst`; the shipped content is `src`. CLAUDE.md is merged by marker,
+  # so only its HARNESS:BEGIN/END block is shipped and scanned.
+  decision_cite_re='docs/decisions/[0-9]{4}[-a-z0-9]*(\.md)?|\b(decision|adr)[ -]?[0-9]{4}\b'
+  cite_viol() {  # $1 = file; stdin = grep -no lines, "<line>:<match>"
+    local file="$1" ln m
+    while IFS=: read -r ln m; do
+      [ -n "$ln" ] || continue
+      viol "$file:$ln: cites decision record '$m', which the installer does not ship — cite the docs/HARNESS.md section that states the rule instead"
+    done
+  }
+  for me in "${manifest_entries[@]:-}"; do
+    src="${me%%:*}"
+    [ -n "$src" ] && [ -f "$src" ] || continue
+    cite_viol "$src" < <(grep -noiE "$decision_cite_re" "$src")
+  done
+  if [ -f CLAUDE.md ]; then
+    read -r cb ce < <(awk '/HARNESS:BEGIN/ && !b {b=NR} /HARNESS:END/ && b && !e {e=NR} END {print b+0, e+0}' CLAUDE.md)
+    if [ "$cb" -gt 0 ] && [ "$ce" -gt "$cb" ]; then
+      cite_viol CLAUDE.md < <(grep -noiE "$decision_cite_re" CLAUDE.md | awk -F: -v b="$cb" -v e="$ce" '$1 > b && $1 < e')
+    fi
+  fi
 fi
 
 # --- Test matrix shape ---------------------------------------------------------

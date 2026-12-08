@@ -346,7 +346,7 @@ stops the next shipped file from reintroducing it.
 
 ### Status
 
-proposed
+done (US-012)
 
 
 ## Missing Harness Capability

@@ -257,8 +257,12 @@ what it always caught, with human review remaining the backstop at the
   (`scripts/install-harness.sh`) and this repo's shipped
   `.claude/skills/<name>/SKILL.md` files agree in both directions, one
   directory level deep (matching how skills are actually discovered; not
-  arbitrarily nested). This needs no product code, so it runs even in a
-  harness-only repo.
+  arbitrarily nested). Where the installer exists, it also fails when a
+  shipped file (a manifest source, or the managed block of `CLAUDE.md`)
+  cites a numbered decision record (`docs/decisions/<NNNN>-*`, `Decision
+  <NNNN>`, `ADR-<NNNN>`), because the installer ships none; cite the section
+  of this file that states the rule instead. This needs no product code, so
+  it runs even in a harness-only repo.
 - **L1 — source markers (opt-in, project-level).** `.harness/deviation-scan`
   (shipped as `.harness/deviation-scan.example`) is a language-agnostic gate
   that fails on workaround markers added without a `DEVIATION:` note and on
