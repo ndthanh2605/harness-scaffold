@@ -37,11 +37,14 @@ Record the sync result in the story workpad sibling.
    If `refs/remotes/origin/HEAD` is missing, run `git remote set-head origin -a`
    once.
 
-2. **Sync with the upstream** (skip if the branch has never been pushed):
+2. **Sync with the upstream.** A branch that has never been pushed has no
+   upstream, so this step does nothing for it:
 
    ```bash
-   git log --oneline HEAD..@{u}
-   git pull --ff-only
+   if git rev-parse --abbrev-ref @{u} >/dev/null 2>&1; then
+     git log --oneline HEAD..@{u}
+     git pull --ff-only
+   fi
    ```
 
    If `--ff-only` fails because local commits have diverged, rebase them
@@ -53,11 +56,12 @@ Record the sync result in the story workpad sibling.
 
    ```bash
    git log --oneline HEAD.."$DEFAULT"
-   git merge "$DEFAULT"          # default convention
-   git rebase "$DEFAULT"         # only if the project uses rebase
-                                 # (git config pull.rebase) and the branch
-                                 # is not shared
+   git merge "$DEFAULT"
    ```
+
+   Merge is the default convention. Use `git rebase "$DEFAULT"` instead of the
+   merge only when the project uses rebase (`git config pull.rebase`) and the
+   branch is not shared.
 
    If both logs are empty, the branch is already up to date.
 

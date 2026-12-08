@@ -11,7 +11,7 @@
 - [x] 2. Rewrite harness-git-push (gate, upstream/default range, push-all note, tiny lane)
 - [x] 3. Rewrite harness-git-pull (ff-only on default, upstream + origin/HEAD on branches, tiny lane)
 - [x] 4. README skill list, backlog (worktree evidence, commit-lint/secret-scan item), TEST_MATRIX, ROADMAP
-- [ ] 5. Validate (greps, quick, fresh install, temp-clone walk), supervise, human_review
+- [x] 5. Validate (greps, quick, fresh install, temp-clone walk), supervise, human_review
 
 ## Acceptance Criteria
 
@@ -70,3 +70,8 @@ None.
 - 2026-12-08: Synced with origin/main. Result: clean (already up to date). HEAD: 533e6dc
 - 2026-12-08: todo → in_progress. Lane A of a split intake; lane B (commit-lint.sh + secret-scan.sh, high-risk: audit/security) awaits human acknowledgement.
 - 2026-12-08: Self-caught while writing push step 2: `[ -x hook ] && bash hook` exits 1 when the hook is absent, which the step itself treats as a failed gate (ledger `silent-exit-under-pipefail` class). Replaced with an `if` body before commit.
+- 2026-12-08: harness-supervise (fresh agent, no shared context) reran every claim on `533e6dc..c2f80d3`: all green, 9/9 declared files, no deviations, no L3. Four findings, all fixed in skill text with the secret patterns unchanged (re-diffed against `533e6dc`):
+  1. Push step 3 failed open: with no upstream and no `origin/HEAD`, `BASE` was empty and the step 4 scan checked nothing. This regression came from US-014, because the old text used `origin/main..HEAD`. Fix: print `BASE` and stop when it is empty. Re-proved: a fresh clone of an empty bare origin gives `BASE=[]`.
+  2. Push step 4: grep exits 1 in the passing case. Fix: the text now says that no output means pass.
+  3. Pull step 3: the code block held both `merge` and `rebase` as runnable lines. Fix: rebase moved to prose.
+  4. Pull step 2 on a never-pushed branch: exited non-zero. Fix: the step is wrapped in an `@{u}` guard. Re-proved: rc 0.

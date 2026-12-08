@@ -40,11 +40,14 @@ describes the default flow), and record what was pushed.
    git fetch origin
    BASE="$(git rev-parse --abbrev-ref --symbolic-full-name @{u} 2>/dev/null \
      || git symbolic-ref --short refs/remotes/origin/HEAD)"
+   echo "BASE=$BASE"
    git log --oneline "$BASE..HEAD"
    ```
 
-   If `refs/remotes/origin/HEAD` is missing, run `git remote set-head origin -a`
-   once. Every listed commit is pushed, including commits made by other agent
+   **If `BASE` is empty, stop.** It means there is no upstream and
+   `refs/remotes/origin/HEAD` is missing. Run `git remote set-head origin -a`,
+   then repeat this step. An empty `BASE` makes the step 4 scan check nothing,
+   so it would pass silently. Every listed commit is pushed, including commits made by other agent
    sessions on this branch. That is accepted. Do not stop for it, but record
    the whole range in step 6.
 
@@ -55,8 +58,8 @@ describes the default flow), and record what was pushed.
      | grep -E '(\.env([./]|$)|id_rsa|\.(key|pem|p12|crt|secret)$|(^|/)secrets/)'
    ```
 
-   If any match: abort, remove or `.gitignore` the file, re-commit, then
-   return to step 1.
+   No output (grep exits 1) is the passing case. If any file is listed:
+   abort, remove or `.gitignore` the file, re-commit, then return to step 1.
 
 5. Push the current branch:
 
