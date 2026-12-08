@@ -750,3 +750,366 @@ Normal (naming contract).
 ### Status
 
 proposed
+
+## Missing Harness Capability
+
+### Title
+
+Harness Scripts Have No Committed Tests (Including a Golden Install Test)
+
+### Discovered While
+
+2026-12-08 read-only codebase audit (seven-layer review: shape, static
+analysis, testing, formal, runtime, feedback loop, agent judgment).
+
+### Current Pain
+
+`scripts/harness-check.sh`, `scripts/validate.sh`, and
+`scripts/install-harness.sh` are proven only by reading and by ad hoc
+fixtures built in a scratchpad and then lost. The repo has no `tests/`
+directory and no `.harness/quick` hook of its own, so `validate.sh quick`
+runs only the self-check. A regression in the scripts that keep the gates
+honest is caught by `harness-supervise` (L2) or by a consumer, never by L0.
+
+### Evidence
+
+- `d2f9157`: "three verified defects passed review-by-reading" (skip with a
+  non-zero exit reported as a pass, epic packets unvalidated, dangling
+  citations).
+- `8ea0076`: the CRLF fix "couldn't be empirically demonstrated" in the
+  sandbox. No fixture was committed.
+- `81d761f`, `1a670ce`, `1f76407`: three install defects found only by
+  installing into a real consumer (LeanGoes-Dict). `install-harness.sh` is
+  the most-churned script (11 commits of 39).
+- 2026-12-08 baseline: `bash scripts/validate.sh quick` took 13.2 s on Git
+  Bash/Windows with 6 lines of output. No test step exists to time.
+
+### Suggested Improvement
+
+One normal story:
+- `tests/run.sh` (plain bash, no new dependency) with one fixture per fixed
+  defect: skip with a non-zero exit fails, an epic packet missing
+  `## Status` fails, a CRLF packet passes, a non-numeric
+  `HARNESS_BUDGET_*` warns once, a shipped file citing an unshipped decision
+  fails.
+- A golden install test: run `install-harness.sh` into a temp git repo
+  (empty, and one with an existing `CLAUDE.md` and `docs/`), then run
+  `harness-check.sh` inside it. It must be green, and pre-existing
+  non-harness files must survive.
+- A repo-local `.harness/quick` that runs `tests/run.sh`. This repo only.
+  It is not shipped in the install manifest.
+Proof of the tests themselves: reverting each original fix makes its
+fixture fail.
+
+### Risk
+
+Normal (adds a test runner, so it needs this story under the v0 scope rule).
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+No CI Runs the Harness Gates on a Second Platform
+
+### Discovered While
+
+2026-12-08 codebase audit.
+
+### Current Pain
+
+Every gate runs only on the maintainer's Windows Git Bash. Behaviour that
+differs by platform (awk CRLF handling, `find`/`sed` flavours) is invisible
+until a consumer on another OS hits it.
+
+### Evidence
+
+`8ea0076`: the sandbox's awk normalised CRLF, so the CRLF bug could not be
+reproduced there. The same awk on another platform does not. The repo has
+no `.github/` directory.
+
+### Suggested Improvement
+
+After the tests item above ships: a single Linux workflow that runs
+`bash scripts/validate.sh quick` (which then includes `tests/run.sh`) on
+push to `main`. This repo only. It is not shipped to consumers.
+
+### Risk
+
+Normal (new infrastructure, so it needs its own story).
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+Shell Gates Are Not Linted
+
+### Discovered While
+
+2026-12-08 codebase audit.
+
+### Current Pain
+
+The harness's gates are bash under `set -euo pipefail`. Silent exits and
+unquoted expansions are found by review or at run time, not before.
+
+### Evidence
+
+- Ledger `silent-exit-under-pipefail`: 3 hits in
+  `.harness/deviation-scan.example` during US-011.
+- `452b78e`: a non-numeric budget printed raw shell errors.
+
+### Suggested Improvement
+
+Add `shellcheck` over `scripts/*.sh` and `.harness/*.example` to this
+repo's `.harness/quick`. If `shellcheck` is not installed, print
+`skip: shellcheck not installed (install it to lint shell gates)` and
+continue. Do not stay silent, and do not fail the rung on a missing tool.
+
+### Risk
+
+Tiny/normal (rides on the tests story's `.harness/quick`).
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+harness-supervise Findings Are Not Fed Back Into the Garden Ledger
+
+### Discovered While
+
+2026-12-08 codebase audit (git history mining).
+
+### Current Pain
+
+L2 keeps catching defect classes that an L0 check could catch, and each
+finding is fixed once and forgotten. Nothing asks "could L0 have caught
+this?", so the same class can be caught again by judgment instead of being
+mechanised.
+
+### Evidence
+
+6 of 13 `fix` commits are "apply supervise findings": `8ea0076`,
+`3eb597b`, `cfe0846`, `452b78e`, `1f6d379`, plus `1f76407` (the deferred
+dogfood pass). The unshipped-decision-citation class was rediscovered 3
+times before becoming the US-012 check.
+
+### Suggested Improvement
+
+Add a final step to `.claude/skills/harness-supervise/SKILL.md`: for each
+finding, append or update a `docs/GARDEN_LEDGER.md` row and note whether
+an L0/L1 check could have caught it. The gardener then tracks the ratio of
+L2 findings to L0 findings per story. The target is for that ratio to fall
+over time.
+
+### Risk
+
+Tiny (skill text plus ledger rows).
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+Deprecated harness-git-land Is Still Shipped to Consumers
+
+### Discovered While
+
+2026-12-08 codebase audit (layer 1: legacy APIs agents may copy).
+
+### Current Pain
+
+A deprecated skill in the payload is a legacy pattern that an agent can
+still discover, list, and follow, and every skill listing pays tokens for
+it.
+
+### Evidence
+
+`scripts/install-harness.sh:459` ships
+`.claude/skills/harness-git-land/SKILL.md`. Its own description says
+"DEPRECATED ... Do not invoke for normal stories".
+
+### Suggested Improvement
+
+Drop it from the install manifest, and keep it in this repo only as a
+reference. Alternatively, delete it outright.
+
+### Risk
+
+Needs human decision (removes a shipped surface; replacing the feature
+workflow is an L3 category).
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+Task Loop Step 6 Questions Are Prose That Checks Could Answer
+
+### Discovered While
+
+2026-12-08 codebase audit (layer 7: instructions to move out of prose).
+
+### Current Pain
+
+`CLAUDE.md` Task Loop step 6 asks 9 questions in prose on every run.
+Several have mechanical answers.
+
+### Evidence
+
+Ledger `status-gate-prose` (tallied, count 1). Mechanisable candidates:
+"is the story status at the correct gate" (a `done` packet whose
+`## Evidence` still reads Pending), "was the correct skill used for each
+git operation" (a commit in the story range without a `Why:` line), "was
+the workpad updated throughout" (the workpad untouched in the story's
+commit range).
+
+### Suggested Improvement
+
+When `status-gate-prose` reaches count 3, or causes a real miss, add those
+checks to `harness-check.sh` and delete the matching prose questions.
+Keep the questions that need judgment ("did product truth change?").
+
+### Risk
+
+Normal (deleting prose that a check replaces is allowed; deleting a check
+is not).
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+HARNESS_BACKLOG.md Grows Without Bound
+
+### Discovered While
+
+2026-12-08 codebase audit (token cost).
+
+### Current Pain
+
+Agents read the backlog as a source file. Implemented and rejected items
+stay inline, so every read pays for closed history.
+
+### Evidence
+
+`docs/HARNESS_BACKLOG.md` was 752 lines with 15 items before this entry.
+It is the second most-churned file (17 commits).
+
+### Suggested Improvement
+
+Move `implemented`/`rejected` items to `docs/HARNESS_BACKLOG_ARCHIVE.md`,
+leaving one line per item. Add a rule-budget `warn:` to `harness-check.sh`
+for the live backlog length.
+
+### Risk
+
+Tiny.
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+Gardener Has No One-Shot Audit Mode
+
+### Discovered While
+
+2026-12-08 analysis of an external "make the codebase harder for agents to
+break" audit prompt against `harness-gardener`.
+
+### Current Pain
+
+The gardener finds recurring weeds by pattern. It never measures feedback
+loop speed, never mines `git log` for real failures, and never reviews
+layers it has no regex for (tests, runtime, formal). A new consumer repo
+gets no baseline. The 2026-12-08 audit had to be done by hand.
+
+### Evidence
+
+The 2026-12-08 audit found the items above from timings and `git log`.
+None of them came from a marker scan, and none were in the ledger.
+
+### Suggested Improvement
+
+Add `audit` as a third mode in `.claude/skills/harness-gardener/SKILL.md`,
+alongside `diff` and `sweep`. Read-only, report-only. Steps:
+1. Time each configured `validate.sh` rung and record its output line count.
+2. Mine `fix`/`revert` commits and high-churn files, and seed ledger rows
+   with `impact` filled in (so they qualify for promotion at once).
+3. Fill one table row per layer (shape, static, testing, formal, runtime,
+   feedback, judgment), each with evidence or "Not warranted: <reason>".
+4. Output 8–12 items, each with an effort and a verification command.
+   Each item lands as a backlog entry.
+Adoption: run it once after installing the harness into a consumer repo.
+
+### Risk
+
+Normal (skill change).
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+Growth Rule Placement Ladder Has No Test, Runtime, or Formal Layer
+
+### Discovered While
+
+2026-12-08 comparison of `docs/HARNESS.md` → `## Growth Rule` with the
+seven-layer model (codebase shape, static analysis, testing, formal
+methods, runtime, feedback loop, agent judgment).
+
+### Current Pain
+
+The ladder is structure, then check, then skill, then prose. A lesson whose
+right home is a regression test, a property test, or a runtime assertion
+has no rung, so it falls through to a skill or prose.
+
+### Evidence
+
+Ledger `crlf-justification-comment`: the right fix is a CRLF fixture (a
+test), not a check and not prose. The Phase 4 "Model/Property validation"
+item already needs a formal/property rung.
+
+### Suggested Improvement
+
+Diff against `docs/HARNESS.md` → `## Growth Rule` and gardener Step 5:
+insert, after the L0/L1 check rung, (3) a test or fixture that reproduces
+the failure, and (4) a runtime assertion, property test, or model check,
+only when the story owns a state machine, protocol, or invariant. Skill and
+prose become rungs 5 and 6.
+
+### Risk
+
+Needs human decision (changes the Growth Rule placement order).
+
+### Status
+
+proposed

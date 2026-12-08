@@ -9,8 +9,8 @@ the full proposal, `Evidence`, and suggested diff for each item. This file
 holds only order, dependencies, and entry conditions. When an item ships,
 tick it here and set its backlog `### Status`.
 
-Last updated: 2026-12-08, after `5d151d3` (DienChan consumer survey
-recorded; Phase 4 entry conditions re-evaluated).
+Last updated: 2026-12-08, after `f6a9d40` (seven-layer codebase audit
+recorded as Phase 2b and backlog items).
 
 ## Resume Checklist (start of every session)
 
@@ -76,6 +76,35 @@ needed.
 - [ ] **Story ids unique only within an epic** (normal, needs a human
   naming decision). Backlog: "Story IDs Are Unique Only Within an Epic".
   DienChan reuses 14 ids; a `story/US-007-*` branch is ambiguous there.
+
+## Phase 2b — Prove the harness's own scripts (from the 2026-12-08 audit)
+
+The audit found that 6 of 13 `fix` commits were defects caught by
+`harness-supervise` (L2) or by a consumer, never by L0. The scripts that
+keep the gates honest have no committed tests. Do this before Phase 3, so
+every later sweep and check runs on proven gates.
+
+- [ ] **Committed tests + golden install test** (normal, do first).
+  Backlog: "Harness Scripts Have No Committed Tests (Including a Golden
+  Install Test)". One fixture per past defect. Proof: reverting each
+  original fix makes its fixture fail.
+- [ ] **shellcheck in this repo's `.harness/quick`** (tiny, after the tests
+  story creates the hook). Backlog: "Shell Gates Are Not Linted".
+- [ ] **Linux CI for `validate.sh quick`** (normal, own story). Backlog:
+  "No CI Runs the Harness Gates on a Second Platform".
+- [ ] **Supervise findings feed the ledger** (tiny). Backlog:
+  "harness-supervise Findings Are Not Fed Back Into the Garden Ledger".
+- [ ] **Archive closed backlog items** (tiny). Backlog:
+  "HARNESS_BACKLOG.md Grows Without Bound".
+- [ ] **Gardener `audit` mode** (normal). Backlog: "Gardener Has No One-Shot
+  Audit Mode". Run it first on DienChan as the Phase 4 baseline.
+- [ ] Human decisions (see Open Decisions): drop `harness-git-land` from
+  the payload; add test/runtime/formal rungs to the Growth Rule ladder.
+- Deferred: Task Loop step 6 prose → checks, until `status-gate-prose`
+  reaches count 3 (Backlog: "Task Loop Step 6 Questions Are Prose That
+  Checks Could Answer").
+- Not warranted here (no application code): formal methods and runtime
+  assertions in this repo. They stay in Phase 4 for consumers.
 
 ## Phase 3 — Make the gardener a routine
 
@@ -150,6 +179,8 @@ backlog item holds:
 | Gardener cadence and runner (cloud schedule vs. per-story) | US-010 | Phase 3 |
 | ~~Which consumer repo hosts Phase 4 trials~~ — decided 2026-12-08: `F:\Projects\DienChan` | US-010 | Phase 4 |
 | Whether rule-budget `warn:` should ever become a violation | US-010 (kept as warn by choice) | after 3 or more sweeps show the warning being ignored |
+| Drop deprecated `harness-git-land` from the install payload | 2026-12-08 audit | Phase 2b |
+| Add test/fixture and runtime/formal rungs to the Growth Rule placement ladder | 2026-12-08 audit | Phase 2b gardener `audit` mode |
 
 ## Done
 
