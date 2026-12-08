@@ -89,6 +89,10 @@ every later sweep and check runs on proven gates.
   Backlog: "Harness Scripts Have No Committed Tests (Including a Golden
   Install Test)". One fixture per past defect. Proof: reverting each
   original fix makes its fixture fail.
+- [ ] **Git skills branch-agnostic + push gate** (normal). Story:
+  `docs/stories/US-014-git-skills-branch-agnostic.md`. Lane B
+  (`commit-lint.sh` + `secret-scan.sh`, high-risk) awaits acknowledgement;
+  backlog "Commit Message Rules and Secret Patterns Live Only in Skill Prose".
 - [ ] **shellcheck in this repo's `.harness/quick`** (tiny, after the tests
   story creates the hook). Backlog: "Shell Gates Are Not Linted".
 - [ ] **Linux CI for `validate.sh quick`** (normal, own story). Backlog:

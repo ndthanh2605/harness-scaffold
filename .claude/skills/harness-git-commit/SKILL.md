@@ -5,7 +5,8 @@ description: >
   Use instead of commit-commands:commit in this project — this skill enforces
   harness-specific staging discipline, conventional commit format, required Why:
   rationale, and a post-commit verification step. Invoke whenever committing
-  changes in the harness repository.
+  changes in the harness repository, on whatever branch the work is on
+  (a feature branch, main, or staging).
 ---
 
 # Harness Git Commit
@@ -19,6 +20,9 @@ message that explains both what changed and why.
 
 - One or more changed files
 - Knowledge of the story or task being implemented
+- The current branch, whichever the case calls for (a feature branch, `main`,
+  or staging). This skill commits to the checked-out branch and never
+  switches it.
 
 ## Steps
 
@@ -39,9 +43,10 @@ message that explains both what changed and why.
    the story's `## Declared Files`, or any other crossing of an `[INVARIANT]`. If
    one is present, do not commit it as-is: remove the workaround, declare the
    file, or follow the Plan Deviation Protocol (`docs/HARNESS.md`) to record and
-   ratify the deviation in the workpad `## Deviations` first. This is a legibility
-   check by the agent — there is no mechanical gate yet (a `harness-cli` deviation
-   gate is backlogged).
+   ratify the deviation in the workpad `## Deviations` first. If the project has
+   enabled `.harness/deviation-scan` (L1), run it: it checks markers and
+   undeclared files mechanically. Without it, this step is the agent's own
+   legibility check.
 
 5. Draft the commit message using conventional commit format:
 
@@ -50,14 +55,16 @@ message that explains both what changed and why.
 
    Why: one or two sentences explaining the reason for this change.
 
-   Co-Authored-By: Claude <noreply@anthropic.com>
+   🤖
    ```
 
    Valid types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`.
 
    The `Why:` line is required. "fix bug" or "add feature" with no rationale
-   is not acceptable output. Replace `Claude` with the actual running model
-   name (e.g., `Claude Sonnet 4.6`) if exact attribution is preferred.
+   is not acceptable output. The closing `🤖` line marks an agent-made commit.
+   A named `Co-Authored-By` model trailer is not required. If the project or
+   the agent's harness supplies its own attribution line, it may replace the
+   `🤖` line.
 
 6. Commit using a heredoc to preserve formatting:
 
@@ -67,7 +74,7 @@ message that explains both what changed and why.
 
    Why: reason.
 
-   Co-Authored-By: Claude <noreply@anthropic.com>
+   🤖
    EOF
    )"
    ```
@@ -76,9 +83,9 @@ message that explains both what changed and why.
 
 ## Output
 
-A single commit with: type, scope, summary, `Why:` rationale, Co-Authored-By
-trailer. Only explicitly-staged files are included.
+A single commit on the current branch with: type, scope, summary, `Why:`
+rationale, and the `🤖` line. Only explicitly-staged files are included.
 
 ## Next
 
-Run the `harness-git-push` skill to push the branch and update the PR.
+Run the `harness-git-push` skill to push the current branch.

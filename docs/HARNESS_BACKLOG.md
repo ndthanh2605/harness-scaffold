@@ -131,6 +131,14 @@ main branch can leave two packets `in_progress` at once, and the US-011
 `deviation-scan` then exits 1 by design. The worktree design must say which
 story a worktree owns, so the scan does not have to guess from status.
 
+In-repo incident (2026-12-08): two agent sessions shared this repository's
+working tree. Push `5d151d3..ab1fcdd`, made by the session recording the
+audit, also carried `f6a9d40` and `aacbd95` from the US-012 session, before
+US-012 was reviewed (`docs/stories/US-012-check-unshipped-decision-citations.md:137`).
+The human then accepted pushing other sessions' commits (US-014 records the
+range instead of blocking). The structural fix for unreviewed work leaving
+early is still one worktree per session.
+
 ### Suggested Improvement
 
 Add a `worktree.md` skill to `.claude/skills/` that:
@@ -1124,3 +1132,48 @@ implemented (human decision 2026-12-08). `docs/HARNESS.md` →
 test or fixture, invariant or model, skill, prose. The ledger status values
 gain `promoted-test` and `promoted-invariant` (in this repo and in the seed
 template).
+
+## Missing Harness Capability
+
+### Title
+
+Commit Message Rules and Secret Patterns Live Only in Skill Prose
+
+### Discovered While
+
+2026-12-08 review of the `harness-git-*` skills (US-014 intake, lane B).
+
+### Current Pain
+
+`harness-git-commit` states the subject limit (72 chars), the conventional
+types, and the required `Why:` line in prose. Nothing checks them. The
+secret patterns are written twice, as a glob list in commit step 1 and as a
+regex in push step 4, and can drift apart.
+
+### Evidence
+
+9 of 44 commit subjects exceed 72 characters (for example `26c95be`, 88
+chars; `d2f9157`, 89 chars), so the rule has recurred 3 or more times. 3
+subjects are not conventional (`0ccd8b0` and two other squash merges). Only
+`6cf33e3` lacks `Why:`, so that part of the prose works.
+
+### Suggested Improvement
+
+- `scripts/commit-lint.sh --message-file <f>`: checks the type, the subject
+  length (72 or less), and a `Why:` line, and each failure states the fix.
+  `harness-git-commit` writes the message to a file, lints it, then runs
+  `git commit -F <f>`. Linting runs at commit time only, because the push
+  range may hold other sessions' commits, which are accepted as-is.
+- `scripts/secret-scan.sh [--staged | <range>]`: one pattern list, used by
+  commit step 1 and push step 4.
+- Both scripts ship in the install manifest. Cases go into US-013's
+  `tests/run.sh`.
+
+### Risk
+
+High-risk (hard gate: audit/security, because it changes where the secret
+patterns live). Awaiting human acknowledgement. Proposed to fold into US-013.
+
+### Status
+
+proposed

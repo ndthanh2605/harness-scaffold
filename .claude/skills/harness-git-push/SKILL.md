@@ -1,60 +1,88 @@
 ---
 name: harness-git-push
 description: >
-  Push committed work to origin/main, with a pre-push security scan and
-  story packet Evidence linking. Use instead of commit-commands:commit-push-pr
-  in this project — no PR is created (review happens in chat). Invoke after
-  committing to push work.
+  Push the current branch to origin after the validation gate and a
+  pre-push secret scan, and record the pushed range as evidence. Use instead
+  of commit-commands:commit-push-pr in this project — no PR is created
+  (review happens in chat). Invoke after committing to push work.
 ---
 
 # Harness Git Push
 
 ## Goal
 
-Push the current branch (in practice, almost always `main` — see
-`docs/HARNESS.md` → `### State Machine`) to origin, and record what was
-pushed in the story packet Evidence section.
+Push the current branch to origin, whichever branch the case uses (a
+feature branch, `main`, or staging; `docs/HARNESS.md` → `### State Machine`
+describes the default flow), and record what was pushed.
 
 ## Inputs
 
 - One or more commits, ready to push.
-- Story packet file path.
+- The story packet path, or none for tiny-lane work.
 
 ## Steps
 
 1. Run `git status` — confirm the working tree is clean (no untracked or
    modified files that should have been committed).
 
-2. Check for sensitive files about to be pushed:
+2. **Gate.** Run the validation gate. A non-zero exit stops the push: fix,
+   commit, and return to step 1.
 
    ```bash
-   git diff --name-only origin/main..HEAD 2>/dev/null \
+   bash scripts/validate.sh quick
+   if [ -e .harness/deviation-scan ]; then bash .harness/deviation-scan; fi
+   ```
+
+3. **Find the range.** Compare against the branch's upstream, or against the
+   remote default branch when the branch has never been pushed:
+
+   ```bash
+   git fetch origin
+   BASE="$(git rev-parse --abbrev-ref --symbolic-full-name @{u} 2>/dev/null \
+     || git symbolic-ref --short refs/remotes/origin/HEAD)"
+   git log --oneline "$BASE..HEAD"
+   ```
+
+   If `refs/remotes/origin/HEAD` is missing, run `git remote set-head origin -a`
+   once. Every listed commit is pushed, including commits made by other agent
+   sessions on this branch. That is accepted. Do not stop for it, but record
+   the whole range in step 6.
+
+4. Check for sensitive files about to be pushed:
+
+   ```bash
+   git diff --name-only "$BASE..HEAD" \
      | grep -E '(\.env([./]|$)|id_rsa|\.(key|pem|p12|crt|secret)$|(^|/)secrets/)'
    ```
 
    If any match: abort, remove or `.gitignore` the file, re-commit, then
-   return to step 1. If `origin/main` does not exist locally, run
-   `git fetch origin main` first.
+   return to step 1.
 
-3. Push:
+5. Push the current branch:
 
    ```bash
-   git push origin HEAD
+   git push origin HEAD          # branch already has an upstream
+   git push -u origin HEAD       # first push of a new branch
    ```
 
    If rejected (non-fast-forward): stop and run the `harness-git-pull` skill
-   to sync with origin/main first, then return to step 1 of this skill.
+   to sync first, then return to step 1 of this skill.
 
-4. Open the story packet and record the pushed commit(s) in `## Evidence`:
+6. Record the pushed range:
+   - **Normal / high-risk lane:** in the story packet `## Evidence`:
 
-   ```
-   Pushed: <short-sha> on YYYY-MM-DD.
-   ```
+     ```
+     Pushed: <base-sha>..<head-sha> to origin/<branch> on YYYY-MM-DD.
+     ```
+
+     Name any commits in the range that came from another session.
+   - **Tiny lane** (no story packet): state the same line in the final
+     response.
 
 ## Output
 
-Work pushed to `origin/main`. Pushed commit SHA recorded in story packet
-Evidence. No PR is created or required.
+The current branch is pushed to `origin/<branch>` after a green gate, and
+the pushed range is recorded. No PR is created or required.
 
 ## Related Skills
 

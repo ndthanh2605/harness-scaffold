@@ -1,55 +1,65 @@
 ---
 name: harness-git-pull
 description: >
-  Sync current branch with origin/main before editing, and record the result
-  in the story workpad sibling. Use instead of a plain git pull in this project
-  — this skill includes conflict resolution guidance and writes the sync result
-  (including HEAD SHA) to the workpad Notes section as required by the harness.
-  Invoke before starting or continuing any implementation work on a story branch.
+  Sync the current branch with its upstream (and, on a non-default branch,
+  with the remote default branch) before editing, and record the result in
+  the story workpad sibling. Use instead of a plain git pull in this project
+  — this skill includes conflict resolution guidance and writes the sync
+  result (including HEAD SHA) to the workpad Notes section as required by the
+  harness. Invoke before starting or continuing any implementation work.
 ---
 
 # Harness Git Pull
 
 ## Goal
 
-Bring the current branch up to date with `origin/main` before starting or
-continuing work. Record the sync result in the story workpad sibling file.
+Bring the current branch up to date before starting or continuing work,
+whichever branch the case uses (a feature branch, `main`, or staging).
+Record the sync result in the story workpad sibling.
 
 ## Inputs
 
-- A checked-out branch (may be behind origin/main)
-- An open story packet and its workpad sibling
-  (`docs/stories/US-XXX.workpad.md` for Normal-lane stories,
-  `docs/stories/US-XXX/workpad.md` inside the folder for High-Risk).
+- A checked-out branch (may be behind its upstream).
+- The story workpad sibling (`docs/stories/US-XXX.workpad.md` for
+  Normal-lane stories, `docs/stories/US-XXX/workpad.md` inside the folder for
+  High-Risk), or none for tiny-lane work.
 
 ## Steps
 
-1. Fetch the latest remote state without changing the working tree:
+1. Fetch the latest remote state without changing the working tree, and
+   find the remote default branch:
 
    ```bash
    git fetch origin
+   DEFAULT="$(git symbolic-ref --short refs/remotes/origin/HEAD)"   # e.g. origin/main
    ```
 
-2. Check how far behind the branch is:
+   If `refs/remotes/origin/HEAD` is missing, run `git remote set-head origin -a`
+   once.
+
+2. **Sync with the upstream** (skip if the branch has never been pushed):
 
    ```bash
-   git log HEAD..origin/main --oneline
+   git log --oneline HEAD..@{u}
+   git pull --ff-only
    ```
 
-   If no output: already up to date. Record in workpad Notes and stop.
+   If `--ff-only` fails because local commits have diverged, rebase them
+   onto the upstream: `git rebase @{u}`. Do not merge the upstream into its
+   own branch, because that creates merge commits on a shared branch.
 
-3. Default convention is `merge`. If the project explicitly uses rebase
-   (check `git config pull.rebase` or recent merged PRs), use:
+3. **On a branch other than the default**, also integrate the remote default
+   branch so the work does not drift:
 
    ```bash
-   git rebase origin/main
+   git log --oneline HEAD.."$DEFAULT"
+   git merge "$DEFAULT"          # default convention
+   git rebase "$DEFAULT"         # only if the project uses rebase
+                                 # (git config pull.rebase) and the branch
+                                 # is not shared
    ```
 
-   Otherwise:
-
-   ```bash
-   git merge origin/main
-   ```
+   If both logs are empty, the branch is already up to date.
 
 4. If conflicts appear:
 
@@ -65,19 +75,22 @@ continuing work. Record the sync result in the story workpad sibling file.
    git rev-parse --short HEAD
    ```
 
-6. Record in the **workpad sibling** Notes section:
+6. Record the result:
+   - **Normal / high-risk lane:** in the **workpad sibling** Notes section:
 
-   ```
-   YYYY-MM-DD: Synced with origin/main. Result: clean | conflicts-resolved. HEAD: <short-sha>
-   ```
+     ```
+     YYYY-MM-DD: Synced <branch> with <upstream>[ and <default>]. Result: clean | conflicts-resolved. HEAD: <short-sha>
+     ```
 
-   Do not edit the story packet for sync notes — keep the packet a stable
-   contract.
+     Do not edit the story packet for sync notes — keep the packet a stable
+     contract.
+   - **Tiny lane** (no workpad): state the same line in the final response.
 
 ## Output
 
-Branch is up to date with origin/main. Workpad Notes records the sync result
-and resulting HEAD SHA.
+The current branch is up to date with its upstream and, off the default
+branch, with the remote default branch. The sync result and HEAD SHA are
+recorded.
 
 ## Related Skills
 

@@ -89,12 +89,12 @@ Each skill lives at `.claude/skills/<name>/SKILL.md`:
 
 - `harness-intake/SKILL.md` — feature intake: classify the request, select the
   lane, locate or propose the story packet (invoke at task start)
-- `harness-git-commit/SKILL.md` — conventional commit with explicit staging and
-  required rationale
-- `harness-git-push/SKILL.md` — push to `origin/main` after a secret scan, record
-  the pushed SHA in the story packet (no PR)
-- `harness-git-pull/SKILL.md` — sync with `origin/main`, record result in workpad
-  Notes
+- `harness-git-commit/SKILL.md` — conventional commit on the current branch with
+  explicit staging, required rationale, and a `🤖` agent line
+- `harness-git-push/SKILL.md` — push the current branch after `validate.sh quick`
+  and a secret scan, record the pushed range (no PR)
+- `harness-git-pull/SKILL.md` — sync with the upstream (and the remote default
+  branch off it), record result in workpad Notes
 Skills cross-reference each other: `harness-git-push` calls `harness-git-pull` on
 rejection. `harness-git-land` is retired: it stays in this repository as reference
 only and is not installed into consumer repos.
@@ -164,8 +164,8 @@ project/
     skills/
       harness-intake/SKILL.md        feature intake and lane classification
       harness-git-commit/SKILL.md    conventional commit skill
-      harness-git-push/SKILL.md      push to main skill
-      harness-git-pull/SKILL.md      sync with main skill
+      harness-git-push/SKILL.md      gated push skill
+      harness-git-pull/SKILL.md      sync with upstream skill
   .harness/                          project-owned validation hooks
     README.md
     quick.example                    hook templates per ladder rung
