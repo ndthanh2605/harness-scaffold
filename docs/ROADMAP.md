@@ -57,7 +57,7 @@ needed.
   `.harness/README.md`. Also make every `exit` in a shipped hook print a
   message first: ledger `silent-exit-under-pipefail` (US-011 hit it 3
   times in `.harness/deviation-scan.example`) is the same failure class.
-- [ ] **Mechanical check for unshipped decision citations** (normal).
+- [x] **Mechanical check for unshipped decision citations** (normal).
   Backlog: "Shipped Files Can Cite Decision Records the Installer Does Not
   Ship". Turn the US-009 manual grep into a `harness-check.sh` rule over the
   install manifest. Next up (US-012). DienChan logged this failure 3 times
@@ -196,3 +196,5 @@ backlog item holds:
 - Tiny lane: every `harness-check.sh` failure states its fix; every shipped
   `.harness/*.example` has a `trap ... ERR` against silent `set -e` exits
   (2026-12-07).
+- US-012 `harness-check.sh` fails when a shipped file cites a numbered
+  decision record (`76d7605..aacbd95`, 2026-12-08).

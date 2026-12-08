@@ -52,5 +52,7 @@ Unverified: `` under BSD grep.
 
 - 2026-12-08: All four gaps fixed in US-012 (regex spelling and internal code are [FLEX]; no AC changed). Markers matched exactly as the installer does, range inclusive; regex drops `` for a portable leading-char class, trimmed in `cite_viol`; a citation needs exactly 4 digits that do not read as a year 19xx/20xx. All AC fixtures and all supervise probes rerun green (TEST_MATRIX US-012 row). Backlog status set back to "implemented, awaiting human review" and the ROADMAP tick removed until the story is done.
 - 2026-12-08: Status in_progress → human_review. Awaiting human approval in chat.
+- 2026-12-08: A concurrent session on the same `main` checkout pushed to `b0d36ef`, which carried `76d7605..aacbd95` to origin/main before review. Rule and status verified intact after its push; `validate.sh quick` green.
+- 2026-12-08: Human approved US-012 in chat ("duyet"). Status human_review → merging → done.
 
 ## Confusions

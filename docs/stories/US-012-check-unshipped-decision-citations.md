@@ -2,7 +2,7 @@
 
 ## Status
 
-human_review
+done
 
 <!-- State machine: see docs/HARNESS.md → ### State Machine (stories push to
      main directly; no PR gate). -->
@@ -134,3 +134,6 @@ Execution state lives in
 - harness-supervise (fresh agent) reproduced AC1–AC6 independently and found
   4 gaps (marker lines skipped, loose marker match, 6 missed citation forms,
   year false positives). All fixed and re-proved; see the workpad.
+- Pushed: `76d7605..aacbd95` on 2026-12-08 (reached `origin/main` with a
+  concurrent session's push to `b0d36ef`, before review); human approved in
+  chat afterwards.

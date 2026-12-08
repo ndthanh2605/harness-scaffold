@@ -346,7 +346,7 @@ stops the next shipped file from reintroducing it.
 
 ### Status
 
-implemented in US-012, awaiting human review (set to `done (US-012)` when the story is done)
+done (US-012)
 
 
 ## Missing Harness Capability
