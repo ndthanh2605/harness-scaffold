@@ -41,4 +41,5 @@ bash scripts/harness-check.sh            # bundle shape
 
 ## Acceptance Evidence
 
-Pending.
+See `execplan.md` → `## Evidence` and the workpad Mutation Log, Supervise
+Log, and Notes (AC7 timing).

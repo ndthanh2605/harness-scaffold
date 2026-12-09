@@ -15,7 +15,7 @@
 - [x] 4 `scripts/commit-lint.sh` + AC9 cases.
 - [x] 5 Skills + manifest + AC10 case; AC3 golden install.
 - [x] 6 `.harness/quick`, AC6 comment, AC7 timing.
-- [ ] 7 Fresh `harness-supervise`, then TEST_MATRIX, ledger, backlog, ROADMAP.
+- [x] 7 Fresh `harness-supervise`, then TEST_MATRIX, ledger, backlog, ROADMAP.
 
 ## Acceptance Criteria
 

@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+human_review
 
 <!-- State machine: see docs/HARNESS.md → ### State Machine (stories push to
      main directly; no PR gate). -->
@@ -207,4 +207,13 @@ of keeping it.
 
 ## Evidence
 
-Pending.
+- `bash scripts/validate.sh quick` green on Git Bash/Windows: harness-check
+  14 packets, `tests/run.sh` 22 of 22 cases ok, real 1m37s (AC7 Note in the
+  workpad; over 60 s, no case dropped).
+- AC5: 33 of 33 mutations killed on the final code (workpad Mutation Log).
+- Two fresh `harness-supervise` runs (workpad Supervise Log); every finding
+  fixed under D4/D5 or recorded (case-sensitive pattern → backlog proposal;
+  SIGPIPE nit fails closed).
+- Deviations D1–D5 ratified by the human in chat on 2026-12-08.
+- Pushed: 81862fe..f381374 to origin/main on 2026-12-08. All three commits
+  (`7d3f1dc`, `4eaa730`, `f381374`) are from this session.
