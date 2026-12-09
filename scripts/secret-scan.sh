@@ -20,7 +20,8 @@
 # are pinned (log.diffMerges, diff.relative; --root overrides log.showRoot), so
 # a user's own git config cannot turn the scan off.
 #
-# This file holds the only copy of the pattern. It checks paths, not contents.
+# This file holds the only copy of the pattern. It checks paths, not contents,
+# and matches the lowercased path, so case variants (.ENV, X.PEM) are hits.
 #
 set -euo pipefail
 
@@ -61,7 +62,7 @@ while IFS= read -r -d '' p; do
   if [ -z "$p" ] || [ -n "${seen[$p]+x}" ]; then continue; fi
   seen[$p]=1
   count=$((count + 1))
-  if [[ "$p" =~ $SECRET_PATH_RE ]]; then
+  if [[ "${p,,}" =~ $SECRET_PATH_RE ]]; then
     hits=$((hits + 1))
     if [ "$mode" = "staged" ]; then
       printf "FAIL: %s matches a secret-file pattern — unstage it (git restore --staged '%s'), add it to .gitignore, then rerun\n" "$p" "$p" >&2

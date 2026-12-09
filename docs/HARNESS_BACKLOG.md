@@ -1222,7 +1222,8 @@ an `[INVARIANT]` of US-013). Needs human ratification.
 
 ### Status
 
-proposed
+in progress: US-015 (`docs/stories/US-015-case-insensitive-secret-scan/`),
+behavior approved by the human in chat on 2026-12-09.
 
 ## Missing Harness Capability
 

@@ -348,6 +348,32 @@ case_secret_scan_quoted_paths() {
   [ "$n" -eq 4 ] || case_fail "secret-scan.sh --staged (quoted names): expected 4 matches, got $n"
 }
 
+# US-015: case variants of secret names are hits in both modes; FAIL names the
+# path as git lists it. Each list sits in its own repo, so a case-insensitive
+# file system never holds two names that differ only by case.
+MIXED_SECRET_PATHS=".ENV .Env.Local .ENVRC APP.ENV Config/.ENV.prod ID_RSA Id_Rsa.pub SERVER.KEY Cert.PEM A.P12 CA.CRT X.Secret Secrets/token Deploy/SECRETS/a.txt"
+MIXED_CLEAN_PATHS="README.MD KEYS.md ENVIRONMENT.md Docs/Envelope.md"
+
+case_secret_scan_mixed_case() {
+  local r p n base; r="$(new_repo)"
+  add_files "$r" $MIXED_SECRET_PATHS $MIXED_CLEAN_PATHS
+  run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' --staged"
+  expect_rc 1 "secret-scan.sh --staged (mixed-case secret and clean paths)"
+  for p in $MIXED_SECRET_PATHS; do expect_out "FAIL: $p matches" "secret-scan.sh --staged ($p)"; done
+  for p in $MIXED_CLEAN_PATHS; do expect_no_out "FAIL: $p " "secret-scan.sh --staged ($p)"; done
+  n="$(printf '%s\n' "$OUT" | grep -c '^FAIL: ' || true)"
+  [ "$n" -eq 14 ] || case_fail "secret-scan.sh --staged (mixed case): expected 14 FAIL lines, got $n"
+  r="$(new_repo)"
+  add_files "$r" $MIXED_CLEAN_PATHS
+  run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' --staged"
+  expect_rc 0 "secret-scan.sh --staged (mixed-case clean paths only)"
+  gcommit "$r" "c1"; base="$(git -C "$r" rev-parse HEAD)"
+  add_files "$r" X.PEM; gcommit "$r" "c2"
+  run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' '$base..HEAD'"
+  expect_rc 1 "secret-scan.sh base..HEAD (adds X.PEM)"
+  expect_out "FAIL: X.PEM matches" "secret-scan.sh base..HEAD (adds X.PEM)"
+}
+
 case_secret_scan_fail_closed() {
   local r a; r="$(new_repo)"
   add_files "$r" README.md; gcommit "$r" "c1"
@@ -456,6 +482,7 @@ ALL_CASES=(
   secret_scan_staged_deletion
   secret_scan_quoted_paths
   secret_scan_hostile_config
+  secret_scan_mixed_case
   secret_scan_fail_closed
   commit_lint_valid
   commit_lint_type

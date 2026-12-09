@@ -97,6 +97,10 @@ every later sweep and check runs on proven gates.
 - [x] **Git skills branch-agnostic + push gate** (normal). Story:
   `docs/stories/US-014-git-skills-branch-agnostic.md`, done 2026-12-08.
   Its lane B moved into US-013.
+- [ ] **Case-insensitive secret scan** (high-risk, audit/security hard gate).
+  Story: `docs/stories/US-015-case-insensitive-secret-scan/`. Before
+  shellcheck: a gate that fails open on `.ENV` outranks a lint. Backlog:
+  "Secret-File Pattern Is Case-Sensitive".
 - [ ] **shellcheck in this repo's `.harness/quick`** (tiny, after the tests
   story creates the hook). Backlog: "Shell Gates Are Not Linted".
 - [ ] **Linux CI for `validate.sh quick`** (normal, own story). Backlog:

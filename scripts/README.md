@@ -44,7 +44,8 @@ toolchain — that keeps the scaffold general.
 - **`new-story.sh <US-ID> <slug> [--high-risk]`** — scaffolds a story packet (and
   workpad) from `docs/templates/`.
 - **`secret-scan.sh --staged | <base>..<head>`** — refuses secret-looking file
-  paths (`.env*`, `id_rsa`, `*.key`, `*.pem`, `secrets/`, ...) before a commit
+  paths (`.env*`, `id_rsa`, `*.key`, `*.pem`, `secrets/`, ...), in any letter
+  case, before a commit
   (`--staged`) or a push (a range). It holds the only copy of the pattern. Exit 1
   on a match, exit 2 when there is nothing to scan (an empty or unresolvable
   range fails closed). Called by `harness-git-commit` and `harness-git-push`.
