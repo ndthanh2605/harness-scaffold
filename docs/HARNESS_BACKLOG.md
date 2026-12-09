@@ -840,6 +840,13 @@ until a consumer on another OS hits it.
 reproduced there. The same awk on another platform does not. The repo has
 no `.github/` directory.
 
+`docs/GARDEN_LEDGER.md` row `platform-masked-defect` (sweep 2026-12-09,
+status `proposed`, enforced at this item): two files where MSYS hid a
+defect on Git Bash. In `scripts/harness-check.sh`, MSYS gawk stripped `\r`
+on read (`8ea0076`, then US-013 D2, a real shipped CRLF `## Status` parse
+defect). In `scripts/commit-lint.sh`, MSYS bash dropped a trailing `\r` in
+`$(...)`, so mutation `AC9-crlf` survived (US-013 workpad, Mutation Log).
+
 ### Suggested Improvement
 
 After the tests item above ships: a single Linux workflow that runs
@@ -1212,6 +1219,49 @@ Match the lowercased path (`${p,,}`) against the pattern, with a
 
 High-risk (audit/security hard gate: it changes the secret-file pattern,
 an `[INVARIANT]` of US-013). Needs human ratification.
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+Quick Gate Takes Over 90 Seconds on Git Bash
+
+### Discovered While
+
+2026-12-09 `harness-gardener` sweep `1f6d379...80f07b7` (follow-up to the
+US-013 AC7 Note).
+
+### Current Pain
+
+`bash scripts/validate.sh quick` runs every commit and push. Since US-013
+it takes about 1m40s on Windows Git Bash, so an agent runs it twice per
+commit-and-push cycle and pays over three minutes. A gate that slow invites
+skipping it, or calling `tests/run.sh` with `TESTS_ONLY` in its place.
+
+### Evidence
+
+US-013 workpad, AC7 Note: real 1m51s (user 38s, sys 2m04s) for 18 cases,
+then 1m37s for 22 cases after D5. The slowest cases each take 18-22 s run
+alone, and each `harness-check.sh` run takes ~8 s even on a fixture with no
+story packets. Sys time dominates: the cost is process creation on Windows,
+not the checks themselves. Rerun 2026-12-09 at `80f07b7`: about 1m40s.
+
+### Suggested Improvement
+
+Profile one `harness-check.sh` run and count the subprocesses it creates per
+packet and per manifest entry. Fold per-line `grep`/`sed`/`awk` calls into a
+single pass where possible. Share one fixture copy across the cases that only
+read it. Keep every case: the goal is fewer process creations, not less proof
+(US-013 AC7 forbids dropping cases).
+
+### Risk
+
+Normal (changes gate scripts and the regression suite; the mutation log
+must still show every case killed).
 
 ### Status
 
