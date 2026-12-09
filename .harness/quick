@@ -6,4 +6,7 @@
 set -euo pipefail
 trap 'rc=$?; echo "quick: FAIL — line $LINENO exited $rc with no message; fix that command, or guard it with if/|| true" >&2' ERR
 
+# The gate always runs every case: a TESTS_ONLY left in the caller's
+# environment must not narrow it.
+unset TESTS_ONLY
 bash "$(dirname "$0")/../tests/run.sh"

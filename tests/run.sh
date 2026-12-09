@@ -268,6 +268,52 @@ case_secret_scan_range() {
   expect_rc 0 "secret-scan.sh c2..HEAD (clean)"
 }
 
+# D4: a secret added then deleted inside the range is still pushed in history,
+# and a merge commit can add a file that none of its parents has.
+case_secret_scan_range_history() {
+  local r base main; r="$(new_repo)"
+  add_files "$r" README.md; gcommit "$r" "c1"; base="$(git -C "$r" rev-parse HEAD)"
+  add_files "$r" .env; gcommit "$r" "add"
+  git -C "$r" rm -q .env; gcommit "$r" "rm"
+  run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' '$base..HEAD'"
+  expect_rc 1 "secret-scan.sh base..HEAD (.env added, then deleted)"
+  expect_out "FAIL: .env matches" "secret-scan.sh base..HEAD (.env added, then deleted)"
+  base="$(git -C "$r" rev-parse HEAD)"
+  main="$(git -C "$r" symbolic-ref --short HEAD)"
+  git -C "$r" checkout -q -b side
+  add_files "$r" docs/side.md; gcommit "$r" "side"
+  git -C "$r" checkout -q "$main"
+  git -C "$r" -c user.name=tests -c user.email=tests@example.invalid merge -q --no-ff --no-commit side
+  add_files "$r" deploy/prod.pem
+  gcommit "$r" "merge"
+  run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' '$base..HEAD'"
+  expect_rc 1 "secret-scan.sh base..HEAD (merge commit adds deploy/prod.pem)"
+  expect_out "FAIL: deploy/prod.pem matches" "secret-scan.sh base..HEAD (merge commit adds deploy/prod.pem)"
+}
+
+# D4: removing a secret file from the index is the fix, not a hit.
+case_secret_scan_staged_deletion() {
+  local r; r="$(new_repo)"
+  add_files "$r" README.md .env; gcommit "$r" "c1"
+  git -C "$r" rm -q --cached .env
+  run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' --staged"
+  expect_rc 0 "secret-scan.sh --staged (git rm --cached .env)"
+}
+
+# D4: names git would C-quote (", \, tab, newline) are still matched.
+case_secret_scan_quoted_paths() {
+  local r blob p n; r="$(new_repo)"
+  git -C "$r" config core.protectNTFS false
+  blob="$(printf 'x\n' | git -C "$r" hash-object -w --stdin)"
+  for p in 'my"dir/server.key' $'tab\tdir/prod.pem' 'back\slash.p12' $'nl\nx.pem'; do
+    git -C "$r" update-index --add --cacheinfo "100644,$blob,$p"
+  done
+  run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' --staged"
+  expect_rc 1 "secret-scan.sh --staged (quoted names)"
+  n="$(printf '%s\n' "$OUT" | grep -c 'matches a secret-file pattern' || true)"
+  [ "$n" -eq 4 ] || case_fail "secret-scan.sh --staged (quoted names): expected 4 matches, got $n"
+}
+
 case_secret_scan_fail_closed() {
   local r a; r="$(new_repo)"
   add_files "$r" README.md; gcommit "$r" "c1"
@@ -349,7 +395,7 @@ case_skills_call_scripts() {
   grep -qF 'git commit -F' "$c" || case_fail "harness-git-commit does not commit with 'git commit -F'"
   grep -qF 'bash scripts/secret-scan.sh "$BASE..HEAD"' "$p" || case_fail "harness-git-push does not call 'bash scripts/secret-scan.sh \"\$BASE..HEAD\"'"
   for f in "$BASE"/.claude/skills/*/SKILL.md; do
-    if grep -qE 'id_rsa|\\\.env' "$f"; then
+    if grep -qE 'id_rsa|\\\.env|`\.env\*`|`\*\.(key|pem|p12|crt|secret)`' "$f"; then
       case_fail "${f#"$BASE"/} carries a copy of the secret-file pattern — point at scripts/secret-scan.sh instead"
     fi
   done
@@ -372,6 +418,9 @@ ALL_CASES=(
   secret_scan_staged
   secret_scan_superset_of_old_regex
   secret_scan_range
+  secret_scan_range_history
+  secret_scan_staged_deletion
+  secret_scan_quoted_paths
   secret_scan_fail_closed
   commit_lint_valid
   commit_lint_type
@@ -388,6 +437,10 @@ if [ -n "${TESTS_ONLY:-}" ]; then
   done
 else
   CASES=("${ALL_CASES[@]}")
+fi
+if [ "${#CASES[@]}" -eq 0 ]; then
+  printf 'Error: TESTS_ONLY selects no case, so nothing would be checked\n' >&2
+  exit 2
 fi
 JOBS="${TESTS_JOBS:-4}"
 case "$JOBS" in ''|*[!0-9]*|0) printf 'Error: TESTS_JOBS must be a positive whole number\n' >&2; exit 2 ;; esac

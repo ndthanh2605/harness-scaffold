@@ -40,8 +40,9 @@ Push (`harness-git-push`):
 ### `scripts/secret-scan.sh`
 
 ```text
-secret-scan.sh --staged       scan paths in the index (git diff --cached --name-only)
-secret-scan.sh <a>..<b>       scan paths changed in the range (git diff --name-only <a>..<b>)
+secret-scan.sh --staged       scan paths the index adds or changes (git diff --cached --name-only -z --diff-filter=d)
+secret-scan.sh <a>..<b>       scan paths every commit in the range adds or changes
+                              (git log -m --name-only -z --format= --diff-filter=d <a>..<b>)
 ```
 
 | Exit | Meaning | Output |
@@ -59,10 +60,19 @@ secret-scan.sh <a>..<b>       scan paths changed in the range (git diff --name-o
   This is the old push regex with one added alternative,
   `(^|/)\.env[^/]*$`, which covers the commit glob `.env*` on a file's
   basename. It matches every path the old regex matched.
-- Paths are read with `git -c core.quotepath=false` so non-ASCII names are
-  matched as written.
-- `grep` exits 1 when nothing matches, which is the passing case. The script
-  guards it with `if`, per ledger row `silent-exit-under-pipefail`.
+- D4 (ratified 2026-12-08, after the supervise run):
+  - Paths are read NUL-separated (`-z`) and matched one by one with bash
+    `[[ =~ ]]`. git C-quotes names containing `"`, `\`, a tab, or a newline
+    even with `core.quotepath=false`, and a quoted name would slip past the
+    `$`-anchored alternatives. No `grep` is involved, so there is no exit-1
+    or exit-2 branch to mishandle.
+  - Range mode lists each commit's paths, merges against every parent
+    (`-m`). A file added in one commit and deleted in a later one is still
+    pushed in history, so it is a hit.
+  - Deletions are never a hit (`--diff-filter=d`), so `git rm --cached
+    <file>`, the fix the scan recommends, passes. A range or index whose only
+    changes are deletions passes with `0 path(s) checked`: every commit was
+    read and none adds a file.
 
 ### `scripts/commit-lint.sh`
 
@@ -131,3 +141,6 @@ contract). The push skill records the pushed range in Evidence (unchanged).
 3. bats or shunit2 for the suite. Rejected: new dependency.
 4. Store the commit draft in `.git/`. Rejected: concurrent sessions share the
    git dir.
+5. Fail closed when a range adds no path at all (supervise suggestion).
+   Rejected: a deletion-only push is the remedy for a leaked file and must
+   not be blocked; the range is still read commit by commit.

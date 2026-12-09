@@ -2,13 +2,19 @@
 #
 # secret-scan.sh — refuse secret-looking files before they are committed or pushed.
 #
-# Usage: secret-scan.sh --staged       scan paths in the index (before a commit)
-#        secret-scan.sh <a>..<b>       scan paths changed in a range (before a push)
+# Usage: secret-scan.sh --staged       scan paths the index adds or changes (before a commit)
+#        secret-scan.sh <a>..<b>       scan paths every commit in a range adds or changes
+#                                      (before a push)
 #
 # Exit 0 = no path matches. 1 = one or more paths match (each printed with its
 # fix). 2 = usage error or nothing to scan: nothing staged, an argument without
 # '..', an unresolvable range, or a range that lists no commits. A scan over an
 # empty range checks nothing, so it fails closed instead of passing.
+#
+# Range mode reads each commit (merges against every parent), so a file added in
+# one commit and deleted in a later one is still caught: it is in the pushed
+# history. Deletions alone are never a hit, so removing a secret file passes.
+# Paths are read NUL-separated, so quoting never hides a name.
 #
 # This file holds the only copy of the pattern. It checks paths, not contents.
 #
@@ -20,12 +26,16 @@ usage_fail() { printf 'Error: %s\n' "$*" >&2; exit 2; }
 
 [ "$#" -eq 1 ] || usage_fail "usage: secret-scan.sh --staged | <base>..<head>"
 arg="$1"
+list="$(mktemp)"
+trap 'rm -f "$list"' EXIT
 
 if [ "$arg" = "--staged" ]; then
   mode="staged"
-  paths="$(git -c core.quotepath=false diff --cached --name-only)" \
+  if git diff --cached --quiet; then
+    usage_fail "nothing is staged — stage the files to commit with 'git add <file>', then rerun"
+  fi
+  git diff --cached --name-only -z --diff-filter=d > "$list" \
     || usage_fail "could not read the index — run this inside a git work tree"
-  [ -n "$paths" ] || usage_fail "nothing is staged — stage the files to commit with 'git add <file>', then rerun"
 else
   mode="range"
   case "$arg" in
@@ -36,22 +46,27 @@ else
     || usage_fail "range '$arg' does not resolve — check both ends exist (git fetch origin; git remote set-head origin -a)"
   [ -n "$commits" ] \
     || usage_fail "range '$arg' lists no commits, so a scan would check nothing — an empty base usually means no upstream and no origin/HEAD: run 'git remote set-head origin -a' and recompute the range"
-  paths="$(git -c core.quotepath=false diff --name-only "$arg")" \
-    || usage_fail "could not diff range '$arg'"
+  git log -m --name-only -z --format= --diff-filter=d "$arg" > "$list" \
+    || usage_fail "could not list the files changed in range '$arg'"
 fi
 
-count="$(printf '%s\n' "$paths" | grep -c '')"
-
-# grep exits 1 when nothing matches, which is the passing case.
-if hits="$(printf '%s\n' "$paths" | grep -E "$SECRET_PATH_RE")"; then
-  while IFS= read -r p; do
+count=0 hits=0
+declare -A seen=()
+while IFS= read -r -d '' p; do
+  if [ -z "$p" ] || [ -n "${seen[$p]+x}" ]; then continue; fi
+  seen[$p]=1
+  count=$((count + 1))
+  if [[ "$p" =~ $SECRET_PATH_RE ]]; then
+    hits=$((hits + 1))
     if [ "$mode" = "staged" ]; then
       printf "FAIL: %s matches a secret-file pattern — unstage it (git restore --staged '%s'), add it to .gitignore, then rerun\n" "$p" "$p" >&2
     else
-      printf "FAIL: %s matches a secret-file pattern in %s — remove it from those commits (git rm --cached '%s', add it to .gitignore, recommit), then rerun\n" "$p" "$arg" "$p" >&2
+      printf "FAIL: %s matches a secret-file pattern in %s — remove it from those commits (rewrite them without it, add it to .gitignore), then rerun\n" "$p" "$arg" >&2
     fi
-  done <<< "$hits"
+  fi
+done < "$list"
+
+if [ "$hits" -gt 0 ]; then
   exit 1
 fi
-
 printf 'ok: secret-scan: %s path(s) checked, no secret-file match.\n' "$count"

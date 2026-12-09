@@ -12,7 +12,7 @@ case counts only if it fails when its fix is reverted (AC5). An independent
 | Layer | Cases |
 | --- | --- |
 | Unit | — |
-| Integration | `tests/run.sh`: AC2 defect cases, AC8 secret-scan cases (hit, widened `.env*`, old-regex superset list, clean, range hit/clean, `..HEAD`, `HEAD..HEAD`, unresolvable, no `..`, nothing staged), AC9 commit-lint cases (valid, valid without `🤖`, CRLF, bad type, 73 chars, 72 multi-byte chars, no `Why:`, missing file), AC10 skill-wiring case |
+| Integration | `tests/run.sh`: AC2 defect cases, AC8 secret-scan cases (hit, widened `.env*`, old-regex superset list, clean, range hit/clean, `..HEAD`, `HEAD..HEAD`, unresolvable, no `..`, nothing staged; D4: added-then-deleted in range, merge-only add, staged deletion, C-quoted names), AC9 commit-lint cases (valid, valid without `🤖`, CRLF, bad type, 73 chars, 72 multi-byte chars, no `Why:`, missing file), AC10 skill-wiring case |
 | E2E | AC3 golden install: fresh repo, merge into existing repo, idempotent rerun |
 | Platform | `bash scripts/validate.sh quick` on Git Bash/Windows, timed (AC7) |
 | Performance | AC7: record wall time; over 60 s → Note with the slowest case |

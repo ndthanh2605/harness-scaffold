@@ -81,6 +81,22 @@
   `git status --porcelain` is never empty after a rerun.
 - Resolution: ratified by the human in chat on 2026-12-08 (chose "Ratify, sửa trong US-013"). Applied; mutation `D3-idempotent` proves it.
 
+### D4 — Change secret-scan path selection after the supervise findings  (status: ratified)
+- Planned: `design.md` read paths with `git diff --name-only` (quotepath off)
+  for both modes and matched them with `grep -E`.
+- Actual: NUL-separated paths matched one by one with bash `[[ =~ ]]`; range
+  mode lists each commit's paths (`git log -m --name-only -z --format=
+  --diff-filter=d`); staged mode skips deletions (`--diff-filter=d`).
+- Crosses invariant: the secret-scan contract in `design.md` (AC8).
+- Why: the fresh `harness-supervise` run found three gaps, all inherited from
+  the old push regex: C-quoted names slipped past the scan; a range that adds
+  `.env` and then deletes it passed while the secret is still pushed in
+  history; and `git rm --cached .env`, the fix the scan prints, failed the
+  commit scan. The change is stricter everywhere except deletions, which
+  cannot leak a file.
+- Resolution: ratified by the human in chat on 2026-12-08 (chose "Sửa trong
+  US-013 (D4)"). Mutations `D4-*` prove each part.
+
 ## Notes
 
 - 2026-12-08: Synced main with origin/main. Result: clean. HEAD: 81862fe
@@ -97,13 +113,38 @@
   `manifest_local_only_and_missing` 18 s. The cost is process creation on
   Windows (sys time dominates); each `harness-check.sh` run takes ~8 s even on
   a fixture with no story packets. No case dropped.
+- 2026-12-08: after D4, `validate.sh quick` (with a stray `TESTS_ONLY`
+  exported) real 1m45s, 21 of 21 ok.
+
+## Supervise Log
+
+- 2026-12-08, fresh agent, `harness-supervise` on `7d3f1dc` (base
+  `81862fe`): Declared Files match (20 paths); D1–D3 ratified, no unrecorded
+  crossing; `tests/run.sh` 18/18 and `validate.sh quick` green on rerun; own
+  AC5 spot-check of 3 fixes, all killed; pattern is a strict superset of the
+  old regex by construction; manifest ships both scripts and not `tests/` or
+  `.harness/quick`. Findings:
+  1. C-quoted names bypass the scan → fixed (D4).
+  2. Added-then-deleted secret in a range passes; empty `$paths` counted as 1
+     → fixed (D4; the count now comes from the NUL list).
+  3. `--staged` blocks `git rm --cached` → fixed (D4).
+  4. A stray `TESTS_ONLY` can make `validate.sh quick` check nothing → fixed:
+     `.harness/quick` unsets it; zero selected cases exit 2. Proof:
+     `TESTS_ONLY=commit_lint_why` exported, `validate.sh quick` still ran
+     21/21; `TESTS_ONLY=" "` exits 2.
+  5. nit: grep exit 2 treated as no match → gone (no grep in the match path).
+  6. nit: AC10 check missed a glob list → fixed; mutation
+     `AC10-glob-list-copy` killed.
+  7. nit: SIGPIPE under pipefail in `commit-lint.sh` for huge messages →
+     not changed: it fails closed (a false FAIL, not a hole).
 
 ## Mutation Log (AC5)
 
 Driver: a scratch script copies the working tree into a temp git repo,
 applies one mutation (a reverted fix or a removed rule), and runs
 `TESTS_ONLY=<case> bash tests/run.sh`. 2026-12-08 final run at the working
-tree of this session: 25 of 25 killed.
+tree of this session: 25 of 25 killed. After D4, the scan mutations were
+rerun against the new script and five added: 30 of 30 killed.
 
 - `d2f9157-skip` → `validate_skip_nonzero`: killed. validate.sh integration (hook prints skip, exits 3): expected exit 1, got 0
 - `d2f9157-epic` → `epic_packet_missing_status`: killed. harness-check (epic packet without Status): expected exit 1, got 0
@@ -129,6 +170,11 @@ tree of this session: 25 of 25 killed.
 - `AC9-why` → `commit_lint_why`: killed. commit-lint (no Why: line): expected exit 1, got 0
 - `AC9-empty-message` → `commit_lint_usage`: killed. commit-lint (empty message): expected exit 2, got 1
 - `AC10-commit-skill` → `skills_call_scripts`: killed. harness-git-commit does not call 'bash scripts/secret-scan.sh --staged'
+- `D4-nul-paths` → `secret_scan_quoted_paths`: killed. expected exit 1, got 0 (`ok: 4 path(s)`)
+- `D4-staged-deletion` → `secret_scan_staged_deletion`: killed. expected exit 0, got 1 (`FAIL: .env`)
+- `D4-per-commit-history` → `secret_scan_range_history`: killed. .env added then deleted: expected exit 1, got 0
+- `D4-merge-diffs` → `secret_scan_range_history`: killed. merge commit adds deploy/prod.pem: expected exit 1, got 0
+- `AC10-glob-list-copy` → `skills_call_scripts`: killed. harness-git-commit carries a copy of the secret-file pattern
 - `AC10-push-skill-pattern-copy` → `skills_call_scripts`: killed. .claude/skills/harness-git-push/SKILL.md carries a copy of the secret-file pattern — point at scripts/secret-scan.sh instead
 
 First run: 23 of 25 killed. Two survivors, both fixed, then rerun (killed above):

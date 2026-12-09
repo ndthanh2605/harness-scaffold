@@ -89,6 +89,9 @@ Out of scope:
   - The pattern is the one in `design.md`. It matches `.envrc` and
     `.env_local`, and it matches every path in a fixed list that the old push
     regex matched.
+  - D4: names git would C-quote are matched; a file added then deleted inside
+    the range, or added only by a merge commit, is a hit; a staged deletion is
+    not.
 - AC9: `scripts/commit-lint.sh --message-file <f>` follows the contract in
   `design.md`. It accepts a valid message with or without a `🤖` line and a
   CRLF copy of it. It rejects a bad type, a 73-character subject (a
@@ -101,7 +104,8 @@ Out of scope:
   of the secret-file pattern or glob list; a `tests/run.sh` case asserts this.
   Both scripts are in the install manifest.
 - AC11: `tests/run.sh` has cases for AC8, AC9, and AC10, including the
-  empty-range fail-closed case.
+  empty-range fail-closed case. `TESTS_ONLY` selecting no case exits 2, and
+  `.harness/quick` ignores a `TESTS_ONLY` from the caller's environment.
 
 ## Invariants & Flex
 
@@ -110,8 +114,9 @@ Out of scope:
   `harness-check.sh` is the comment in AC6, plus the ratified D2 fix
   (CRLF `## Status` parse).
 - `[INVARIANT]` Secret-file pattern: exactly the string in `design.md`
-  (widening ratified by the human on 2026-12-08, workpad D1). Any other
-  change needs a new ratified deviation.
+  (widening ratified by the human on 2026-12-08, workpad D1). Path selection
+  as in `design.md` (workpad D4). Any other change needs a new ratified
+  deviation.
 - `[INVARIANT]` Commit lint runs at commit time only, never over a push range.
 - `[INVARIANT]` Exit codes: `0` pass, `1` rule hit, `2` usage or fail-closed,
   for both scripts.
