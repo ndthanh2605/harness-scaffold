@@ -9,15 +9,15 @@ the full proposal, `Evidence`, and suggested diff for each item. This file
 holds only order, dependencies, and entry conditions. When an item ships,
 tick it here and set its backlog `### Status`.
 
-Last updated: 2026-12-08, after `7fb5ffa` (US-014 done; its lane B
-folded into US-013, which is next and is now high-risk).
+Last updated: 2026-12-09, after `237681b` (US-013 done: gate regression
+suite, secret-scan, commit-lint; shellcheck in `.harness/quick` is next).
 
 ## Resume Checklist (start of every session)
 
 1. `git pull` (via `harness-git-pull` once a story is open), then
    `bash scripts/validate.sh quick`. It must be green before new work starts.
 2. Read this file, then the newest story workpad
-   (`docs/stories/US-014-git-skills-branch-agnostic.workpad.md` at the time of writing)
+   (`docs/stories/US-013-harness-script-tests/workpad.md` at the time of writing)
    for open decisions.
 3. Pick the first unticked item below. Run `harness-intake` on it.
 4. When the story is done, run `harness-gardener diff <previous tip>` on the
@@ -84,9 +84,10 @@ The audit found that 6 of 13 `fix` commits were defects caught by
 keep the gates honest have no committed tests. Do this before Phase 3, so
 every later sweep and check runs on proven gates.
 
-- [ ] **Committed tests + golden install test + commit-lint/secret-scan**
+- [x] **Committed tests + golden install test + commit-lint/secret-scan**
   (do first). Story: `docs/stories/US-013-harness-script-tests/` (high-risk
-  bundle, human_review; pushed `81862fe..f381374`).
+  bundle), done 2026-12-09; pushed `81862fe..237681b`. Follow-up backlog:
+  "Secret-File Pattern Is Case-Sensitive".
   Lane B of US-014 (`scripts/commit-lint.sh`, `scripts/secret-scan.sh`)
   folds in by human decision on 2026-12-08. Its audit/security hard gate
   makes US-013 high-risk.

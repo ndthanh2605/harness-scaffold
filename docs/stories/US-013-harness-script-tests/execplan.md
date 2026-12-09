@@ -2,7 +2,7 @@
 
 ## Status
 
-human_review
+done
 
 <!-- State machine: see docs/HARNESS.md → ### State Machine (stories push to
      main directly; no PR gate). -->
@@ -217,3 +217,5 @@ of keeping it.
 - Deviations D1–D5 ratified by the human in chat on 2026-12-08.
 - Pushed: 81862fe..f381374 to origin/main on 2026-12-08. All three commits
   (`7d3f1dc`, `4eaa730`, `f381374`) are from this session.
+- Evidence recorded in `237681b`. Approved by the human in chat on
+  2026-12-09 ("approve, mark US-013 done").

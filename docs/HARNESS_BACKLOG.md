@@ -815,7 +815,8 @@ Normal (adds a test runner, so it needs this story under the v0 scope rule).
 
 ### Status
 
-in_progress (US-013, `docs/stories/US-013-harness-script-tests/`)
+done (US-013, `docs/stories/US-013-harness-script-tests/`, approved
+2026-12-09; pushed `81862fe..237681b`)
 
 ## Missing Harness Capability
 
@@ -1176,9 +1177,9 @@ patterns live). Awaiting human acknowledgement. Proposed to fold into US-013.
 
 ### Status
 
-in_progress (human acknowledged the high-risk lane on 2026-12-08 and asked to
-fold it into US-013, now the high-risk bundle
-`docs/stories/US-013-harness-script-tests/`)
+done (folded into US-013, `docs/stories/US-013-harness-script-tests/`,
+approved 2026-12-09). Follow-up proposal: "Secret-File Pattern Is
+Case-Sensitive".
 
 ## Missing Harness Capability
 

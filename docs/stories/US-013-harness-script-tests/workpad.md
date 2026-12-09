@@ -131,6 +131,7 @@
 - 2026-12-08: after D4, `validate.sh quick` (with a stray `TESTS_ONLY`
   exported) real 1m45s, 21 of 21 ok.
 - 2026-12-08: after D5, `validate.sh quick` real 1m37s, 22 of 22 ok.
+- 2026-12-09: human approved in chat; status human_review → done.
 
 ## Supervise Log
 
