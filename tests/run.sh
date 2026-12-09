@@ -291,6 +291,40 @@ case_secret_scan_range_history() {
   expect_out "FAIL: deploy/prod.pem matches" "secret-scan.sh base..HEAD (merge commit adds deploy/prod.pem)"
 }
 
+# D5: a user's git config must not narrow what the scan reads.
+case_secret_scan_hostile_config() {
+  local r base main; r="$(new_repo)"
+  git -C "$r" config log.showRoot false
+  git -C "$r" config log.diffMerges off
+  git -C "$r" config diff.relative true
+  add_files "$r" README.md; gcommit "$r" "c1"; base="$(git -C "$r" rev-parse HEAD)"
+  main="$(git -C "$r" symbolic-ref --short HEAD)"
+  git -C "$r" checkout -q --orphan other
+  git -C "$r" rm -q -r --cached .
+  rm -f "$r/README.md"
+  add_files "$r" .env; gcommit "$r" "unrelated root adds .env"
+  git -C "$r" checkout -q -f "$main"
+  git -C "$r" -c user.name=tests -c user.email=tests@example.invalid merge -q -s ours --allow-unrelated-histories -m "merge other" other
+  run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' '$base..HEAD'"
+  expect_rc 1 "secret-scan.sh base..HEAD (root commit adds .env, log.showRoot=false)"
+  expect_out "FAIL: .env matches" "secret-scan.sh base..HEAD (root commit adds .env, log.showRoot=false)"
+  base="$(git -C "$r" rev-parse HEAD)"
+  git -C "$r" checkout -q -b side
+  add_files "$r" docs/side.md; gcommit "$r" "side"
+  git -C "$r" checkout -q "$main"
+  git -C "$r" -c user.name=tests -c user.email=tests@example.invalid merge -q --no-ff --no-commit side
+  add_files "$r" deploy/prod.pem
+  gcommit "$r" "merge"
+  run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' '$base..HEAD'"
+  expect_rc 1 "secret-scan.sh base..HEAD (merge adds deploy/prod.pem, log.diffMerges=off)"
+  expect_out "FAIL: deploy/prod.pem matches" "secret-scan.sh base..HEAD (merge adds deploy/prod.pem, log.diffMerges=off)"
+  mkdir -p "$r/sub"
+  add_files "$r" a.pem
+  run bash -c "cd '$r/sub' && bash '$BASE/scripts/secret-scan.sh' --staged"
+  expect_rc 1 "secret-scan.sh --staged from sub/ (a.pem at the root, diff.relative=true)"
+  expect_out "FAIL: a.pem matches" "secret-scan.sh --staged from sub/ (a.pem at the root, diff.relative=true)"
+}
+
 # D4: removing a secret file from the index is the fix, not a hit.
 case_secret_scan_staged_deletion() {
   local r; r="$(new_repo)"
@@ -421,6 +455,7 @@ ALL_CASES=(
   secret_scan_range_history
   secret_scan_staged_deletion
   secret_scan_quoted_paths
+  secret_scan_hostile_config
   secret_scan_fail_closed
   commit_lint_valid
   commit_lint_type

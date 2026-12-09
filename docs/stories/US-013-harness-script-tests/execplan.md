@@ -115,7 +115,7 @@ Out of scope:
   (CRLF `## Status` parse).
 - `[INVARIANT]` Secret-file pattern: exactly the string in `design.md`
   (widening ratified by the human on 2026-12-08, workpad D1). Path selection
-  as in `design.md` (workpad D4). Any other change needs a new ratified
+  as in `design.md` (workpad D4, D5). Any other change needs a new ratified
   deviation.
 - `[INVARIANT]` Commit lint runs at commit time only, never over a push range.
 - `[INVARIANT]` Exit codes: `0` pass, `1` rule hit, `2` usage or fail-closed,

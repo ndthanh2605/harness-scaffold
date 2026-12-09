@@ -40,9 +40,12 @@ Push (`harness-git-push`):
 ### `scripts/secret-scan.sh`
 
 ```text
-secret-scan.sh --staged       scan paths the index adds or changes (git diff --cached --name-only -z --diff-filter=d)
+secret-scan.sh --staged       scan paths the index adds or changes
+                              (git diff --cached --name-only -z --diff-filter=d)
 secret-scan.sh <a>..<b>       scan paths every commit in the range adds or changes
-                              (git log -m --name-only -z --format= --diff-filter=d <a>..<b>)
+                              (git log --root -m --name-only -z --format= --diff-filter=d <a>..<b>)
+
+every git call above runs as: git -c log.diffMerges=separate -c diff.relative=false ...
 ```
 
 | Exit | Meaning | Output |
@@ -73,6 +76,15 @@ secret-scan.sh <a>..<b>       scan paths every commit in the range adds or chang
     <file>`, the fix the scan recommends, passes. A range or index whose only
     changes are deletions passes with `0 path(s) checked`: every commit was
     read and none adds a file.
+- D5 (ratified 2026-12-08, after the second supervise run): a user's git
+  config must not narrow the listing. `log.diffMerges=off` would hide merge
+  diffs despite `-m`, `log.showRoot=false` would hide a root commit, and
+  `diff.relative=true` would hide paths outside the current directory. The
+  script pins `log.diffMerges=separate` and `diff.relative=false` with `-c`,
+  and passes `--root`, which overrides `log.showRoot`.
+- Known limit (not changed): the pattern is case-sensitive, so `.ENV` and
+  `X.PEM` are not matched, as with the old regex. Recorded in
+  `docs/HARNESS_BACKLOG.md`.
 
 ### `scripts/commit-lint.sh`
 

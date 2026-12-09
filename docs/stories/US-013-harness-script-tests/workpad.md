@@ -97,6 +97,21 @@
 - Resolution: ratified by the human in chat on 2026-12-08 (chose "Sửa trong
   US-013 (D4)"). Mutations `D4-*` prove each part.
 
+### D5 — Pin the git settings that narrow the secret-scan listing  (status: ratified)
+- Planned: D4's commands, run under the user's own git config.
+- Actual: every scan git call runs with `-c log.diffMerges=separate -c
+  diff.relative=false`, and range mode passes `--root`.
+- Crosses invariant: the secret-scan contract in `design.md` (AC8).
+- Why: the second fresh supervise run showed `log.diffMerges=off` hiding a
+  merge-added `.pem`, `log.showRoot=false` hiding an unrelated root commit
+  that adds `.env`, and `diff.relative=true` hiding a root-level `.pem` when
+  run from a subdirectory. All three made the scan pass.
+- Resolution: ratified by the human in chat on 2026-12-08 (chose "Sửa trong
+  US-013 (D5)"). A first draft also pinned `log.showRoot=true`; mutation
+  `D5-root-unpinned` survived because `--root` already overrides it, so the
+  redundant pin was dropped and the mutation now removes `--root`. Mutations
+  `D5-*` prove each part.
+
 ## Notes
 
 - 2026-12-08: Synced main with origin/main. Result: clean. HEAD: 81862fe
@@ -115,6 +130,7 @@
   a fixture with no story packets. No case dropped.
 - 2026-12-08: after D4, `validate.sh quick` (with a stray `TESTS_ONLY`
   exported) real 1m45s, 21 of 21 ok.
+- 2026-12-08: after D5, `validate.sh quick` real 1m37s, 22 of 22 ok.
 
 ## Supervise Log
 
@@ -137,6 +153,22 @@
      `AC10-glob-list-copy` killed.
   7. nit: SIGPIPE under pipefail in `commit-lint.sh` for huge messages →
      not changed: it fails closed (a false FAIL, not a hole).
+- 2026-12-08, second fresh agent, `harness-supervise` on `4eaa730` (delta
+  `7d3f1dc..4eaa730`, full gates rerun): Declared Files match; D1–D4
+  ratified; `tests/run.sh` 21/21 and `validate.sh quick` green with a stray
+  `TESTS_ONLY`; own spot-check of two D4 mutations, both killed. Attacks that
+  held: `declare -A` keys with `$(...)`, backticks, `]`, `*`, spaces;
+  newline and space names; renames to `.env`; mode-only changes; octopus
+  merge; `A...B`; `git add -N`. Findings:
+  1. `log.showRoot=false`, `log.diffMerges=off` let a range pass a secret →
+     fixed (D5).
+  2. nit: `diff.relative=true` from a subdirectory hides root paths → fixed
+     (D5).
+  3. nit: header comment said an empty scan fails closed, but deletion-only
+     changes pass with 0 paths by design → comment corrected.
+  4. nit: the pattern is case-sensitive (`.ENV`, `X.PEM`), as before →
+     not changed (a pattern change needs its own decision); backlog item
+     added.
 
 ## Mutation Log (AC5)
 
@@ -144,7 +176,9 @@ Driver: a scratch script copies the working tree into a temp git repo,
 applies one mutation (a reverted fix or a removed rule), and runs
 `TESTS_ONLY=<case> bash tests/run.sh`. 2026-12-08 final run at the working
 tree of this session: 25 of 25 killed. After D4, the scan mutations were
-rerun against the new script and five added: 30 of 30 killed.
+rerun against the new script and five added: 30 of 30 killed. After D5,
+three more were added and the whole driver was rerun on the final code:
+33 of 33 killed, none skipped.
 
 - `d2f9157-skip` → `validate_skip_nonzero`: killed. validate.sh integration (hook prints skip, exits 3): expected exit 1, got 0
 - `d2f9157-epic` → `epic_packet_missing_status`: killed. harness-check (epic packet without Status): expected exit 1, got 0
@@ -174,6 +208,9 @@ rerun against the new script and five added: 30 of 30 killed.
 - `D4-staged-deletion` → `secret_scan_staged_deletion`: killed. expected exit 0, got 1 (`FAIL: .env`)
 - `D4-per-commit-history` → `secret_scan_range_history`: killed. .env added then deleted: expected exit 1, got 0
 - `D4-merge-diffs` → `secret_scan_range_history`: killed. merge commit adds deploy/prod.pem: expected exit 1, got 0
+- `D5-root-unpinned` (drop `--root`) → `secret_scan_hostile_config`: killed. root commit adds .env, log.showRoot=false: expected exit 1, got 0
+- `D5-diffmerges-unpinned` → `secret_scan_hostile_config`: killed. merge adds deploy/prod.pem, log.diffMerges=off: expected exit 1, got 0
+- `D5-relative-unpinned` → `secret_scan_hostile_config`: killed. --staged from sub/, diff.relative=true: expected exit 1, got 2
 - `AC10-glob-list-copy` → `skills_call_scripts`: killed. harness-git-commit carries a copy of the secret-file pattern
 - `AC10-push-skill-pattern-copy` → `skills_call_scripts`: killed. .claude/skills/harness-git-push/SKILL.md carries a copy of the secret-file pattern — point at scripts/secret-scan.sh instead
 

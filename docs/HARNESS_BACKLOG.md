@@ -1179,3 +1179,39 @@ patterns live). Awaiting human acknowledgement. Proposed to fold into US-013.
 in_progress (human acknowledged the high-risk lane on 2026-12-08 and asked to
 fold it into US-013, now the high-risk bundle
 `docs/stories/US-013-harness-script-tests/`)
+
+## Missing Harness Capability
+
+### Title
+
+Secret-File Pattern Is Case-Sensitive
+
+### Discovered While
+
+2026-12-08, second `harness-supervise` run on US-013 (`scripts/secret-scan.sh`).
+
+### Current Pain
+
+`scripts/secret-scan.sh` matches `.env`, `*.pem`, `*.key` and the rest
+case-sensitively, so `.ENV`, `X.PEM`, or `Secrets/` pass. The old push
+regex had the same gap; on case-insensitive file systems (Windows, macOS
+default) such names are common.
+
+### Evidence
+
+Reproduced 2026-12-08 on the US-013 working tree: staged `.ENV` and `X.PEM`
+→ `ok: secret-scan: 2 path(s) checked, no secret-file match.`, exit 0.
+
+### Suggested Improvement
+
+Match the lowercased path (`${p,,}`) against the pattern, with a
+`tests/run.sh` case for upper- and mixed-case names and a mutation proof.
+
+### Risk
+
+High-risk (audit/security hard gate: it changes the secret-file pattern,
+an `[INVARIANT]` of US-013). Needs human ratification.
+
+### Status
+
+proposed

@@ -8,13 +8,17 @@
 #
 # Exit 0 = no path matches. 1 = one or more paths match (each printed with its
 # fix). 2 = usage error or nothing to scan: nothing staged, an argument without
-# '..', an unresolvable range, or a range that lists no commits. A scan over an
-# empty range checks nothing, so it fails closed instead of passing.
+# '..', an unresolvable range, or a range that lists no commits. A range with no
+# commits checks nothing, so it fails closed instead of passing.
 #
-# Range mode reads each commit (merges against every parent), so a file added in
-# one commit and deleted in a later one is still caught: it is in the pushed
-# history. Deletions alone are never a hit, so removing a secret file passes.
-# Paths are read NUL-separated, so quoting never hides a name.
+# Range mode reads each commit (merges against every parent, root commits
+# included), so a file added in one commit and deleted in a later one is still
+# caught: it is in the pushed history. Deletions alone are never a hit, so
+# removing a secret file passes, and a range or index whose only changes are
+# deletions passes with 0 paths checked. Paths are read NUL-separated, so
+# quoting never hides a name. The git settings that would narrow the listing
+# are pinned (log.diffMerges, diff.relative; --root overrides log.showRoot), so
+# a user's own git config cannot turn the scan off.
 #
 # This file holds the only copy of the pattern. It checks paths, not contents.
 #
@@ -23,6 +27,7 @@ set -euo pipefail
 SECRET_PATH_RE='(\.env([./]|$)|(^|/)\.env[^/]*$|id_rsa|\.(key|pem|p12|crt|secret)$|(^|/)secrets/)'
 
 usage_fail() { printf 'Error: %s\n' "$*" >&2; exit 2; }
+git_pinned() { git -c log.diffMerges=separate -c diff.relative=false "$@"; }
 
 [ "$#" -eq 1 ] || usage_fail "usage: secret-scan.sh --staged | <base>..<head>"
 arg="$1"
@@ -31,10 +36,10 @@ trap 'rm -f "$list"' EXIT
 
 if [ "$arg" = "--staged" ]; then
   mode="staged"
-  if git diff --cached --quiet; then
+  if git_pinned diff --cached --quiet; then
     usage_fail "nothing is staged — stage the files to commit with 'git add <file>', then rerun"
   fi
-  git diff --cached --name-only -z --diff-filter=d > "$list" \
+  git_pinned diff --cached --name-only -z --diff-filter=d > "$list" \
     || usage_fail "could not read the index — run this inside a git work tree"
 else
   mode="range"
@@ -46,7 +51,7 @@ else
     || usage_fail "range '$arg' does not resolve — check both ends exist (git fetch origin; git remote set-head origin -a)"
   [ -n "$commits" ] \
     || usage_fail "range '$arg' lists no commits, so a scan would check nothing — an empty base usually means no upstream and no origin/HEAD: run 'git remote set-head origin -a' and recompute the range"
-  git log -m --name-only -z --format= --diff-filter=d "$arg" > "$list" \
+  git_pinned log --root -m --name-only -z --format= --diff-filter=d "$arg" > "$list" \
     || usage_fail "could not list the files changed in range '$arg'"
 fi
 
