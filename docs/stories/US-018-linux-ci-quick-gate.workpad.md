@@ -21,7 +21,7 @@
       delete the branch locally and on origin.
 - [x] 7. Update TEST_MATRIX row, backlog Status, ROADMAP tick, ledger row
       `platform-masked-defect`; story Evidence.
-- [ ] 8. `harness-supervise`, then `human_review`.
+- [x] 8. `harness-supervise`, then `human_review`.
 
 ## Acceptance Criteria
 
@@ -95,3 +95,24 @@ None.
   written (rung green, 25/25, no case dropped), but in this session the
   only shellcheck coverage was CI (AC2, AC3). That is the gap this story
   closes: the lint now runs on every push regardless of the local machine.
+- 2026-12-10: Docs commit `0a00ac2` (matrix row, backlog, ledger, roadmap,
+  Evidence, Harness Delta).
+- 2026-12-10: `harness-supervise` (fresh agent, no shared context, read-only)
+  on `7a30285..0a00ac2`. Verified: all 7 touched files declared; Deviations
+  "None."; AC1 workflow read directly, no disable/`continue-on-error` in
+  scope; AC5 local quick rc 0, 18 packets, 25/25 (`skip: shellcheck`); AC2
+  run 48479569497 `success`, push, `90e8614`, shellcheck 0.11.0 ran, 25/25;
+  AC3 run 48481669276 `failure`, dispatch, `eb10c80`, SC2086 line 17,
+  `quick: FAIL`, exit 1; probe branch gone from origin, no ref contains
+  `eb10c80` (object unreachable, gc removes it); AC4 grep rc 1 and fresh
+  install (Created: 47) has no `.github`/`*.yml`; Evidence matches reruns.
+  Needs human decision:
+  1. Accept CI (GitHub Actions on the public repo) as an architecture /
+     external-system change; the story was approved, this confirms it.
+  2. Ledger `platform-masked-defect` → `promoted-L0` at count 2 (Rule of
+     Three normally needs 3), and whether a post-push CI gate is "L0".
+  3. Backlog item set `implemented` and ROADMAP ticked before the human
+     gate; accept or revert.
+  4. shellcheck absent locally, so the lint now runs only in CI after the
+     push; accept, install locally, or file a backlog item.
+- 2026-12-10: in_progress → human_review.
