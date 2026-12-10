@@ -11,7 +11,7 @@ new case counts only if each AC5 mutation makes it fail. A fresh
 | Layer | Cases |
 | --- | --- |
 | Unit | — |
-| Integration | `tests/run.sh` `secret_scan_mixed_case`: staged mixed-case secret list (AC1), mixed-case clean list (AC2), range adding `X.PEM` (AC3); every existing case (AC4) |
+| Integration | `tests/run.sh` `secret_scan_mixed_case`: staged mixed-case secret list (AC1), mixed-case clean list (AC2), range adding `X.PEM` (AC3), `ID_RSA` under `LC_ALL=tr_TR.UTF-8` still a hit and `İD_RSA` (U+0130) under `LC_ALL=C.UTF-8` not a hit (AC8); every existing case (AC4) |
 | E2E | — |
 | Platform | `bash scripts/validate.sh quick` on Git Bash/Windows |
 | Performance | — |
@@ -37,6 +37,7 @@ names that differ only by case.
 | M2-fail-prints-lowercase | `FAIL: %s` arguments `"$p"` → `"${p,,}"` (staged message) | `secret_scan_mixed_case` FAIL |
 | M3-uppercase | `"${p,,}"` → `"${p^^}"` | `secret_scan_mixed_case` FAIL |
 | M4-range-fail-prints-lowercase | range `FAIL: %s` argument `"$p"` → `"${p,,}"` | `secret_scan_mixed_case` FAIL |
+| M5-no-locale-pin | delete `export LC_ALL=C` | `secret_scan_mixed_case` FAIL |
 
 ## Commands
 

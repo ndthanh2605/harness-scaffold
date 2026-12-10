@@ -40,7 +40,7 @@ lowercase forms already were.
 
 - Changing the pattern string, adding or removing alternatives.
 - Scanning file contents.
-- Unicode case folding beyond what bash `${p,,}` does in the current locale.
-  Every alternative in the pattern is ASCII.
+- Unicode case folding. The fold is ASCII-only (`LC_ALL=C`), so a name like
+  `İD_RSA` (U+0130) is not a hit; every alternative in the pattern is ASCII.
 - Cutting the secret-scan header comment (ledger row
   `comment-asserts-behavior`, a separate tiny pull).

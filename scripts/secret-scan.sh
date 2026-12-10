@@ -24,6 +24,8 @@
 # and matches the lowercased path, so case variants (.ENV, X.PEM) are hits.
 #
 set -euo pipefail
+# Case folding below is ASCII-only and the same on every machine.
+export LC_ALL=C
 
 SECRET_PATH_RE='(\.env([./]|$)|(^|/)\.env[^/]*$|id_rsa|\.(key|pem|p12|crt|secret)$|(^|/)secrets/)'
 

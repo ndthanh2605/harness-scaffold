@@ -10,12 +10,14 @@
   ```
 
 - **Match rule (new)**: a path `p` is a hit when `${p,,}` (bash lowercase
-  expansion) matches the pattern. Every alternative is lowercase ASCII, so
-  the set of hits is `{p : lowercase(p) matched before}`.
+  expansion) matches the pattern, with the script running under `LC_ALL=C`
+  so the fold maps only `A-Z` to `a-z`. Every alternative is lowercase
+  ASCII, so the set of hits is `{p : ascii_lowercase(p) matched before}`.
 
 ## Application Flow
 
-Unchanged except for one line in the match loop of `scripts/secret-scan.sh`:
+Unchanged except for `export LC_ALL=C` after `set -euo pipefail` and one
+line in the match loop of `scripts/secret-scan.sh`:
 
 ```bash
 if [[ "${p,,}" =~ $SECRET_PATH_RE ]]; then
@@ -38,6 +40,14 @@ None.
 
 ## UI / Platform Impact
 
+- Locale: `${p,,}` follows the shell's locale. Without the pin, a glibc
+  Turkish locale (`tr_TR.UTF-8`) lowercases `I` to dotless `ı`, so `ID_RSA`
+  would be missed, and a UTF-8 locale folds non-ASCII letters (`İ` U+0130 →
+  `i`, Kelvin sign U+212A → `k`) into hits that are not ASCII case variants.
+  `LC_ALL=C` makes the fold ASCII-only and identical on every machine. In
+  the C locale the regex works on bytes, so non-ASCII paths still match
+  their ASCII parts; the script parses no git message text, so English git
+  messages change nothing. Found by the fresh `harness-supervise` run.
 - `${p,,}` needs bash 4. The script already needs bash 4 (`declare -A`), so
   the floor does not move.
 - Consumer repositories get the new behavior on their next

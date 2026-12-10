@@ -37,8 +37,11 @@ Design: `design.md`. Proof: `validation.md`.
 - AC3: a range whose commit adds `X.PEM` exits 1 with `FAIL: X.PEM matches`.
 - AC4: every existing `tests/run.sh` case still passes, including
   `secret_scan_superset_of_old_regex` with the old lowercase lists unchanged.
-- AC5: mutation proof. Each mutation (M1–M4) in `validation.md` makes the new case
+- AC5: mutation proof. Each mutation (M1–M5) in `validation.md` makes the new case
   print `FAIL:`. Recorded in the workpad Mutation Log.
+- AC8 (added after the supervise run): the fold is ASCII-only in every
+  locale. `ID_RSA` is a hit under `LC_ALL=tr_TR.UTF-8`; `İD_RSA` (U+0130)
+  is not a hit under `LC_ALL=C.UTF-8`.
 - AC6: `scripts/README.md`, `docs/TEST_MATRIX.md`, `docs/HARNESS_BACKLOG.md`
   (item status) and `docs/ROADMAP.md` are current.
 - AC7: a fresh `harness-supervise` run before `human_review`; every finding
@@ -58,6 +61,7 @@ Out of scope:
 
 ## Invariants & Flex
 
+- `[INVARIANT]` The fold is ASCII-only and locale-independent (`LC_ALL=C`).
 - `[INVARIANT]` `SECRET_PATH_RE` string is byte-identical to US-013's.
 - `[INVARIANT]` Exit codes, usage, and `ok:`/`FAIL:`/`Error:` formats of
   `scripts/secret-scan.sh` are unchanged; `FAIL:` names the original path.

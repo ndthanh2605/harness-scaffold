@@ -355,7 +355,7 @@ MIXED_SECRET_PATHS=".ENV .Env.Local .ENVRC APP.ENV Config/.ENV.prod ID_RSA Id_Rs
 MIXED_CLEAN_PATHS="README.MD KEYS.md ENVIRONMENT.md Docs/Envelope.md"
 
 case_secret_scan_mixed_case() {
-  local r p n base; r="$(new_repo)"
+  local r p n base blob; r="$(new_repo)"
   add_files "$r" $MIXED_SECRET_PATHS $MIXED_CLEAN_PATHS
   run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' --staged"
   expect_rc 1 "secret-scan.sh --staged (mixed-case secret and clean paths)"
@@ -372,6 +372,18 @@ case_secret_scan_mixed_case() {
   run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' '$base..HEAD'"
   expect_rc 1 "secret-scan.sh base..HEAD (adds X.PEM)"
   expect_out "FAIL: X.PEM matches" "secret-scan.sh base..HEAD (adds X.PEM)"
+  # The fold is ASCII-only in every locale: a Turkish locale must not turn I
+  # into dotless i, and a UTF-8 locale must not fold U+0130 (I with dot) to i.
+  r="$(new_repo)"
+  add_files "$r" ID_RSA
+  run bash -c "cd '$r' && LC_ALL=tr_TR.UTF-8 bash '$BASE/scripts/secret-scan.sh' --staged"
+  expect_rc 1 "secret-scan.sh --staged (ID_RSA, LC_ALL=tr_TR.UTF-8)"
+  expect_out "FAIL: ID_RSA matches" "secret-scan.sh --staged (ID_RSA, LC_ALL=tr_TR.UTF-8)"
+  r="$(new_repo)"
+  blob="$(printf 'x\n' | git -C "$r" hash-object -w --stdin)"
+  git -C "$r" update-index --add --cacheinfo "100644,$blob,"$'\xc4\xb0'"D_RSA"
+  run bash -c "cd '$r' && LC_ALL=C.UTF-8 bash '$BASE/scripts/secret-scan.sh' --staged"
+  expect_rc 0 "secret-scan.sh --staged (U+0130 D_RSA, LC_ALL=C.UTF-8)"
 }
 
 case_secret_scan_fail_closed() {
