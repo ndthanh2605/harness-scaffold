@@ -155,8 +155,8 @@ if [ -f scripts/install-harness.sh ]; then
   # reads `src:dst`; the shipped content is `src`. CLAUDE.md is merged by marker,
   # so its HARNESS:BEGIN/END block, marker lines included, is scanned. The regex
   # avoids `\b` (not portable to BSD grep): it consumes one leading non-word char,
-  # which cite_viol trims. A number must have exactly 4 digits and not read as a
-  # year (19xx/20xx), so `Decision 12345` and `ADR 2026` are not citations.
+  # which cite_viol trims. Which numbers count is proven by case_decision_citation
+  # in tests/run.sh.
   decision_cite_re='(^|[^[:alnum:]_])(decisions/[0-9]+[-a-z0-9]*(\.md)?|(decisions?|adr)( record)?[ _#-]{0,2}[0-9]+)'
   cite_viol() {  # $1 = file; stdin = grep -no lines, "<line>:<match>"
     local file="$1" ln m num

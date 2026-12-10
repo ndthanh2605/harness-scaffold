@@ -156,6 +156,12 @@ case_decision_citation() {
   run bash "$d/scripts/harness-check.sh"
   expect_rc 1 "harness-check (shipped file cites Decision 0009)"
   expect_out "cites decision record 'Decision 0009'" "harness-check (shipped file cites Decision 0009)"
+  # Not citations: a number must have exactly 4 digits and not read as a year.
+  cp "$d/arch.orig" "$d/docs/ARCHITECTURE.md"
+  printf '\nSee Decision 12345 and ADR 2026.\n' >> "$d/docs/ARCHITECTURE.md"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (shipped file mentions Decision 12345 and ADR 2026)"
+  expect_no_out "cites decision record" "harness-check (shipped file mentions Decision 12345 and ADR 2026)"
 }
 
 # 26c95be: a retired skill could ship again; a new skill could miss the manifest.
