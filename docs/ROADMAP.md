@@ -97,7 +97,8 @@ every later sweep and check runs on proven gates.
 - [x] **Git skills branch-agnostic + push gate** (normal). Story:
   `docs/stories/US-014-git-skills-branch-agnostic.md`, done 2026-12-08.
   Its lane B moved into US-013.
-- [ ] **Case-insensitive secret scan** (high-risk, audit/security hard gate).
+- [x] **Case-insensitive secret scan** (high-risk, audit/security hard gate),
+  done 2026-12-10; pushed `a2f1053..9877f88`.
   Story: `docs/stories/US-015-case-insensitive-secret-scan/`. Before
   shellcheck: a gate that fails open on `.ENV` outranks a lint. Backlog:
   "Secret-File Pattern Is Case-Sensitive".
@@ -214,3 +215,5 @@ backlog item holds:
   dropped from the payload and Growth Rule ladder at six rungs (`26c95be`).
 - US-014 git skills branch-agnostic, `🤖` commit line, gated push that
   records the pushed range (`533e6dc..7fb5ffa`, 2026-12-08).
+- US-015 secret scan matches case variants (`.ENV`, `X.PEM`) with an
+  ASCII-only fold under `LC_ALL=C` (`6b20f5c..9877f88`, 2026-12-10).

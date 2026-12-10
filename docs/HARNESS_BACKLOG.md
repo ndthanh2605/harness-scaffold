@@ -1222,8 +1222,8 @@ an `[INVARIANT]` of US-013). Needs human ratification.
 
 ### Status
 
-in progress: US-015 (`docs/stories/US-015-case-insensitive-secret-scan/`),
-behavior approved by the human in chat on 2026-12-09.
+done (US-015, `docs/stories/US-015-case-insensitive-secret-scan/`, approved
+2026-12-10). The fold is ASCII-only (`LC_ALL=C`).
 
 ## Missing Harness Capability
 

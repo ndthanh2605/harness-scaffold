@@ -79,3 +79,4 @@ apply one replacement to `scripts/secret-scan.sh`, run
   1); green after `export LC_ALL=C`. The `tr_TR.UTF-8` branch passes on MSYS
   either way (its locale keeps `I` → `i`); it bites on glibc with that locale.
 - 2026-12-10: pushed a2f1053..70c32e3. Status in_progress → human_review.
+- 2026-12-10: human approved in chat; status human_review → done.

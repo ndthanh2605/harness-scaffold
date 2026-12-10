@@ -2,7 +2,7 @@
 
 ## Status
 
-human_review
+done
 
 <!-- State machine: see docs/HARNESS.md → ### State Machine (stories push to
      main directly; no PR gate). -->
@@ -141,3 +141,5 @@ survives.
 - Pushed: a2f1053..70c32e3 to origin/main on 2026-12-10 (`9577ed5` backlog
   docs, `6b20f5c`, `70c32e3`; all from this session). `a2f1053` (garden
   sweep) was pushed earlier, 80f07b7..a2f1053, on 2026-12-09.
+- Evidence recorded in `9877f88`. Approved by the human in chat on
+  2026-12-10 ("approve US-015, mark done").
