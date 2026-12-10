@@ -13,25 +13,25 @@
   pre-change script
 - [x] 3. Drop the prose question from `CLAUDE.md` step 6; list the rule in
   `docs/HARNESS.md` and `scripts/README.md`
-- [ ] 4. `validate.sh quick` green; commit, push, Linux CI green
+- [x] 4. `validate.sh quick` green; commit, push, Linux CI green
 - [ ] 5. Matrix row, ledger row, backlog note; supervise; human_review
 
 ## Acceptance Criteria
 
-- [ ] AC1 pending Evidence on a done packet fails
-- [ ] AC2 backlog `implemented` naming a non-done story fails
-- [ ] AC3 ROADMAP `[x]` naming a non-done story fails
-- [ ] AC4 unknown IDs and missing files are skipped
-- [ ] AC5 fixtures red before, green after, with passing controls
-- [ ] AC6 prose question removed; docs list the rule
-- [ ] AC7 `validate.sh quick` green
+- [x] AC1 pending Evidence on a done packet fails
+- [x] AC2 backlog `implemented` naming a non-done story fails
+- [x] AC3 ROADMAP `[x]` naming a non-done story fails
+- [x] AC4 unknown IDs and missing files are skipped
+- [x] AC5 fixtures red before, green after, with passing controls
+- [x] AC6 prose question removed; docs list the rule
+- [x] AC7 `validate.sh quick` green
 
 ## Validation
 
-- [ ] `TESTS_ONLY="status_gate_pending_evidence status_gate_backlog_claim status_gate_roadmap_claim" bash tests/run.sh` — AC1–AC5
-- [ ] same cases against `git show 75663b8:scripts/harness-check.sh` — red
-- [ ] `bash scripts/validate.sh quick` — AC7
-- [ ] Linux CI run on the pushed head — platform
+- [x] `TESTS_ONLY="status_gate_pending_evidence status_gate_backlog_claim status_gate_roadmap_claim" bash tests/run.sh` — AC1–AC5
+- [x] same cases against `git show 75663b8:scripts/harness-check.sh` — red
+- [x] `bash scripts/validate.sh quick` — AC7
+- [x] Linux CI run on the pushed head — platform (run 48586943727)
 
 ## Deviations
 

@@ -130,4 +130,17 @@ Execution state lives in `docs/stories/US-019-status-gate-l0-check.workpad.md`.
 
 ## Evidence
 
-Pending.
+- Red first: the three new `tests/run.sh` cases against the pre-change
+  `harness-check.sh` each failed `expected exit 1, got 0`; green after.
+- Replay of the real slip: the new script on `git archive 0a00ac2` reports
+  `docs/HARNESS_BACKLOG.md: 'No CI Runs the Harness Gates on a Second
+  Platform' is implemented but names US-018, which is in_progress` and
+  `docs/ROADMAP.md:114: ticked [x] but names US-018, which is in_progress`;
+  the old script passes on the same tree.
+- `bash scripts/harness-check.sh` on this repo: 19 packets, no violations.
+- CI run 48585995763 on `553e7c7` red (shellcheck SC1010/SC2016 in the new
+  test cases); CI run 48586943727 on `7d551c0` green: shellcheck 0.11.0
+  clean, 28/28 cases.
+- `bash scripts/validate.sh quick` green locally (shellcheck `skip:`).
+- Pushed: `75663b8..553e7c7` and `553e7c7..7d551c0` to origin/main on
+  2026-12-10.

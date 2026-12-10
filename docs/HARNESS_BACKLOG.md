@@ -1027,7 +1027,10 @@ is not).
 
 ### Status
 
-proposed
+proposed (partly done in US-019: the "correct state-machine gate" question
+is now an L0 rule in `scripts/harness-check.sh` and was deleted from
+`CLAUDE.md`. Still prose: "correct skill per git operation" and "workpad
+updated throughout").
 
 ## Missing Harness Capability
 
