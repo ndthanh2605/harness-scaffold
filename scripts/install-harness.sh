@@ -78,7 +78,10 @@ expand_path() {
       # A Windows drive path: absolute where cygpath exists (Git Bash, MSYS2,
       # Cygwin); elsewhere it is an ordinary relative name.
       if command -v cygpath >/dev/null 2>&1; then
-        cygpath -u "$1"
+        local unix_path
+        unix_path="$(cygpath -u "$1")" && [ -n "$unix_path" ] \
+          || fail "cygpath could not convert the drive path: $1"
+        printf '%s\n' "$unix_path"
       else
         printf '%s/%s\n' "$PWD" "$1"
       fi
@@ -414,7 +417,10 @@ if [ "$YES" -eq 0 ] && can_prompt; then
   fi
 fi
 
-TARGET_DIR="$(make_absolute_parent "$(expand_path "$TARGET_INPUT")")"
+# Two steps, so a failed expand_path stops the install instead of passing an
+# empty path (which would resolve to the current directory).
+TARGET_EXPANDED="$(expand_path "$TARGET_INPUT")"
+TARGET_DIR="$(make_absolute_parent "$TARGET_EXPANDED")"
 BACKUP_DIR="$TARGET_DIR/.harness-backup/$(date +%Y%m%d%H%M%S)"
 CREATED=0
 UPDATED=0

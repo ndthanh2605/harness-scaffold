@@ -234,6 +234,7 @@ case_install_drive_target() {
   cat > "$s/cygpath" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$CYGPATH_LOG"
+if [ -n "${CYGPATH_RC:-}" ]; then exit "$CYGPATH_RC"; fi
 printf '%s\n' "$CYGPATH_OUT"
 EOF
   chmod +x "$s/cygpath"
@@ -245,6 +246,14 @@ EOF
     [ -f "$t/scripts/harness-check.sh" ] || case_fail "'$p' did not install into the cygpath -u result"
     grep -qxF -- "-u $p" "$s/log" || case_fail "'$p' was not converted with cygpath -u"
   done
+  # A failing cygpath stops the install; it must not fall back to $PWD.
+  t="$(new_repo)"
+  cd "$t"
+  run env PATH="$s:$PATH" CYGPATH_LOG="$s/log" CYGPATH_RC=1 \
+    bash "$d/scripts/install-harness.sh" --directory 'C:/nope' --yes
+  expect_rc 1 "install-harness.sh --directory 'C:/nope' with a failing cygpath"
+  expect_out "cygpath could not convert" "install-harness.sh with a failing cygpath"
+  [ ! -e "$t/scripts" ] || case_fail "a failing cygpath installed into the current directory"
 }
 
 # 1f76407: override moved a consumer's own docs/ and CLAUDE.md content away.
