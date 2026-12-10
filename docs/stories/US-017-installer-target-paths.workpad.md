@@ -11,12 +11,13 @@
 - [x] 2. Fix `expand_path` (tilde strip, drive-path branch)
 - [x] 3. Green + no-`cygpath` equivalence + real `cygpath` by hand
 - [x] 4. Docs: TEST_MATRIX row, backlog statuses, ROADMAP
-- [ ] 5. harness-supervise (fresh agent), then human_review
+- [x] 5. harness-supervise (fresh agent), then human_review
 
 ## Acceptance Criteria
 
 - [x] AC1 quoted `~/proj` → `$HOME/proj`, no `$HOME/~`
-- [x] AC2 stub `cygpath`: `C:/proj` and `C:\proj` → `cygpath -u` result
+- [x] AC2 stub `cygpath`: `C:/proj` and `C:\proj` → `cygpath -u` result;
+  a failing `cygpath` → exit 1, nothing installed in `$PWD`
 - [x] AC3 real `cygpath`: `C:/...` target installs
 - [x] AC4 other forms unchanged; all cases green
 - [x] AC5 shellcheck 0 findings, no disable directive
@@ -39,6 +40,11 @@
   identical output for `C:/proj`, `C:\proj`, `rel/x`, `/abs`, `~`.
 - [x] AC4/AC5: `bash scripts/validate.sh quick` → harness-check ok (17
   packets), `ok: shellcheck: shell gates clean`, 25/25 cases.
+- [x] Failing `cygpath` (supervise finding): stub exits 1 with no output,
+  `--directory 'C:/nope'` from an empty repo. Red before the guard:
+  `expected exit 1, got 0; ... Done. Created: 47`. Green after: exit 1,
+  `cygpath could not convert`, no `scripts/` in `$PWD`. Real `cygpath`
+  `C:/...` install still rc 0. Quick green again: shellcheck clean, 25/25.
 
 ## Deviations
 
@@ -61,6 +67,14 @@ None.
   skips elsewhere. A stub `cygpath` makes the case run everywhere instead,
   so Linux CI exercises it too; the real `cygpath` is proven by hand (AC3).
   Not an invariant crossing (proof method chosen at story creation).
+- 2026-12-10: harness-supervise (fresh agent) on `984cec4..a626f65`: all
+  L0–L2 checks verified. Needs-decision items: (1) a failing `cygpath`
+  installed silently into `$PWD` — fixed here (guard in `expand_path`,
+  two-step call site, red-first check); (2) it could confirm only that
+  `~/proj` and `~/~` are gone after the stray install, not that nothing
+  else was written — the installer writes only under its target, and the
+  stray target was that one directory. Rechecked: no `~/proj`, `~/~`, `~/p`.
+- 2026-12-10: in_progress → human_review.
 
 ## Confusions
 

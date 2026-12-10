@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+human_review
 
 <!-- State machine: see docs/HARNESS.md → ### State Machine (stories push to
      main directly; no PR gate). -->
@@ -42,7 +42,9 @@ story.
    and creates no `$HOME/~` directory. Red before the fix.
 2. With a `cygpath` on `PATH`, `--directory 'C:/proj'` and
    `--directory 'C:\proj'` install into the directory `cygpath -u` returns
-   for that argument. Red before the fix.
+   for that argument. Red before the fix. A `cygpath` that fails or prints
+   nothing stops the install with exit 1 and `cygpath could not convert`,
+   and writes nothing to the current directory (found by supervise).
 3. On this Git Bash machine, with the real `cygpath`, `--directory` given
    as a `C:/...` temp path installs there (manual proof in the workpad).
 4. The other path forms keep their behavior: `~`, `/abs`, and a relative
@@ -56,6 +58,10 @@ story.
 - Drive path: a new `expand_path` branch, `[A-Za-z]:[/\\]*`, calls
   `cygpath -u` when `command -v cygpath` succeeds, and otherwise falls
   through to the relative branch, so non-Windows behavior is unchanged.
+- A failed or empty `cygpath -u` calls `fail`. The call site expands the
+  path in its own assignment first, so that failure stops the script under
+  `set -e` instead of passing an empty path to `make_absolute_parent`
+  (which would resolve to the current directory).
 - The AC2 test puts a stub `cygpath` first on `PATH` that records its
   argument and prints a temp dir. It runs on every platform (Linux CI is
   next on the ROADMAP), so no skip path is needed. The real `cygpath` is
@@ -115,4 +121,12 @@ Execution state lives in `docs/stories/US-017-installer-target-paths.workpad.md`
 
 ## Evidence
 
-- Pending.
+- Validation: AC1–AC5 proofs in the workpad `## Validation`. `bash
+  scripts/validate.sh quick` green: shellcheck 0 findings, 25/25 cases.
+- harness-supervise (fresh agent, 2026-12-10, range `984cec4..a626f65`)
+  reran every claim: 7/7 touched files declared, no deviations, red in a
+  temp copy and green reproduced, real `cygpath` in `-m`, `-w` and
+  lowercase forms, no-`cygpath` output identical to `984cec4` except the
+  intended `~/` fix, no L3 touch. It found one fail-open: a failing
+  `cygpath` installed silently into `$PWD`. Fixed in the follow-up commit
+  with a red-first regression check in `case_install_drive_target`.
