@@ -940,7 +940,12 @@ Tiny (skill text plus ledger rows).
 
 ### Status
 
-proposed
+implemented (tiny lane, 2026-12-10): `harness-supervise` Step 6 "Ledger
+feed" appends or updates a ledger row per defect finding, tagged
+`L2 (supervise <story>)` and `L0-catchable: yes|no`, without changing a
+row's `status`. `harness-gardener` reports the unpromoted
+`L0-catchable: yes` supervise rows as "L2 debt" in each sweep. The six
+historical "apply supervise findings" commits were not backfilled.
 
 ## Missing Harness Capability
 

@@ -9,9 +9,9 @@ the full proposal, `Evidence`, and suggested diff for each item. This file
 holds only order, dependencies, and entry conditions. When an item ships,
 tick it here and set its backlog `### Status`.
 
-Last updated: 2026-12-10, after US-018 (Linux CI runs `validate.sh quick`
-on every push to `main`; US-017 installer target paths before it).
-"Supervise findings feed the ledger" is next.
+Last updated: 2026-12-10, after "Supervise findings feed the ledger"
+(tiny; US-018 Linux CI before it). "Promote `status-gate-prose` to an L0
+check" is next.
 
 ## Resume Checklist (start of every session)
 
@@ -114,8 +114,9 @@ every later sweep and check runs on proven gates.
 - [x] **Linux CI for `validate.sh quick`** (normal, own story), done
   2026-12-10. Story: `docs/stories/US-018-linux-ci-quick-gate.md`. Backlog:
   "No CI Runs the Harness Gates on a Second Platform".
-- [ ] **Supervise findings feed the ledger** (tiny). Backlog:
-  "harness-supervise Findings Are Not Fed Back Into the Garden Ledger".
+- [x] **Supervise findings feed the ledger** (tiny), done 2026-12-10.
+  Backlog: "harness-supervise Findings Are Not Fed Back Into the Garden
+  Ledger".
 - [ ] **Promote `status-gate-prose` to an L0 check** (normal, own story;
   human decision 2026-12-10). Ledger row `status-gate-prose` reached count
   3 in the US-018 garden sweep (`docs/HARNESS_BACKLOG.md` item set

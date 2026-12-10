@@ -140,11 +140,19 @@ Every prose rule costs tokens on every run. On each sweep:
 
 ### Ledger
 <rows added/updated>
+L2 debt: <N> supervise rows `L0-catchable: yes` and not promoted
 ```
 
 Each promoted item becomes a story proposal or a `HARNESS_BACKLOG.md` entry.
 The backlog entry must carry an `Evidence` field that cites the ledger row
 and its occurrences. Update `Last sweep` in the ledger to HEAD.
+
+Rows whose `impact` starts `L2 (supervise ...)` were written by
+`harness-supervise`. Count those marked `L0-catchable: yes` whose `status`
+is not `promoted-*` and report the count as L2 debt. Each one is a defect
+that review caught by judgment when a check could have caught it. The count
+should fall over time. If it rises across sweeps, propose the cheapest
+check first.
 
 ## Scheduling
 
