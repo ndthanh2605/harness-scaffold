@@ -2,7 +2,7 @@
 
 ## Status
 
-human_review
+done
 
 <!-- State machine: see docs/HARNESS.md → ### State Machine (stories push to
      main directly; no PR gate). -->
@@ -167,6 +167,9 @@ workpad `## Deviations`, do not silently work around — when any of these occur
   not 15; "7" vs 10 shipped files compared; `cd || exit 1` is not "same as
   `set -e`" in two scripts without `-e`), fixed in the follow-up docs
   commit, plus one pre-existing installer issue filed to the backlog.
+- Pushed: `4407b46..2771a04` to origin/main on 2026-12-10 (730d183 code,
+  bbf898d docs, 2771a04 supervise evidence). No other session's commits.
+- Human approved in chat on 2026-12-10.
 
 ## Workpad
 

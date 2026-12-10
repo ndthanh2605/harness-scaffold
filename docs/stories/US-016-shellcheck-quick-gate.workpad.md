@@ -109,5 +109,6 @@ None.
   changes the unreachable failed-`cd` path in the two no-`-e` scripts).
   Filed "Installer Rejects a Windows Drive Path" (pre-existing).
 - 2026-12-10: in_progress → human_review.
+- 2026-12-10: human approved in chat ("duyệt"); status human_review → done.
 
 ## Confusions
