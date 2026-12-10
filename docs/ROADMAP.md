@@ -9,8 +9,9 @@ the full proposal, `Evidence`, and suggested diff for each item. This file
 holds only order, dependencies, and entry conditions. When an item ships,
 tick it here and set its backlog `### Status`.
 
-Last updated: 2026-12-10, after US-017 (installer `~/` and Windows drive
-paths; US-016 shellcheck in `.harness/quick` before it). Linux CI is next.
+Last updated: 2026-12-10, after US-018 (Linux CI runs `validate.sh quick`
+on every push to `main`; US-017 installer target paths before it).
+"Supervise findings feed the ledger" is next.
 
 ## Resume Checklist (start of every session)
 
@@ -110,7 +111,8 @@ every later sweep and check runs on proven gates.
   2026-12-10. Story: `docs/stories/US-017-installer-target-paths.md`.
   Backlog: "Installer Mangles a Quoted `~/` Directory", "Installer Rejects
   a Windows Drive Path".
-- [ ] **Linux CI for `validate.sh quick`** (normal, own story). Backlog:
+- [x] **Linux CI for `validate.sh quick`** (normal, own story), done
+  2026-12-10. Story: `docs/stories/US-018-linux-ci-quick-gate.md`. Backlog:
   "No CI Runs the Harness Gates on a Second Platform".
 - [ ] **Supervise findings feed the ledger** (tiny). Backlog:
   "harness-supervise Findings Are Not Fed Back Into the Garden Ledger".
@@ -223,3 +225,6 @@ backlog item holds:
   records the pushed range (`533e6dc..7fb5ffa`, 2026-12-08).
 - US-015 secret scan matches case variants (`.ENV`, `X.PEM`) with an
   ASCII-only fold under `LC_ALL=C` (`6b20f5c..9877f88`, 2026-12-10).
+- US-018 Linux CI: `.github/workflows/quick.yml` runs `validate.sh quick`
+  on `ubuntu-latest` on every push to `main`; repo-local, not shipped
+  (`7a30285..90e8614`, 2026-12-10).

@@ -859,7 +859,9 @@ Normal (new infrastructure, so it needs its own story).
 
 ### Status
 
-proposed
+implemented — US-018 (`docs/stories/US-018-linux-ci-quick-gate.md`),
+2026-12-10: `.github/workflows/quick.yml`, green on `main` and red on an
+injected defect.
 
 ## Missing Harness Capability
 

@@ -119,7 +119,13 @@ workpad `## Deviations`, do not silently work around — when any of these occur
 
 ## Harness Delta
 
-None yet.
+- This repository now has CI: `.github/workflows/quick.yml`. A push to
+  `main` that breaks `validate.sh quick` on Linux shows a red run.
+- Ledger row `platform-masked-defect` moved from `proposed` to
+  `promoted-L0`.
+- Observed, not changed: `.harness/quick` skips shellcheck when the tool is
+  missing, so a local green rung can lint nothing (this session had no
+  shellcheck). CI is now the place the lint is guaranteed to run.
 
 ## Workpad
 
@@ -127,4 +133,15 @@ Execution state lives in `docs/stories/US-018-linux-ci-quick-gate.workpad.md`.
 
 ## Evidence
 
-Pending.
+- Pushed: 7a30285..90e8614 to origin/main on 2026-12-10.
+- AC2: run 48479569497 on `90e8614` (`ubuntu-latest`, bash 5.3.9,
+  shellcheck 0.11.0) green: `ok: shellcheck: shell gates clean`,
+  `tests/run.sh: all 25 case(s) passed.` (local count 25).
+  https://github.com/ndthanh2605/harness-scaffold/actions/runs/48479569497
+- AC3: throwaway branch `ci-probe/us-018` (commit `eb10c80`, one injected
+  unquoted `ls $1` in `.harness/e2e.example`), `gh workflow run quick.yml
+  --ref ci-probe/us-018` → run 48481669276 `failure`: shellcheck SC2086 at
+  `.harness/e2e.example line 17`, then `quick: FAIL — shellcheck reported
+  the issues above ...`, exit 1. Branch deleted on origin and locally;
+  no ref contains `eb10c80`; `origin/main` stayed at `90e8614`.
+  https://github.com/ndthanh2605/harness-scaffold/actions/runs/48481669276
