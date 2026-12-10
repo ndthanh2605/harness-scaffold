@@ -2,7 +2,7 @@
 
 ## Status
 
-human_review
+done
 
 <!-- State machine: see docs/HARNESS.md → ### State Machine (stories push to
      main directly; no PR gate). -->
@@ -145,3 +145,11 @@ Execution state lives in `docs/stories/US-018-linux-ci-quick-gate.workpad.md`.
   the issues above ...`, exit 1. Branch deleted on origin and locally;
   no ref contains `eb10c80`; `origin/main` stayed at `90e8614`.
   https://github.com/ndthanh2605/harness-scaffold/actions/runs/48481669276
+- Pushed: `90e8614..da54490` to origin/main on 2026-12-10 (0a00ac2 docs,
+  da54490 supervise evidence); CI run 48485245556 on `da54490` green. No
+  other session's commits.
+- Human approved in chat on 2026-12-10, including the four supervise
+  items: CI (GitHub Actions) accepted as an architecture / external-system
+  change; ledger `platform-masked-defect` stays `promoted-L0` at count 2;
+  backlog `implemented` and ROADMAP tick kept; shellcheck absent locally
+  accepted (option a): the lint runs in CI after the push.

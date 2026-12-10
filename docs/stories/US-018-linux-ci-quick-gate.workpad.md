@@ -116,3 +116,4 @@ None.
   4. shellcheck absent locally, so the lint now runs only in CI after the
      push; accept, install locally, or file a backlog item.
 - 2026-12-10: in_progress → human_review.
+- 2026-12-10: Human approved US-018 and the four supervise items (shellcheck: option a, accept CI-only lint). human_review → done.
