@@ -116,6 +116,16 @@ every later sweep and check runs on proven gates.
   "No CI Runs the Harness Gates on a Second Platform".
 - [ ] **Supervise findings feed the ledger** (tiny). Backlog:
   "harness-supervise Findings Are Not Fed Back Into the Garden Ledger".
+- [ ] **Promote `status-gate-prose` to an L0 check** (normal, own story;
+  human decision 2026-12-10). Ledger row `status-gate-prose` reached count
+  3 in the US-018 garden sweep (`docs/HARNESS_BACKLOG.md` item set
+  `implemented` and this file ticked while US-018 was `in_progress`; one
+  act across two files, caught only by `harness-supervise`). Proposed rule
+  in `scripts/harness-check.sh`: a backlog `### Status` of `implemented`
+  or a ROADMAP `[x]` that names a story fails unless that story is `done`;
+  a `done` packet whose `## Evidence` still reads "Pending" fails. Each
+  message states the fix. Backlog: "Task Loop Step 6 Questions Are Prose
+  That Checks Could Answer".
 - [ ] **Archive closed backlog items** (tiny). Backlog:
   "HARNESS_BACKLOG.md Grows Without Bound".
 - [ ] **Gardener `audit` mode** (normal). Backlog: "Gardener Has No One-Shot
@@ -124,9 +134,6 @@ every later sweep and check runs on proven gates.
   payload (kept local, guarded by `local_only_skills` in
   `harness-check.sh`); Growth Rule ladder now has six rungs (adds test and
   invariant/model).
-- Deferred: Task Loop step 6 prose → checks, until `status-gate-prose`
-  reaches count 3 (Backlog: "Task Loop Step 6 Questions Are Prose That
-  Checks Could Answer").
 - Not warranted here (no application code): formal methods and runtime
   assertions in this repo. They stay in Phase 4 for consumers.
 
@@ -139,8 +146,8 @@ every later sweep and check runs on proven gates.
 - [ ] After 3 or more sweeps, review the ledger. Promote any row that
   reaches count 3 (distinct locations) through a normal story. Do not
   promote earlier.
-- [ ] Watch `status-gate-prose` (tallied). If it recurs, promote it as an L0
-  check: a `done` packet whose `## Evidence` still reads "Pending" fails.
+- [x] Watch `status-gate-prose` (tallied). It recurred in the 2026-12-10
+  sweep (count 3); promotion is now a Phase 2b story, above.
 
 ## Phase 4 — Talk-derived items that need a consumer repo with code
 
