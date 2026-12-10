@@ -895,7 +895,10 @@ Tiny/normal (rides on the tests story's `.harness/quick`).
 
 ### Status
 
-proposed
+implemented (US-016, `docs/stories/US-016-shellcheck-quick-gate.md`):
+`.harness/quick` lints `scripts/*.sh`, `.harness/*.example`,
+`.harness/quick` and `tests/run.sh`; the 37 baseline findings were fixed
+with no disable directive.
 
 ## Missing Harness Capability
 
@@ -1263,6 +1266,78 @@ read it. Keep every case: the goal is fewer process creations, not less proof
 
 Normal (changes gate scripts and the regression suite; the mutation log
 must still show every case killed).
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+Installer Mangles a Quoted `~/` Directory
+
+### Discovered While
+
+2026-12-10, US-016 (fixing shellcheck SC2088 in `scripts/install-harness.sh`).
+
+### Current Pain
+
+`expand_path` in `scripts/install-harness.sh` strips the prefix with
+`${1#~/}`. Bash tilde-expands that pattern to `$HOME/`, so the strip never
+matches a literal `~/`. `--directory "~/proj"` (quoted, so the shell does not
+expand it) installs into `$HOME/~/proj`. shellcheck does not flag this line.
+
+### Evidence
+
+At `4407b46`: `HOME=/h`, `expand_path "~/foo"` prints `/h/~/foo`
+(US-016 workpad Notes). No `tests/run.sh` case covers `expand_path`.
+
+### Suggested Improvement
+
+In `scripts/install-harness.sh`, change `"${1#~/}"` to `"${1#\~/}"`. Add a
+`tests/run.sh` case that installs with `--directory "~/<dir>"` under a
+temporary `HOME` and expects the files at `$HOME/<dir>`, red before the fix.
+
+### Risk
+
+Normal (shipped installer behavior; needs a regression case).
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+Story Template Still Describes the PR Gate
+
+### Discovered While
+
+2026-12-10, US-016 (`scripts/new-story.sh` scaffold).
+
+### Current Pain
+
+`docs/templates/story.md` (shipped) carries a state-machine comment that
+says "PR linked", "human approves PR" and "PR merged". The PR gate was
+retired; `docs/HARNESS.md` → `### State Machine` says no PR is required.
+Every new story starts with stale text that the agent must hand-fix.
+
+### Evidence
+
+`docs/stories/US-016-shellcheck-quick-gate.md` as scaffolded at `4407b46`;
+US-014 and US-016 both replaced the comment by hand.
+
+### Suggested Improvement
+
+In `docs/templates/story.md`, replace the comment with a pointer:
+`<!-- State machine: see docs/HARNESS.md → ### State Machine (no PR gate). -->`.
+Consider an L0 check in `harness-check.sh` for `PR` wording in templates.
+
+### Risk
+
+Tiny (shipped template text only).
 
 ### Status
 

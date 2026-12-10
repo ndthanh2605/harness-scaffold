@@ -9,8 +9,8 @@ the full proposal, `Evidence`, and suggested diff for each item. This file
 holds only order, dependencies, and entry conditions. When an item ships,
 tick it here and set its backlog `### Status`.
 
-Last updated: 2026-12-09, after `237681b` (US-013 done: gate regression
-suite, secret-scan, commit-lint; shellcheck in `.harness/quick` is next).
+Last updated: 2026-12-10, after US-016 (shellcheck in `.harness/quick`;
+US-015 case-insensitive secret scan done before it). Linux CI is next.
 
 ## Resume Checklist (start of every session)
 
@@ -102,8 +102,10 @@ every later sweep and check runs on proven gates.
   Story: `docs/stories/US-015-case-insensitive-secret-scan/`. Before
   shellcheck: a gate that fails open on `.ENV` outranks a lint. Backlog:
   "Secret-File Pattern Is Case-Sensitive".
-- [ ] **shellcheck in this repo's `.harness/quick`** (tiny, after the tests
-  story creates the hook). Backlog: "Shell Gates Are Not Linted".
+- [x] **shellcheck in this repo's `.harness/quick`** (normal: the 37
+  baseline findings edited shipped gates), done 2026-12-10.
+  Story: `docs/stories/US-016-shellcheck-quick-gate.md`. Backlog: "Shell
+  Gates Are Not Linted".
 - [ ] **Linux CI for `validate.sh quick`** (normal, own story). Backlog:
   "No CI Runs the Harness Gates on a Second Platform".
 - [ ] **Supervise findings feed the ledger** (tiny). Backlog:
