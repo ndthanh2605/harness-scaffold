@@ -189,15 +189,15 @@ mk_packet() {
 # US-019 (ledger status-gate-prose): a done packet still read "Pending".
 case_status_gate_pending_evidence() {
   local d; d="$(new_fixture)"
-  mk_packet "$d/docs/stories/US-904-demo.md" done 'Pending.'
-  mk_packet "$d/docs/stories/US-905-hr/execplan.md" done '- pending'
+  mk_packet "$d/docs/stories/US-904-demo.md" "done" 'Pending.'
+  mk_packet "$d/docs/stories/US-905-hr/execplan.md" "done" '- pending'
   run bash "$d/scripts/harness-check.sh"
   expect_rc 1 "harness-check (done packets with Pending Evidence)"
   expect_out "US-904-demo.md: status is done but '## Evidence' still reads Pending" "harness-check (done normal packet, Pending Evidence)"
   expect_out "US-905-hr/execplan.md: status is done but '## Evidence' still reads Pending" "harness-check (done execplan, Pending Evidence)"
   mk_packet "$d/docs/stories/US-904-demo.md" in_progress 'Pending.'
   printf '# Workpad\n' > "$d/docs/stories/US-904-demo.workpad.md"
-  mk_packet "$d/docs/stories/US-905-hr/execplan.md" done 'Pushed: a..b. Nothing pending.'
+  mk_packet "$d/docs/stories/US-905-hr/execplan.md" "done" 'Pushed: a..b. Nothing pending.'
   run bash "$d/scripts/harness-check.sh"
   expect_rc 0 "harness-check (in_progress Pending; done with real Evidence)"
 }
@@ -209,7 +209,7 @@ case_status_gate_backlog_claim() {
   mk_packet "$d/docs/stories/US-906-demo.md" in_progress 'Pending.'
   printf '# Workpad\n' > "$d/docs/stories/US-906-demo.workpad.md"
   cp "$d/docs/HARNESS_BACKLOG.md" "$d/backlog.orig"
-  printf '\n## Missing Harness Capability\n\n### Title\n\nDemo Claim\n\n### Status\n\nimplemented (US-906,\n`docs/stories/US-906-demo.md`).\n' >> "$d/docs/HARNESS_BACKLOG.md"
+  printf '\n## Missing Harness Capability\n\n### Title\n\nDemo Claim\n\n### Status\n\nimplemented (US-906,\ndocs/stories/US-906-demo.md).\n' >> "$d/docs/HARNESS_BACKLOG.md"
   run bash "$d/scripts/harness-check.sh"
   expect_rc 1 "harness-check (backlog implemented, story in_progress)"
   expect_out "docs/HARNESS_BACKLOG.md: 'Demo Claim' is implemented but names US-906, which is in_progress" "harness-check (backlog implemented, story in_progress)"
@@ -218,7 +218,7 @@ case_status_gate_backlog_claim() {
   run bash "$d/scripts/harness-check.sh"
   expect_rc 0 "harness-check (backlog proposed, story in_progress)"
   printf '\n## Missing Harness Capability\n\n### Title\n\nDone Claim\n\n### Status\n\nimplemented (US-906)\n' >> "$d/docs/HARNESS_BACKLOG.md"
-  mk_packet "$d/docs/stories/US-906-demo.md" done 'Pushed: a..b.'
+  mk_packet "$d/docs/stories/US-906-demo.md" "done" 'Pushed: a..b.'
   run bash "$d/scripts/harness-check.sh"
   expect_rc 0 "harness-check (backlog implemented, story done)"
 }
@@ -229,13 +229,13 @@ case_status_gate_roadmap_claim() {
   local d; d="$(new_fixture)"
   mk_packet "$d/docs/stories/US-907-demo.md" human_review 'Pushed: a..b.'
   cp "$d/docs/ROADMAP.md" "$d/roadmap.orig"
-  printf '\n- [x] **Demo** (normal), done.\n  Story: `docs/stories/US-907-demo.md`.\n' >> "$d/docs/ROADMAP.md"
+  printf '\n- [x] **Demo** (normal), done.\n  Story: docs/stories/US-907-demo.md.\n' >> "$d/docs/ROADMAP.md"
   run bash "$d/scripts/harness-check.sh"
   expect_rc 1 "harness-check (ROADMAP [x], story human_review)"
   expect_out "names US-907, which is human_review" "harness-check (ROADMAP [x], story human_review)"
   expect_out "docs/ROADMAP.md:" "harness-check (ROADMAP [x], story human_review)"
   cp "$d/roadmap.orig" "$d/docs/ROADMAP.md"
-  printf '\n- [ ] **Demo** (normal).\n  Story: `docs/stories/US-907-demo.md`.\n' >> "$d/docs/ROADMAP.md"
+  printf '\n- [ ] **Demo** (normal).\n  Story: docs/stories/US-907-demo.md.\n' >> "$d/docs/ROADMAP.md"
   run bash "$d/scripts/harness-check.sh"
   expect_rc 0 "harness-check (ROADMAP [ ], story human_review)"
   printf '\n- [x] **Unknown** (normal). Story: US-999.\n' >> "$d/docs/ROADMAP.md"

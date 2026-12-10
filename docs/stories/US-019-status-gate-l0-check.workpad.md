@@ -48,5 +48,11 @@ None.
   both naming US-018 `in_progress`); the old script on the same tree passes.
 - 2026-12-10: Rewrote one `A && B || C` line as `if` (SC2015) before CI;
   local shellcheck is absent (`skip:`), so lint is proven only by CI.
+- 2026-12-10: CI run 48585995763 on `553e7c7` red at shellcheck:
+  SC1010 (bare `done` as a `mk_packet` argument, 4 lines) and SC2016
+  (backticks inside single-quoted `printf` fixtures, 3 lines), all in
+  `tests/run.sh`. Fixed by quoting `"done"` and dropping the backticks; no
+  disable directive. `skipped-gate-reads-green` recurred: the local green
+  rung hid the lint failure, as the ledger row predicts.
 
 ## Confusions
