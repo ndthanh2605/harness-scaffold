@@ -9,8 +9,8 @@ the full proposal, `Evidence`, and suggested diff for each item. This file
 holds only order, dependencies, and entry conditions. When an item ships,
 tick it here and set its backlog `### Status`.
 
-Last updated: 2026-12-10, after US-016 (shellcheck in `.harness/quick`;
-US-015 case-insensitive secret scan done before it). Linux CI is next.
+Last updated: 2026-12-10, after US-017 (installer `~/` and Windows drive
+paths; US-016 shellcheck in `.harness/quick` before it). Linux CI is next.
 
 ## Resume Checklist (start of every session)
 
@@ -106,6 +106,10 @@ every later sweep and check runs on proven gates.
   baseline findings edited shipped gates), done 2026-12-10.
   Story: `docs/stories/US-016-shellcheck-quick-gate.md`. Backlog: "Shell
   Gates Are Not Linted".
+- [x] **Installer target paths** (normal, from US-016 findings), done
+  2026-12-10. Story: `docs/stories/US-017-installer-target-paths.md`.
+  Backlog: "Installer Mangles a Quoted `~/` Directory", "Installer Rejects
+  a Windows Drive Path".
 - [ ] **Linux CI for `validate.sh quick`** (normal, own story). Backlog:
   "No CI Runs the Harness Gates on a Second Platform".
 - [ ] **Supervise findings feed the ledger** (tiny). Backlog:

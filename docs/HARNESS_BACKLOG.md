@@ -1305,7 +1305,8 @@ Normal (shipped installer behavior; needs a regression case).
 
 ### Status
 
-proposed
+implemented (US-017, `docs/stories/US-017-installer-target-paths.md`):
+`${1#\~/}`, proven by `case_install_tilde_target` (red before the fix).
 
 ## Missing Harness Capability
 
@@ -1377,4 +1378,7 @@ Normal (shipped installer behavior, platform-specific).
 
 ### Status
 
-proposed
+implemented (US-017, `docs/stories/US-017-installer-target-paths.md`):
+`expand_path` converts `[A-Za-z]:[/\\]*` with `cygpath -u` where it exists,
+proven by `case_install_drive_target` with a stub `cygpath` on every
+platform (no skip path needed) and by hand with the real one.
