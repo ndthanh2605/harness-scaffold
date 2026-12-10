@@ -75,6 +75,7 @@ None.
   else was written — the installer writes only under its target, and the
   stray target was that one directory. Rechecked: no `~/proj`, `~/~`, `~/p`.
 - 2026-12-10: in_progress → human_review.
+- 2026-12-10: human approved in chat ("duyệt"); status human_review → done.
 
 ## Confusions
 

@@ -2,7 +2,7 @@
 
 ## Status
 
-human_review
+done
 
 <!-- State machine: see docs/HARNESS.md → ### State Machine (stories push to
      main directly; no PR gate). -->
@@ -130,3 +130,7 @@ Execution state lives in `docs/stories/US-017-installer-target-paths.workpad.md`
   intended `~/` fix, no L3 touch. It found one fail-open: a failing
   `cygpath` installed silently into `$PWD`. Fixed in the follow-up commit
   with a red-first regression check in `case_install_drive_target`.
+- Pushed: `984cec4..064467a` to origin/main on 2026-12-10 (74a7c2d fix,
+  a626f65 docs, 54deeae cygpath guard, 064467a supervise evidence). No
+  other session's commits.
+- Human approved in chat on 2026-12-10.
