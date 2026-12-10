@@ -14,7 +14,7 @@
 - [x] 3. Drop the prose question from `CLAUDE.md` step 6; list the rule in
   `docs/HARNESS.md` and `scripts/README.md`
 - [x] 4. `validate.sh quick` green; commit, push, Linux CI green
-- [ ] 5. Matrix row, ledger row, backlog note; supervise; human_review
+- [x] 5. Matrix row, ledger row, backlog note; supervise; human_review
 
 ## Acceptance Criteria
 
@@ -54,5 +54,16 @@ None.
   `tests/run.sh`. Fixed by quoting `"done"` and dropping the backticks; no
   disable directive. `skipped-gate-reads-green` recurred: the local green
   rung hid the lint failure, as the ledger row predicts.
+- 2026-12-10: `harness-supervise` (fresh agent, no shared context; first
+  use of Step 6 ledger feed). Verified: declared files, no deviations, the
+  3 cases green and red on the old script, repo check green, quick green,
+  CI 48586943727 and 48587793559 (`58a6dea`) green, the `0a00ac2` replay.
+  Step 6: no defect, so no ledger write. Needs a decision (scope edges, not
+  AC failures): context-only story mentions and fenced blocks are false
+  positives; `Pending review`/`**Pending**`, `Implemented` (capital),
+  `* [x]`/`1. [x]` bullets are false negatives; the `harness-intake`
+  done-checklist still has the deleted question; TEST_MATRIX and ledger
+  stay outside the rule; stale backlog Evidence text.
+- 2026-12-10: in_progress → human_review.
 
 ## Confusions
