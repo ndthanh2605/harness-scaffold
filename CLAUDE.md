@@ -68,7 +68,6 @@ For every task:
    - Was the workpad sibling updated throughout execution?
    - Was the correct skill used for each git operation (commit, push, pull)?
    - Were any plan deviations recorded and ratified (not silently worked around)?
-   - Is the story status at the correct state-machine gate for where work stands?
 7. Update routine harness files directly, or add a proposal to
    `docs/HARNESS_BACKLOG.md` when the change is structural.
 

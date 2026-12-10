@@ -44,11 +44,22 @@ mapfile -t hr_execplans  < <(find docs/stories -mindepth 2 -name 'execplan.md' 2
 
 packet_count=$(( ${#normal_stories[@]} + ${#hr_execplans[@]} ))
 
+# Story ID -> status, filled by check_packet; read by the closure-claim rules.
+declare -A story_status=()
+
+# The US-NNN prefix of a packet's file name, or of its high-risk bundle folder.
+story_id() {
+  local b="$1"
+  case "$b" in */execplan.md) b="${b%/execplan.md}" ;; esac
+  b="${b##*/}"
+  [[ "$b" =~ ^(US-[0-9]+) ]] && printf '%s' "${BASH_REMATCH[1]}"
+}
+
 # --- Check one story packet ----------------------------------------------------
 # $1 = packet file, $2 = workpad path, $3 = require_ac (1 for normal-lane story.md;
 # 0 for high-risk execplan.md, whose acceptance criteria live in the workpad).
 check_packet() {
-  local f="$1" workpad="$2" require_ac="$3" st
+  local f="$1" workpad="$2" require_ac="$3" st id
   [ -f "$f" ] || return 0
 
   grep -qE '^## Status' "$f" || viol "$f: missing '## Status' — add the heading and a status value from docs/templates/story.md"
@@ -57,6 +68,8 @@ check_packet() {
   fi
 
   st="$(field_status "$f")"
+  id="$(story_id "$f")"
+  [ -z "$id" ] || story_status[$id]="$st"
   if [ -z "$st" ]; then
     viol "$f: '## Status' has no value — put one status on the line below it (todo, in_progress, human_review, merging, rework, done, blocked)"
   elif ! grep -qE "$VALID_STATUS_RE" <<< "$st"; then
@@ -88,6 +101,16 @@ check_packet() {
       viol "$workpad: a '## Deviations' entry is still open on a done story — get it ratified and set '(status: ratified)', or move the story out of done"
     fi
   fi
+
+  # A done story must not still read "Pending" under '## Evidence'.
+  if [ "$st" = "done" ] && awk '
+      { sub(/\r$/, "") }
+      /^## /  { ev = ($0 ~ /^## Evidence/); next }
+      ev && tolower($0) ~ /^[[:space:]]*(-[[:space:]]+)?pending\.?[[:space:]]*$/ { found = 1; exit }
+      END     { exit !found }
+    ' "$f"; then
+    viol "$f: status is done but '## Evidence' still reads Pending — record the proof (commands, pushed range, CI run), or move the story out of done"
+  fi
 }
 
 for f in "${normal_stories[@]:-}"; do
@@ -98,6 +121,46 @@ for f in "${hr_execplans[@]:-}"; do
   [ -n "$f" ] || continue
   check_packet "$f" "$(dirname "$f")/workpad.md" 0
 done
+
+# --- Closure claims must not run ahead of the story they name (L0) ------------
+# $1 = where the claim is, $2 = claim text. A story ID with no packet is skipped.
+check_claim() {
+  local where="$1" id st
+  while IFS= read -r id; do
+    st="${story_status[$id]:-}"
+    if [ -z "$st" ] || [ "$st" = "done" ]; then continue; fi
+    viol "$where names $id, which is $st — finish the story (status done) first, or withdraw the claim until then"
+  done < <(grep -oE 'US-[0-9]+' <<< "$2" | sort -u)
+}
+
+# A backlog item whose '### Status' starts with 'implemented'.
+if [ -f docs/HARNESS_BACKLOG.md ]; then
+  while IFS=$'\t' read -r title text; do
+    check_claim "docs/HARNESS_BACKLOG.md: '$title' is implemented but" "$text"
+  done < <(awk '
+    function flush() { if (st ~ /^implemented/) print title "\t" st; title = ""; st = "" }
+    { sub(/\r$/, "") }
+    /^## /    { flush(); sec = ""; next }
+    /^### /   { sec = substr($0, 5); next }
+    sec == "Title"  && NF && title == "" { title = $0 }
+    sec == "Status" && NF { st = (st == "" ? $0 : st " " $0) }
+    END       { flush() }
+  ' docs/HARNESS_BACKLOG.md)
+fi
+
+# A ROADMAP item ticked '- [x]', with its indented continuation lines.
+if [ -f docs/ROADMAP.md ]; then
+  while IFS=$'\t' read -r line text; do
+    check_claim "docs/ROADMAP.md:$line: ticked [x] but" "$text"
+  done < <(awk '
+    function flush() { if (n) print n "\t" item; n = 0; item = "" }
+    { sub(/\r$/, "") }
+    /^[[:space:]]*- \[[ xX]\]/ { flush(); if ($0 ~ /^[[:space:]]*- \[[xX]\]/) { n = NR; item = $0 }; next }
+    /^[[:space:]]+[^[:space:]]/ && n { item = item " " $0; next }
+    { flush() }
+    END { flush() }
+  ' docs/ROADMAP.md)
+fi
 
 # --- Decision records referenced in HARNESS.md must exist ----------------------
 if [ -f docs/HARNESS.md ]; then

@@ -372,8 +372,9 @@ release      .harness/release — full suite, log checks, performance smoke
 ```
 
 `scripts/harness-check.sh` validates the harness's **own** artifacts (story
-sections, workpad siblings, `## Declared Files` fences, no unratified deviations on
-done stories, decision-record references, the test matrix) and needs no product
+sections, workpad siblings, `## Declared Files` fences, no unratified deviations or
+"Pending" Evidence on done stories, no backlog `implemented` or ROADMAP `[x]` naming
+a story that is not done, decision-record references, the test matrix) and needs no product
 code — so `validate:quick` is meaningful and green even in a harness-only repo.
 
 **Honest by construction.** A rung with no configured hook **fails** (the runner

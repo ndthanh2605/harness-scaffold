@@ -39,8 +39,9 @@ toolchain — that keeps the scaffold general.
   validation command.
 - **`harness-check.sh`** — harness self-check (doc-lint). Validates the harness's
   own artifacts (story sections, workpad siblings, `## Declared Files` fences, no
-  unratified deviations on done stories, decision-record references, the test
-  matrix). Needs no product code; it is the always-on base of `validate:quick`.
+  unratified deviations or "Pending" Evidence on done stories, no backlog
+  `implemented` or ROADMAP `[x]` naming a story that is not done,
+  decision-record references, the test matrix). Needs no product code; it is the always-on base of `validate:quick`.
 - **`new-story.sh <US-ID> <slug> [--high-risk]`** — scaffolds a story packet (and
   workpad) from `docs/templates/`.
 - **`secret-scan.sh --staged | <base>..<head>`** — refuses secret-looking file

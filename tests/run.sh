@@ -180,6 +180,72 @@ case_decision_citation() {
   expect_no_out "cites decision record" "harness-check (shipped file mentions Decision 12345 and ADR 2026)"
 }
 
+# A minimal story packet. $1 = path, $2 = status, $3 = Evidence body.
+mk_packet() {
+  mkdir -p "$(dirname "$1")"
+  printf '# Demo\n\n## Status\n\n%s\n\n## Acceptance Criteria\n\n- AC1: x\n\n## Evidence\n\n%s\n' "$2" "$3" > "$1"
+}
+
+# US-019 (ledger status-gate-prose): a done packet still read "Pending".
+case_status_gate_pending_evidence() {
+  local d; d="$(new_fixture)"
+  mk_packet "$d/docs/stories/US-904-demo.md" done 'Pending.'
+  mk_packet "$d/docs/stories/US-905-hr/execplan.md" done '- pending'
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (done packets with Pending Evidence)"
+  expect_out "US-904-demo.md: status is done but '## Evidence' still reads Pending" "harness-check (done normal packet, Pending Evidence)"
+  expect_out "US-905-hr/execplan.md: status is done but '## Evidence' still reads Pending" "harness-check (done execplan, Pending Evidence)"
+  mk_packet "$d/docs/stories/US-904-demo.md" in_progress 'Pending.'
+  printf '# Workpad\n' > "$d/docs/stories/US-904-demo.workpad.md"
+  mk_packet "$d/docs/stories/US-905-hr/execplan.md" done 'Pushed: a..b. Nothing pending.'
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (in_progress Pending; done with real Evidence)"
+}
+
+# US-019 (ledger status-gate-prose, 0a00ac2): a backlog item was set
+# implemented while its story was in_progress.
+case_status_gate_backlog_claim() {
+  local d; d="$(new_fixture)"
+  mk_packet "$d/docs/stories/US-906-demo.md" in_progress 'Pending.'
+  printf '# Workpad\n' > "$d/docs/stories/US-906-demo.workpad.md"
+  cp "$d/docs/HARNESS_BACKLOG.md" "$d/backlog.orig"
+  printf '\n## Missing Harness Capability\n\n### Title\n\nDemo Claim\n\n### Status\n\nimplemented (US-906,\n`docs/stories/US-906-demo.md`).\n' >> "$d/docs/HARNESS_BACKLOG.md"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (backlog implemented, story in_progress)"
+  expect_out "docs/HARNESS_BACKLOG.md: 'Demo Claim' is implemented but names US-906, which is in_progress" "harness-check (backlog implemented, story in_progress)"
+  cp "$d/backlog.orig" "$d/docs/HARNESS_BACKLOG.md"
+  printf '\n## Missing Harness Capability\n\n### Title\n\nDemo Claim\n\n### Status\n\nproposed (US-906)\n' >> "$d/docs/HARNESS_BACKLOG.md"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (backlog proposed, story in_progress)"
+  printf '\n## Missing Harness Capability\n\n### Title\n\nDone Claim\n\n### Status\n\nimplemented (US-906)\n' >> "$d/docs/HARNESS_BACKLOG.md"
+  mk_packet "$d/docs/stories/US-906-demo.md" done 'Pushed: a..b.'
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (backlog implemented, story done)"
+}
+
+# US-019 (ledger status-gate-prose, 0a00ac2): ROADMAP ticked a story that
+# was in_progress. The ID sits on a continuation line of the item.
+case_status_gate_roadmap_claim() {
+  local d; d="$(new_fixture)"
+  mk_packet "$d/docs/stories/US-907-demo.md" human_review 'Pushed: a..b.'
+  cp "$d/docs/ROADMAP.md" "$d/roadmap.orig"
+  printf '\n- [x] **Demo** (normal), done.\n  Story: `docs/stories/US-907-demo.md`.\n' >> "$d/docs/ROADMAP.md"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (ROADMAP [x], story human_review)"
+  expect_out "names US-907, which is human_review" "harness-check (ROADMAP [x], story human_review)"
+  expect_out "docs/ROADMAP.md:" "harness-check (ROADMAP [x], story human_review)"
+  cp "$d/roadmap.orig" "$d/docs/ROADMAP.md"
+  printf '\n- [ ] **Demo** (normal).\n  Story: `docs/stories/US-907-demo.md`.\n' >> "$d/docs/ROADMAP.md"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (ROADMAP [ ], story human_review)"
+  printf '\n- [x] **Unknown** (normal). Story: US-999.\n' >> "$d/docs/ROADMAP.md"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (ROADMAP [x] names a story with no packet)"
+  rm "$d/docs/ROADMAP.md" "$d/docs/HARNESS_BACKLOG.md"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (no ROADMAP, no backlog)"
+}
+
 # 26c95be: a retired skill could ship again; a new skill could miss the manifest.
 case_manifest_local_only_and_missing() {
   local d m; d="$(new_fixture)"
@@ -548,6 +614,9 @@ ALL_CASES=(
   crlf_manifest_and_packet
   budget_non_numeric
   decision_citation
+  status_gate_pending_evidence
+  status_gate_backlog_claim
+  status_gate_roadmap_claim
   manifest_local_only_and_missing
   install_fresh_and_idempotent
   install_merge_keeps_own_content
