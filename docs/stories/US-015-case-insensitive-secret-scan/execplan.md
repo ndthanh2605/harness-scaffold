@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+human_review
 
 <!-- State machine: see docs/HARNESS.md → ### State Machine (stories push to
      main directly; no PR gate). -->
@@ -129,4 +129,15 @@ survives.
 
 ## Evidence
 
-Pending.
+- Red first: `secret_scan_mixed_case` failed before each fix (18 paths
+  checked, exit 0; then `İD_RSA` a hit under `C.UTF-8`).
+- `bash scripts/validate.sh quick` green on Git Bash/Windows: harness-check
+  15 packets, `tests/run.sh` 23 of 23 cases ok, real 1m54s.
+- AC5: M1–M5 killed (workpad Mutation Log).
+- AC7: one fresh `harness-supervise` run on `6b20f5c` (workpad Supervise
+  Log): no blocker; the locale finding fixed in `70c32e3` as AC8, the
+  Unicode nit fixed by the same change.
+- Deviations: none.
+- Pushed: a2f1053..70c32e3 to origin/main on 2026-12-10 (`9577ed5` backlog
+  docs, `6b20f5c`, `70c32e3`; all from this session). `a2f1053` (garden
+  sweep) was pushed earlier, 80f07b7..a2f1053, on 2026-12-09.

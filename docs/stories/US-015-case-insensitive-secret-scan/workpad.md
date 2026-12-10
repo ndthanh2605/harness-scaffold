@@ -12,7 +12,7 @@
 - [x] 3 Lowercase the path in the match line; run it green.
 - [x] 4 AC5 mutations M1–M4.
 - [x] 5 Docs: `scripts/README.md`, TEST_MATRIX, backlog, ROADMAP.
-- [ ] 6 `validate.sh quick`, commit, fresh `harness-supervise`, push.
+- [x] 6 `validate.sh quick`, commit, fresh `harness-supervise`, push.
 
 ## Acceptance Criteria
 
@@ -29,7 +29,7 @@
 
 - [x] `TESTS_ONLY=secret_scan_mixed_case bash tests/run.sh` — red, then green
 - [x] `bash tests/run.sh` — AC4
-- [ ] `bash scripts/validate.sh quick` — gate
+- [x] `bash scripts/validate.sh quick` — gate
 
 ## Deviations
 
@@ -78,3 +78,4 @@ apply one replacement to `scripts/secret-scan.sh`, run
 - 2026-12-10: AC8 red first (`İD_RSA` under `LC_ALL=C.UTF-8` → hit, exit
   1); green after `export LC_ALL=C`. The `tr_TR.UTF-8` branch passes on MSYS
   either way (its locale keeps `I` → `i`); it bites on glibc with that locale.
+- 2026-12-10: pushed a2f1053..70c32e3. Status in_progress → human_review.
