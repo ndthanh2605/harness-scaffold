@@ -27,7 +27,7 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$ROOT"
+cd "$ROOT" || exit 1
 
 VALID_RUNGS="quick integration e2e platform release"
 
@@ -53,7 +53,7 @@ run_hook() {  # $1 = rung; returns hook exit code, or 127 if the hook is absent
 
 rung="${1:-}"
 [ -n "$rung" ] || fail "usage: validate.sh <$(printf '%s' "$VALID_RUNGS" | tr ' ' '|')>"
-printf '%s' "$VALID_RUNGS" | tr ' ' '\n' | grep -qx "$rung" \
+grep -qx "$rung" < <(tr ' ' '\n' <<< "$VALID_RUNGS") \
   || fail "unknown rung '$rung' (expected one of: $VALID_RUNGS)"
 
 if [ "$rung" = "quick" ]; then

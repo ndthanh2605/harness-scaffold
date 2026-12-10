@@ -6,7 +6,7 @@
 #
 set -euo pipefail
 # Never exit silently: report the line of any command that trips set -e.
-trap 'rc=$?; echo "quick: FAIL — line $LINENO exited $rc with no message; fix that command, or guard it with if/|| true" >&2' ERR
+trap 'echo "quick: FAIL — line $LINENO exited $? with no message; fix that command, or guard it with if/|| true" >&2' ERR
 
 # --- Node / TypeScript -------------------------------------------------------
 # npm run lint

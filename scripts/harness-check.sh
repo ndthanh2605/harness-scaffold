@@ -13,7 +13,7 @@
 set -uo pipefail   # deliberately not -e: collect every violation before exiting
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$ROOT"
+cd "$ROOT" || exit 1
 
 VALID_STATUS_RE='^(todo|in_progress|human_review|merging|rework|done|blocked)$'
 violations=0
@@ -59,7 +59,7 @@ check_packet() {
   st="$(field_status "$f")"
   if [ -z "$st" ]; then
     viol "$f: '## Status' has no value — put one status on the line below it (todo, in_progress, human_review, merging, rework, done, blocked)"
-  elif ! printf '%s' "$st" | grep -qE "$VALID_STATUS_RE"; then
+  elif ! grep -qE "$VALID_STATUS_RE" <<< "$st"; then
     viol "$f: invalid status '$st' — use one of todo, in_progress, human_review, merging, rework, done, blocked (docs/HARNESS.md → State Machine)"
   fi
 
@@ -131,17 +131,17 @@ if [ -f scripts/install-harness.sh ]; then
     .claude/skills/harness-git-land/SKILL.md
   )
   for lo in "${local_only_skills[@]}"; do
-    if printf '%s\n' "${manifest_skill_entries[@]:-}" | grep -qxF "$lo"; then
+    if grep -qxF "$lo" < <(printf '%s\n' "${manifest_skill_entries[@]:-}"); then
       viol "scripts/install-harness.sh: manifest ships local-only skill '$lo' — remove it from the manifest heredoc, or drop it from local_only_skills in scripts/harness-check.sh if it should ship again"
     fi
   done
 
   for sf in "${actual_skill_files[@]:-}"; do
     [ -n "$sf" ] || continue
-    if printf '%s\n' "${local_only_skills[@]}" | grep -qxF "$sf"; then
+    if grep -qxF "$sf" < <(printf '%s\n' "${local_only_skills[@]}"); then
       continue
     fi
-    printf '%s\n' "${manifest_skill_entries[@]:-}" | grep -qxF "$sf" \
+    grep -qxF "$sf" < <(printf '%s\n' "${manifest_skill_entries[@]:-}") \
       || viol "scripts/install-harness.sh: manifest is missing '$sf' (shipped but not installed downstream) — add it to the manifest heredoc in scripts/install-harness.sh, or to local_only_skills in scripts/harness-check.sh if it must not ship"
   done
 

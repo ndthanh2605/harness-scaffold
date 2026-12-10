@@ -29,8 +29,8 @@ for arg in "$@"; do
 done
 
 [ -n "$ID" ] && [ -n "$SLUG" ] || fail "usage: new-story.sh <US-ID> <slug> [--high-risk]"
-printf '%s' "$ID"   | grep -qE '^[A-Za-z]+-[0-9]+$' || fail "ID '$ID' should look like US-001"
-printf '%s' "$SLUG" | grep -qE '^[a-z0-9-]+$'       || fail "slug '$SLUG' should be kebab-case (a-z, 0-9, -)"
+grep -qE '^[A-Za-z]+-[0-9]+$' <<< "$ID"   || fail "ID '$ID' should look like US-001"
+grep -qE '^[a-z0-9-]+$'       <<< "$SLUG" || fail "slug '$SLUG' should be kebab-case (a-z, 0-9, -)"
 
 # Title Case the slug for the heading, e.g. install-harness -> Install Harness.
 title="$(printf '%s' "$SLUG" | tr '-' ' ' | awk '{for(i=1;i<=NF;i++){$i=toupper(substr($i,1,1)) substr($i,2)}; print}')"

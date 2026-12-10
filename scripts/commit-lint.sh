@@ -32,7 +32,7 @@ subject="$(printf '%s\n' "$msg" | head -n 1)"
 failures=0
 lint_fail() { printf 'FAIL: %s\n' "$*" >&2; failures=$((failures + 1)); }
 
-if ! printf '%s\n' "$subject" | grep -qE "$TYPE_RE"; then
+if ! grep -qE "$TYPE_RE" <<< "$subject"; then
   lint_fail "subject '$subject' is not 'type(scope): summary' — start it with one of feat, fix, docs, refactor, test, chore, then an optional (scope), ': ', and the summary"
 fi
 
@@ -44,7 +44,7 @@ if [ "$chars" -gt "$MAX_SUBJECT" ]; then
   lint_fail "subject is $chars characters, over $MAX_SUBJECT — shorten the summary and move detail into the body"
 fi
 
-if ! printf '%s\n' "$msg" | tail -n +2 | grep -qE '^Why: [^ ]'; then
+if ! grep -qE '^Why: [^ ]' < <(tail -n +2 <<< "$msg"); then
   lint_fail "no 'Why:' line — add a body line 'Why: <the reason for this change>' after the subject"
 fi
 

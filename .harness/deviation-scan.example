@@ -24,7 +24,7 @@
 #
 set -euo pipefail
 # Never exit silently: report the line of any command that trips set -e.
-trap 'rc=$?; echo "deviation-scan: FAIL — line $LINENO exited $rc with no message; fix that command, or guard it with if/|| true" >&2' ERR
+trap 'echo "deviation-scan: FAIL — line $LINENO exited $? with no message; fix that command, or guard it with if/|| true" >&2' ERR
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
 
 # --- CONFIGURE FOR YOUR PROJECT ---------------------------------------------
@@ -134,7 +134,7 @@ declared="$(printf '%s\n' "$PACKET_FILES" | while IFS= read -r md; do [ -f "$md"
 new="$({ git diff --diff-filter=A --name-only "$BASE" HEAD; git diff --cached --diff-filter=A --name-only; git ls-files --others --exclude-standard; } 2>/dev/null | sort -u | filter_src || true)"
 while IFS= read -r f; do
   [ -n "$f" ] || continue
-  if ! printf '%s\n' "$declared" | grep -qxF "$f"; then
+  if ! grep -qxF "$f" <<< "$declared"; then
     note "FAIL — new source file not in $SCOPE ## Declared Files: $f"
     violations=$((violations + 1))
   fi

@@ -76,10 +76,10 @@ expect_rc() {  # $1 = expected exit code, $2 = what was run
   [ "$RC" -eq "$1" ] || case_fail "$2: expected exit $1, got $RC; output: $(printf '%s' "$OUT" | tail -n 3 | tr '\n' ' ')"
 }
 expect_out() {  # $1 = fixed string expected in OUT, $2 = what was run
-  printf '%s' "$OUT" | grep -qF -- "$1" || case_fail "$2: expected output containing '$1', got: $(printf '%s' "$OUT" | tail -n 3 | tr '\n' ' ')"
+  grep -qF -- "$1" <<< "$OUT" || case_fail "$2: expected output containing '$1', got: $(printf '%s' "$OUT" | tail -n 3 | tr '\n' ' ')"
 }
 expect_no_out() {  # $1 = fixed string that must not be in OUT, $2 = what was run
-  if printf '%s' "$OUT" | grep -qF -- "$1"; then
+  if grep -qF -- "$1" <<< "$OUT"; then
     case_fail "$2: expected no '$1' in output, got: $(printf '%s' "$OUT" | grep -F -- "$1" | head -n 1)"
   fi
 }
@@ -120,7 +120,23 @@ case_crlf_manifest_and_packet() {
   printf '#!/usr/bin/env bash\nexec "%s" -v BINMODE=3 "$@"\n' "$real_awk" > "$d/.shim/awk"
   chmod +x "$d/.shim/awk"
   to_crlf "$d/scripts/install-harness.sh"
-  printf '# US-902 Crlf\n\n## Status\n\ntodo\n\n## Acceptance Criteria\n\n- AC1: x\n\n## Declared Files\n\n```files\ndocs/x.md\n```\n' > "$d/docs/stories/US-902-crlf.md"
+  cat > "$d/docs/stories/US-902-crlf.md" <<'EOF'
+# US-902 Crlf
+
+## Status
+
+todo
+
+## Acceptance Criteria
+
+- AC1: x
+
+## Declared Files
+
+```files
+docs/x.md
+```
+EOF
   to_crlf "$d/docs/stories/US-902-crlf.md"
   run env PATH="$d/.shim:$PATH" bash "$d/scripts/harness-check.sh"
   expect_rc 0 "harness-check (CRLF manifest + CRLF packet, CR-preserving awk)"
@@ -219,8 +235,8 @@ case_install_merge_keeps_own_content() {
 
 # --- AC8: scripts/secret-scan.sh --------------------------------------------------
 
-SECRET_PATHS=".env .env.local .envrc .env_local app.env config/.env.prod id_rsa id_rsa.pub server.key cert.pem a.p12 ca.crt x.secret secrets/token deploy/secrets/a.txt"
-CLEAN_PATHS="README.md environment.md docs/envelope.md keys.md"
+SECRET_PATHS=(.env .env.local .envrc .env_local app.env config/.env.prod id_rsa id_rsa.pub server.key cert.pem a.p12 ca.crt x.secret secrets/token deploy/secrets/a.txt)
+CLEAN_PATHS=(README.md environment.md docs/envelope.md keys.md)
 # The push regex before US-013 (harness-git-push step 4). The new pattern must
 # match every path this one matched.
 OLD_PUSH_RE='(\.env([./]|$)|id_rsa|\.(key|pem|p12|crt|secret)$|(^|/)secrets/)'
@@ -236,16 +252,16 @@ add_files() {  # $1 = repo, rest = paths to create and stage
 
 case_secret_scan_staged() {
   local r p n; r="$(new_repo)"
-  add_files "$r" $SECRET_PATHS $CLEAN_PATHS
+  add_files "$r" "${SECRET_PATHS[@]}" "${CLEAN_PATHS[@]}"
   run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' --staged"
   expect_rc 1 "secret-scan.sh --staged (secret and clean paths)"
-  for p in $SECRET_PATHS; do expect_out "FAIL: $p matches" "secret-scan.sh --staged ($p)"; done
-  for p in $CLEAN_PATHS; do expect_no_out "FAIL: $p " "secret-scan.sh --staged ($p)"; done
+  for p in "${SECRET_PATHS[@]}"; do expect_out "FAIL: $p matches" "secret-scan.sh --staged ($p)"; done
+  for p in "${CLEAN_PATHS[@]}"; do expect_no_out "FAIL: $p " "secret-scan.sh --staged ($p)"; done
   expect_out "git restore --staged" "secret-scan.sh --staged (fix message)"
   n="$(printf '%s\n' "$OUT" | grep -c '^FAIL: ' || true)"
   [ "$n" -eq 15 ] || case_fail "secret-scan.sh --staged: expected 15 FAIL lines, got $n"
   r="$(new_repo)"
-  add_files "$r" $CLEAN_PATHS
+  add_files "$r" "${CLEAN_PATHS[@]}"
   run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' --staged"
   expect_rc 0 "secret-scan.sh --staged (clean paths only)"
   expect_out "ok: secret-scan: 4 path(s) checked" "secret-scan.sh --staged (clean paths only)"
@@ -253,10 +269,10 @@ case_secret_scan_staged() {
 
 case_secret_scan_superset_of_old_regex() {
   local r p; r="$(new_repo)"
-  add_files "$r" $SECRET_PATHS $CLEAN_PATHS
+  add_files "$r" "${SECRET_PATHS[@]}" "${CLEAN_PATHS[@]}"
   run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' --staged"
-  for p in $SECRET_PATHS $CLEAN_PATHS; do
-    if printf '%s\n' "$p" | grep -qE "$OLD_PUSH_RE"; then
+  for p in "${SECRET_PATHS[@]}" "${CLEAN_PATHS[@]}"; do
+    if grep -qE "$OLD_PUSH_RE" <<< "$p"; then
       expect_out "FAIL: $p matches" "secret-scan.sh --staged ($p, matched by the old push regex)"
     fi
   done
@@ -357,20 +373,20 @@ case_secret_scan_quoted_paths() {
 # US-015: case variants of secret names are hits in both modes; FAIL names the
 # path as git lists it. Each list sits in its own repo, so a case-insensitive
 # file system never holds two names that differ only by case.
-MIXED_SECRET_PATHS=".ENV .Env.Local .ENVRC APP.ENV Config/.ENV.prod ID_RSA Id_Rsa.pub SERVER.KEY Cert.PEM A.P12 CA.CRT X.Secret Secrets/token Deploy/SECRETS/a.txt"
-MIXED_CLEAN_PATHS="README.MD KEYS.md ENVIRONMENT.md Docs/Envelope.md"
+MIXED_SECRET_PATHS=(.ENV .Env.Local .ENVRC APP.ENV Config/.ENV.prod ID_RSA Id_Rsa.pub SERVER.KEY Cert.PEM A.P12 CA.CRT X.Secret Secrets/token Deploy/SECRETS/a.txt)
+MIXED_CLEAN_PATHS=(README.MD KEYS.md ENVIRONMENT.md Docs/Envelope.md)
 
 case_secret_scan_mixed_case() {
   local r p n base blob; r="$(new_repo)"
-  add_files "$r" $MIXED_SECRET_PATHS $MIXED_CLEAN_PATHS
+  add_files "$r" "${MIXED_SECRET_PATHS[@]}" "${MIXED_CLEAN_PATHS[@]}"
   run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' --staged"
   expect_rc 1 "secret-scan.sh --staged (mixed-case secret and clean paths)"
-  for p in $MIXED_SECRET_PATHS; do expect_out "FAIL: $p matches" "secret-scan.sh --staged ($p)"; done
-  for p in $MIXED_CLEAN_PATHS; do expect_no_out "FAIL: $p " "secret-scan.sh --staged ($p)"; done
+  for p in "${MIXED_SECRET_PATHS[@]}"; do expect_out "FAIL: $p matches" "secret-scan.sh --staged ($p)"; done
+  for p in "${MIXED_CLEAN_PATHS[@]}"; do expect_no_out "FAIL: $p " "secret-scan.sh --staged ($p)"; done
   n="$(printf '%s\n' "$OUT" | grep -c '^FAIL: ' || true)"
   [ "$n" -eq 14 ] || case_fail "secret-scan.sh --staged (mixed case): expected 14 FAIL lines, got $n"
   r="$(new_repo)"
-  add_files "$r" $MIXED_CLEAN_PATHS
+  add_files "$r" "${MIXED_CLEAN_PATHS[@]}"
   run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' --staged"
   expect_rc 0 "secret-scan.sh --staged (mixed-case clean paths only)"
   gcommit "$r" "c1"; base="$(git -C "$r" rev-parse HEAD)"
@@ -467,13 +483,17 @@ case_commit_lint_usage() {
 # --- AC10: skills call the scripts; the pattern lives only in the script -----------
 
 case_skills_call_scripts() {
-  local c="$BASE/.claude/skills/harness-git-commit/SKILL.md" p="$BASE/.claude/skills/harness-git-push/SKILL.md" f
+  local c="$BASE/.claude/skills/harness-git-commit/SKILL.md" p="$BASE/.claude/skills/harness-git-push/SKILL.md" f copy_re
+  # The pattern a skill would carry if it copied the secret-file list.
+  IFS= read -r copy_re <<'EOF'
+id_rsa|\\\.env|`\.env\*`|`\*\.(key|pem|p12|crt|secret)`
+EOF
   grep -qF 'bash scripts/secret-scan.sh --staged' "$c" || case_fail "harness-git-commit does not call 'bash scripts/secret-scan.sh --staged'"
   grep -qF 'bash scripts/commit-lint.sh --message-file' "$c" || case_fail "harness-git-commit does not call 'bash scripts/commit-lint.sh --message-file'"
   grep -qF 'git commit -F' "$c" || case_fail "harness-git-commit does not commit with 'git commit -F'"
-  grep -qF 'bash scripts/secret-scan.sh "$BASE..HEAD"' "$p" || case_fail "harness-git-push does not call 'bash scripts/secret-scan.sh \"\$BASE..HEAD\"'"
+  grep -qF "bash scripts/secret-scan.sh \"\$BASE..HEAD\"" "$p" || case_fail "harness-git-push does not call 'bash scripts/secret-scan.sh \"\$BASE..HEAD\"'"
   for f in "$BASE"/.claude/skills/*/SKILL.md; do
-    if grep -qE 'id_rsa|\\\.env|`\.env\*`|`\*\.(key|pem|p12|crt|secret)`' "$f"; then
+    if grep -qE "$copy_re" "$f"; then
       case_fail "${f#"$BASE"/} carries a copy of the secret-file pattern — point at scripts/secret-scan.sh instead"
     fi
   done

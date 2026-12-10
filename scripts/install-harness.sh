@@ -68,7 +68,7 @@ expand_path() {
     "~")
       printf '%s\n' "$HOME"
       ;;
-    "~/"*)
+    \~/*)
       printf '%s/%s\n' "$HOME" "${1#~/}"
       ;;
     /*)
@@ -116,7 +116,7 @@ copy_file() {
         mkdir -p "$(dirname "$backup")"
         cp -p "$target" "$backup"
         write_source_file "$src_relative" "$target"
-        log "updated $tgt_relative (backup: ${backup#$TARGET_DIR/})"
+        log "updated $tgt_relative (backup: ${backup#"$TARGET_DIR"/})"
       fi
       UPDATED=$((UPDATED + 1))
     else
@@ -222,7 +222,7 @@ merge_claude_md() {
       mkdir -p "$(dirname "$backup")"
       cp -p "$target" "$backup"
       mv "${target}.harness-tmp" "$target"
-      log "merged   CLAUDE.md (replaced managed block, backup: ${backup#$TARGET_DIR/})"
+      log "merged   CLAUDE.md (replaced managed block, backup: ${backup#"$TARGET_DIR"/})"
     fi
     UPDATED=$((UPDATED + 1))
   else
@@ -234,7 +234,7 @@ merge_claude_md() {
       cp -p "$target" "$backup"
       printf '\n' >> "$target"
       cat "$block_file" >> "$target"
-      log "merged   CLAUDE.md (appended managed block, backup: ${backup#$TARGET_DIR/})"
+      log "merged   CLAUDE.md (appended managed block, backup: ${backup#"$TARGET_DIR"/})"
     fi
     UPDATED=$((UPDATED + 1))
   fi
