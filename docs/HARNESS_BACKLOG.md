@@ -1342,3 +1342,39 @@ Tiny (shipped template text only).
 ### Status
 
 proposed
+
+## Missing Harness Capability
+
+### Title
+
+Installer Rejects a Windows Drive Path
+
+### Discovered While
+
+2026-12-10, US-016 harness-supervise run.
+
+### Current Pain
+
+On Git Bash, `install-harness.sh --directory C:/...` fails with "Parent
+directory does not exist": the path is read as relative. `/c/...` works.
+A Windows user who copies a path from Explorer hits this first.
+
+### Evidence
+
+US-016 supervise report (story `## Evidence`): `--directory C:/<tmp>` →
+"Parent directory does not exist"; the same target as `/c/<tmp>` installs.
+
+### Suggested Improvement
+
+In `scripts/install-harness.sh` `expand_path`/`make_absolute_parent`, treat
+`[A-Za-z]:/*` and `[A-Za-z]:\*` as absolute (convert with `cygpath -u` when
+it exists). Add a `tests/run.sh` case that runs only where `cygpath` exists,
+and says `skip:` visibly elsewhere.
+
+### Risk
+
+Normal (shipped installer behavior, platform-specific).
+
+### Status
+
+proposed

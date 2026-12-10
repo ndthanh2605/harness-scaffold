@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+human_review
 
 <!-- State machine: see docs/HARNESS.md → ### State Machine (stories push to
      main directly; no PR gate). -->
@@ -64,7 +64,7 @@ Baseline at `4407b46` (shellcheck 0.12.0, default severity): 37 findings,
 
 ## Design Notes
 
-- SC2337 (15): `printf … | grep -q` under `pipefail` races. `grep -q` exits
+- SC2337 (13): `printf … | grep -q` under `pipefail` races. `grep -q` exits
   at the first match, the writer can get SIGPIPE, and the pipeline returns
   141, which an `if` reads as "no match". Rewrite to a here-string,
   `grep -q … <<< "$x"`.
@@ -72,7 +72,11 @@ Baseline at `4407b46` (shellcheck 0.12.0, default severity): 37 findings,
   directly in the message, so no variable is needed.
 - SC2295 (3): `${backup#$TARGET_DIR/}` matches `$TARGET_DIR` as a glob.
   Quote it: `${backup#"$TARGET_DIR"/}`.
-- SC2164 (2): `cd "$ROOT"` → `cd "$ROOT" || exit 1` (same exit as `set -e`).
+- SC2164 (2): `cd "$ROOT"` → `cd "$ROOT" || exit 1`. `harness-check.sh` and
+  `validate.sh` deliberately run without `set -e`, so this is a real change:
+  a failed `cd` used to continue in the caller's directory and now exits 1.
+  The branch is unreachable in practice (`ROOT` comes from a `cd … && pwd`
+  that already succeeded), and exiting beats checking the wrong tree.
 - SC2088 (1): case pattern `"~/"*)` matches a literal `~/` on purpose.
   Rewrite as `\~/*)`.
 - SC2086 (8): word-split `$SECRET_PATHS`/`$CLEAN_PATHS` in `tests/run.sh`.
@@ -151,7 +155,18 @@ workpad `## Deviations`, do not silently work around — when any of these occur
 
 ## Evidence
 
-Add commands, reports, screenshots, or links after validation exists.
+- Validation: AC1–AC7 proofs in the workpad `## Validation`, with extra
+  proofs (byte-identical test strings, trap `$?`, SC2295 on a `t[1]`
+  target) under `## Proof Notes`. shellcheck 0.12.0: 0 findings over the
+  scope. `bash scripts/validate.sh quick` green, 23/23.
+- harness-supervise (fresh agent, 2026-12-10, range `4407b46..bbf898d`)
+  reran every claim: 18/18 touched files declared, no deviations, AC1–AC7
+  reproduced, case-name sets identical, here-string rewrites behave the
+  same across empty / multi-line / trailing-space inputs, no L3 touch.
+  "Needs your decision": none. It found 4 doc inaccuracies (SC2337 count 13
+  not 15; "7" vs 10 shipped files compared; `cd || exit 1` is not "same as
+  `set -e`" in two scripts without `-e`), fixed in the follow-up docs
+  commit, plus one pre-existing installer issue filed to the backlog.
 
 ## Workpad
 

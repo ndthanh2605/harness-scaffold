@@ -15,7 +15,7 @@
 - [x] 2. Add the lint step to `.harness/quick` (missing tool → `skip:` line)
 - [x] 3. Proofs: AC3 clean lint, AC4 quick green, AC5 mutation, AC2 hidden tool, AC6 diff, AC7 fresh install
 - [x] 4. Docs: TEST_MATRIX row, backlog status, ROADMAP tick + "Last updated"
-- [ ] 5. harness-supervise (fresh agent), then human_review
+- [x] 5. harness-supervise (fresh agent), then human_review
 
 ## Acceptance Criteria
 
@@ -44,8 +44,9 @@
   `skip: shellcheck not installed (install it to lint shell gates)`, then
   harness-check and 23/23 cases (AC2).
 - [x] `git diff --quiet 4407b46 -- scripts/secret-scan.sh` → rc 0 (AC6).
-- [x] Fresh `install-harness.sh --directory <tmp> --yes` → rc 0; the 7
-  changed shipped files byte-identical in the target; `.harness/quick` not
+- [x] Fresh `install-harness.sh --directory <tmp> --yes` → rc 0; 7 of
+  the 10 changed shipped files compared byte-identical in the target
+  (supervise compared all 10); `.harness/quick` not
   shipped; `harness-check.sh` green there (AC7).
 
 ## Proof Notes (beyond the ACs)
@@ -101,5 +102,12 @@ None.
   `expand_path "~/foo"` → `/h/~/foo`). Backlog: "Installer Mangles a Quoted
   `~/` Directory". Also backlog: "Story Template Still Describes the PR
   Gate" (this packet was scaffolded with the PR-era comment).
+
+- 2026-12-10: harness-supervise (fresh agent) on `4407b46..bbf898d`: all
+  L0–L2 checks verified, "Needs your decision" none. Fixed its 4 doc
+  inaccuracies (SC2337 is 13; 10 shipped files changed; `cd || exit 1`
+  changes the unreachable failed-`cd` path in the two no-`-e` scripts).
+  Filed "Installer Rejects a Windows Drive Path" (pre-existing).
+- 2026-12-10: in_progress → human_review.
 
 ## Confusions
