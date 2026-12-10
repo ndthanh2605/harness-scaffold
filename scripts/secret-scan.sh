@@ -11,14 +11,8 @@
 # '..', an unresolvable range, or a range that lists no commits. A range with no
 # commits checks nothing, so it fails closed instead of passing.
 #
-# Range mode reads each commit (merges against every parent, root commits
-# included), so a file added in one commit and deleted in a later one is still
-# caught: it is in the pushed history. Deletions alone are never a hit, so
-# removing a secret file passes, and a range or index whose only changes are
-# deletions passes with 0 paths checked. Paths are read NUL-separated, so
-# quoting never hides a name. The git settings that would narrow the listing
-# are pinned (log.diffMerges, diff.relative; --root overrides log.showRoot), so
-# a user's own git config cannot turn the scan off.
+# Range-history, deletion, quoting and git-config behavior is proven by the
+# case_secret_scan_* cases in tests/run.sh.
 #
 # This file holds the only copy of the pattern. It checks paths, not contents,
 # and matches the lowercased path, so case variants (.ENV, X.PEM) are hits.
