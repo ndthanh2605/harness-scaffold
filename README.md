@@ -1,14 +1,18 @@
 # harness-scaffold
 
-A reusable preparation and execution harness for agent-driven software development.
-
-> Forked from [hoangnb24/harness-experimental](https://github.com/hoangnb24/harness-experimental).
+A reusable preparation and execution harness for agent-driven software
+development, delivered as an **overlay** that installs into any repository.
 
 This is not an app template. It is a repository-level operating harness for
 turning human intent or a product spec into agent-ready work — and then
 guiding agents through that work safely and traceably.
 
 The app is what users touch. The harness is what agents touch.
+
+The design is a synthesis: it combines ideas from several independent harness
+and agent-workflow projects, adapted and re-proven here. Each source, the
+revision read, and what was taken from it is listed under
+[Reference Sources](#reference-sources).
 
 ## Why This Exists
 
@@ -25,36 +29,201 @@ humans to steer.
 
 ## Current State
 
-This repository is in Harness v0.
+This repository is in Harness v0. It contains no application code and no
+product specification: its only product is the harness itself. Shipped
+scripts are covered by their own test suite (`tests/run.sh`), which runs in
+this repository's `validate.sh quick` gate. Progress and the ordered plan for
+the remaining work are in `docs/ROADMAP.md`.
 
-There is no application implementation and no baked-in product specification
-yet. The current work is the reusable project harness: the file structure,
-agent operating model, feature intake process, story templates, execution state
-machine, git workflow skills, and validation expectations that help humans and
-agents turn a future user-provided spec into implementation work.
+## Architecture
 
-## What a Harness Includes
+### Overlay model
 
-A repository starts to have a harness when it helps an agent answer practical
-engineering questions without relying only on chat history:
+The harness is a set of files that `scripts/install-harness.sh` copies into a
+**consumer repository**. The consumer keeps ownership of everything else:
 
-**Preparation layer** — what to work on and how risky it is:
-- What should I read first?
-- What type of work is this?
-- Which product contract does it affect?
-- How risky is the change?
-- What proof will show the work is done?
+```text
+harness-scaffold (this repo)                consumer repo
++--------------------------------+          +-----------------------------------+
+| shipped payload (manifest)     | install  | CLAUDE.md  <!-- HARNESS:BEGIN --> |
+|  - skills, docs, templates     | -------> |            managed block only     |
+|  - scripts/, .harness/*.example|          | .claude/skills/harness-*, principle-*
+|  - seed files (TEST_MATRIX,    |          | docs/  scripts/  .harness/        |
+|    HARNESS_BACKLOG, LEDGER)    |          | + the project's own code and docs |
++--------------------------------+          +-----------------------------------+
+| local-only (never shipped)     |
+|  - tests/run.sh, .harness/quick|
+|  - docs/stories/, decisions/,  |
+|    ROADMAP, handoff/, README   |
+|  - harness-git-land (retired)  |
++--------------------------------+
+```
 
-**Execution layer** — how to behave while doing the work:
-- What is the current state of this story?
-- What must be true before I can advance to the next gate?
-- Where does my live execution log live?
-- Which git workflow should I follow?
-- What decision or lesson should future agents inherit?
+- **One manifest.** The heredoc in `scripts/install-harness.sh` is the single
+  list of shipped files. `harness-check.sh` fails if a skill is shipped but
+  missing from the manifest, or if a local-only skill is in it.
+- **Managed `CLAUDE.md` block.** Only the content between
+  `<!-- HARNESS:BEGIN -->` and `<!-- HARNESS:END -->` belongs to the harness.
+  Text outside the markers is the project's and is never touched.
+- **Seeds, not copies.** `TEST_MATRIX.md`, `HARNESS_BACKLOG.md` and
+  `GARDEN_LEDGER.md` install from `docs/templates/seed/` as empty starting
+  points. This repository's own filled-in versions stay here.
+- **Self-contained output.** Shipped files must not cite this repository's
+  numbered decision records, because the consumer does not receive them.
+  `harness-check.sh` enforces this.
+- **Explicit invocation.** Skills run when the task loop or a human names
+  them. Nothing runs on its own.
 
-In this repo, those answers live in `CLAUDE.md`, `docs/HARNESS.md`,
-`docs/FEATURE_INTAKE.md`, `docs/ARCHITECTURE.md`, `docs/TEST_MATRIX.md`,
-`docs/stories/`, `docs/decisions/`, `docs/templates/`, and `.claude/skills/`.
+### Layers
+
+The harness has four layers. Each one answers a different question for the
+agent:
+
+| Layer | Question | Lives in |
+| --- | --- | --- |
+| Preparation | What is this work, how risky is it, and what proves it done? | `docs/FEATURE_INTAKE.md`, `harness-intake`, `docs/product/`, story templates, `docs/TEST_MATRIX.md` |
+| Execution | What state is the story in, and what must be true to advance? | `docs/HARNESS.md` → State Machine, workpad siblings, `harness-git-*` skills, Plan Deviation Protocol |
+| Enforcement | How do we know a claim is true? | L0–L3 tiers: `harness-check.sh`, `.harness/deviation-scan`, `harness-supervise`, human review |
+| Growth | Where does a lesson go so the next agent inherits it? | Growth Rule, `harness-gardener`, `docs/GARDEN_LEDGER.md`, `docs/HARNESS_BACKLOG.md` |
+
+### Task loop
+
+Every request passes through the same loop:
+
+```text
+human intent
+  -> harness-intake        classify input type, count risk flags, pick lane
+                           (tiny | normal | high-risk), locate the story
+  -> harness-git-pull      sync before editing
+  -> work in the lane      tiny: patch directly
+                           normal: story packet + workpad sibling
+                           high-risk: multi-file bundle (execplan, design, ...)
+  -> validate.sh <rung>    the validation ladder (always at least quick)
+  -> harness-git-commit    explicit staging, secret-scan, commit-lint
+  -> harness-supervise     independent re-verification (normal / high-risk)
+  -> human review in chat  no PR gate
+  -> harness-git-push      quick gate + range secret-scan, then push to main
+  -> harness delta         docs, matrix rows, backlog, ledger tallies
+```
+
+### Story state machine
+
+Every story packet carries a `## Status` field. Agents move it only when the
+gate for the next state is fully met:
+
+```text
+todo -> in_progress -> human_review -> merging -> done
+              ^   rework <-'
+        (any state) -> blocked
+```
+
+The story packet is a stable contract. The workpad sibling
+(`US-XXX.workpad.md`) is the live execution log: plan, checked-off acceptance
+criteria, validation commands, notes, and the `## Deviations` record. The
+gates themselves are defined in `docs/HARNESS.md` → `### State Machine`.
+
+### Enforcement tiers
+
+A weaker level never implies a stronger one. Checks are preferred at the
+cheapest level that catches the same failure:
+
+- **L0, structural.** `scripts/harness-check.sh`, always on, needs no product
+  code: story sections, workpad siblings, `## Declared Files`, unratified
+  deviations, decision citations, the install manifest.
+- **L1, source markers.** `.harness/deviation-scan`, opt-in per project.
+- **L2, evidence and independent rerun.** `harness-supervise` re-verifies
+  Declared Files, Deviations, Validation and Evidence in a fresh context
+  before `human_review`.
+- **L3, human confirmation.** Architecture direction, removing validation,
+  the source-of-truth hierarchy, risk classification, and the feature
+  workflow itself.
+
+### Validation ladder
+
+`scripts/validate.sh <rung>` is a stack-agnostic runner. Each rung dispatches
+to a project-owned hook at `.harness/<rung>`:
+
+```text
+quick        harness-check.sh (always) + .harness/quick
+integration  .harness/integration
+e2e          .harness/e2e
+platform     .harness/platform
+release      .harness/release
+```
+
+A rung with no hook **fails**: it is never falsely green. A project opts a
+rung out on purpose by making its hook print exactly `skip` and exit 0.
+
+### Growth rule
+
+The harness grows from friction. A lesson goes into the cheapest layer that
+catches it: structure, then an L0/L1 check, then a test, then a model check,
+then a skill, and prose last. A pattern earns a rule only after it recurs in
+three distinct places, or after it causes a real bug. Until then, the
+`harness-gardener` skill tallies it in `docs/GARDEN_LEDGER.md`.
+
+## Skills
+
+Each skill lives at `.claude/skills/<name>/SKILL.md`. All of the following
+are shipped:
+
+| Skill | Role |
+| --- | --- |
+| `harness-intake` | Classify the request, pick the lane, locate or propose the story (task start) |
+| `harness-git-pull` | Sync with the upstream before editing; record the result |
+| `harness-git-commit` | Explicit staging, secret scan, deviation self-check, linted conventional message |
+| `harness-git-push` | `validate.sh quick` + range secret scan, push, record the pushed range (no PR) |
+| `harness-supervise` | L2 independent re-verification at `in_progress -> human_review` |
+| `harness-gardener` | Periodic weed sweep; tallies patterns and promotes recurring ones to checks |
+| `principle-default-posture` | Calibrate how autonomously to proceed at the start of a task |
+| `principle-invariant-markers` | How `[INVARIANT]` marks a plan element that cannot change silently |
+| `principle-plan-deviation` | Stop, record and ratify when a plan invariant must change |
+| `principle-enforcement-tiers` | The L0–L3 levels and what each may confirm |
+
+`harness-git-land` is retired: it stays here as reference only and is not
+installed. `global-skills/harness-install` is a maintainer-level skill for
+installing the overlay from any project directory.
+
+## Scripts
+
+| Script | Role |
+| --- | --- |
+| `scripts/validate.sh` | Validation-ladder runner |
+| `scripts/harness-check.sh` | L0 self-check of the harness's own artifacts |
+| `scripts/secret-scan.sh` | Refuse secret-looking paths before a commit or push |
+| `scripts/commit-lint.sh` | Enforce the commit message contract |
+| `scripts/new-story.sh` | Scaffold a story packet and workpad from templates |
+| `scripts/install-harness.sh` | Install or update the overlay in a target repo (not shipped) |
+| `tests/run.sh` | Fixture-based tests for the scripts above (local-only) |
+
+## Repository Structure
+
+```text
+harness-scaffold/
+  CLAUDE.md                          agent entrypoint (task loop, source hierarchy)
+  README.md
+  .claude/skills/                    shipped skills (see Skills)
+  .harness/
+    quick                            this repo's own quick hook (local-only)
+    *.example                        hook templates per rung, plus deviation-scan
+  docs/
+    HARNESS.md                       full operating model
+    FEATURE_INTAKE.md                input types, risk flags, lanes
+    ARCHITECTURE.md                  architecture discovery rules
+    GLOSSARY.md  ADOPTION.md
+    TEST_MATRIX.md                   behavior-to-proof control panel
+    HARNESS_BACKLOG.md               proposed harness improvements
+    GARDEN_LEDGER.md                 gardener tallies
+    ROADMAP.md                       ordered plan across sessions (local-only)
+    product/  demo/
+    stories/                         story packets, workpads, bundles
+    decisions/                       decision records (local-only)
+    templates/                       story, workpad, high-risk bundle,
+                                     decision, spec-intake, validation, seed/
+  global-skills/harness-install/     maintainer-level install skill
+  scripts/                           see Scripts
+  tests/run.sh                       script test suite (local-only)
+```
 
 ## Try The Flow
 
@@ -62,155 +231,6 @@ The fastest way to understand the harness is to inspect a tiny example:
 
 - `docs/demo/README.md`: shows how a simple product idea becomes product docs,
   stories, validation expectations, and decisions before implementation starts.
-
-## Execution Layer
-
-The harness includes a story execution state machine and git workflow skills
-merged from Symphony (OpenAI's agent harness).
-
-### Story State Machine
-
-Every story packet carries a `## Status` field. Agents transition it only when
-the gate for that state is fully met:
-
-```
-todo → in_progress → human_review → merging → done
-                  ↘ rework ↗          ↘ (any) → blocked
-```
-
-The workpad sibling file (`US-XXX.workpad.md`) carries live execution state —
-the step-by-step plan, checked-off acceptance criteria, validation commands, and
-progress notes. The story packet stays a stable contract; the workpad mutates
-freely. See `docs/decisions/0004-execution-state-machine.md` for the rationale.
-
-### Skills
-
-Each skill lives at `.claude/skills/<name>/SKILL.md`:
-
-- `harness-intake/SKILL.md` — feature intake: classify the request, select the
-  lane, locate or propose the story packet (invoke at task start)
-- `harness-git-commit/SKILL.md` — conventional commit on the current branch with
-  explicit staging, required rationale, and a `🤖` agent line
-- `harness-git-push/SKILL.md` — push the current branch after `validate.sh quick`
-  and a secret scan, record the pushed range (no PR)
-- `harness-git-pull/SKILL.md` — sync with the upstream (and the remote default
-  branch off it), record result in workpad Notes
-Skills cross-reference each other: `harness-git-push` calls `harness-git-pull` on
-rejection. `harness-git-land` is retired: it stays in this repository as reference
-only and is not installed into consumer repos.
-
-## Reference Sources
-
-This harness was not designed in a vacuum. The index below records what was
-read, at which revision, and what was actually taken from it. Each link is a
-snapshot pinned to the revision inspected — it is a survey record, not a claim
-that the harness was derived from that commit at the time an earlier decision
-was written. Sources marked internal are named without a public URL.
-
-| Source | Revision read | What was taken |
-| --- | --- | --- |
-| [repository-harness cutover](https://github.com/hoangnb24/repository-harness/commit/485fd4062be1c71b27c1c9e5585ac4cd2faa7e06) | `485fd40` (historical alias `harness-experimental`) | Explicit skill invocation, the managed `CLAUDE.md` block, and the consumer workflow shape |
-| [Harness² components](https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/README.md#harness-components) | `6868817` | The component inventory and its grouping (context construction, tool interface, delegation, middleware) — surfaces vs. evidence |
-| [Harness² `has_experience`](https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/harness2/core/library.py#L43-L47) | `6868817` | Experience records require non-empty `cue`, `lesson`, `evidence` — the evidence field is not optional |
-| [pstack `poteto-mode`](https://github.com/cursor/plugins/blob/9e278fe4d4ecd8bfe98b1b79bf4be662efb338cc/pstack/skills/poteto-mode/SKILL.md) | `9e278fe` | A thin optional router over external skills, with a fallback for every touchpoint; its autonomy default is explicitly rejected |
-| [Symphony SPEC](https://github.com/openai/symphony/blob/be10a1b79df723d6d7612b5651c8522704dafb2e/SPEC.md) | `be10a1b` | The workspace/story execution shape behind the state machine and workpad sibling |
-| chronicler ADR 0006 (internal precedent) | internal record | The plan-deviation and invariant-marker conventions |
-
-Nothing in this table is a dependency. No link here is fetched at install time,
-and the harness works with none of these repositories present.
-
-## Product Sources
-
-No product contract is currently defined.
-
-When a user provides a project specification, add or reference it as the input
-spec for the first buildout, then derive smaller living artifacts from it:
-
-- `docs/product/`: current product contract files, created from the spec.
-- `docs/stories/`: story packets and backlog created from selected work.
-- `docs/TEST_MATRIX.md`: behavior-to-proof control panel.
-- `docs/decisions/`: durable decisions and tradeoffs.
-
-Do not keep a project-specific spec or product breakdown in this harness until
-a real project supplies one.
-
-## Harness Sources
-
-- `CLAUDE.md`: agent entrypoint, source-of-truth hierarchy, and task loop.
-- `docs/HARNESS.md`: human-agent collaboration model, execution phase, state
-  machine, default posture, and growth rule.
-- `docs/FEATURE_INTAKE.md`: tiny, normal, and high-risk work classification.
-- `docs/ARCHITECTURE.md`: generic architecture discovery and boundary rules.
-- `docs/HARNESS_BACKLOG.md`: proposed harness improvements.
-- `docs/ROADMAP.md`: ordered plan for continuing harness work across sessions (scaffold-local, not installed).
-- [Optional subagent workflows](docs/ADOPTION.md#optional-choosing-a-subagent-workflow):
-  when a lead-led implementation beats draft-review-delegate, and how to
-  compare them before adopting one.
-- `docs/templates/`: reusable spec-intake, story, workpad, decision, and
-  validation templates.
-- `.claude/skills/`: skill contracts — `harness-intake` plus the `harness-git-*`
-  (commit, push, pull, land) git workflow set.
-- `scripts/`: `validate.sh` (validation-ladder runner), `harness-check.sh`
-  (zero-product self-check), `new-story.sh` (packet scaffolder), `install-harness.sh`.
-- `.harness/`: project-owned validation hooks (`<rung>` + `*.example` templates).
-
-## Repository Structure
-
-```text
-project/
-  CLAUDE.md                          agent entrypoint and operating rules
-  README.md
-  .claude/
-    skills/
-      harness-intake/SKILL.md        feature intake and lane classification
-      harness-git-commit/SKILL.md    conventional commit skill
-      harness-git-push/SKILL.md      gated push skill
-      harness-git-pull/SKILL.md      sync with upstream skill
-  .harness/                          project-owned validation hooks
-    README.md
-    quick.example                    hook templates per ladder rung
-    integration.example
-    e2e.example
-    platform.example
-    release.example
-    deviation-scan.example           opt-in plan-deviation marker gate
-  docs/
-    HARNESS.md                       full operating model
-    FEATURE_INTAKE.md                work classification and risk lanes
-    ARCHITECTURE.md                  architecture discovery rules
-    TEST_MATRIX.md                   behavior-to-proof control panel
-    HARNESS_BACKLOG.md               proposed harness improvements
-    GLOSSARY.md
-    ADOPTION.md
-    product/
-    stories/                         story packets and workpad siblings
-    decisions/                       architecture decision records
-    demo/
-    templates/
-      story.md                       normal-lane story packet template
-      story.workpad.md               normal-lane workpad sibling template
-      high-risk-story/               multi-file bundle for high-risk work
-        execplan.md
-        workpad.md
-        overview.md
-        design.md
-        validation.md
-      decision.md
-      spec-intake.md
-      validation-report.md
-  scripts/
-    validate.sh                      validation-ladder runner (dispatches to .harness/<rung>)
-    harness-check.sh                 zero-product harness self-check (validate:quick base)
-    new-story.sh                     scaffold a story packet from templates
-    install-harness.sh
-    README.md
-```
-
-## Working Rule
-
-Implementation prompts do not go straight to code. They first pass through
-feature intake, become story-sized work when needed, and then carry product
-validation, execution state, and harness maintenance expectations.
 
 ## Install Harness Into A Project
 
@@ -249,3 +269,27 @@ whether to `1. Merge`, `2. Override`, or `3. Stop`. Non-interactive installs
 using `--yes` stop before writing unless `--merge` or `--override` is
 provided. Use `--dry-run` to preview changes. The installer itself and this
 repository's installer story are not copied into the target project.
+
+After installing, a consumer project defines its product truth in
+`docs/product/` from its own spec, and fills in `.harness/<rung>` hooks for
+its stack.
+
+## Reference Sources
+
+This harness was not designed in a vacuum. The index below records what was
+read, at which revision, and what was actually taken from it. Each link is a
+snapshot pinned to the revision inspected — it is a survey record, not a claim
+that the harness was derived from that commit at the time an earlier decision
+was written. Sources marked internal are named without a public URL.
+
+| Source | Revision read | What was taken |
+| --- | --- | --- |
+| [repository-harness cutover](https://github.com/hoangnb24/repository-harness/commit/485fd4062be1c71b27c1c9e5585ac4cd2faa7e06) | `485fd40` (historical alias `harness-experimental`) | Explicit skill invocation, the managed `CLAUDE.md` block, and the consumer workflow shape |
+| [Harness² components](https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/README.md#harness-components) | `6868817` | The component inventory and its grouping (context construction, tool interface, delegation, middleware) — surfaces vs. evidence |
+| [Harness² `has_experience`](https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/harness2/core/library.py#L43-L47) | `6868817` | Experience records require non-empty `cue`, `lesson`, `evidence` — the evidence field is not optional |
+| [pstack `poteto-mode`](https://github.com/cursor/plugins/blob/9e278fe4d4ecd8bfe98b1b79bf4be662efb338cc/pstack/skills/poteto-mode/SKILL.md) | `9e278fe` | A thin optional router over external skills, with a fallback for every touchpoint; its autonomy default is explicitly rejected |
+| [Symphony SPEC](https://github.com/openai/symphony/blob/be10a1b79df723d6d7612b5651c8522704dafb2e/SPEC.md) | `be10a1b` | The workspace/story execution shape behind the state machine and workpad sibling |
+| chronicler ADR 0006 (internal precedent) | internal record | The plan-deviation and invariant-marker conventions |
+
+Nothing in this table is a dependency. No link here is fetched at install time,
+and the harness works with none of these repositories present.
