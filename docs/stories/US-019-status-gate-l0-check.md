@@ -2,7 +2,7 @@
 
 ## Status
 
-human_review
+done
 
 <!-- State machine — transition only when the gate is fully met:
   todo         → in_progress  : agent creates US-019.workpad.md from template, runs pull skill, begins implementation
@@ -143,4 +143,11 @@ Execution state lives in `docs/stories/US-019-status-gate-l0-check.workpad.md`.
   clean, 28/28 cases.
 - `bash scripts/validate.sh quick` green locally (shellcheck `skip:`).
 - Pushed: `75663b8..553e7c7` and `553e7c7..7d551c0` to origin/main on
-  2026-12-10.
+  2026-12-10; then `7d551c0..58a6dea` (evidence; CI run 48587793559
+  green) and `58a6dea..4f35bbf` (supervise record).
+- `harness-supervise` (fresh agent) reran every proof; no defect, no
+  ledger write. Its scope edges went to backlog "Status-Gate Check Misses
+  Common Spellings" (tiny follow-up).
+- Human approved in chat on 2026-12-10, with the recommendation: context
+  mentions of a story still fail (accepted), TEST_MATRIX and the ledger
+  stay outside the rule, edges go to the follow-up.

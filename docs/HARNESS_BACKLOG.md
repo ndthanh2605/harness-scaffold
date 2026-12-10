@@ -1007,7 +1007,8 @@ Several have mechanical answers.
 
 ### Evidence
 
-Ledger `status-gate-prose` (tallied, count 1). Mechanisable candidates:
+Ledger `status-gate-prose` (count 3, `promoted-L0` by US-019 for the
+status-gate question). Mechanisable candidates:
 "is the story status at the correct gate" (a `done` packet whose
 `## Evidence` still reads Pending), "was the correct skill used for each
 git operation" (a commit in the story range without a `Why:` line), "was
@@ -1392,3 +1393,50 @@ implemented (US-017, `docs/stories/US-017-installer-target-paths.md`):
 `expand_path` converts `[A-Za-z]:[/\\]*` with `cygpath -u` where it exists,
 proven by `case_install_drive_target` with a stub `cygpath` on every
 platform (no skip path needed) and by hand with the real one.
+
+## Missing Harness Capability
+
+### Title
+
+Status-Gate Check Misses Common Spellings
+
+### Discovered While
+
+US-019 `harness-supervise` adversarial probes (2026-12-10).
+
+### Current Pain
+
+The US-019 rules in `scripts/harness-check.sh` match only the exact forms
+the ACs name, so a closure claim written another way slips through, and the
+deleted prose question still lives in one skill.
+
+### Evidence
+
+Probes in temp copies, all on a story that is not `done` (or a `done`
+story for Evidence):
+
+- Pass but should fail: backlog `Implemented (US-958)` and
+  `**implemented** (US-958)`; ROADMAP `* [x] ... (US-954)` and
+  `1. [x] ... (US-955)`; Evidence `Pending review`, `Pending: CI run`,
+  `**Pending**`, `_Pending_`, `* Pending`.
+- Fail but arguably should pass: a ROADMAP `- [x]` or an Evidence
+  `Pending` line inside a fenced code block.
+- `.claude/skills/harness-intake/SKILL.md` done-checklist still reads
+  "Story status at the correct state-machine gate".
+
+### Suggested Improvement
+
+Match `implemented` case-insensitively and through `**`/`_`; parse `*` and
+numbered task bullets; treat an Evidence line that starts with `Pending`
+(after bullet and emphasis) as pending; skip fenced blocks. One
+`tests/run.sh` fixture per spelling. Delete the intake checklist line.
+Human decision 2026-12-10: a story mentioned only as context (a follow-up
+ID) still fails; accepted.
+
+### Risk
+
+Tiny (tightens an existing L0 rule; fixtures prove it).
+
+### Status
+
+proposed

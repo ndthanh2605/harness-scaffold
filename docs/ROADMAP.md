@@ -9,9 +9,9 @@ the full proposal, `Evidence`, and suggested diff for each item. This file
 holds only order, dependencies, and entry conditions. When an item ships,
 tick it here and set its backlog `### Status`.
 
-Last updated: 2026-12-10, after "Supervise findings feed the ledger"
-(tiny; US-018 Linux CI before it). "Promote `status-gate-prose` to an L0
-check" is next.
+Last updated: 2026-12-10, after US-019 (`harness-check.sh` fails closure
+claims that run ahead of their story; "Supervise findings feed the ledger"
+before it). "Status-gate check edges" is next.
 
 ## Resume Checklist (start of every session)
 
@@ -117,8 +117,9 @@ every later sweep and check runs on proven gates.
 - [x] **Supervise findings feed the ledger** (tiny), done 2026-12-10.
   Backlog: "harness-supervise Findings Are Not Fed Back Into the Garden
   Ledger".
-- [ ] **Promote `status-gate-prose` to an L0 check** (normal, own story;
-  human decision 2026-12-10). Ledger row `status-gate-prose` reached count
+- [x] **Promote `status-gate-prose` to an L0 check** (normal, own story;
+  human decision 2026-12-10), done 2026-12-10. Story:
+  `docs/stories/US-019-status-gate-l0-check.md`. Ledger row `status-gate-prose` reached count
   3 in the US-018 garden sweep (`docs/HARNESS_BACKLOG.md` item set
   `implemented` and this file ticked while US-018 was `in_progress`; one
   act across two files, caught only by `harness-supervise`). Proposed rule
@@ -127,6 +128,8 @@ every later sweep and check runs on proven gates.
   a `done` packet whose `## Evidence` still reads "Pending" fails. Each
   message states the fix. Backlog: "Task Loop Step 6 Questions Are Prose
   That Checks Could Answer".
+- [ ] **Status-gate check edges** (tiny, from US-019 supervise). Backlog:
+  "Status-Gate Check Misses Common Spellings".
 - [ ] **Archive closed backlog items** (tiny). Backlog:
   "HARNESS_BACKLOG.md Grows Without Bound".
 - [ ] **Gardener `audit` mode** (normal). Backlog: "Gardener Has No One-Shot

@@ -65,5 +65,7 @@ None.
   done-checklist still has the deleted question; TEST_MATRIX and ledger
   stay outside the rule; stale backlog Evidence text.
 - 2026-12-10: in_progress → human_review.
+- 2026-12-10: Human approved US-019 with the recommendation (edges to a
+  tiny follow-up; context mentions still fail). human_review → done.
 
 ## Confusions
