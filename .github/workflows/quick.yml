@@ -1,0 +1,27 @@
+# Runs this repository's quick rung on Linux, a second platform next to the
+# maintainer's Windows Git Bash (US-018). Repo-local: not in the install
+# manifest, never shipped to consumer repos.
+name: quick
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quick-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tool versions
+        run: bash --version | head -1; shellcheck --version | sed -n 2p; git --version
+      - name: validate.sh quick
+        run: bash scripts/validate.sh quick
