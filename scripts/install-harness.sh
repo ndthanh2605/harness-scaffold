@@ -69,10 +69,19 @@ expand_path() {
       printf '%s\n' "$HOME"
       ;;
     \~/*)
-      printf '%s/%s\n' "$HOME" "${1#~/}"
+      printf '%s/%s\n' "$HOME" "${1#\~/}"
       ;;
     /*)
       printf '%s\n' "$1"
+      ;;
+    [A-Za-z]:[/\\]*)
+      # A Windows drive path: absolute where cygpath exists (Git Bash, MSYS2,
+      # Cygwin); elsewhere it is an ordinary relative name.
+      if command -v cygpath >/dev/null 2>&1; then
+        cygpath -u "$1"
+      else
+        printf '%s/%s\n' "$PWD" "$1"
+      fi
       ;;
     *)
       printf '%s/%s\n' "$PWD" "$1"

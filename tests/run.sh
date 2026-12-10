@@ -218,6 +218,35 @@ case_install_fresh_and_idempotent() {
   [ -z "$OUT" ] || case_fail "second install run is not idempotent: $(printf '%s' "$OUT" | head -n 3 | tr '\n' ' ')"
 }
 
+# US-017: a quoted "~/dir" installed into $HOME/~/dir.
+case_install_tilde_target() {
+  local d h; d="$(new_fixture)"; h="$(mktemp -d "$WORK/home.XXXXXX")"
+  run env HOME="$h" bash "$d/scripts/install-harness.sh" --directory \~/proj --yes
+  expect_rc 0 "install-harness.sh --directory \"~/proj\""
+  [ -f "$h/proj/scripts/harness-check.sh" ] || case_fail "\"~/proj\" did not install into \$HOME/proj"
+  [ ! -e "$h/~" ] || case_fail "\"~/proj\" created a literal \$HOME/~ directory"
+}
+
+# US-017: a Windows drive path was read as relative. A stub cygpath stands in
+# for the real one, so the case runs on every platform.
+case_install_drive_target() {
+  local d s t p; d="$(new_fixture)"; s="$(mktemp -d "$WORK/stub.XXXXXX")"
+  cat > "$s/cygpath" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$CYGPATH_LOG"
+printf '%s\n' "$CYGPATH_OUT"
+EOF
+  chmod +x "$s/cygpath"
+  for p in 'C:/proj' 'C:\proj'; do
+    t="$(new_repo)"
+    run env PATH="$s:$PATH" CYGPATH_LOG="$s/log" CYGPATH_OUT="$t" \
+      bash "$d/scripts/install-harness.sh" --directory "$p" --yes
+    expect_rc 0 "install-harness.sh --directory '$p'"
+    [ -f "$t/scripts/harness-check.sh" ] || case_fail "'$p' did not install into the cygpath -u result"
+    grep -qxF -- "-u $p" "$s/log" || case_fail "'$p' was not converted with cygpath -u"
+  done
+}
+
 # 1f76407: override moved a consumer's own docs/ and CLAUDE.md content away.
 case_install_merge_keeps_own_content() {
   local d t; d="$(new_fixture)"; t="$(new_repo)"
@@ -513,6 +542,8 @@ ALL_CASES=(
   manifest_local_only_and_missing
   install_fresh_and_idempotent
   install_merge_keeps_own_content
+  install_tilde_target
+  install_drive_target
   secret_scan_staged
   secret_scan_superset_of_old_regex
   secret_scan_range
