@@ -65,10 +65,12 @@ needed.
   Ship". Turn the US-009 manual grep into a `harness-check.sh` rule over the
   install manifest. Next up (US-012). DienChan logged this failure 3 times
   from the consumer side (see the backlog item's consumer evidence).
-- [ ] Optional tiny pull: replace the 10-line CRLF justification comment in
+- [x] Optional tiny pull: replace the 10-line CRLF justification comment in
   `scripts/harness-check.sh` with a CRLF fixture (ledger
   `crlf-justification-comment`, tallied at count 1). Do it only if Phase 2
-  is touching that file anyway.
+  is touching that file anyway. Done in US-013 (one-line comment plus
+  `tests/run.sh` case_crlf_manifest_and_packet; ledger row
+  `promoted-test`); ticked 2026-12-12 as stale.
 - [ ] **deviation-scan marker-scans untracked files** (tiny). Backlog:
   "deviation-scan Does Not Scan Untracked Files for Markers" (US-011
   supervise finding 3, pre-existing). Today an untracked, declared
