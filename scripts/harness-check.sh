@@ -102,11 +102,18 @@ check_packet() {
     fi
   fi
 
-  # A done story must not still read "Pending" under '## Evidence'.
+  # A done story must not have an '## Evidence' line that starts "Pending"
+  # (after any bullet and emphasis). Fenced blocks are examples, not claims.
   if [ "$st" = "done" ] && awk '
       { sub(/\r$/, "") }
+      /^[[:space:]]*(\140\140\140|~~~)/ { fence = !fence; next }
+      fence   { next }
       /^## /  { ev = ($0 ~ /^## Evidence/); next }
-      ev && tolower($0) ~ /^[[:space:]]*(-[[:space:]]+)?pending\.?[[:space:]]*$/ { found = 1; exit }
+      ev {
+        l = tolower($0)
+        sub(/^[[:space:]]*([-*+]|[0-9]+[.)])?[[:space:]]*[*_]*/, "", l)
+        if (l ~ /^pending([^a-z0-9]|$)/) { found = 1; exit }
+      }
       END     { exit !found }
     ' "$f"; then
     viol "$f: status is done but '## Evidence' still reads Pending — record the proof (commands, pushed range, CI run), or move the story out of done"
@@ -133,13 +140,20 @@ check_claim() {
   done < <(grep -oE 'US-[0-9]+' <<< "$2" | sort -u)
 }
 
-# A backlog item whose '### Status' starts with 'implemented'.
+# A backlog item whose '### Status' starts with 'implemented', in any case
+# and through '**' or '_' emphasis. Fenced blocks are skipped.
 if [ -f docs/HARNESS_BACKLOG.md ]; then
   while IFS=$'\t' read -r title text; do
     check_claim "docs/HARNESS_BACKLOG.md: '$title' is implemented but" "$text"
   done < <(awk '
-    function flush() { if (st ~ /^implemented/) print title "\t" st; title = ""; st = "" }
+    function flush(  s) {
+      s = tolower(st); gsub(/[*_]/, "", s)
+      if (s ~ /^implemented/) print title "\t" st
+      title = ""; st = ""
+    }
     { sub(/\r$/, "") }
+    /^[[:space:]]*(\140\140\140|~~~)/ { fence = !fence; next }
+    fence     { next }
     /^## /    { flush(); sec = ""; next }
     /^### /   { sec = substr($0, 5); next }
     sec == "Title"  && NF && title == "" { title = $0 }
@@ -148,14 +162,21 @@ if [ -f docs/HARNESS_BACKLOG.md ]; then
   ' docs/HARNESS_BACKLOG.md)
 fi
 
-# A ROADMAP item ticked '- [x]', with its indented continuation lines.
+# A ROADMAP item ticked '[x]' after a '-', '*', '+' or numbered bullet, with
+# its indented continuation lines. Fenced blocks are skipped.
 if [ -f docs/ROADMAP.md ]; then
   while IFS=$'\t' read -r line text; do
     check_claim "docs/ROADMAP.md:$line: ticked [x] but" "$text"
   done < <(awk '
     function flush() { if (n) print n "\t" item; n = 0; item = "" }
     { sub(/\r$/, "") }
-    /^[[:space:]]*- \[[ xX]\]/ { flush(); if ($0 ~ /^[[:space:]]*- \[[xX]\]/) { n = NR; item = $0 }; next }
+    /^[[:space:]]*(\140\140\140|~~~)/ { flush(); fence = !fence; next }
+    fence { next }
+    /^[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]]+\[[ xX]\]/ {
+      flush()
+      if ($0 ~ /^[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]]+\[[xX]\]/) { n = NR; item = $0 }
+      next
+    }
     /^[[:space:]]+[^[:space:]]/ && n { item = item " " $0; next }
     { flush() }
     END { flush() }

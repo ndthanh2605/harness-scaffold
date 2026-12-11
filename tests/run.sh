@@ -246,6 +246,72 @@ case_status_gate_roadmap_claim() {
   expect_rc 0 "harness-check (no ROADMAP, no backlog)"
 }
 
+# Backlog "Status-Gate Check Misses Common Spellings": each spelling of a
+# Pending Evidence line slipped past US-019. A fenced Pending is an example.
+case_status_gate_pending_spellings() {
+  local d id; d="$(new_fixture)"
+  mk_packet "$d/docs/stories/US-910-demo.md" "done" 'Pending review'
+  mk_packet "$d/docs/stories/US-911-demo.md" "done" 'Pending: CI run'
+  mk_packet "$d/docs/stories/US-912-demo.md" "done" '**Pending**'
+  mk_packet "$d/docs/stories/US-913-demo.md" "done" '_Pending_'
+  mk_packet "$d/docs/stories/US-914-demo.md" "done" '* Pending'
+  mk_packet "$d/docs/stories/US-915-demo.md" "done" "$(printf 'Pushed: a..b.\n\n~~~text\nPending\n~~~')"
+  mk_packet "$d/docs/stories/US-916-demo.md" "done" 'Pendingly reviewed: a..b.'
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (done packets, Pending spellings)"
+  for id in 910 911 912 913 914; do
+    expect_out "US-$id-demo.md: status is done but '## Evidence' still reads Pending" "harness-check (done US-$id, Pending spelling)"
+  done
+  expect_no_out "US-915-demo.md" "harness-check (done, Pending only inside a fence)"
+  expect_no_out "US-916-demo.md" "harness-check (done, Evidence word starting Pending)"
+}
+
+# Same backlog item: Implemented / **implemented** / _implemented_ slipped past.
+case_status_gate_backlog_spellings() {
+  local d id; d="$(new_fixture)"
+  for id in 920 921 922; do
+    mk_packet "$d/docs/stories/US-$id-demo.md" human_review 'Pushed: a..b.'
+  done
+  printf '\n## Missing Harness Capability\n\n### Title\n\nCap Claim\n\n### Status\n\nImplemented (US-920)\n' >> "$d/docs/HARNESS_BACKLOG.md"
+  printf '\n## Missing Harness Capability\n\n### Title\n\nBold Claim\n\n### Status\n\n**implemented** (US-921)\n' >> "$d/docs/HARNESS_BACKLOG.md"
+  printf '\n## Missing Harness Capability\n\n### Title\n\nItalic Claim\n\n### Status\n\n_implemented_ (US-922)\n' >> "$d/docs/HARNESS_BACKLOG.md"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (backlog implemented spellings, stories human_review)"
+  expect_out "'Cap Claim' is implemented but names US-920" "harness-check (backlog Implemented)"
+  expect_out "'Bold Claim' is implemented but names US-921" "harness-check (backlog **implemented**)"
+  expect_out "'Italic Claim' is implemented but names US-922" "harness-check (backlog _implemented_)"
+}
+
+# Same backlog item: '*' and numbered task bullets slipped past; a fenced
+# '- [x]' is an example and must not count.
+case_status_gate_roadmap_spellings() {
+  local d id; d="$(new_fixture)"
+  for id in 930 931 932 933; do
+    mk_packet "$d/docs/stories/US-$id-demo.md" human_review 'Pushed: a..b.'
+  done
+  cat >> "$d/docs/ROADMAP.md" <<'EOF'
+
+* [x] **Star** (tiny). Story: US-930.
+
+1. [x] **Numbered** (tiny).
+   Story: US-931.
+
+~~~markdown
+- [x] **Tilde fence** (tiny). Story: US-932.
+~~~
+
+```markdown
+- [x] **Backtick fence** (tiny). Story: US-933.
+```
+EOF
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (ROADMAP [x] spellings, stories human_review)"
+  expect_out "names US-930, which is human_review" "harness-check (ROADMAP '* [x]')"
+  expect_out "names US-931, which is human_review" "harness-check (ROADMAP '1. [x]', ID on continuation)"
+  expect_no_out "US-932" "harness-check (ROADMAP [x] inside a ~~~ fence)"
+  expect_no_out "US-933" "harness-check (ROADMAP [x] inside a backtick fence)"
+}
+
 # 26c95be: a retired skill could ship again; a new skill could miss the manifest.
 case_manifest_local_only_and_missing() {
   local d m; d="$(new_fixture)"
@@ -617,6 +683,9 @@ ALL_CASES=(
   status_gate_pending_evidence
   status_gate_backlog_claim
   status_gate_roadmap_claim
+  status_gate_pending_spellings
+  status_gate_backlog_spellings
+  status_gate_roadmap_spellings
   manifest_local_only_and_missing
   install_fresh_and_idempotent
   install_merge_keeps_own_content

@@ -9,9 +9,9 @@ the full proposal, `Evidence`, and suggested diff for each item. This file
 holds only order, dependencies, and entry conditions. When an item ships,
 tick it here and set its backlog `### Status`.
 
-Last updated: 2026-12-10, after US-019 (`harness-check.sh` fails closure
-claims that run ahead of their story; "Supervise findings feed the ledger"
-before it). "Status-gate check edges" is next.
+Last updated: 2026-12-11, after "Status-gate check edges" (the US-019
+closure-claim rules now match common spellings and skip fenced blocks).
+"Archive closed backlog items" is next.
 
 ## Resume Checklist (start of every session)
 
@@ -128,8 +128,8 @@ every later sweep and check runs on proven gates.
   a `done` packet whose `## Evidence` still reads "Pending" fails. Each
   message states the fix. Backlog: "Task Loop Step 6 Questions Are Prose
   That Checks Could Answer".
-- [ ] **Status-gate check edges** (tiny, from US-019 supervise). Backlog:
-  "Status-Gate Check Misses Common Spellings".
+- [x] **Status-gate check edges** (tiny, from US-019 supervise), done
+  2026-12-11. Backlog: "Status-Gate Check Misses Common Spellings".
 - [ ] **Archive closed backlog items** (tiny). Backlog:
   "HARNESS_BACKLOG.md Grows Without Bound".
 - [ ] **Gardener `audit` mode** (normal). Backlog: "Gardener Has No One-Shot

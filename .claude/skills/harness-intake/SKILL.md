@@ -165,5 +165,4 @@ When you finish the task, confirm each item before declaring done:
 - [ ] Affected product docs, stories, and TEST_MATRIX.md rows updated
 - [ ] Validation commands run (if they exist)
 - [ ] Out-of-scope discoveries added to `docs/HARNESS_BACKLOG.md`
-- [ ] Story status at the correct state-machine gate
 - [ ] Final response states what changed and what was not attempted

@@ -1439,4 +1439,8 @@ Tiny (tightens an existing L0 rule; fixtures prove it).
 
 ### Status
 
-proposed
+implemented 2026-12-11 (tiny lane, no packet): `scripts/harness-check.sh`
+matches every spelling above and skips fenced blocks (backtick and tilde);
+`tests/run.sh` cases `status_gate_pending_spellings`,
+`status_gate_backlog_spellings`, `status_gate_roadmap_spellings` (each was
+red on the old script); intake checklist line deleted.
