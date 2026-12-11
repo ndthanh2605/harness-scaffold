@@ -272,9 +272,11 @@ case_status_gate_backlog_spellings() {
   for id in 920 921 922; do
     mk_packet "$d/docs/stories/US-$id-demo.md" human_review 'Pushed: a..b.'
   done
-  printf '\n## Missing Harness Capability\n\n### Title\n\nCap Claim\n\n### Status\n\nImplemented (US-920)\n' >> "$d/docs/HARNESS_BACKLOG.md"
-  printf '\n## Missing Harness Capability\n\n### Title\n\nBold Claim\n\n### Status\n\n**implemented** (US-921)\n' >> "$d/docs/HARNESS_BACKLOG.md"
-  printf '\n## Missing Harness Capability\n\n### Title\n\nItalic Claim\n\n### Status\n\n_implemented_ (US-922)\n' >> "$d/docs/HARNESS_BACKLOG.md"
+  {
+    printf '\n## Missing Harness Capability\n\n### Title\n\nCap Claim\n\n### Status\n\nImplemented (US-920)\n'
+    printf '\n## Missing Harness Capability\n\n### Title\n\nBold Claim\n\n### Status\n\n**implemented** (US-921)\n'
+    printf '\n## Missing Harness Capability\n\n### Title\n\nItalic Claim\n\n### Status\n\n_implemented_ (US-922)\n'
+  } >> "$d/docs/HARNESS_BACKLOG.md"
   run bash "$d/scripts/harness-check.sh"
   expect_rc 1 "harness-check (backlog implemented spellings, stories human_review)"
   expect_out "'Cap Claim' is implemented but names US-920" "harness-check (backlog Implemented)"
