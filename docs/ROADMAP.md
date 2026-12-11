@@ -208,10 +208,13 @@ backlog item holds:
 - The scan is live on this repo: `bash .harness/deviation-scan.example`
   resolves the one `in_progress` packet and uses its workpad's first
   `HEAD: <sha>` as base. Two stories `in_progress` at once make it exit 1.
-- Local `validate.sh quick` prints `skip: shellcheck not installed` and
-  still passes; only CI (`.github/workflows/quick.yml`) lints. US-019
-  pushed a red `main` this way (SC1010 bare `done` argument, SC2016
-  backticks in single quotes). After every push touching `*.sh` or
+- Without shellcheck, local `validate.sh quick` prints `skip: shellcheck not
+  installed` and still passes; then only CI (`.github/workflows/quick.yml`)
+  lints. US-019 and the status-gate edges pushed a red `main` this way
+  (SC1010, SC2016, SC2129). Since 2026-12-12 the Windows dev machine has
+  shellcheck 0.12.0 on its user PATH (winget `koalaman.shellcheck`); a
+  shell started before that needs the folder prepended to `PATH`. Confirm
+  the rung prints `ok: shellcheck`, not `skip:`. After every push touching `*.sh` or
   `tests/run.sh`, watch the run: `gh run list --workflow quick.yml
   --limit 1`, then `gh run watch <id> --exit-status`.
 - Since US-019, `harness-check.sh` fails a backlog `implemented` or a
