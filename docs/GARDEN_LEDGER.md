@@ -4,7 +4,7 @@ Weed tallies persisted across `harness-gardener` runs. The Rule of Three
 counts recurrences from this file, so keep `id`s stable and never delete a
 row. A pulled weed stays at `tallied`, and a retired rule moves to `retired`.
 
-Last sweep: 50b9994 (2026-12-10, diff 7a30285...50b9994: US-018)
+Last sweep: fd72a87 (2026-12-11, diff 50b9994...fd72a87: supervise ledger feed, US-019; no new weeds, L2 debt 0)
 
 | id | kind | count | first seen | last seen | impact | status | enforced at |
 | --- | --- | --- | --- | --- | --- | --- | --- |
