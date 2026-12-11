@@ -18,7 +18,7 @@ before it). "Status-gate check edges" is next.
 1. `git pull` (via `harness-git-pull` once a story is open), then
    `bash scripts/validate.sh quick`. It must be green before new work starts.
 2. Read this file, then the newest story workpad
-   (`docs/stories/US-013-harness-script-tests/workpad.md` at the time of writing)
+   (`docs/stories/US-019-status-gate-l0-check.workpad.md` at the time of writing)
    for open decisions.
 3. Pick the first unticked item below. Run `harness-intake` on it.
 4. When the story is done, run `harness-gardener diff <previous tip>` on the
@@ -206,6 +206,17 @@ backlog item holds:
 - The scan is live on this repo: `bash .harness/deviation-scan.example`
   resolves the one `in_progress` packet and uses its workpad's first
   `HEAD: <sha>` as base. Two stories `in_progress` at once make it exit 1.
+- Local `validate.sh quick` prints `skip: shellcheck not installed` and
+  still passes; only CI (`.github/workflows/quick.yml`) lints. US-019
+  pushed a red `main` this way (SC1010 bare `done` argument, SC2016
+  backticks in single quotes). After every push touching `*.sh` or
+  `tests/run.sh`, watch the run: `gh run list --workflow quick.yml
+  --limit 1`, then `gh run watch <id> --exit-status`.
+- Since US-019, `harness-check.sh` fails a backlog `implemented` or a
+  ROADMAP `- [x]` that names a story not yet `done`. Tick and close only in
+  the same commit that sets the story `done`.
+- `harness-supervise` now writes `docs/GARDEN_LEDGER.md` rows (Step 6), so
+  a supervise agent is no longer strictly read-only.
 
 ## Open Decisions
 
