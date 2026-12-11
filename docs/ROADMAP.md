@@ -7,11 +7,13 @@ consumer repos never receive it.
 Each phase names the backlog items it closes. `docs/HARNESS_BACKLOG.md` holds
 the full proposal, `Evidence`, and suggested diff for each item. This file
 holds only order, dependencies, and entry conditions. When an item ships,
-tick it here and set its backlog `### Status`.
+tick it here, set its backlog `### Status`, and move the item to
+`docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-11, after "Status-gate check edges" (the US-019
-closure-claim rules now match common spellings and skip fenced blocks).
-"Archive closed backlog items" is next.
+Last updated: 2026-12-11, after "Archive closed backlog items" (closed items
+now live in `docs/HARNESS_BACKLOG_ARCHIVE.md`; "Status-gate check edges"
+before it). Next, by human decision 2026-12-11: back to the Phase 2 tiny
+items, starting with "deviation-scan marker-scans untracked files".
 
 ## Resume Checklist (start of every session)
 
@@ -130,7 +132,7 @@ every later sweep and check runs on proven gates.
   That Checks Could Answer".
 - [x] **Status-gate check edges** (tiny, from US-019 supervise), done
   2026-12-11. Backlog: "Status-Gate Check Misses Common Spellings".
-- [ ] **Archive closed backlog items** (tiny). Backlog:
+- [x] **Archive closed backlog items** (tiny), done 2026-12-11. Backlog:
   "HARNESS_BACKLOG.md Grows Without Bound".
 - [ ] **Gardener `audit` mode** (normal). Backlog: "Gardener Has No One-Shot
   Audit Mode". Run it first on DienChan as the Phase 4 baseline.

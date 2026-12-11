@@ -140,11 +140,12 @@ check_claim() {
   done < <(grep -oE 'US-[0-9]+' <<< "$2" | sort -u)
 }
 
-# A backlog item whose '### Status' starts with 'implemented', in any case
-# and through '**' or '_' emphasis. Fenced blocks are skipped.
-if [ -f docs/HARNESS_BACKLOG.md ]; then
+# A backlog or archived item whose '### Status' starts with 'implemented', in
+# any case and through '**' or '_' emphasis. Fenced blocks are skipped.
+for bl in docs/HARNESS_BACKLOG.md docs/HARNESS_BACKLOG_ARCHIVE.md; do
+  [ -f "$bl" ] || continue
   while IFS=$'\t' read -r title text; do
-    check_claim "docs/HARNESS_BACKLOG.md: '$title' is implemented but" "$text"
+    check_claim "$bl: '$title' is implemented but" "$text"
   done < <(awk '
     function flush(  s) {
       s = tolower(st); gsub(/[*_]/, "", s)
@@ -159,8 +160,8 @@ if [ -f docs/HARNESS_BACKLOG.md ]; then
     sec == "Title"  && NF && title == "" { title = $0 }
     sec == "Status" && NF { st = (st == "" ? $0 : st " " $0) }
     END       { flush() }
-  ' docs/HARNESS_BACKLOG.md)
-fi
+  ' "$bl")
+done
 
 # A ROADMAP item ticked '[x]' after a '-', '*', '+' or numbered bullet, with
 # its indented continuation lines. Fenced blocks are skipped.
@@ -287,6 +288,7 @@ budget_or_default() {  # $1 = env value, $2 = default, $3 = env name
 }
 budget_skill="$(budget_or_default "${HARNESS_BUDGET_SKILL:-}" 200 HARNESS_BUDGET_SKILL)"
 budget_claude_md="$(budget_or_default "${HARNESS_BUDGET_CLAUDE_MD:-}" 150 HARNESS_BUDGET_CLAUDE_MD)"
+budget_backlog="$(budget_or_default "${HARNESS_BUDGET_BACKLOG:-}" 800 HARNESS_BUDGET_BACKLOG)"
 
 while IFS= read -r sf; do
   [ -n "$sf" ] || continue
@@ -299,6 +301,12 @@ if [ -f CLAUDE.md ] && grep -q 'HARNESS:BEGIN' CLAUDE.md; then
   n=$(awk '/HARNESS:BEGIN/{c=1;next} /HARNESS:END/{c=0} c' CLAUDE.md | wc -l | tr -d '[:space:]')
   [ "$n" -le "$budget_claude_md" ] \
     || warn "CLAUDE.md managed block: $n lines, over budget ($budget_claude_md). Demote prose rules to checks (HARNESS_BUDGET_CLAUDE_MD overrides)."
+fi
+
+if [ -f docs/HARNESS_BACKLOG.md ]; then
+  n=$(wc -l < docs/HARNESS_BACKLOG.md | tr -d '[:space:]')
+  [ "$n" -le "$budget_backlog" ] \
+    || warn "docs/HARNESS_BACKLOG.md: $n lines, over budget ($budget_backlog). Move implemented and rejected items to docs/HARNESS_BACKLOG_ARCHIVE.md, leaving one index line each (HARNESS_BUDGET_BACKLOG overrides)."
 fi
 
 # --- Report --------------------------------------------------------------------

@@ -284,6 +284,23 @@ case_status_gate_backlog_spellings() {
   expect_out "'Italic Claim' is implemented but names US-922" "harness-check (backlog _implemented_)"
 }
 
+# Backlog "HARNESS_BACKLOG.md Grows Without Bound": the live backlog has a
+# line budget, and archived items still face the closure-claim rule.
+case_backlog_budget_and_archive() {
+  local d; d="$(new_fixture)"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (default backlog budget)"
+  expect_no_out "warn: docs/HARNESS_BACKLOG.md" "harness-check (default backlog budget)"
+  run env HARNESS_BUDGET_BACKLOG=10 bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (HARNESS_BUDGET_BACKLOG=10)"
+  expect_out "over budget (10). Move implemented and rejected items to docs/HARNESS_BACKLOG_ARCHIVE.md" "harness-check (HARNESS_BUDGET_BACKLOG=10)"
+  mk_packet "$d/docs/stories/US-940-demo.md" human_review 'Pushed: a..b.'
+  printf '# Archive\n\n## Missing Harness Capability\n\n### Title\n\nArchived Claim\n\n### Status\n\nimplemented (US-940)\n' > "$d/docs/HARNESS_BACKLOG_ARCHIVE.md"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (archived implemented item, story human_review)"
+  expect_out "docs/HARNESS_BACKLOG_ARCHIVE.md: 'Archived Claim' is implemented but names US-940, which is human_review" "harness-check (archived implemented item, story human_review)"
+}
+
 # Same backlog item: '*' and numbered task bullets slipped past; a fenced
 # '- [x]' is an example and must not count.
 case_status_gate_roadmap_spellings() {
@@ -688,6 +705,7 @@ ALL_CASES=(
   status_gate_pending_spellings
   status_gate_backlog_spellings
   status_gate_roadmap_spellings
+  backlog_budget_and_archive
   manifest_local_only_and_missing
   install_fresh_and_idempotent
   install_merge_keeps_own_content
