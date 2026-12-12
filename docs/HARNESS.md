@@ -338,7 +338,8 @@ A pattern earns a rule only after it recurs in three distinct locations
 (different files, or later sweeps; repeats inside one file count once) or causes a real bug,
 flaky run, or revert. Until then, fix the occurrence and record a tally. The
 `harness-gardener` skill runs this routine periodically and keeps the tallies
-in `docs/GARDEN_LEDGER.md`. This ordering selects a layer only. It does not
+in `docs/GARDEN_LEDGER.md`. Its one-shot `audit` mode gives a newly
+installed repo a baseline from rung timings and `fix`/`revert` history. This ordering selects a layer only. It does not
 change the L0–L3 enforcement levels above.
 
 Editable harness surfaces are a closed, named list: skills (`.claude/skills/`),

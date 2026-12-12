@@ -557,6 +557,45 @@ Tiny (shipped template text only).
 
 proposed
 
+## Missing Harness Capability
+
+### Title
+
+validate.sh Calls Any Repo Without .harness/quick "Harness-Only"
+
+### Discovered While
+
+US-021 trial `harness-gardener audit` run on `F:\Projects\DienChan`
+(2026-12-12).
+
+### Current Pain
+
+`scripts/validate.sh quick` prints `note: no .harness/quick hook — quick =
+harness-check only (harness-only repo).` whenever the hook is missing. In a
+repo with application code the note states a false fact, and an agent can
+read the green rung as "nothing else to check".
+
+### Evidence
+
+DienChan has `app/src/*.js`, 28 tracked Python scripts and 10
+`scripts/check-*.mjs`, and its quick log still says "harness-only repo"
+(US-021 workpad, trial report A1).
+
+### Suggested Improvement
+
+In `scripts/validate.sh`, replace the parenthetical with the fix: `note: no
+.harness/quick hook — quick = harness-check only. Add .harness/quick (see
+.harness/quick.example) once the repo has code to lint or test.` Add a
+`tests/run.sh` assertion on the new text.
+
+### Risk
+
+Tiny (message text; the rung's exit code is unchanged).
+
+### Status
+
+proposed
+
 ## Archived
 
 Closed items (implemented, done, rejected) are kept verbatim, in their

@@ -8,7 +8,9 @@ description: >
   layer that can catch them: structure, then an L0/L1 check, then a test,
   then an invariant or model, then a skill, prose last. Also prunes prose rules a check already enforces. Read-only and
   report-only. Invoke on a schedule, on a new diff/PR, or when asked to
-  "garden", "weed", or "sweep" the repo.
+  "garden", "weed", or "sweep" the repo. Its `audit` mode is a one-shot
+  baseline (feedback-loop timings, fix/revert history, one verdict per
+  layer): run it once after installing the harness into a repo.
 ---
 
 # Harness Gardener
@@ -39,8 +41,11 @@ impossible to reintroduce, without growing the prose rulebook.
 |------|----------|-------|
 | `diff <ref>` | A PR or new commits landed | `git diff <ref>...HEAD` |
 | `sweep` | Scheduled run | Whole tree; compare against the ledger's `Last sweep` SHA |
+| `audit` | Once after install, or on request | Whole repo and its full history |
 
 Record the mode, range, and HEAD short SHA at the top of the report.
+For `audit`, follow `references/audit.md` instead of Steps 2–7; it reuses
+Steps 3–5 for classification, counting, and placement.
 
 ## Step 2 — Detect (deterministic first)
 

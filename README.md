@@ -174,7 +174,7 @@ are shipped:
 | `harness-git-commit` | Explicit staging, secret scan, deviation self-check, linted conventional message |
 | `harness-git-push` | `validate.sh quick` + range secret scan, push, record the pushed range (no PR) |
 | `harness-supervise` | L2 independent re-verification at `in_progress -> human_review` |
-| `harness-gardener` | Periodic weed sweep; tallies patterns and promotes recurring ones to checks |
+| `harness-gardener` | Periodic weed sweep; tallies patterns and promotes recurring ones to checks. Run `harness-gardener audit` once after installing into a repo for a baseline (rung timings, fix history, one verdict per layer) |
 | `principle-default-posture` | Calibrate how autonomously to proceed at the start of a task |
 | `principle-invariant-markers` | How `[INVARIANT]` marks a plan element that cannot change silently |
 | `principle-plan-deviation` | Stop, record and ratify when a plan invariant must change |
