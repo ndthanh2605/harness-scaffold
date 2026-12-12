@@ -10,16 +10,17 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-12, after US-021 "Gardener audit mode". Phases 2 and
-2b are complete. Next: the Phase 3 cadence decision; ask the human before
-starting it.
+Last updated: 2026-12-12, after US-022 "Overlay safety fixes" and the
+Phase 3 cadence decision (manual sweep at every story close). Phases 2 and
+2b are complete. Next: the Phase 3 ledger review, once 3 or more sweeps have
+run.
 
 ## Resume Checklist (start of every session)
 
 1. `git pull` (via `harness-git-pull` once a story is open), then
    `bash scripts/validate.sh quick`. It must be green before new work starts.
 2. Read this file, then the newest story workpad
-   (`docs/stories/US-021-gardener-audit-mode.workpad.md` at the time of writing)
+   (`docs/stories/US-022-overlay-safety-fixes.workpad.md` at the time of writing)
    for open decisions.
 3. Pick the first unticked item below. Run `harness-intake` on it.
 4. When the story is done, run `harness-gardener diff <previous tip>` on the
@@ -152,9 +153,11 @@ every later sweep and check runs on proven gates.
 
 ## Phase 3 — Make the gardener a routine
 
-- [ ] **Decide cadence and runner** (human decision). Options: weekly cloud
-  `/schedule` running `harness-gardener sweep`, or a manual sweep at every
-  story close (checklist step 4 above). A scheduler or CI file is new
+- [x] **Decide cadence and runner** (human decision), decided 2026-12-12:
+  a manual sweep at every story close (checklist step 4 above), with no
+  scheduler. The other option, a weekly cloud `/schedule` running
+  `harness-gardener sweep`, was not chosen. Revisit it only if story closes
+  become too sparse to keep the ledger current. Adding one later is new
   infrastructure and needs its own story under the v0 scope rule.
 - [ ] After 3 or more sweeps, review the ledger. Promote any row that
   reaches count 3 (distinct locations) through a normal story. Do not
