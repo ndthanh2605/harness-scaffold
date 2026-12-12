@@ -71,4 +71,7 @@ How it picks what to check:
 - **Diff base.** Off a story branch, the first `HEAD: <sha>` the
   `harness-git-pull` skill recorded in the story's workpad, so the scan still
   sees the story's commits after they are pushed. On a story branch, or with no
-  recorded SHA, the merge-base with `main`. `DEVIATION_BASE=<ref>` overrides.
+  recorded SHA, the merge-base with the main branch: `origin/HEAD`, else the
+  first of `main`, `master`, `origin/main`, `origin/master` that exists. The
+  scan prints which ref it used. `DEVIATION_MAIN=<ref>` sets the main branch;
+  `DEVIATION_BASE=<ref>` sets the base itself.

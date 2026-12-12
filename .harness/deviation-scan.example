@@ -17,11 +17,13 @@
 # otherwise the single packet whose `## Status` is `in_progress` (push-to-main
 # workflow). No in_progress story -> prints `skip`, exits 0. Several -> exits 1.
 # Diff base: the first `HEAD: <sha>` in the story's workpad (off story branches),
-# else the merge-base with main.
+# else the merge-base with the main branch: origin/HEAD, else main, master,
+# origin/main, origin/master. The scan prints which one it used.
 #
-# Overrides for testing:
+# Overrides:
 #   STORY_DIR=<path>            force the active story: every *.md in <path>
-#   DEVIATION_BASE=<git ref>    force the diff base (default: merge-base with main)
+#   DEVIATION_MAIN=<git ref>    force the main branch used for the merge-base
+#   DEVIATION_BASE=<git ref>    force the diff base (default: see above)
 #
 set -euo pipefail
 # Never exit silently: report the line of any command that trips set -e.
@@ -98,18 +100,33 @@ fi
 SCOPE="${STORY_DIR:-$PACKET}"
 
 # --- Resolve the diff base ---------------------------------------------------
-# On main after a push, merge-base with origin/main is HEAD, so the story's own
+# On main after a push, the merge-base with main is HEAD, so the story's own
 # start point is used instead: the first `HEAD: <sha>` the pull skill recorded
 # in the workpad.
-merge_base() { git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD main 2>/dev/null || true; }
-BASE="${DEVIATION_BASE:-}"
+# The main branch: DEVIATION_MAIN, else the remote's default (origin/HEAD), else
+# the first of main, master, origin/main, origin/master that exists.
+main_ref() {
+  if [ -n "${DEVIATION_MAIN:-}" ]; then printf '%s\n' "$DEVIATION_MAIN"; return; fi
+  local r
+  r="$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null || true)"
+  if [ -n "$r" ]; then printf '%s\n' "$r"; return; fi
+  for r in main master origin/main origin/master; do
+    if git rev-parse --verify --quiet "${r}^{commit}" >/dev/null; then printf '%s\n' "$r"; return; fi
+  done
+}
+if [ -n "${DEVIATION_MAIN:-}" ] && ! git rev-parse --verify --quiet "${DEVIATION_MAIN}^{commit}" >/dev/null; then
+  note "deviation-scan: DEVIATION_MAIN '$DEVIATION_MAIN' is not a commit; set it to your main branch (e.g. origin/master)."; exit 1
+fi
+MAIN="$(main_ref)"
+merge_base() { if [ -n "$MAIN" ]; then git merge-base HEAD "$MAIN" 2>/dev/null || true; fi; }
+BASE="${DEVIATION_BASE:-}"; BASE_FROM="DEVIATION_BASE"
 if [ -z "$BASE" ] && [[ "$branch" != story/* ]] && [ -f "$WORKPAD" ]; then
   sha="$(grep -oE 'HEAD: *[0-9a-f]{7,40}' "$WORKPAD" | head -n1 | grep -oE '[0-9a-f]{7,40}$' || true)"
-  [ -n "$sha" ] && git cat-file -e "${sha}^{commit}" 2>/dev/null && BASE="$sha"
+  if [ -n "$sha" ] && git cat-file -e "${sha}^{commit}" 2>/dev/null; then BASE="$sha"; BASE_FROM="workpad HEAD"; fi
 fi
-[ -n "$BASE" ] || BASE="$(merge_base)"
-[ -n "$BASE" ] || { note "deviation-scan: no diff base (no workpad sync SHA, no main) — set DEVIATION_BASE."; exit 1; }
-note "deviation-scan: story packet = $SCOPE (base ${BASE:0:12})"
+if [ -z "$BASE" ]; then BASE="$(merge_base)"; BASE_FROM="merge-base with ${MAIN:-?}"; fi
+[ -n "$BASE" ] || { note "deviation-scan: no diff base (no workpad sync SHA, no main/master branch) — set DEVIATION_MAIN or DEVIATION_BASE."; exit 1; }
+note "deviation-scan: story packet = $SCOPE (base ${BASE:0:12}, from $BASE_FROM)"
 if [ "$(git rev-parse "$BASE" 2>/dev/null)" = "$(git rev-parse HEAD)" ]; then
   note "deviation-scan: warning — base is HEAD, so only uncommitted changes are scanned. Record \`HEAD: <sha>\` in the workpad (harness-git-pull) or set DEVIATION_BASE."
 fi

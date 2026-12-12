@@ -822,3 +822,54 @@ file as added. Temp-clone proof: declared untracked `src/d.py` with
 `# FIXME later` gave `clean` rc 0 before, a marker finding rc 1 after; with
 a `DEVIATION:` note it is clean rc 0; an undeclared untracked file still
 fails Check 2.
+
+## Missing Harness Capability
+
+### Title
+
+deviation-scan Fallback Base Assumes the Main Branch Is `main`
+
+### Discovered While
+
+2026-12-08 consumer survey of `F:\Projects\DienChan` (US-011 scan run in a
+temp clone).
+
+### Current Pain
+
+When a workpad records no `HEAD: <sha>`, or on a `story/*` branch, the scan
+falls back to `git merge-base HEAD origin/main`, then `main`. A consumer whose
+main branch is `master` gets the wrong base. In DienChan, `origin/main` is a
+stale branch that diverged on 2026-11-22, so the fallback diffs against an
+old fork point and reports every file added since then.
+
+### Evidence
+
+DienChan: current branch `master`, `origin/main` last commit `edc2fb0`
+(2026-11-22), 26 of 66 workpads record a `HEAD:` SHA. The other 40 would hit
+the fallback. With a workpad SHA (E07 US-007, base `31a04d4`) the scan was
+correct: no false positive over the story's real commits, and an injected
+`// HACK` in an undeclared `app/x.js` gave both findings.
+
+### Suggested Improvement
+
+Diff against `.harness/deviation-scan.example`: resolve the default branch
+from `git symbolic-ref refs/remotes/origin/HEAD`, then `main`, then `master`,
+and print which ref became the base. Allow a `DEVIATION_MAIN=<ref>` override.
+
+### Risk
+
+Tiny to normal (opt-in L1 hook; changes the base only when no SHA is
+recorded).
+
+### Status
+
+implemented 2026-12-12 (tiny lane, no packet): the fallback base in
+`.harness/deviation-scan.example` is the merge-base with `DEVIATION_MAIN`,
+else `origin/HEAD`, else the first of `main`, `master`, `origin/main`,
+`origin/master` that exists; the scan prints the ref it used, and a
+`DEVIATION_MAIN` that is not a commit exits 1 with a message. Temp-clone
+proof (default `master`, stale `origin/main`, `// HACK` committed before
+the story): the old hook reported 2 findings from the stale base with
+`origin/HEAD` set and without it; the new one is clean in both;
+`DEVIATION_MAIN=origin/main` brings the 2 findings back;
+`DEVIATION_MAIN=nope` exits 1.

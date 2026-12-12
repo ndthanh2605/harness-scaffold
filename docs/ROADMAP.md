@@ -10,9 +10,10 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-12, after "deviation-scan marker-scans untracked
-files" (tiny). Next, by human decision 2026-12-11: the remaining Phase 2
-tiny item, "deviation-scan fallback base for a non-`main` default branch".
+Last updated: 2026-12-12, after "deviation-scan fallback base for a
+non-`main` default branch" (tiny; "deviation-scan marker-scans untracked
+files" before it). Next: "Story ids unique only within an epic", which
+needs a human naming decision first; ask before starting it.
 
 ## Resume Checklist (start of every session)
 
@@ -74,9 +75,11 @@ needed.
   "deviation-scan Does Not Scan Untracked Files for Markers" (US-011
   supervise finding 3, pre-existing). Done 2026-12-12: Check 1 treats
   every line of an untracked source file as added.
-- [ ] **deviation-scan fallback base for a non-`main` default branch**
+- [x] **deviation-scan fallback base for a non-`main` default branch**
   (tiny/normal). Backlog: "deviation-scan Fallback Base Assumes the Main
   Branch Is `main`". Found in DienChan (`master`, stale `origin/main`).
+  Done 2026-12-12 (tiny): base from `origin/HEAD`, then `main`, `master`;
+  `DEVIATION_MAIN` override; the scan prints the ref it used.
 - [ ] **Story ids unique only within an epic** (normal, needs a human
   naming decision). Backlog: "Story IDs Are Unique Only Within an Epic".
   DienChan reuses 14 ids; a `story/US-007-*` branch is ambiguous there.

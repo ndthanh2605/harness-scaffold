@@ -395,48 +395,6 @@ proposed
 
 ### Title
 
-deviation-scan Fallback Base Assumes the Main Branch Is `main`
-
-### Discovered While
-
-2026-12-08 consumer survey of `F:\Projects\DienChan` (US-011 scan run in a
-temp clone).
-
-### Current Pain
-
-When a workpad records no `HEAD: <sha>`, or on a `story/*` branch, the scan
-falls back to `git merge-base HEAD origin/main`, then `main`. A consumer whose
-main branch is `master` gets the wrong base. In DienChan, `origin/main` is a
-stale branch that diverged on 2026-11-22, so the fallback diffs against an
-old fork point and reports every file added since then.
-
-### Evidence
-
-DienChan: current branch `master`, `origin/main` last commit `edc2fb0`
-(2026-11-22), 26 of 66 workpads record a `HEAD:` SHA. The other 40 would hit
-the fallback. With a workpad SHA (E07 US-007, base `31a04d4`) the scan was
-correct: no false positive over the story's real commits, and an injected
-`// HACK` in an undeclared `app/x.js` gave both findings.
-
-### Suggested Improvement
-
-Diff against `.harness/deviation-scan.example`: resolve the default branch
-from `git symbolic-ref refs/remotes/origin/HEAD`, then `main`, then `master`,
-and print which ref became the base. Allow a `DEVIATION_MAIN=<ref>` override.
-
-### Risk
-
-Tiny to normal (opt-in L1 hook; changes the base only when no SHA is
-recorded).
-
-### Status
-
-proposed
-
-## Missing Harness Capability
-
-### Title
-
 Story IDs Are Unique Only Within an Epic
 
 ### Discovered While
@@ -660,3 +618,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - Installer Rejects a Windows Drive Path (implemented)
 - Status-Gate Check Misses Common Spellings (implemented)
 - deviation-scan Does Not Scan Untracked Files for Markers (implemented)
+- deviation-scan Fallback Base Assumes the Main Branch Is `main` (implemented)
