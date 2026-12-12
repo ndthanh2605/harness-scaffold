@@ -60,8 +60,9 @@ harness-scaffold (this repo)                consumer repo
 ```
 
 - **One manifest.** The heredoc in `scripts/install-harness.sh` is the single
-  list of shipped files. `harness-check.sh` fails if a skill is shipped but
-  missing from the manifest, or if a local-only skill is in it.
+  list of shipped files. `harness-check.sh` fails if any file of a shipped
+  skill (its `SKILL.md` or a `references/` file) is missing from the
+  manifest, or if a local-only skill's file is in it.
 - **Managed `CLAUDE.md` block.** Only the content between
   `<!-- HARNESS:BEGIN -->` and `<!-- HARNESS:END -->` belongs to the harness.
   Text outside the markers is the project's and is never touched.

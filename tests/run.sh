@@ -496,6 +496,27 @@ case_manifest_local_only_and_missing() {
   expect_out "manifest is missing '.claude/skills/harness-new/SKILL.md'" "harness-check (new skill not in manifest)"
 }
 
+# US-022: only SKILL.md was checked, so a skill's references/*.md left out of
+# the manifest passed green and consumers got a SKILL.md pointing nowhere.
+case_manifest_skill_file_missing() {
+  local d m; d="$(new_fixture)"
+  printf '# x\n' > "$d/.claude/skills/harness-gardener/references/x.md"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (skill reference file not in manifest)"
+  expect_out "manifest is missing '.claude/skills/harness-gardener/references/x.md'" "harness-check (skill reference file not in manifest)"
+  rm "$d/.claude/skills/harness-gardener/references/x.md"
+  mkdir -p "$d/.claude/skills/harness-git-land/references"
+  printf '# x\n' > "$d/.claude/skills/harness-git-land/references/x.md"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (file under a local-only skill, not in manifest)"
+  m="$d/scripts/install-harness.sh"
+  cp "$m" "$d/install.orig"
+  awk '{print} /^done <<.EOF.$/ {print ".claude/skills/harness-git-land/references/x.md"}' "$d/install.orig" > "$m"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (local-only skill file in manifest)"
+  expect_out "manifest ships local-only skill '.claude/skills/harness-git-land/references/x.md'" "harness-check (local-only skill file in manifest)"
+}
+
 # --- AC3: golden install --------------------------------------------------------
 
 case_install_fresh_and_idempotent() {
@@ -504,6 +525,10 @@ case_install_fresh_and_idempotent() {
   expect_rc 0 "install-harness.sh --yes (fresh repo)"
   run bash "$t/scripts/harness-check.sh"
   expect_rc 0 "harness-check inside the fresh install"
+  run bash "$t/scripts/validate.sh" quick
+  expect_rc 0 "validate.sh quick inside the fresh install"
+  expect_out "quick = harness-check only. Add .harness/quick (see .harness/quick.example)" "validate.sh quick inside the fresh install (no hook)"
+  expect_no_out "harness-only repo" "validate.sh quick inside the fresh install (no hook)"
   [ ! -e "$t/.claude/skills/harness-git-land" ] || case_fail "fresh install: retired skill harness-git-land was installed"
   [ -f "$t/scripts/secret-scan.sh" ] || case_fail "fresh install: scripts/secret-scan.sh not installed"
   [ -f "$t/scripts/commit-lint.sh" ] || case_fail "fresh install: scripts/commit-lint.sh not installed"
@@ -860,6 +885,7 @@ ALL_CASES=(
   deviation_scan_fallback_base
   deviation_scan_epic_branch
   manifest_local_only_and_missing
+  manifest_skill_file_missing
   install_fresh_and_idempotent
   install_merge_keeps_own_content
   install_tilde_target

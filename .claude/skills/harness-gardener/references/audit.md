@@ -35,7 +35,7 @@ Findings to record:
 - A rung that is not configured. `quick` without `.harness/quick` is
   harness-check only, and the log says so in a `note:` line.
 - A `skip` line in a rung that passed: the rung reads green while a gate did
-  not run (ledger id `skipped-gate-reads-green`).
+  not run (suggested ledger id `skipped-gate-reads-green`).
 - A rung over 5 minutes, or a log over 200 lines that an agent must read
   to find the failure.
 - Any change between the before and after `git status`: the rung writes into

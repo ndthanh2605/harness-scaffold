@@ -254,10 +254,10 @@ what it always caught, with human review remaining the backstop at the
   the base of `validate:quick` — fails when a `done` story still carries an
   unratified (`open`) deviation in its workpad, checks that `## Declared
   Files` fences parse, and checks that the install manifest
-  (`scripts/install-harness.sh`) and this repo's shipped
-  `.claude/skills/<name>/SKILL.md` files agree in both directions, one
-  directory level deep (matching how skills are actually discovered; not
-  arbitrarily nested). Where the installer exists, it also fails when a
+  (`scripts/install-harness.sh`) and this repo's shipped skills agree in
+  both directions: every file under a `.claude/skills/<name>/` directory
+  (`SKILL.md` and its `references/` files alike) is in the manifest unless
+  the skill is local-only, and every manifest entry exists. Where the installer exists, it also fails when a
   shipped file (a manifest source, or the managed block of `CLAUDE.md`)
   cites a numbered decision record (`docs/decisions/<NNNN>-*`, `Decision
   <NNNN>`, `ADR-<NNNN>`), because the installer ships none; cite the section

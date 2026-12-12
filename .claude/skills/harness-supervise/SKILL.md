@@ -120,4 +120,4 @@ informed by this report. Its only file write is the Step 6 ledger rows.
 - `harness-git-commit`, `harness-git-push`: run before this skill, to produce
   the commit range this skill reruns validation against.
 - `harness-intake`: the router this skill is cited from at the
-  `in_progress → human_review` step (see US-004).
+  `in_progress → human_review` step.

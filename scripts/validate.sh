@@ -12,8 +12,9 @@
 #
 # Rung semantics:
 #   quick        always runs scripts/harness-check.sh (the zero-product base),
-#                then `.harness/quick` if it exists. A harness-only repo passes
-#                on harness-check alone.
+#                then `.harness/quick` if it exists. Without the hook, quick is
+#                harness-check only and says so: a repo with code to lint or test
+#                adds `.harness/quick` (see .harness/quick.example).
 #   other rungs  run `.harness/<rung>` if present and executable; its exit code is
 #                the result. If the hook is absent the rung is "not configured"
 #                and FAILS (exit non-zero) — never a false green. A hook may opt
@@ -62,7 +63,7 @@ if [ "$rung" = "quick" ]; then
   if [ -f ".harness/quick" ]; then
     run_hook quick || fail "rung 'quick' failed"
   else
-    log "note: no .harness/quick hook — quick = harness-check only (harness-only repo)."
+    log "note: no .harness/quick hook — quick = harness-check only. Add .harness/quick (see .harness/quick.example) once the repo has code to lint or test."
   fi
   log ""
   log "=== validate:quick passed ==="
