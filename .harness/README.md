@@ -64,7 +64,10 @@ of the file, then call it from your `quick` hook if you want it.
 How it picks what to check:
 
 - **Active story.** On a `story/<ID>-<slug>` branch, the packet whose ID is
-  exactly `<ID>`. Otherwise (the push-to-main workflow), the one packet whose
+  exactly `<ID>`. When epics each restart at `US-001`, name the branch
+  `story/<epic>-<ID>-<slug>` (for example `story/E07-US-007-login`): the scan
+  then takes the packet with that ID under `docs/stories/epics/<epic>-*/`.
+  Otherwise (the push-to-main workflow), the one packet whose
   `## Status` is `in_progress`. No `in_progress` story → prints `skip`, exits 0.
   Several → lists them and exits 1. `STORY_DIR=<dir>` forces every `*.md` in
   `<dir>`.

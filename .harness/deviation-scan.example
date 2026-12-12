@@ -14,7 +14,9 @@
 # layout, and call it from `.harness/quick`.
 #
 # Active story: on a `story/<ID>-<slug>` branch, the packet with that exact ID;
-# otherwise the single packet whose `## Status` is `in_progress` (push-to-main
+# on `story/<epic>-<ID>-<slug>` (e.g. story/E07-US-007-login, for epics that
+# each restart at US-001), the packet with that ID under
+# docs/stories/epics/<epic>-*/; otherwise the single packet whose `## Status` is `in_progress` (push-to-main
 # workflow). No in_progress story -> prints `skip`, exits 0. Several -> exits 1.
 # Diff base: the first `HEAD: <sha>` in the story's workpad (off story branches),
 # else the merge-base with the main branch: origin/HEAD, else main, master,
@@ -58,6 +60,10 @@ packet_id() {
   local p="$1"; [ "$(basename "$p")" = execplan.md ] && p="$(dirname "$p")"
   basename "$p" | grep -oE '^[A-Za-z]+-[0-9]+' || true
 }
+# The epic of a packet: E07 from docs/stories/epics/E07-auth/...; empty at root.
+packet_epic() {
+  printf '%s' "$1" | sed -nE 's#^docs/stories/epics/(E[0-9]+)-.*#\1#p'
+}
 
 [ -d docs/stories ] || { note "deviation-scan: no docs/stories directory — skip."; exit 0; }
 branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '')"
@@ -65,13 +71,21 @@ PACKET=""
 if [ -n "${STORY_DIR:-}" ]; then
   [ -d "$STORY_DIR" ] || { note "deviation-scan: STORY_DIR '$STORY_DIR' is not a directory."; exit 1; }
 elif [[ "$branch" == story/* ]]; then
-  # story/<ID>-<slug>: match the exact id, never a substring (US-01 ≠ US-010).
-  id="$(printf '%s' "${branch#story/}" | grep -oE '^[A-Za-z]+-[0-9]+' || true)"
+  # story/<ID>-<slug> or story/<epic>-<ID>-<slug>: match the exact id (and
+  # epic), never a substring (US-01 ≠ US-010, E07 ≠ E070).
+  rest="${branch#story/}"; epic=""
+  if [[ "$rest" =~ ^E[0-9]+-[A-Za-z]+-[0-9]+ ]]; then epic="${rest%%-*}"; rest="${rest#*-}"; fi
+  id="$(printf '%s' "$rest" | grep -oE '^[A-Za-z]+-[0-9]+' || true)"
   [ -n "$id" ] || { note "deviation-scan: branch '$branch' has no story id — skip."; exit 0; }
-  PACKET="$(all_packets | while IFS= read -r p; do if [ "$(packet_id "$p")" = "$id" ]; then printf '%s\n' "$p"; fi; done)"
+  PACKET="$(all_packets | while IFS= read -r p; do
+    if [ "$(packet_id "$p")" = "$id" ] && { [ -z "$epic" ] || [ "$(packet_epic "$p")" = "$epic" ]; }; then printf '%s\n' "$p"; fi
+  done)"
+  if [ -z "$PACKET" ] && [ -n "$epic" ]; then
+    note "deviation-scan: no packet for $id in epic $epic (docs/stories/epics/$epic-*/; branch $branch) — fix the branch name or add the packet."; exit 1
+  fi
   [ -n "$PACKET" ] || { note "deviation-scan: no packet for $id (branch $branch) — fix the branch name or add the packet."; exit 1; }
   if [ "$(printf '%s\n' "$PACKET" | grep -c .)" -gt 1 ]; then
-    note "deviation-scan: several packets carry id $id; give each story a unique id, or set STORY_DIR:"
+    note "deviation-scan: several packets carry id $id; name the branch story/<epic>-$id-<slug> (e.g. story/E07-$id-...), or set STORY_DIR:"
     printf '%s\n' "$PACKET" | sed 's/^/    /'
     exit 1
   fi

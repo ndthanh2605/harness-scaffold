@@ -430,6 +430,55 @@ case_deviation_scan_fallback_base() {
   expect_out "DEVIATION_MAIN 'nope' is not a commit" "deviation-scan (DEVIATION_MAIN=nope)"
 }
 
+# US-020: epics each restart at US-001, so a story branch names the epic
+# (story/E07-US-007-*). Before, that branch printed "no story id — skip" rc 0.
+case_deviation_scan_epic_branch() {
+  local d e; d="$(mk_scan_repo)"; e="$d/docs/stories/epics"
+  # E070 and E7 are bundles: bundles are found at any depth, so only an exact
+  # epic match keeps them out of story/E07-*.
+  mkdir -p "$e/E02-billing" "$e/E07-auth" "$e/E070-misc/US-007-m" "$e/E7-old/US-007-o" "$e/E05-hr/US-007-big"
+  mk_scan_packet "$e/E02-billing/US-007-pay.md" in_progress src/pay.js
+  mk_scan_packet "$e/E07-auth/US-007-login.md" in_progress src/login.js
+  mk_scan_packet "$e/E070-misc/US-007-m/execplan.md" in_progress
+  mk_scan_packet "$e/E7-old/US-007-o/execplan.md" in_progress
+  mk_scan_packet "$e/E05-hr/US-007-big/execplan.md" in_progress src/big.js
+  mk_scan_packet "$d/docs/stories/US-011-solo.md" in_progress
+  git -C "$d" add -A
+  gcommit "$d" packets
+  git -C "$d" checkout -q -b story/E07-US-007-login
+  printf 'const ok = 1;\n' > "$d/src/login.js"
+  printf '// HACK quick\n' > "$d/src/x.js"
+  git -C "$d" add -A
+  gcommit "$d" work
+  run bash "$d/.harness/deviation-scan"
+  expect_rc 1 "deviation-scan (story/E07-US-007-login, HACK in undeclared file)"
+  expect_out "story packet = docs/stories/epics/E07-auth/US-007-login.md" "deviation-scan (E07 packet, not E02/E070/E7)"
+  expect_out "note in src/x.js" "deviation-scan (E07 marker finding)"
+  expect_out "## Declared Files: src/x.js" "deviation-scan (E07 undeclared finding)"
+  expect_no_out "Declared Files: src/login.js" "deviation-scan (src/login.js is declared in E07)"
+  git -C "$d" checkout -q main
+  git -C "$d" checkout -q -b story/E05-US-007-big
+  mkdir -p "$d/src"
+  printf 'const big = 1;\n' > "$d/src/big.js"
+  git -C "$d" add -A
+  gcommit "$d" big
+  run bash "$d/.harness/deviation-scan"
+  expect_rc 0 "deviation-scan (story/E05-US-007-big, bundle in an epic)"
+  expect_out "story packet = docs/stories/epics/E05-hr/US-007-big" "deviation-scan (E05 bundle)"
+  git -C "$d" checkout -q -b story/E09-US-007-y main
+  run bash "$d/.harness/deviation-scan"
+  expect_rc 1 "deviation-scan (story/E09-US-007-y, no packet in E09)"
+  expect_out "no packet for US-007 in epic E09" "deviation-scan (no packet in E09)"
+  git -C "$d" checkout -q -b story/US-007-plain main
+  run bash "$d/.harness/deviation-scan"
+  expect_rc 1 "deviation-scan (story/US-007-plain, ambiguous id)"
+  expect_out "story/<epic>-US-007-<slug>" "deviation-scan (ambiguous id names the qualified branch)"
+  git -C "$d" checkout -q -b story/US-011-solo main
+  run bash "$d/.harness/deviation-scan"
+  expect_rc 0 "deviation-scan (story/US-011-solo, unique id)"
+  expect_out "story packet = docs/stories/US-011-solo.md" "deviation-scan (unique unqualified id)"
+}
+
 # 26c95be: a retired skill could ship again; a new skill could miss the manifest.
 case_manifest_local_only_and_missing() {
   local d m; d="$(new_fixture)"
@@ -808,6 +857,7 @@ ALL_CASES=(
   deviation_scan_main_workpad_base
   deviation_scan_untracked_markers
   deviation_scan_fallback_base
+  deviation_scan_epic_branch
   manifest_local_only_and_missing
   install_fresh_and_idempotent
   install_merge_keeps_own_content
