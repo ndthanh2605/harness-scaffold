@@ -4,7 +4,7 @@ Weed tallies persisted across `harness-gardener` runs. The Rule of Three
 counts recurrences from this file, so keep `id`s stable and never delete a
 row. A pulled weed stays at `tallied`, and a retired rule moves to `retired`.
 
-Last sweep: fd72a87 (2026-12-11, diff 50b9994...fd72a87: supervise ledger feed, US-019; no new weeds, L2 debt 0)
+Last sweep: 5172d10 (2026-12-12, diff 9a582b0...5172d10: two deviation-scan tiny fixes; 1 new weed tallied, L2 debt 0)
 
 | id | kind | count | first seen | last seen | impact | status | enforced at |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -17,6 +17,7 @@ Last sweep: fd72a87 (2026-12-11, diff 50b9994...fd72a87: supervise ledger feed, 
 | redundant-guard-masks-mutation | unverifiable | 1 | 2026-12-08 | 2026-12-09 | two layers guard one rule, so a mutation of either layer survives (scripts/secret-scan.sh: the `log.showRoot=true` pin behind `--root`, mutation `D5-root-unpinned`; the rev-list guard behind the empty-range guard, mutation `AC8-unresolvable`) | tallied | — (pulled in US-013: pin dropped; case asserts the rev-list guard's own message) |
 | comment-asserts-behavior | justification-comment | 2 | 2026-12-09 | 2026-12-09 | a comment asserts behaviour a test should own: scripts/secret-scan.sh:14-21 restates what the secret_scan_* cases already prove; scripts/harness-check.sh:153-159 claims `Decision 12345` and `ADR 2026` are not citations and the regex is BSD-portable, with no fixture for either. Same pattern as `crlf-justification-comment` | tallied | — |
 | skipped-gate-reads-green | unverifiable | 3 | 2026-12-10 | 2026-12-11 | a rung prints `passed` while one of its gates was skipped: `.harness/quick` prints `skip: shellcheck not installed` and the rung still passes. In US-018 the agent read the green rung as linted and wrote a false "local shellcheck 0.12.0" note into the workpad (corrected before review). Recurred in US-019: local quick green, `553e7c7` pushed, CI run 48585995763 red on 7 shellcheck findings in `tests/run.sh` (fixed in `7d551c0`); no false claim this time, but a red `main` push. Recurred 2026-12-11 (status-gate edges): local quick green, `2b858f2` pushed, CI run 48819188280 red on SC2129 in `tests/run.sh`. Rule of Three met; promotion needs a human decision because it reverses the 2026-12-10 acceptance of CI-only lint | tallied | — (human decision 2026-12-12: fixed at the environment, not the repo. shellcheck 0.12.0 is on this Windows machine's user PATH via winget `koalaman.shellcheck`, so local quick prints `ok: shellcheck`; CI still lints; the skip path stays for machines without it. Reopen as a repo gate only if it recurs on another machine) |
+| deviation-scan-proof-not-committed | unverifiable | 1 | 2026-12-12 | 2026-12-12 | `.harness/deviation-scan.example` is a shipped gate with no `tests/run.sh` case; US-011 and both 2026-12-12 tiny fixes (`d7a7892` untracked files, `5172d10` fallback base) were proved only by throwaway temp-clone scripts, so a later edit can regress any of them unseen | tallied | — (pull proposed: turn the temp-clone fixtures into `tests/run.sh` cases) |
 
 `count`: distinct locations (files, plus later sweeps that find it again); repeats inside one file in one sweep count once
 `kind`: workaround | justification-comment | nondeterministic | unverifiable | token-cost
