@@ -16,8 +16,9 @@
 # Active story: on a `story/<ID>-<slug>` branch, the packet with that exact ID;
 # on `story/<epic>-<ID>-<slug>` (e.g. story/E07-US-007-login, for epics that
 # each restart at US-001), the packet with that ID under
-# docs/stories/epics/<epic>-*/; otherwise the single packet whose `## Status` is `in_progress` (push-to-main
-# workflow). No in_progress story -> prints `skip`, exits 0. Several -> exits 1.
+# docs/stories/epics/<epic>-*/ (two-digit epics, as harness-check.sh finds
+# them); otherwise the single packet whose `## Status` is `in_progress`
+# (push-to-main workflow). No in_progress story -> prints `skip`, exits 0. Several -> exits 1.
 # Diff base: the first `HEAD: <sha>` in the story's workpad (off story branches),
 # else the merge-base with the main branch: origin/HEAD, else main, master,
 # origin/main, origin/master. The scan prints which one it used.

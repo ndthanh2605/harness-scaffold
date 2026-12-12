@@ -23,7 +23,7 @@
 
 - [x] `TESTS_ONLY=deviation_scan_epic_branch bash tests/run.sh` — red on hook at `2a9c0e6`, green after
 - [x] `bash scripts/validate.sh quick` — green with `ok: shellcheck`
-- [ ] CI `quick.yml` green on the pushed commit
+- [x] CI `quick.yml` green on the pushed commit (run 48966787635 on 632a22d)
 
 ## Deviations
 
@@ -36,3 +36,5 @@ None.
 2026-12-12: Red: case_deviation_scan_epic_branch on the hook at 2a9c0e6 → `branch 'story/E07-US-007-login' has no story id — skip` rc 0.
 2026-12-12: Fixture note: normal packets are discovered only in `epics/E[0-9][0-9]-*`, so the E070 and E7 decoys are bundles (found at any depth); otherwise AC4 would pass without testing the epic compare. Mutation `== "$epic"*` fails the case (E070 bundle joins → several packets).
 2026-12-12: shellcheck SC2337 on `printf | grep -q` under pipefail → `[[ =~ ]]`. Green: 4 deviation-scan cases; `validate.sh quick` 36/36 with `ok: shellcheck`; live scan on this repo resolves US-020 (base 2a9c0e6, from workpad HEAD), clean.
+2026-12-12: harness-supervise (fresh agent) on 2a9c0e6..632a22d: Declared Files hold, no deviations, red/green, mutation, quick 36/36 with ok: shellcheck, CI and live scan all reproduced; no defects, no ledger row. Two notes acted on: documented that epics are two-digit (normal packets are found only in `epics/E[0-9][0-9]-*`, as harness-check.sh does) and rewrapped the over-long hook header line.
+2026-12-12: Status in_progress → human_review. Close-out (Evidence, matrix status, backlog archive, ROADMAP tick) waits for human approval to move to done.

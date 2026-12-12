@@ -67,6 +67,8 @@ How it picks what to check:
   exactly `<ID>`. When epics each restart at `US-001`, name the branch
   `story/<epic>-<ID>-<slug>` (for example `story/E07-US-007-login`): the scan
   then takes the packet with that ID under `docs/stories/epics/<epic>-*/`.
+  Epics use two digits (`E07`, not `E7`), as `scripts/harness-check.sh`
+  expects.
   Otherwise (the push-to-main workflow), the one packet whose
   `## Status` is `in_progress`. No `in_progress` story → prints `skip`, exits 0.
   Several → lists them and exits 1. `STORY_DIR=<dir>` forces every `*.md` in
