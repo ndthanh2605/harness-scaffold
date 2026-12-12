@@ -873,3 +873,45 @@ the story): the old hook reported 2 findings from the stale base with
 `origin/HEAD` set and without it; the new one is clean in both;
 `DEVIATION_MAIN=origin/main` brings the 2 findings back;
 `DEVIATION_MAIN=nope` exits 1.
+
+## Missing Harness Capability
+
+### Title
+
+Story IDs Are Unique Only Within an Epic
+
+### Discovered While
+
+2026-12-08 consumer survey of `F:\Projects\DienChan`.
+
+### Current Pain
+
+`scripts/new-story.sh` and the story README let each epic restart at
+`US-001`. Anything that resolves a story by id alone then becomes
+ambiguous: the US-011 scan on a `story/US-007-*` branch exits 1 with
+"several packets carry id US-007".
+
+### Evidence
+
+DienChan reuses 14 ids across its 8 epics (`US-001` to `US-013`, `US-027`).
+`US-007` alone names 4 packets (E02, E03, E05, E07). Not hit in practice
+yet, because DienChan branches are named `e07-us002`, not `story/*`.
+
+### Suggested Improvement
+
+Pick one: (a) make the canonical id epic-qualified (`E07-US-007`) in the
+branch convention and in `packet_id`, or (b) have the scan accept an
+epic-qualified branch (`story/E07-US-007-*`) and match on epic + id.
+(a) touches the story-naming contract, so it needs a human decision.
+
+### Risk
+
+Normal (naming contract).
+
+### Status
+
+implemented 2026-12-12 by US-020 with option (b) (human decision): ids stay
+`US-NNN`; `.harness/deviation-scan.example` resolves `story/<epic>-<ID>-<slug>`
+to the packet with that id under `docs/stories/epics/<epic>-*/` (exact epic
+match), and an ambiguous unqualified branch names that form. Proof:
+`tests/run.sh` case `deviation_scan_epic_branch`.

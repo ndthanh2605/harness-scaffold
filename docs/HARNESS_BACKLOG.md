@@ -395,44 +395,6 @@ proposed
 
 ### Title
 
-Story IDs Are Unique Only Within an Epic
-
-### Discovered While
-
-2026-12-08 consumer survey of `F:\Projects\DienChan`.
-
-### Current Pain
-
-`scripts/new-story.sh` and the story README let each epic restart at
-`US-001`. Anything that resolves a story by id alone then becomes
-ambiguous: the US-011 scan on a `story/US-007-*` branch exits 1 with
-"several packets carry id US-007".
-
-### Evidence
-
-DienChan reuses 14 ids across its 8 epics (`US-001` to `US-013`, `US-027`).
-`US-007` alone names 4 packets (E02, E03, E05, E07). Not hit in practice
-yet, because DienChan branches are named `e07-us002`, not `story/*`.
-
-### Suggested Improvement
-
-Pick one: (a) make the canonical id epic-qualified (`E07-US-007`) in the
-branch convention and in `packet_id`, or (b) have the scan accept an
-epic-qualified branch (`story/E07-US-007-*`) and match on epic + id.
-(a) touches the story-naming contract, so it needs a human decision.
-
-### Risk
-
-Normal (naming contract).
-
-### Status
-
-proposed
-
-## Missing Harness Capability
-
-### Title
-
 Task Loop Step 6 Questions Are Prose That Checks Could Answer
 
 ### Discovered While
@@ -619,3 +581,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - Status-Gate Check Misses Common Spellings (implemented)
 - deviation-scan Does Not Scan Untracked Files for Markers (implemented)
 - deviation-scan Fallback Base Assumes the Main Branch Is `main` (implemented)
+- Story IDs Are Unique Only Within an Epic (implemented)

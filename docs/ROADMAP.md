@@ -10,17 +10,17 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-12, after "deviation-scan fallback base for a
-non-`main` default branch" (tiny; "deviation-scan marker-scans untracked
-files" before it). Next: "Story ids unique only within an epic", which
-needs a human naming decision first; ask before starting it.
+Last updated: 2026-12-12, after US-020 "Story ids unique only within an
+epic" (option (b), human decision). Phase 2 is complete. Next: Phase 2b
+gardener `audit` mode, then the Phase 3 cadence decision; ask the human
+before starting either.
 
 ## Resume Checklist (start of every session)
 
 1. `git pull` (via `harness-git-pull` once a story is open), then
    `bash scripts/validate.sh quick`. It must be green before new work starts.
 2. Read this file, then the newest story workpad
-   (`docs/stories/US-019-status-gate-l0-check.workpad.md` at the time of writing)
+   (`docs/stories/US-020-deviation-scan-epic-branch.workpad.md` at the time of writing)
    for open decisions.
 3. Pick the first unticked item below. Run `harness-intake` on it.
 4. When the story is done, run `harness-gardener diff <previous tip>` on the
@@ -80,9 +80,11 @@ needed.
   Branch Is `main`". Found in DienChan (`master`, stale `origin/main`).
   Done 2026-12-12 (tiny): base from `origin/HEAD`, then `main`, `master`;
   `DEVIATION_MAIN` override; the scan prints the ref it used.
-- [ ] **Story ids unique only within an epic** (normal, needs a human
+- [x] **Story ids unique only within an epic** (normal, needs a human
   naming decision). Backlog: "Story IDs Are Unique Only Within an Epic".
   DienChan reuses 14 ids; a `story/US-007-*` branch is ambiguous there.
+  Done 2026-12-12 in US-020 with option (b): ids stay `US-NNN`; the scan
+  resolves `story/<epic>-<ID>-<slug>` (for example `story/E07-US-007-x`).
 
 ## Phase 2b — Prove the harness's own scripts (from the 2026-12-08 audit)
 

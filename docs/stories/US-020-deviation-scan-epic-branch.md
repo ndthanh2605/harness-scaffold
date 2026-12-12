@@ -2,7 +2,7 @@
 
 ## Status
 
-human_review
+done
 
 <!-- State machine — transition only when the gate is fully met:
   todo         → in_progress  : agent creates US-020.workpad.md from template, runs pull skill, begins implementation
@@ -114,4 +114,8 @@ Execution state lives in `docs/stories/US-020-deviation-scan-epic-branch.workpad
 
 ## Evidence
 
-Pending.
+- Red: `case_deviation_scan_epic_branch` on the hook at `2a9c0e6` → `has no story id — skip` rc 0; green after. A prefix epic-match mutation (`== "$epic"*`) fails it.
+- `bash scripts/validate.sh quick`: 36/36 cases, `ok: shellcheck`. CI `quick.yml` green: runs 48966787635 (`632a22d`), 48967683538 (`3236bef`).
+- harness-supervise (fresh agent) on `2a9c0e6..632a22d`: no defects; two notes applied in `3236bef`.
+- Human approved 2026-12-12 (review in chat).
+- Pushed: `2a9c0e6..3236bef` to origin/main on 2026-12-12; the close-out commit follows.

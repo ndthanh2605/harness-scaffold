@@ -10,7 +10,7 @@
 - [x] 1. Red: add `tests/run.sh` case `deviation_scan_epic_branch` (AC1–AC4); run it on the current hook and see it fail.
 - [x] 2. Green: epic-qualified branch parse and epic-scoped packet match in `.harness/deviation-scan.example`; several-packets message names the qualified form.
 - [x] 3. Docs: `.harness/README.md` active-story line; hook header.
-- [ ] 4. Close-out: TEST_MATRIX row, backlog item archived, ROADMAP ticked, Evidence.
+- [x] 4. Close-out: TEST_MATRIX row, backlog item archived, ROADMAP ticked, Evidence.
 
 ## Acceptance Criteria
 
@@ -38,3 +38,4 @@ None.
 2026-12-12: shellcheck SC2337 on `printf | grep -q` under pipefail → `[[ =~ ]]`. Green: 4 deviation-scan cases; `validate.sh quick` 36/36 with `ok: shellcheck`; live scan on this repo resolves US-020 (base 2a9c0e6, from workpad HEAD), clean.
 2026-12-12: harness-supervise (fresh agent) on 2a9c0e6..632a22d: Declared Files hold, no deviations, red/green, mutation, quick 36/36 with ok: shellcheck, CI and live scan all reproduced; no defects, no ledger row. Two notes acted on: documented that epics are two-digit (normal packets are found only in `epics/E[0-9][0-9]-*`, as harness-check.sh does) and rewrapped the over-long hook header line.
 2026-12-12: Status in_progress → human_review. Close-out (Evidence, matrix status, backlog archive, ROADMAP tick) waits for human approval to move to done.
+2026-12-12: Human approved in chat. Status human_review → done; Evidence filled, matrix row implemented, backlog item archived, ROADMAP ticked (one commit).
