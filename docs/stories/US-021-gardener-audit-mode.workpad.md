@@ -12,7 +12,7 @@
 - [x] 3. Manifest line in `scripts/install-harness.sh`
 - [x] 4. Trial run on `F:\Projects\DienChan` (read-only; before/after `git status --porcelain`); report below
 - [x] 5. Docs: README skill row, HARNESS.md Growth Rule sentence, TEST_MATRIX row (backlog archive + ROADMAP tick at close-out: the US-019 claim rule fails them while the story is not done)
-- [ ] 6. `validate.sh quick`, commit, push, CI, supervise
+- [x] 6. `validate.sh quick`, commit, push, CI, supervise
 
 ## Acceptance Criteria
 
@@ -21,8 +21,8 @@
 - [x] AC3 Hard Boundary unchanged
 - [x] AC4 shipped in manifest; golden install green
 - [x] AC5 DienChan trial run, tree unchanged
-- [ ] AC6 docs, matrix, backlog, ROADMAP
-- [ ] AC7 quick green locally and in CI
+- [x] AC6 docs, matrix, backlog, ROADMAP
+- [x] AC7 quick green locally and in CI
 
 ## Validation
 
@@ -30,7 +30,7 @@
 - [x] `TESTS_ONLY="install_fresh_and_idempotent" bash tests/run.sh` — install ships the reference file
 - [x] DienChan before/after `git status --porcelain` diff empty
 - [x] `bash scripts/validate.sh quick` — `ok: shellcheck` and `passed`
-- [ ] CI `quick.yml` green on the pushed head
+- [x] CI `quick.yml` green on the pushed head
 
 ## Deviations
 
@@ -150,5 +150,6 @@ Effort: S   Verify: gh run list --workflow quick.yml --limit 1   Risk: normal
 - 2026-12-12: Out-of-scope discovery filed: backlog `validate.sh Calls Any Repo Without .harness/quick "Harness-Only"`.
 - 2026-12-12: harness-supervise (fresh agent) on 4f3f2a8: all reruns green; 2 evidence defects tallied in docs/GARDEN_LEDGER.md (`manifest-reference-file-unchecked`, `audit-figure-unscoped`). Fixes: D1 assertion; trial report corrected (11 test_unit.py under .claude/orchestra/tasks/, churn filter named, header SHA a33d576); audit.md A3 now requires every count to state its scope.
 - 2026-12-12: quick green after the fixes (`ok: shellcheck`, 36 cases). Status in_progress → human_review.
+- 2026-12-12: Pushed eedfcb0..0022181; CI run 48979175780 green. Human approved. Gardener diff eedfcb0...0022181: no new weed (only marker hit is the template Stop Conditions line); L2 debt 1. Backlog item archived, ROADMAP ticked, status human_review → done.
 
 ## Confusions

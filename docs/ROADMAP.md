@@ -10,17 +10,16 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-12, after US-020 "Story ids unique only within an
-epic" (option (b), human decision). Phase 2 is complete. Next: Phase 2b
-gardener `audit` mode, then the Phase 3 cadence decision; ask the human
-before starting either.
+Last updated: 2026-12-12, after US-021 "Gardener audit mode". Phases 2 and
+2b are complete. Next: the Phase 3 cadence decision; ask the human before
+starting it.
 
 ## Resume Checklist (start of every session)
 
 1. `git pull` (via `harness-git-pull` once a story is open), then
    `bash scripts/validate.sh quick`. It must be green before new work starts.
 2. Read this file, then the newest story workpad
-   (`docs/stories/US-020-deviation-scan-epic-branch.workpad.md` at the time of writing)
+   (`docs/stories/US-021-gardener-audit-mode.workpad.md` at the time of writing)
    for open decisions.
 3. Pick the first unticked item below. Run `harness-intake` on it.
 4. When the story is done, run `harness-gardener diff <previous tip>` on the
@@ -140,8 +139,10 @@ every later sweep and check runs on proven gates.
   2026-12-11. Backlog: "Status-Gate Check Misses Common Spellings".
 - [x] **Archive closed backlog items** (tiny), done 2026-12-11. Backlog:
   "HARNESS_BACKLOG.md Grows Without Bound".
-- [ ] **Gardener `audit` mode** (normal). Backlog: "Gardener Has No One-Shot
-  Audit Mode". Run it first on DienChan as the Phase 4 baseline.
+- [x] **Gardener `audit` mode** (normal), done 2026-12-12; pushed
+  `eedfcb0..0022181`. Story: `docs/stories/US-021-gardener-audit-mode.md`.
+  Backlog: "Gardener Has No One-Shot Audit Mode". First run: report-only on
+  DienChan (human decision), report in the US-021 workpad.
 - [x] Human decisions (2026-12-08): `harness-git-land` dropped from the
   payload (kept local, guarded by `local_only_skills` in
   `harness-check.sh`); Growth Rule ladder now has six rungs (adds test and

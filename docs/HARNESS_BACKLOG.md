@@ -438,50 +438,6 @@ updated throughout").
 
 ### Title
 
-Gardener Has No One-Shot Audit Mode
-
-### Discovered While
-
-2026-12-08 analysis of an external "make the codebase harder for agents to
-break" audit prompt against `harness-gardener`.
-
-### Current Pain
-
-The gardener finds recurring weeds by pattern. It never measures feedback
-loop speed, never mines `git log` for real failures, and never reviews
-layers it has no regex for (tests, runtime, formal). A new consumer repo
-gets no baseline. The 2026-12-08 audit had to be done by hand.
-
-### Evidence
-
-The 2026-12-08 audit found the items above from timings and `git log`.
-None of them came from a marker scan, and none were in the ledger.
-
-### Suggested Improvement
-
-Add `audit` as a third mode in `.claude/skills/harness-gardener/SKILL.md`,
-alongside `diff` and `sweep`. Read-only, report-only. Steps:
-1. Time each configured `validate.sh` rung and record its output line count.
-2. Mine `fix`/`revert` commits and high-churn files, and seed ledger rows
-   with `impact` filled in (so they qualify for promotion at once).
-3. Fill one table row per layer (shape, static, testing, formal, runtime,
-   feedback, judgment), each with evidence or "Not warranted: <reason>".
-4. Output 8–12 items, each with an effort and a verification command.
-   Each item lands as a backlog entry.
-Adoption: run it once after installing the harness into a consumer repo.
-
-### Risk
-
-Normal (skill change).
-
-### Status
-
-proposed
-
-## Missing Harness Capability
-
-### Title
-
 Quick Gate Takes Over 90 Seconds on Git Bash
 
 ### Discovered While
@@ -621,3 +577,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - deviation-scan Does Not Scan Untracked Files for Markers (implemented)
 - deviation-scan Fallback Base Assumes the Main Branch Is `main` (implemented)
 - Story IDs Are Unique Only Within an Epic (implemented)
+- Gardener Has No One-Shot Audit Mode (implemented)

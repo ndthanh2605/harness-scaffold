@@ -2,7 +2,7 @@
 
 ## Status
 
-human_review
+done
 
 <!-- State machine — transition only when the gate is fully met:
   todo         → in_progress  : agent creates US-021.workpad.md from template, runs pull skill, begins implementation
@@ -163,4 +163,6 @@ Execution state lives in `docs/stories/US-021-gardener-audit-mode.workpad.md`.
   before and after (rechecked by harness-supervise).
 - Release: `bash scripts/validate.sh quick` green with `ok: shellcheck`,
   36 cases.
-- Platform: Linux CI on the pushed head (recorded at close-out).
+- Platform: Linux CI `quick.yml` run 48979175780 green on `0022181`.
+- Pushed: eedfcb0..0022181 to origin/main on 2026-12-12 (both commits from
+  this session). Human approved 2026-12-12; closed out as done.
