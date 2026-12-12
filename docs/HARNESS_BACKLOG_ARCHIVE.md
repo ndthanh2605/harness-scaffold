@@ -779,3 +779,46 @@ matches every spelling above and skips fenced blocks (backtick and tilde);
 `tests/run.sh` cases `status_gate_pending_spellings`,
 `status_gate_backlog_spellings`, `status_gate_roadmap_spellings` (each was
 red on the old script); intake checklist line deleted.
+
+## Missing Harness Capability
+
+### Title
+
+deviation-scan Does Not Scan Untracked Files for Markers
+
+### Discovered While
+
+US-011 `harness-supervise` rerun (finding 3; pre-existing at `51833d9`).
+
+### Current Pain
+
+Check 1 builds its file list from `git diff` only, so an untracked source
+file is never scanned for workaround markers. It is reported only when it is
+also undeclared; once declared, a `# FIXME` in it passes before it is
+committed.
+
+### Evidence
+
+Supervise reproduction in a temp clone: untracked `src/d.py` containing
+`# FIXME later` is reported only as `new source file not in ... Declared
+Files`; declaring it clears every finding.
+
+### Suggested Improvement
+
+Diff against `.harness/deviation-scan.example`: add `git ls-files --others
+--exclude-standard` to `changed`, and for an untracked file treat every line
+as added (`sed 's/^/+/' "$f"`).
+
+### Risk
+
+Tiny (opt-in L1 hook; stricter, removes nothing).
+
+### Status
+
+implemented 2026-12-12 (tiny lane, no packet): Check 1 of
+`.harness/deviation-scan.example` adds `git ls-files --others
+--exclude-standard` to its file list and treats every line of an untracked
+file as added. Temp-clone proof: declared untracked `src/d.py` with
+`# FIXME later` gave `clean` rc 0 before, a marker finding rc 1 after; with
+a `DEVIATION:` note it is clean rc 0; an undeclared untracked file still
+fails Check 2.

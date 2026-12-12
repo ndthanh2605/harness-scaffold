@@ -395,43 +395,6 @@ proposed
 
 ### Title
 
-deviation-scan Does Not Scan Untracked Files for Markers
-
-### Discovered While
-
-US-011 `harness-supervise` rerun (finding 3; pre-existing at `51833d9`).
-
-### Current Pain
-
-Check 1 builds its file list from `git diff` only, so an untracked source
-file is never scanned for workaround markers. It is reported only when it is
-also undeclared; once declared, a `# FIXME` in it passes before it is
-committed.
-
-### Evidence
-
-Supervise reproduction in a temp clone: untracked `src/d.py` containing
-`# FIXME later` is reported only as `new source file not in ... Declared
-Files`; declaring it clears every finding.
-
-### Suggested Improvement
-
-Diff against `.harness/deviation-scan.example`: add `git ls-files --others
---exclude-standard` to `changed`, and for an untracked file treat every line
-as added (`sed 's/^/+/' "$f"`).
-
-### Risk
-
-Tiny (opt-in L1 hook; stricter, removes nothing).
-
-### Status
-
-proposed
-
-## Missing Harness Capability
-
-### Title
-
 deviation-scan Fallback Base Assumes the Main Branch Is `main`
 
 ### Discovered While
@@ -696,3 +659,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - Installer Mangles a Quoted `~/` Directory (implemented)
 - Installer Rejects a Windows Drive Path (implemented)
 - Status-Gate Check Misses Common Spellings (implemented)
+- deviation-scan Does Not Scan Untracked Files for Markers (implemented)

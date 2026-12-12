@@ -10,10 +10,9 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-11, after "Archive closed backlog items" (closed items
-now live in `docs/HARNESS_BACKLOG_ARCHIVE.md`; "Status-gate check edges"
-before it). Next, by human decision 2026-12-11: back to the Phase 2 tiny
-items, starting with "deviation-scan marker-scans untracked files".
+Last updated: 2026-12-12, after "deviation-scan marker-scans untracked
+files" (tiny). Next, by human decision 2026-12-11: the remaining Phase 2
+tiny item, "deviation-scan fallback base for a non-`main` default branch".
 
 ## Resume Checklist (start of every session)
 
@@ -71,10 +70,10 @@ needed.
   is touching that file anyway. Done in US-013 (one-line comment plus
   `tests/run.sh` case_crlf_manifest_and_packet; ledger row
   `promoted-test`); ticked 2026-12-12 as stale.
-- [ ] **deviation-scan marker-scans untracked files** (tiny). Backlog:
+- [x] **deviation-scan marker-scans untracked files** (tiny). Backlog:
   "deviation-scan Does Not Scan Untracked Files for Markers" (US-011
-  supervise finding 3, pre-existing). Today an untracked, declared
-  `src/d.py` with `# FIXME` passes until it is committed.
+  supervise finding 3, pre-existing). Done 2026-12-12: Check 1 treats
+  every line of an untracked source file as added.
 - [ ] **deviation-scan fallback base for a non-`main` default branch**
   (tiny/normal). Backlog: "deviation-scan Fallback Base Assumes the Main
   Branch Is `main`". Found in DienChan (`master`, stale `origin/main`).

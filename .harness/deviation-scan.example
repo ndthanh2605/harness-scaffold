@@ -5,6 +5,7 @@
 # Enforces the Plan Deviation Protocol (docs/HARNESS.md) mechanically on a story
 # branch. It fails when implementation has silently drifted from the plan:
 #   1. workaround markers on ADDED lines of source files (no DEVIATION: note);
+#      every line of an untracked source file counts as added;
 #   2. NEW source files not listed in the active story's `## Declared Files`.
 # (The structural check — no unratified deviation on a done story — is handled by
 #  scripts/harness-check.sh, so it is not repeated here.)
@@ -117,10 +118,15 @@ filter_src() { grep -E "$SOURCE_RE" | grep -Ev "$EXCLUDE_RE" || true; }
 violations=0
 
 # --- Check 1: workaround markers on added lines -----------------------------
-changed="$({ git diff --name-only "$BASE" HEAD; git diff --name-only HEAD; git diff --cached --name-only; } 2>/dev/null | sort -u | filter_src | grep -E "$EXT_RE" || true)"
+untracked="$(git ls-files --others --exclude-standard 2>/dev/null || true)"
+changed="$({ git diff --name-only "$BASE" HEAD; git diff --name-only HEAD; git diff --cached --name-only; printf '%s\n' "$untracked"; } 2>/dev/null | sort -u | filter_src | grep -E "$EXT_RE" || true)"
 while IFS= read -r f; do
   [ -n "$f" ] && [ -f "$f" ] || continue
-  added="$({ git diff "$BASE" HEAD -- "$f"; git diff HEAD -- "$f"; } 2>/dev/null | grep -E '^\+' | grep -Ev '^\+\+\+' || true)"
+  if grep -qxF "$f" <<< "$untracked"; then
+    added="$(sed 's/^/+/' "$f")"   # untracked: every line is added
+  else
+    added="$({ git diff "$BASE" HEAD -- "$f"; git diff HEAD -- "$f"; } 2>/dev/null | grep -E '^\+' | grep -Ev '^\+\+\+' || true)"
+  fi
   hit="$(printf '%s\n' "$added" | grep -E "$MARKER_RE" | grep -v 'DEVIATION:' || true)"
   if [ -n "$hit" ]; then
     note "FAIL — workaround marker added without a DEVIATION: note in $f:"
@@ -131,7 +137,7 @@ done <<< "$changed"
 
 # --- Check 2: new source files not in `## Declared Files` --------------------
 declared="$(printf '%s\n' "$PACKET_FILES" | while IFS= read -r md; do [ -f "$md" ] && awk '/^```files/{f=1;next} /^```/{f=0} f' "$md"; done 2>/dev/null | sed 's/[[:space:]]*$//' | grep -Ev '(^$|<)' | sort -u || true)"
-new="$({ git diff --diff-filter=A --name-only "$BASE" HEAD; git diff --cached --diff-filter=A --name-only; git ls-files --others --exclude-standard; } 2>/dev/null | sort -u | filter_src || true)"
+new="$({ git diff --diff-filter=A --name-only "$BASE" HEAD; git diff --cached --diff-filter=A --name-only; printf '%s\n' "$untracked"; } 2>/dev/null | sort -u | filter_src || true)"
 while IFS= read -r f; do
   [ -n "$f" ] || continue
   if ! grep -qxF "$f" <<< "$declared"; then
