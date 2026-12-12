@@ -12,8 +12,8 @@
 - [x] 3. `scripts/validate.sh` note + header comment; assertion in `case_install_fresh_and_idempotent`
 - [x] 4. `audit.md` suggested ledger id; sweep every shipped file for repo-local pointers
 - [x] 5. Docs: `docs/HARNESS.md` L0 bullet, `README.md` "One manifest.", TEST_MATRIX row
-- [ ] 6. `validate.sh quick` with `ok: shellcheck`; commit; supervise (fresh agent); push; CI
-- [ ] 7. Close-out after human approval: archive backlog item, ledger row `promoted-L0`, story `done`
+- [x] 6. `validate.sh quick` with `ok: shellcheck`; commit; supervise (fresh agent); push; CI
+- [x] 7. Close-out after human approval: archive backlog item, ledger row `promoted-L0`, story `done`
 
 ## Acceptance Criteria
 
@@ -22,14 +22,14 @@
 - [x] AC3 drift check covers every skill file, local-only exempt
 - [x] AC4 new case red before, green after; D1 assertion kept
 - [x] AC5 docs, matrix (backlog/ledger at close-out)
-- [ ] AC6 quick green locally and in CI
+- [x] AC6 quick green locally and in CI
 
 ## Validation
 
 - [x] `bash scripts/harness-check.sh` — green on the real repo
 - [x] `TESTS_ONLY="manifest_skill_file_missing install_fresh_and_idempotent manifest_local_only_and_missing" bash tests/run.sh` — green; new case red on the old check
 - [x] `bash scripts/validate.sh quick` — `ok: shellcheck` and `passed`
-- [ ] CI `quick.yml` green on the pushed head
+- [x] CI `quick.yml` green on the pushed head
 
 ## Deviations
 
@@ -56,3 +56,4 @@ empty.
 - 2026-12-12: First full `validate.sh quick` reported 36 cases (same as before): the new case was not in `ALL_CASES`, so only `TESTS_ONLY` ran it. Registered it; rerun 37 cases, `ok: shellcheck`, passed. Tallied as ledger row `test-case-not-registered` (count 1).
 - 2026-12-12: Docs: HARNESS.md L0 bullet, README "One manifest.", TEST_MATRIX US-022 row.
 - 2026-12-12: harness-supervise (fresh agent) on 43e5bbc..08f213b: all checks verified, no defect, no ledger row; CI pending (not pushed). Status in_progress → human_review.
+- 2026-12-12: Pushed 43e5bbc..fada671; CI quick.yml run 48992879191 green (`ok: shellcheck`, 37 cases). Human approved ("duyet"). Close-out: backlog item archived as implemented, ledger `manifest-reference-file-unchecked` → promoted-L0, gardener diff sweep 43e5bbc...fada671 (no weed; L2 debt 0), status human_review → done.

@@ -963,3 +963,46 @@ implemented 2026-12-12 by US-021: `audit` mode in
 `references/audit.md` (A1 feedback, A2 history, A3 layers, A4 items). Items
 are backlog-shaped proposals filed through `harness-intake`; the Hard
 Boundary is unchanged. First run: report-only on DienChan (US-021 workpad).
+
+## Missing Harness Capability
+
+### Title
+
+validate.sh Calls Any Repo Without .harness/quick "Harness-Only"
+
+### Discovered While
+
+US-021 trial `harness-gardener audit` run on `F:\Projects\DienChan`
+(2026-12-12).
+
+### Current Pain
+
+`scripts/validate.sh quick` prints `note: no .harness/quick hook — quick =
+harness-check only (harness-only repo).` whenever the hook is missing. In a
+repo with application code the note states a false fact, and an agent can
+read the green rung as "nothing else to check".
+
+### Evidence
+
+DienChan has `app/src/*.js`, 28 tracked Python scripts and 10
+`scripts/check-*.mjs`, and its quick log still says "harness-only repo"
+(US-021 workpad, trial report A1).
+
+### Suggested Improvement
+
+In `scripts/validate.sh`, replace the parenthetical with the fix: `note: no
+.harness/quick hook — quick = harness-check only. Add .harness/quick (see
+.harness/quick.example) once the repo has code to lint or test.` Add a
+`tests/run.sh` assertion on the new text.
+
+### Risk
+
+Tiny (message text; the rung's exit code is unchanged).
+
+### Status
+
+implemented 2026-12-12 by US-022: `scripts/validate.sh` now logs `note: no
+.harness/quick hook — quick = harness-check only. Add .harness/quick (see
+.harness/quick.example) once the repo has code to lint or test.`, and
+`case_install_fresh_and_idempotent` runs `validate.sh quick` in a fresh
+install and asserts that note and the absence of "harness-only repo".

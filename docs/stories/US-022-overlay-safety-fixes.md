@@ -2,7 +2,7 @@
 
 ## Status
 
-human_review
+done
 
 <!-- State machine — transition only when the gate is fully met:
   todo         → in_progress  : agent creates US-022.workpad.md from template, runs pull skill, begins implementation
@@ -171,5 +171,7 @@ Execution state lives in `docs/stories/US-022-overlay-safety-fixes.workpad.md`.
 - Supervise: fresh-agent `harness-supervise` on `43e5bbc..08f213b`: every
   rerun green, both red-before claims reproduced in a scratch clone, sweep
   confirmed, no defect.
-- Platform: Linux CI `quick.yml` on the pushed head (run id recorded at
-  close-out).
+- Platform: Linux CI `quick.yml` run 48992879191 green on `fada671`
+  (`ok: shellcheck`, 37 cases).
+- Pushed: 43e5bbc..fada671 to origin/main on 2026-12-12 (both commits from
+  this session). Human approved 2026-12-12 ("duyet"); closed out as done.
