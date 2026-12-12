@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+human_review
 
 <!-- State machine — transition only when the gate is fully met:
   todo         → in_progress  : agent creates US-022.workpad.md from template, runs pull skill, begins implementation
@@ -154,4 +154,22 @@ Execution state lives in `docs/stories/US-022-overlay-safety-fixes.workpad.md`.
 
 ## Evidence
 
-- (filled at human_review)
+- Implementation: `08f213b` (drift check widened, validate.sh note, audit.md
+  suggested id, harness-supervise `(see US-004)` removed per D1, docs, case).
+- Unit: `bash scripts/harness-check.sh` green on the real repo (22 packets);
+  12 of 13 files under `.claude/skills/` are in the manifest, the 13th is
+  local-only `harness-git-land/SKILL.md`.
+- Integration: `case_manifest_skill_file_missing` red on the `43e5bbc`
+  `harness-check.sh` (rc 1, "expected exit 1, got 0"), green after;
+  `case_install_fresh_and_idempotent` red on the `43e5bbc` `validate.sh`
+  (old "harness-only repo" note), green after; US-021 D1 assertion kept.
+- E2E: shipped-file sweep (47 manifest sources + managed `CLAUDE.md` block,
+  whole-word grep for 13 ledger ids, `US-0NN`, `DienChan`): 2 real pointers
+  fixed (audit.md:38, harness-supervise SKILL.md:123), the rest illustrative.
+- Release: `bash scripts/validate.sh quick` green with `ok: shellcheck`, 37
+  cases.
+- Supervise: fresh-agent `harness-supervise` on `43e5bbc..08f213b`: every
+  rerun green, both red-before claims reproduced in a scratch clone, sweep
+  confirmed, no defect.
+- Platform: Linux CI `quick.yml` on the pushed head (run id recorded at
+  close-out).

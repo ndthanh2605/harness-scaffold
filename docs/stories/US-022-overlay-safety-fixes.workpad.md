@@ -21,7 +21,7 @@
 - [x] AC2 `validate.sh` note text + test assertion
 - [x] AC3 drift check covers every skill file, local-only exempt
 - [x] AC4 new case red before, green after; D1 assertion kept
-- [ ] AC5 docs, matrix (backlog/ledger at close-out)
+- [x] AC5 docs, matrix (backlog/ledger at close-out)
 - [ ] AC6 quick green locally and in CI
 
 ## Validation
@@ -55,3 +55,4 @@ empty.
 - 2026-12-12: audit.md:38 now "suggested ledger id". Sweep: 47 manifest sources + managed CLAUDE.md block, whole-word grep for the 13 ledger ids, `US-0NN`, `DienChan`. Real hit beyond audit.md: harness-supervise SKILL.md:123 "(see US-004)" → D1, ratified, fixed. Remaining hits are illustrative ids (docs/stories/README.md, docs/FEATURE_INTAKE.md:134, .harness/README.md:67-68, .harness/deviation-scan.example, scripts/new-story.sh:32).
 - 2026-12-12: First full `validate.sh quick` reported 36 cases (same as before): the new case was not in `ALL_CASES`, so only `TESTS_ONLY` ran it. Registered it; rerun 37 cases, `ok: shellcheck`, passed. Tallied as ledger row `test-case-not-registered` (count 1).
 - 2026-12-12: Docs: HARNESS.md L0 bullet, README "One manifest.", TEST_MATRIX US-022 row.
+- 2026-12-12: harness-supervise (fresh agent) on 43e5bbc..08f213b: all checks verified, no defect, no ledger row; CI pending (not pushed). Status in_progress → human_review.
