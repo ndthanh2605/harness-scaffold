@@ -331,6 +331,105 @@ EOF
   expect_no_out "US-933" "harness-check (ROADMAP [x] inside a backtick fence)"
 }
 
+# --- .harness/deviation-scan.example -------------------------------------------
+
+# A repo on branch main with the hook installed as .harness/deviation-scan and
+# one base commit; prints its path.
+mk_scan_repo() {
+  local d; d="$(new_repo)"
+  git -C "$d" symbolic-ref HEAD refs/heads/main
+  mkdir -p "$d/.harness" "$d/docs/stories" "$d/src"
+  cp "$BASE/.harness/deviation-scan.example" "$d/.harness/deviation-scan"
+  printf 'base\n' > "$d/README.md"
+  git -C "$d" add -A
+  gcommit "$d" base
+  printf '%s\n' "$d"
+}
+
+mk_scan_packet() {  # $1 = path, $2 = status, rest = declared files
+  local f="$1" s="$2" fence; shift 2
+  fence="$(printf '\140\140\140')"
+  { printf '# Demo\n\n## Status\n\n%s\n\n## Declared Files\n\n%sfiles\n' "$s" "$fence"
+    printf '%s\n' "$@"
+    printf '%s\n' "$fence"
+  } > "$f"
+}
+
+# US-011 (ledger l1-scan-noop-on-main): on main the scan found no story and
+# passed a committed `# HACK` in an undeclared file.
+case_deviation_scan_main_workpad_base() {
+  local d; d="$(mk_scan_repo)"
+  mk_scan_packet "$d/docs/stories/US-901-demo.md" in_progress src/b.py
+  git -C "$d" add -A
+  gcommit "$d" story
+  printf 'HEAD: %s\n' "$(git -C "$d" rev-parse --short HEAD)" > "$d/docs/stories/US-901-demo.workpad.md"
+  printf '# HACK quick\n' > "$d/src/a.py"
+  git -C "$d" add src/a.py
+  gcommit "$d" work
+  git -C "$d" update-ref refs/remotes/origin/main HEAD
+  run bash "$d/.harness/deviation-scan"
+  expect_rc 1 "deviation-scan (main, pushed, HACK in undeclared file)"
+  expect_out "from workpad HEAD" "deviation-scan (base from the workpad SHA)"
+  expect_out "workaround marker added without a DEVIATION: note in src/a.py" "deviation-scan (marker finding)"
+  expect_out "## Declared Files: src/a.py" "deviation-scan (undeclared finding)"
+  mk_scan_packet "$d/docs/stories/US-902-demo.md" in_progress
+  run bash "$d/.harness/deviation-scan"
+  expect_rc 1 "deviation-scan (two stories in_progress)"
+  expect_out "2 stories are in_progress" "deviation-scan (two stories in_progress)"
+}
+
+# d7a7892: an untracked, declared file with `# FIXME` passed until committed.
+case_deviation_scan_untracked_markers() {
+  local d; d="$(mk_scan_repo)"
+  mk_scan_packet "$d/docs/stories/US-901-demo.md" in_progress src/d.py
+  git -C "$d" add -A
+  gcommit "$d" story
+  printf 'HEAD: %s\n' "$(git -C "$d" rev-parse --short HEAD)" > "$d/docs/stories/US-901-demo.workpad.md"
+  printf 'x = 1\n# FIXME later\n' > "$d/src/d.py"
+  run bash "$d/.harness/deviation-scan"
+  expect_rc 1 "deviation-scan (untracked declared file with FIXME)"
+  expect_out "workaround marker added without a DEVIATION: note in src/d.py" "deviation-scan (untracked marker)"
+  printf 'x = 1\n# FIXME later DEVIATION: ratified\n' > "$d/src/d.py"
+  run bash "$d/.harness/deviation-scan"
+  expect_rc 0 "deviation-scan (untracked marker with DEVIATION: note)"
+  expect_out "deviation-scan: clean." "deviation-scan (untracked marker with DEVIATION: note)"
+  printf 'z = 3\n' > "$d/src/e.py"
+  run bash "$d/.harness/deviation-scan"
+  expect_rc 1 "deviation-scan (undeclared untracked file)"
+  expect_out "## Declared Files: src/e.py" "deviation-scan (undeclared untracked file)"
+}
+
+# 5172d10: a consumer on master with a stale origin/main got a base from the
+# stale branch and false findings (DienChan).
+case_deviation_scan_fallback_base() {
+  local d; d="$(mk_scan_repo)"
+  git -C "$d" update-ref refs/remotes/origin/main HEAD
+  git -C "$d" branch -q -m main master
+  printf '// HACK old\n' > "$d/src/old.js"
+  git -C "$d" add src/old.js
+  gcommit "$d" pre-story
+  git -C "$d" update-ref refs/remotes/origin/master HEAD
+  git -C "$d" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/master
+  git -C "$d" checkout -q -b story/US-903-demo
+  mk_scan_packet "$d/docs/stories/US-903-demo.md" in_progress src/new.js
+  printf 'const ok = 1;\n' > "$d/src/new.js"
+  git -C "$d" add -A
+  gcommit "$d" story
+  run bash "$d/.harness/deviation-scan"
+  expect_rc 0 "deviation-scan (origin/HEAD -> origin/master, stale origin/main)"
+  expect_out "from merge-base with origin/master" "deviation-scan (base from origin/HEAD)"
+  git -C "$d" symbolic-ref --delete refs/remotes/origin/HEAD
+  run bash "$d/.harness/deviation-scan"
+  expect_rc 0 "deviation-scan (no origin/HEAD, local master)"
+  expect_out "from merge-base with master" "deviation-scan (base from local master)"
+  run env DEVIATION_MAIN=origin/main bash "$d/.harness/deviation-scan"
+  expect_rc 1 "deviation-scan (DEVIATION_MAIN=origin/main)"
+  expect_out "note in src/old.js" "deviation-scan (DEVIATION_MAIN selects the stale base)"
+  run env DEVIATION_MAIN=nope bash "$d/.harness/deviation-scan"
+  expect_rc 1 "deviation-scan (DEVIATION_MAIN=nope)"
+  expect_out "DEVIATION_MAIN 'nope' is not a commit" "deviation-scan (DEVIATION_MAIN=nope)"
+}
+
 # 26c95be: a retired skill could ship again; a new skill could miss the manifest.
 case_manifest_local_only_and_missing() {
   local d m; d="$(new_fixture)"
@@ -706,6 +805,9 @@ ALL_CASES=(
   status_gate_backlog_spellings
   status_gate_roadmap_spellings
   backlog_budget_and_archive
+  deviation_scan_main_workpad_base
+  deviation_scan_untracked_markers
+  deviation_scan_fallback_base
   manifest_local_only_and_missing
   install_fresh_and_idempotent
   install_merge_keeps_own_content
