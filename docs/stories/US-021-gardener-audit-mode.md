@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+human_review
 
 <!-- State machine — transition only when the gate is fully met:
   todo         → in_progress  : agent creates US-021.workpad.md from template, runs pull skill, begins implementation
@@ -100,6 +100,7 @@ go-ahead 2026-12-12). Human decision 2026-12-12: the first run on
 .claude/skills/harness-gardener/SKILL.md
 .claude/skills/harness-gardener/references/audit.md
 scripts/install-harness.sh
+tests/run.sh
 README.md
 docs/HARNESS.md
 docs/TEST_MATRIX.md
@@ -116,7 +117,7 @@ docs/stories/US-021-gardener-audit-mode.workpad.md
 | Layer | Expected proof |
 | --- | --- |
 | Unit | `bash scripts/harness-check.sh` green with no `warn:` for the gardener SKILL.md |
-| Integration | `TESTS_ONLY="install_fresh_and_idempotent" bash tests/run.sh` green (the fresh install carries `references/audit.md`) |
+| Integration | `TESTS_ONLY="install_fresh_and_idempotent" bash tests/run.sh` green; its `references/audit.md` assertion is red with the manifest line removed (D1) |
 | E2E | Trial `audit` run on `F:\Projects\DienChan`; `git status --porcelain` identical before and after; report in the workpad |
 | Platform | Linux CI run of `validate.sh quick` (`.github/workflows/quick.yml`) green on the pushed head |
 | Release | `bash scripts/validate.sh quick` green with `ok: shellcheck` |
@@ -148,4 +149,18 @@ Execution state lives in `docs/stories/US-021-gardener-audit-mode.workpad.md`.
 
 ## Evidence
 
-Pending
+- Implementation: `4f3f2a8` (mode, `references/audit.md`, manifest line,
+  docs); supervise fixes and D1 in the follow-up commit.
+- Unit: `bash scripts/harness-check.sh` green, no `warn:`; gardener
+  `SKILL.md` 180 lines.
+- Integration: `TESTS_ONLY="install_fresh_and_idempotent" bash tests/run.sh`
+  red (rc 1) with the `references/audit.md` manifest line removed, green
+  with it (D1, ratified 2026-12-12).
+- E2E: report-only trial run on `F:\Projects\DienChan` @ `a33d576`, full
+  report in the workpad. quick 31 s (harness-check only), 4 rungs not
+  configured; 55 of 398 commits are fixes, 25 of them from review or
+  supervise; 10 items and 1 L3 item; `git status --porcelain` identical
+  before and after (rechecked by harness-supervise).
+- Release: `bash scripts/validate.sh quick` green with `ok: shellcheck`,
+  36 cases.
+- Platform: Linux CI on the pushed head (recorded at close-out).

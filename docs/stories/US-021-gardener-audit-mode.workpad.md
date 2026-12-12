@@ -34,7 +34,12 @@
 
 ## Deviations
 
-None.
+### D1 — Golden install case does not prove references/audit.md ships  (status: ratified)
+- Planned: Validation Integration row — `install_fresh_and_idempotent` green proves the fresh install carries `references/audit.md` (AC4).
+- Actual / proposed: harness-supervise showed neither that case nor the manifest drift check looks at the file; deleting its manifest line keeps `harness-check.sh` green (only `SKILL.md` is checked in the file → manifest direction). The file does ship today (supervise: direct install, `cmp` identical). Proposed: add one assertion to `case_install_fresh_and_idempotent` in `tests/run.sh` (`[ -f "$t/.claude/skills/harness-gardener/references/audit.md" ]`), red when the manifest line is removed, and declare `tests/run.sh`.
+- Crosses invariant: Declared Files (`tests/run.sh` not listed) and the AC4 proof method.
+- Why: the evidence claimed a proof that did not exist (ledger `manifest-reference-file-unchecked`, count 2, tallied; widening the drift check to every skill file stays a separate story unless it reaches count 3).
+- Resolution: ratified by the human 2026-12-12 ("Thêm assertion"). Assertion added; `TESTS_ONLY="install_fresh_and_idempotent" bash tests/run.sh` red (rc 1, "references/audit.md not installed") with the manifest line removed, green with it restored.
 
 ## Notes
 
@@ -47,7 +52,7 @@ None.
 ### Trial report (AC5)
 
 ```
-## Garden Report — 2026-12-12 — audit F:\Projects\DienChan @ master (398 commits)
+## Garden Report — 2026-12-12 — audit F:\Projects\DienChan @ a33d576 (master, 398 commits)
 Report-only run (human decision 2026-12-12): nothing written to DienChan.
 
 ### Feedback (A1)
@@ -65,9 +70,11 @@ mobile/package.json stage/sync/build. No CI (.github/workflows absent).
 
 ### History (A2)
 398 commits, 55 fix, 0 revert. 25 of the 55 fixes are review/supervise findings.
-Top churn (6 months): docs/TEST_MATRIX.md (96), docs/stories/backlog.md (93),
-docs/stories/README.md (36), app/src/app.js (27), data/points_thuong_dung.json (17),
-app/src/styles.css (15), scripts/android/smoke.mjs (14).
+Top churn (6 months), workpad files left out (they churn by design):
+docs/TEST_MATRIX.md (96), docs/stories/backlog.md (93), docs/stories/README.md (36),
+app/src/app.js (27), data/points_thuong_dung.json (17), app/src/styles.css (15),
+scripts/android/smoke.mjs (14). Left out: .claude/orchestra/broker/workpad.md (27)
+and story workpads (25, 23, 17, 14, 14).
 Fix clusters: E07 US-007 BACK path, 5 rounds (aefa6a7 2000a23 1584873 4cc8dea
 9df7b03; app.js 5×, smoke.mjs 4×, check_ui_shell.py 4×); E05 US-010, 7 fixes
 (build_point_atlas.py, check_rebuild.py, fit_mesh_to_chart.py, us010-quality*.py,
@@ -77,7 +84,7 @@ Fix clusters: E07 US-007 BACK path, 5 rounds (aefa6a7 2000a23 1584873 4cc8dea
 | layer    | evidence or Not warranted |
 | shape    | app/src split by concern (layers, overrides, photo, grid, face3d …); plain JS, no types; app.js still holds UI wiring and BACK state |
 | static   | quick = harness-check only; no linter or type check in any rung |
-| testing  | 0 files named *test*/*spec*; 10 check-*.mjs + scripts/fixtures pass but no rung runs them; 28 tracked .py scripts, check_rebuild.py not in a rung |
+| testing  | 11 tracked test_unit.py, all under .claude/orchestra/tasks/ (agent task scaffolds; none in app/ or scripts/, none in a rung); 10 check-*.mjs + scripts/fixtures pass but no rung runs them; 28 tracked .py scripts, check_rebuild.py not in a rung |
 | formal   | warranted for the Android BACK / layer / wheel-zoom state: 5 review rounds on one path; Not warranted elsewhere (static content, data tables) |
 | runtime  | throw/assert: app.js 0, course.js 3, data.js 4, photo.js 4; no health check (static app) |
 | feedback | 1 of 5 rungs, 31 s, honest; all real proof outside validate.sh; no CI |
@@ -141,5 +148,7 @@ Effort: S   Verify: gh run list --workflow quick.yml --limit 1   Risk: normal
 
 - 2026-12-12: `validate.sh quick` first run printed `skip: shellcheck not installed` (stale PATH, the known trap); rerun with the winget shellcheck dir on PATH: `ok: shellcheck`, 36/36 cases, `ok: install_fresh_and_idempotent`, passed.
 - 2026-12-12: Out-of-scope discovery filed: backlog `validate.sh Calls Any Repo Without .harness/quick "Harness-Only"`.
+- 2026-12-12: harness-supervise (fresh agent) on 4f3f2a8: all reruns green; 2 evidence defects tallied in docs/GARDEN_LEDGER.md (`manifest-reference-file-unchecked`, `audit-figure-unscoped`). Fixes: D1 assertion; trial report corrected (11 test_unit.py under .claude/orchestra/tasks/, churn filter named, header SHA a33d576); audit.md A3 now requires every count to state its scope.
+- 2026-12-12: quick green after the fixes (`ok: shellcheck`, 36 cases). Status in_progress → human_review.
 
 ## Confusions

@@ -75,7 +75,8 @@ A high-churn file with no matching test is an `unverifiable` candidate.
 
 Fill one row per layer. Every row carries evidence (a path, a command and its
 result, or a SHA) or `Not warranted: <reason>`. "Unknown" is not an answer:
-run the command that settles it.
+run the command that settles it. Every count states its scope: name each
+path you filtered out, in A2 too, and why.
 
 | Layer | Question |
 | --- | --- |
