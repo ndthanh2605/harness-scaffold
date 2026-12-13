@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+human_review
 
 ## Lane
 
@@ -101,4 +101,12 @@ state machine.
 
 ## Evidence
 
-Added after validation.
+- Commit `5d83826`.
+- `tests/run.sh`: `install_fresh_and_idempotent` failed with
+  `docs/templates/feature-map.md not installed` before the manifest line.
+- `bash scripts/validate.sh quick` with shellcheck on PATH: harness-check passed
+  (23 packets), `shell gates clean`, all 37 cases passed.
+- `grep -rnE '\bPRs?\b' docs/templates`: no match.
+- `grep -nwE 'US-[0-9]+|DienChan|MySpending|ROADMAP'
+  docs/templates/feature-map.md`: no match.
+- `harness-supervise` (fresh agent): L0-L2 checks pass, no defects.

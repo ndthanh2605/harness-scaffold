@@ -4,24 +4,25 @@
 
 ## Plan
 
-- [ ] Add the golden install assertion and see it fail
-- [ ] Write the template and add the manifest line
-- [ ] Update `docs/templates/story.md` (Evidence, state-machine comment)
-- [ ] `validate.sh quick`, commit
-- [ ] `harness-supervise` in a fresh agent, then `human_review`
+- [x] Add the golden install assertion and see it fail
+- [x] Write the template and add the manifest line
+- [x] Update `docs/templates/story.md` (Evidence, state-machine comment)
+- [x] `validate.sh quick`, commit
+- [x] `harness-supervise` in a fresh agent, then `human_review`
 
 ## Acceptance Criteria
 
-- [ ] AC1 template skeletons
-- [ ] AC2 location and partial-map rule
-- [ ] AC3 Evidence links and pointer
-- [ ] AC4 installed, proven by the golden case
-- [ ] AC5 no repo-local references
-- [ ] AC6 state-machine comment
+- [x] AC1 template skeletons
+- [x] AC2 location and partial-map rule
+- [x] AC3 Evidence links and pointer
+- [x] AC4 installed, proven by the golden case
+- [x] AC5 no repo-local references
+- [x] AC6 state-machine comment
+- [x] AC7 high-risk templates and product README
 
 ## Validation
 
-- [ ] `bash scripts/validate.sh quick` — self-check, shellcheck, script tests
+- [x] `bash scripts/validate.sh quick` — self-check, shellcheck, script tests
 
 ## Deviations
 
@@ -40,3 +41,7 @@
 - 2026-12-13: Human approved the draft, including AC6, in chat.
 - 2026-12-13: Reproduction: `docs/templates/feature-map.md` does not exist and
   the install manifest has no entry for it.
+- 2026-12-13: Golden install case failed with "docs/templates/feature-map.md
+  not installed" before the manifest line was added.
+- 2026-12-13: Committed 5d83826 (not pushed).
+- 2026-12-13: harness-supervise passed with no defects. Moved to human_review.
