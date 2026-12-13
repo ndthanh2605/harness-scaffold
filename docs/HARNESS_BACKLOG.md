@@ -410,6 +410,50 @@ Normal (installer behavior, existing installs).
 
 proposed
 
+## Missing Harness Capability
+
+### Title
+
+A Skipped Gate Still Reads as Passed
+
+### Discovered While
+
+2026-12-13 ROADMAP Phase 3 ledger review (ledger row
+`skipped-gate-reads-green`, count 4).
+
+### Current Pain
+
+`.harness/quick` prints `skip: shellcheck not installed` and the rung still
+ends `=== validate:quick passed ===`. Agents read the green rung as linted.
+The 2026-12-12 fix was environmental (shellcheck on the Windows user PATH),
+but a new Claude Code session does not inherit that PATH entry, so the skip
+came back on the same machine.
+
+### Evidence
+
+Ledger row `skipped-gate-reads-green`: a false workpad claim in US-018, red
+CI on `main` after US-019 (run 48585995763) and after the status-gate edges
+(run 48819188280). Then on 2026-12-13, a fresh session printed `skip:` and
+`passed`. With the winget folder prepended to `PATH` by hand, the same hook
+printed `ok: shellcheck: shell gates clean`.
+
+### Suggested Improvement
+
+Make the skip visible in the repo and keep the skip path for machines
+without shellcheck. Options for the story to choose from: `.harness/quick`
+also looks for shellcheck in the winget package folder; `validate.sh` ends
+with `passed with N skipped gate(s)` instead of `passed`; or a
+`HARNESS_REQUIRE_SHELLCHECK=1` setting turns the skip into a failure.
+
+### Risk
+
+Normal (changes a validation rung's output or a gate's lookup; it does not
+weaken any requirement).
+
+### Status
+
+accepted (human decision 2026-12-13: promote through a normal story)
+
 ## Archived
 
 Closed items (implemented, done, rejected) are kept verbatim, in their

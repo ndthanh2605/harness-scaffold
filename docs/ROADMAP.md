@@ -10,9 +10,10 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-13, after US-024 "Model/Property validation row".
+Last updated: 2026-12-13, after the Phase 3 ledger review.
 Phases 2 and 2b are complete. Phase 4 has only the parked justification-comment
-item left. Next: the Phase 3 ledger review, which waits for 3 or more sweeps.
+item left. Next: the Phase 3 promotion of `skipped-gate-reads-green` (normal
+story).
 
 ## Resume Checklist (start of every session)
 
@@ -158,9 +159,16 @@ every later sweep and check runs on proven gates.
   `harness-gardener sweep`, was not chosen. Revisit it only if story closes
   become too sparse to keep the ledger current. Adding one later is new
   infrastructure and needs its own story under the v0 scope rule.
-- [ ] After 3 or more sweeps, review the ledger. Promote any row that
+- [x] After 3 or more sweeps, review the ledger. Promote any row that
   reaches count 3 (distinct locations) through a normal story. Do not
-  promote earlier.
+  promote earlier. Reviewed 2026-12-13: only `skipped-gate-reads-green`
+  needs work (it recurred at count 4 because the 2026-12-12 PATH fix did
+  not reach a new session); the result is in `docs/GARDEN_LEDGER.md` under
+  "Last ledger review".
+- [ ] **Promote `skipped-gate-reads-green`** (normal, human decision
+  2026-12-13). Backlog: "A Skipped Gate Still Reads as Passed". Make a
+  skipped gate visible in the repo while keeping the skip path for machines
+  without shellcheck.
 - [x] Watch `status-gate-prose` (tallied). It recurred in the 2026-12-10
   sweep (count 3); promotion is now a Phase 2b story, above.
 
