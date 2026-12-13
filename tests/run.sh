@@ -533,6 +533,7 @@ case_install_fresh_and_idempotent() {
   [ -f "$t/scripts/secret-scan.sh" ] || case_fail "fresh install: scripts/secret-scan.sh not installed"
   [ -f "$t/scripts/commit-lint.sh" ] || case_fail "fresh install: scripts/commit-lint.sh not installed"
   [ -f "$t/.claude/skills/harness-gardener/references/audit.md" ] || case_fail "fresh install: harness-gardener references/audit.md not installed"
+  [ -f "$t/docs/templates/feature-map.md" ] || case_fail "fresh install: docs/templates/feature-map.md not installed"
   [ ! -e "$t/tests" ] || case_fail "fresh install: repo-local tests/ was installed"
   [ ! -e "$t/.harness/quick" ] || case_fail "fresh install: repo-local .harness/quick was installed"
   git -C "$t" add -A

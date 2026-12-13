@@ -6,11 +6,11 @@ todo
 
 <!-- State machine — transition only when the gate is fully met:
   todo         → in_progress  : agent creates US-XXX/workpad.md from template, runs pull skill, begins implementation
-  in_progress  → human_review : workpad checked, validation green, deviations recorded + ratified, PR linked, no uncommitted changes
-  human_review → merging      : human approves PR
+  in_progress  → human_review : workpad checked, validation green, deviations recorded + ratified, no uncommitted changes
+  human_review → merging      : human approves in chat, recorded in workpad Notes
   human_review → rework       : human posts actionable feedback
   rework       → in_progress  : agent resets workpad, re-implements
-  merging      → done         : PR merged, test matrix updated, Evidence complete
+  merging      → done         : pushed to origin/main, test matrix updated, Evidence complete
   any          → blocked      : external blocker documented, human action needed
 -->
 

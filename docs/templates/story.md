@@ -6,11 +6,11 @@ todo
 
 <!-- State machine — transition only when the gate is fully met:
   todo         → in_progress  : agent creates US-XXX.workpad.md from template, runs pull skill, begins implementation
-  in_progress  → human_review : workpad checked, validation green, deviations recorded + ratified, PR linked, no uncommitted changes
-  human_review → merging      : human approves PR
+  in_progress  → human_review : workpad checked, validation green, deviations recorded + ratified, no uncommitted changes
+  human_review → merging      : human approves in chat, recorded in workpad Notes
   human_review → rework       : human posts actionable feedback
   rework       → in_progress  : agent resets workpad, re-implements
-  merging      → done         : PR merged, test matrix updated, Evidence complete
+  merging      → done         : pushed to origin/main, test matrix updated, Evidence complete
   any          → blocked      : external blocker documented, human action needed
 -->
 
@@ -105,3 +105,8 @@ embed execution state in this packet — keep the packet a stable contract.
 ## Evidence
 
 Add commands, reports, screenshots, or links after validation exists.
+
+Optional: when text cannot carry the proof (a visual or device check), keep the
+files in a `US-XXX-artifacts/` folder next to this story and link them by
+relative path. For a repo with a UI, copy `docs/templates/feature-map.md` to
+`docs/product/features/` to record how to drive each feature.

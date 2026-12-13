@@ -328,13 +328,18 @@ attached before-measurements, mockups, and emulator proof as story
 evidence. The entry condition holds. Derive the template from that layout
 rather than inventing one.
 
+Consumer evidence (2026-12-13, read-only survey of MySpending, not a harness
+install): the same per-feature headings, in files dated before DienChan's. So
+this is one pattern proven on 2 apps, not two separate inventions. Its map sits
+under an ignored path and has no history.
+
 ### Suggested Improvement
 
-Diff against `docs/templates/`: add `product/FEATURE_MAP.md` (feature id,
-user-facing name, entry point, owning product doc). Diff against
-`docs/templates/story.md` `## Evidence`: allow `artifacts/<US-ID>/<file>`
-links. Diff against `.harness/e2e.example`: show writing screenshots into
-that folder.
+Diff against `docs/templates/`: add `feature-map.md`, an index and per-feature
+skeleton that a consumer copies to `docs/product/features/`. Diff against
+`docs/templates/story.md` `## Evidence`: allow links to a sibling
+`US-XXX-artifacts/` folder, never required. `.harness/e2e.example` stays as it
+is: the hook does not know which story is running.
 
 ### Risk
 
@@ -342,7 +347,7 @@ Normal.
 
 ### Status
 
-proposed
+accepted (US-023)
 
 ## Missing Harness Capability
 
@@ -508,6 +513,37 @@ Consider an L0 check in `harness-check.sh` for `PR` wording in templates.
 ### Risk
 
 Tiny (shipped template text only).
+
+### Status
+
+accepted (US-023: the comment was aligned with the state machine in both story
+templates; the optional L0 check for `PR` wording is not done)
+
+## Missing Harness Capability
+
+### Title
+
+Installer Cannot Update Managed Files Without Overwriting Seeds
+
+### Discovered While
+
+US-023 (independent review).
+
+### Current Pain
+
+`install-harness.sh --merge` keeps every existing file, so a re-run adds a new
+template but not the changes to `docs/templates/story.md` or other managed files
+that point to it. `--force` delivers them but also overwrites the seeded
+`TEST_MATRIX.md`, `HARNESS_BACKLOG.md` and `GARDEN_LEDGER.md` (with a backup).
+
+### Suggested Improvement
+
+An update mode in `scripts/install-harness.sh` that refreshes managed files and
+keeps seeded and consumer-owned ones.
+
+### Risk
+
+Normal (installer behavior, existing installs).
 
 ### Status
 

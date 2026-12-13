@@ -31,3 +31,7 @@ TBD
 ## Acceptance Evidence
 
 Add results after verification.
+
+Optional: when text cannot carry the proof (a visual or device check), keep the
+files in a `US-XXX-artifacts/` folder next to this story folder and link them by
+relative path.
