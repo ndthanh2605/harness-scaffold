@@ -1100,3 +1100,52 @@ Tiny (shipped template text only).
 implemented 2026-12-13 by US-023: both story templates match the state
 machine. The optional L0 check for `PR` wording was not done; recurrence is
 tracked as `stale-state-machine-copy` in the garden ledger.
+
+## Missing Harness Capability
+
+### Title
+
+Model / Property Validation Row (TLA+, Lean, Property-Based Testing)
+
+### Discovered While
+
+US-010 (harness-gardener). The talk uses TLA+ for multi-device sync state,
+Lean for a virtualization library, and UI fuzzing for property-based tests.
+With agents doing the heavy writing, these are now affordable.
+
+### Current Pain
+
+The story `## Validation` table has Unit / Integration / E2E / Platform /
+Release only. A story whose risk is a state machine or concurrency has no
+row that asks "is there a model or property proof?".
+
+### Evidence
+
+Not observed here. The installed pstack plugin already ships
+`create-formal-verification-skill`, so tooling exists to route to.
+
+Consumer evidence (2026-12-08, read-only survey of `F:\Projects\DienChan`, which runs an older harness install, 66 `done` stories):
+E07 US-007 owns a state machine: the Android BACK-button layer stack
+(`app/src/layers.js`). It took 5 review rounds of fixes (`aefa6a7`,
+`2000a23`, `1584873`, `4cc8dea`, `9df7b03`), and the final proof,
+`scripts/check-layers.mjs`, already uses holdouts and mutants, a
+hand-rolled property test. The entry condition holds.
+
+### Suggested Improvement
+
+Diff against `docs/templates/story.md` and
+`docs/templates/high-risk-story/validation.md`: add a `Model/Property` row
+(optional, "— unless the story owns a state machine, protocol, or invariant
+library"). Diff against
+`.claude/skills/harness-intake/references/pstack-routing.md`: add a row
+pointing at `pstack:create-formal-verification-skill`.
+
+### Risk
+
+Normal (adds an optional row; removes nothing).
+
+### Status
+
+implemented 2026-12-13 by US-024: an optional `Model/Property` row in the story
+and high-risk validation templates, worded as Growth Rule item 4, and a
+`pstack-routing.md` row to `create-formal-verification-skill` with a fallback.

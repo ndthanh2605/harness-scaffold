@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 ## Lane
 
@@ -115,3 +115,5 @@ matching `docs/ROADMAP.md` Phase 4 entry.
   (24 packets), `shell gates clean`, all 37 cases passed.
 - `harness-supervise` (fresh agent): L0-L2 checks pass, no defects; one wording
   drift noted and fixed in `2c2f231`.
+- Pushed: `cf8ecbf..bbaeb5c` to origin/main on 2026-12-13. CI run 49098823520:
+  success.

@@ -10,16 +10,16 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-13, after US-023 "Feature Map template". Phases 2 and
-2b are complete. Next: the Phase 4 Model/Property validation row; the Phase 3
-ledger review waits for 3 or more sweeps.
+Last updated: 2026-12-13, after US-024 "Model/Property validation row".
+Phases 2 and 2b are complete. Phase 4 has only the parked justification-comment
+item left. Next: the Phase 3 ledger review, which waits for 3 or more sweeps.
 
 ## Resume Checklist (start of every session)
 
 1. `git pull` (via `harness-git-pull` once a story is open), then
    `bash scripts/validate.sh quick`. It must be green before new work starts.
 2. Read this file, then the newest story workpad
-   (`docs/stories/US-023-feature-map-template.workpad.md` at the time of writing)
+   (`docs/stories/US-024-model-property-validation-row.workpad.md` at the time of writing)
    for open decisions.
 3. Pick the first unticked item below. Run `harness-intake` on it.
 4. When the story is done, run `harness-gardener diff <previous tip>` on the
@@ -180,11 +180,10 @@ stories) recorded it on each backlog item under "Consumer evidence".
   Done in US-023 (2026-12-13): `docs/templates/feature-map.md`, derived from
   the layout shared by two consumer apps; story and high-risk templates allow
   a sibling `US-XXX-artifacts/` folder.
-- [ ] **Model/Property validation row** (TLA+, Lean, property-based tests),
-  plus a `pstack-routing.md` row to `create-formal-verification-skill`.
-  Promote when a story owns a state machine or protocol. **Entry condition
-  met**: DienChan E07 US-007 BACK-button layer stack, 5 review rounds,
-  `scripts/check-layers.mjs` with holdouts and mutants.
+- [x] **Model/Property validation row** (TLA+, Lean, property-based tests).
+  Done in US-024 (2026-12-13): optional row in the story and high-risk
+  validation templates, worded as Growth Rule item 4; `pstack-routing.md` row
+  to `create-formal-verification-skill` with a fallback.
 
 ## Phase 5 — Outer loop (gated)
 
