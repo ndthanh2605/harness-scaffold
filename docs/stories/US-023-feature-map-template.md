@@ -2,7 +2,7 @@
 
 ## Status
 
-human_review
+merging
 
 ## Lane
 

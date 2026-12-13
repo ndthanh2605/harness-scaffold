@@ -45,3 +45,5 @@
   not installed" before the manifest line was added.
 - 2026-12-13: Committed 5d83826 (not pushed).
 - 2026-12-13: harness-supervise passed with no defects. Moved to human_review.
+- 2026-12-13: Human approved US-023 in chat, including close-out and push.
+- 2026-12-13: Gardener sweep fada671..f585ef2 recorded in the ledger.
