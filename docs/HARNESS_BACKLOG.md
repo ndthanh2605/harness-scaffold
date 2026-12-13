@@ -298,61 +298,6 @@ proposed
 
 ### Title
 
-Feature Map Template and Verification Artifacts as Evidence
-
-### Discovered While
-
-US-010 (harness-gardener). The talk describes a "Feature Map" (shared
-user-facing vocabulary for every feature) plus a CLI, so agents can launch
-the app and record screenshots or video of the changed flow as review
-evidence. About 70% of the speaker's tokens go to verification.
-
-### Current Pain
-
-Story `## Evidence` and `TEST_MATRIX.md` accept text only. There is no
-place for a run artifact (screenshot, recording, trace). There is also no
-shared name list for UI features, so "the button in the left bar" is
-ambiguous between human and agent.
-
-### Evidence
-
-Not observed here (harness-only repo, no UI). Proposed so the first
-consumer with a UI has a slot ready. Promote when a story's review needs a
-visual proof that text evidence could not carry.
-
-Consumer evidence (2026-12-08, read-only survey of `F:\Projects\DienChan`, which runs an older harness install, 66 `done` stories):
-the consumer built this unprompted. E07 US-004 created a feature map
-(`scripts/android/features/`, a `README.md` index plus one file per
-feature) so cheap workers can drive and verify the APK, and E07 US-007
-attached before-measurements, mockups, and emulator proof as story
-evidence. The entry condition holds. Derive the template from that layout
-rather than inventing one.
-
-Consumer evidence (2026-12-13, read-only survey of MySpending, not a harness
-install): the same per-feature headings, in files dated before DienChan's. So
-this is one pattern proven on 2 apps, not two separate inventions. Its map sits
-under an ignored path and has no history.
-
-### Suggested Improvement
-
-Diff against `docs/templates/`: add `feature-map.md`, an index and per-feature
-skeleton that a consumer copies to `docs/product/features/`. Diff against
-`docs/templates/story.md` `## Evidence`: allow links to a sibling
-`US-XXX-artifacts/` folder, never required. `.harness/e2e.example` stays as it
-is: the hook does not know which story is running.
-
-### Risk
-
-Normal.
-
-### Status
-
-accepted (US-023)
-
-## Missing Harness Capability
-
-### Title
-
 Model / Property Validation Row (TLA+, Lean, Property-Based Testing)
 
 ### Discovered While
@@ -486,43 +431,6 @@ proposed
 
 ### Title
 
-Story Template Still Describes the PR Gate
-
-### Discovered While
-
-2026-12-10, US-016 (`scripts/new-story.sh` scaffold).
-
-### Current Pain
-
-`docs/templates/story.md` (shipped) carries a state-machine comment that
-says "PR linked", "human approves PR" and "PR merged". The PR gate was
-retired; `docs/HARNESS.md` → `### State Machine` says no PR is required.
-Every new story starts with stale text that the agent must hand-fix.
-
-### Evidence
-
-`docs/stories/US-016-shellcheck-quick-gate.md` as scaffolded at `4407b46`;
-US-014 and US-016 both replaced the comment by hand.
-
-### Suggested Improvement
-
-In `docs/templates/story.md`, replace the comment with a pointer:
-`<!-- State machine: see docs/HARNESS.md → ### State Machine (no PR gate). -->`.
-Consider an L0 check in `harness-check.sh` for `PR` wording in templates.
-
-### Risk
-
-Tiny (shipped template text only).
-
-### Status
-
-accepted (US-023: the comment was aligned with the state machine in both story
-templates; the optional L0 check for `PR` wording is not done)
-
-## Missing Harness Capability
-
-### Title
-
 Installer Cannot Update Managed Files Without Overwriting Seeds
 
 ### Discovered While
@@ -576,3 +484,5 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - Story IDs Are Unique Only Within an Epic (implemented)
 - Gardener Has No One-Shot Audit Mode (implemented)
 - validate.sh Calls Any Repo Without .harness/quick "Harness-Only" (implemented)
+- Feature Map Template and Verification Artifacts as Evidence (implemented)
+- Story Template Still Describes the PR Gate (implemented)

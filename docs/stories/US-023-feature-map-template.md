@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 ## Lane
 
@@ -110,3 +110,5 @@ state machine.
 - `grep -nwE 'US-[0-9]+|DienChan|MySpending|ROADMAP'
   docs/templates/feature-map.md`: no match.
 - `harness-supervise` (fresh agent): L0-L2 checks pass, no defects.
+- Pushed: `a858b8d..fbcf72f` to origin/main on 2026-12-13. CI run 49086609539:
+  success.
