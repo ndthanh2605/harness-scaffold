@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+human_review
 
 ## Lane
 
@@ -10,9 +10,9 @@ normal
 
 ## Product Contract
 
-A story whose risk is a state machine, protocol, or invariant library has a
-validation row that asks for a model or property proof. The row is optional
-for every other story. Agents with `pstack` installed are pointed at
+A story whose risk is a state machine, protocol, or invariant that example
+tests cannot cover has a validation row that asks for a model or property
+proof. The row is optional for every other story. Agents with `pstack` installed are pointed at
 `pstack:create-formal-verification-skill`; agents without it have a fallback.
 
 ## Relevant Product Docs
@@ -27,9 +27,9 @@ for every other story. Agents with `pstack` installed are pointed at
 
 - AC1: the `## Validation` table in `docs/templates/story.md` has a
   `Model/Property` row after `Release`, whose cell says it is optional unless
-  the story owns a state machine, protocol, or invariant library, and names
-  property tests and model checks (TLA+, Lean) as examples. Proof: read the
-  file.
+  the story owns a state machine, protocol, or invariant that example tests
+  cannot cover, and names property tests and model checks (TLA+, Lean) as
+  examples. Proof: read the file.
 - AC2: the `## Test Plan` table in
   `docs/templates/high-risk-story/validation.md` has the same row with the
   same condition. Proof: read the file.
@@ -39,8 +39,9 @@ for every other story. Agents with `pstack` installed are pointed at
   `pstack`; the touchpoint count in its intro matches the number of rows.
   Proof: read the file; count the rows.
 - AC4: no existing row is removed or reworded, and the new row requires
-  nothing of a story that owns no state machine, protocol, or invariant
-  library. Proof: `git diff` of the two templates shows additions only.
+  nothing of a story that owns no state machine, protocol, or invariant that
+  example tests cannot cover. Proof: `git diff` of the two templates shows
+  additions only.
 - AC5: the shipped files name no story id or consumer repo. Proof:
   `grep -nwE 'US-[0-9]+|DienChan|MySpending'` over the three files.
 - AC6: `validate.sh quick` is green. Proof: run it with shellcheck on PATH.

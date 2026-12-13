@@ -77,7 +77,7 @@ docs/<...>
 | E2E | |
 | Platform | |
 | Release | |
-| Model/Property | Optional unless the story owns a state machine, protocol, or invariant library: a property test or a model check (TLA+, Lean) |
+| Model/Property | Optional unless the story owns a state machine, protocol, or invariant that example tests cannot cover: a property test or a model check (TLA+, Lean) |
 
 ## Stop Conditions
 

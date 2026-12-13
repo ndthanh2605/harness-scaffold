@@ -8,7 +8,7 @@
 - [x] Add the same row to `docs/templates/high-risk-story/validation.md`
 - [x] Add the routing row and fix the touchpoint count in `pstack-routing.md`
 - [x] Run `validate.sh quick`, the additions-only diff check and the grep
-- [ ] Run `harness-supervise`, move to `human_review`
+- [x] Run `harness-supervise`, move to `human_review`
 
 ## Acceptance Criteria
 
@@ -36,5 +36,10 @@ None.
 - 2026-12-13: Rows added; templates diff is additions only; grep clean;
   pstack-routing has 7 rows matching "seven touchpoints"; validate.sh quick
   green with shellcheck (24 packets, 37 cases).
+- 2026-12-13: Committed 38984e9 (not pushed).
+- 2026-12-13: harness-supervise (fresh agent): all L0-L2 checks pass, no defect.
+  It noted wording drift from Growth Rule item 4 ("invariant library");
+  aligned the rows and the story text to "invariant that example tests cannot
+  cover". Moved to human_review.
 
 ## Confusions
