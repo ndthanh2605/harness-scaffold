@@ -2,7 +2,7 @@
 
 This file maps specific harness-workflow moments to specific skills from the
 `pstack` Claude Code plugin, for agents who happen to have it installed. The
-mapping is deliberately scoped narrow — six touchpoints, not every `pstack`
+mapping is deliberately scoped narrow — seven touchpoints, not every `pstack`
 skill (see `docs/HARNESS.md` → `**Enforcement.**` for why this harness keeps
 its own L2 mechanism rather than an overlay's).
 
@@ -26,3 +26,4 @@ of where it comes from.
 | Parallel research or multi-option exploration | `pstack:swarm` / `pstack:arena` | Comparing several independent approaches before committing to one | Dispatch ordinary fresh subagents/forks, one per option |
 | Reviewing comment weeds found by a `harness-gardener` sweep | `pstack:no-comments` | When a sweep finds `justification-comment` weeds; a reviewer who did not write the comments judges them | Classify by hand with `harness-gardener` Step 3 |
 | Generating a project's `.harness/<rung>` validation hooks | `pstack:create-verification-skill` | Onboarding a new consumer project's stack-specific validation | Copy `.harness/*.example` to the real name by hand and fill in commands |
+| Writing a story's `Model/Property` proof | `pstack:create-formal-verification-skill` | The story owns a state machine, protocol, or invariant library that example tests cannot cover | Write a property test with holdouts and mutants in the project's own test runner, or a TLA+/Lean model by hand |

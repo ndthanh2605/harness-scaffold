@@ -14,6 +14,7 @@ Explain what must pass before the story is done.
 | Platform | |
 | Performance | |
 | Logs/Audit | |
+| Model/Property | Optional unless the story owns a state machine, protocol, or invariant library: a property test or a model check (TLA+, Lean) |
 
 ## Fixtures
 
