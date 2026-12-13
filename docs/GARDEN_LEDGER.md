@@ -4,7 +4,7 @@ Weed tallies persisted across `harness-gardener` runs. The Rule of Three
 counts recurrences from this file, so keep `id`s stable and never delete a
 row. A pulled weed stays at `tallied`, and a retired rule moves to `retired`.
 
-Last sweep: f585ef2 (2026-12-13, diff fada671..f585ef2: US-023 feature map template; 1 row added (`stale-state-machine-copy`, count 2, pulled), no promotion, L2 debt 0)
+Last sweep: 2c2f231 (2026-12-13, diff cf8ecbf..2c2f231: US-024 Model/Property validation row; 1 row added (`rule-condition-paraphrase`, count 1, pulled), no promotion, L2 debt 0)
 
 | id | kind | count | first seen | last seen | impact | status | enforced at |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -22,6 +22,7 @@ Last sweep: f585ef2 (2026-12-13, diff fada671..f585ef2: US-023 feature map templ
 | audit-figure-unscoped | unverifiable | 1 | 2026-12-12 | 2026-12-12 | L2 (supervise US-021): the DienChan trial report (US-021 workpad, A2/A3) applies path filters it does not state: "0 files named *test*/*spec*" while 11 `test_unit.py` are tracked under `.claude/orchestra/`; the top-churn list drops `.claude/orchestra/broker/workpad.md` (27) and story workpads (25, 23, 21) without saying so. L0-catchable: no — report prose; the fix is an `audit.md` rule to print the exact command and any exclusion next to each figure | tallied | — (pulled in US-021: `references/audit.md` A3 requires every count to name its filtered paths) |
 | test-case-not-registered | unverifiable | 1 | 2026-12-12 | 2026-12-12 | US-022: a new `case_manifest_skill_file_missing` passed under `TESTS_ONLY` but the full `bash tests/run.sh` never ran it, because cases run only from the hand-kept `ALL_CASES` list; `validate.sh quick` read green at 36 cases, the same count as before. Caught by comparing the case count, fixed by registering the case. L0-catchable: yes — `tests/run.sh` can fail when a `case_*` function (other than the `case_fail` helper) is missing from `ALL_CASES` | tallied | — |
 | stale-state-machine-copy | token-cost | 2 | 2026-12-10 | 2026-12-13 | the state machine is copied as a comment into `docs/templates/story.md` and `docs/templates/high-risk-story/execplan.md`; both kept the retired PR gate after `docs/HARNESS.md` dropped it, and new stories had to be hand-fixed (US-014, US-016). The backlog item named only `story.md`; an independent review in US-023 found the second copy. If it recurs, replace both comments with a pointer to `docs/HARNESS.md` | tallied | — (pulled in US-023: both comments aligned) |
+| rule-condition-paraphrase | token-cost | 1 | 2026-12-13 | 2026-12-13 | L2 (supervise US-024): the new `Model/Property` rows in `docs/templates/story.md` and `docs/templates/high-risk-story/validation.md` paraphrased `docs/HARNESS.md` Growth Rule item 4 ("invariant library", without "that example tests cannot cover") while the story claimed they matched. Fixed in `2c2f231` by copying the item's wording. Same family as `stale-state-machine-copy`: a rule restated in a shipped template drifts from its source. L0-catchable: no — matching meaning needs judgment | tallied | — |
 
 `count`: distinct locations (files, plus later sweeps that find it again); repeats inside one file in one sweep count once
 `kind`: workaround | justification-comment | nondeterministic | unverifiable | token-cost

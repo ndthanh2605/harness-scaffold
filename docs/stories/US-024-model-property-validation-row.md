@@ -2,7 +2,7 @@
 
 ## Status
 
-human_review
+merging
 
 ## Lane
 
@@ -12,8 +12,9 @@ normal
 
 A story whose risk is a state machine, protocol, or invariant that example
 tests cannot cover has a validation row that asks for a model or property
-proof. The row is optional for every other story. Agents with `pstack` installed are pointed at
-`pstack:create-formal-verification-skill`; agents without it have a fallback.
+proof. The row is optional for every other story. Agents with `pstack`
+installed are pointed at `pstack:create-formal-verification-skill`; agents
+without it have a fallback.
 
 ## Relevant Product Docs
 
@@ -104,4 +105,13 @@ matching `docs/ROADMAP.md` Phase 4 entry.
 
 ## Evidence
 
-Pending.
+- Commits `38984e9` (rows), `2c2f231` (wording aligned with Growth Rule item 4
+  after supervise).
+- `git diff --numstat cf8ecbf -- docs/templates`: `1 0` for each template.
+- `grep -nwE 'US-[0-9]+|DienChan|MySpending'` over the three shipped files: no
+  match.
+- `pstack-routing.md`: 7 table rows, intro says "seven touchpoints".
+- `bash scripts/validate.sh quick` with shellcheck on PATH: harness-check passed
+  (24 packets), `shell gates clean`, all 37 cases passed.
+- `harness-supervise` (fresh agent): L0-L2 checks pass, no defects; one wording
+  drift noted and fixed in `2c2f231`.

@@ -41,5 +41,7 @@ None.
   It noted wording drift from Growth Rule item 4 ("invariant library");
   aligned the rows and the story text to "invariant that example tests cannot
   cover". Moved to human_review.
+- 2026-12-13: Human approved US-024 in chat, including close-out and push.
+- 2026-12-13: Gardener sweep cf8ecbf..2c2f231 recorded in the ledger.
 
 ## Confusions
