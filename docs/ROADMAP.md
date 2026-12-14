@@ -209,8 +209,8 @@ stories) recorded it on each backlog item under "Consumer evidence".
   `validate.sh quick` 4m26s → 1m25s on Git Bash (one-pass `harness-check.sh`,
   default `TESTS_JOBS` 8). Next hot spots, if the rung slows again:
   `deviation_scan_*` cases (~19 s each) and the install cases (~14 s).
-- [ ] **Installer update mode.** Backlog: "Installer Cannot Update Managed
-  Files Without Overwriting Seeds".
+- [ ] **Installer update mode** (US-028, in progress). Backlog: "Installer
+  Cannot Update Managed Files Without Overwriting Seeds".
 
 ## Phase 5 — Outer loop (gated)
 

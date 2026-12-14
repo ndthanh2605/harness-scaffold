@@ -365,7 +365,10 @@ Normal (installer behavior, existing installs).
 
 ### Status
 
-proposed
+accepted — US-028 (2026-12-14). Design chosen by the human: a new
+`--update` flag; a changed managed file is overwritten after a backup;
+`docs/stories/backlog.md`, `docs/stories/README.md` and `docs/ARCHITECTURE.md`
+become seeds.
 
 ## Archived
 
