@@ -16,7 +16,7 @@
   differential run byte-identical; mutation per rewritten rule (AC3).
 - [x] 5. `scripts/install-harness.sh`: same (AC2, AC3), including `--update`,
   `--override`, `--dry-run` and the `file://` path.
-- [ ] 6. Full suite + `validate.sh quick` twice, ≤ 1m40s (AC4, AC5);
+- [x] 6. Full suite + `validate.sh quick` twice, ≤ 1m40s (AC4, AC5);
   before/after table; supervise; review.
 
 ## Acceptance Criteria
@@ -24,7 +24,7 @@
 - [x] AC1 baseline (≥2 runs) and profile of both scripts recorded
 - [x] AC2 hot spots create fewer processes, citing the profile
 - [x] AC3 differential runs byte-identical; each rewritten rule killed by a mutation
-- [ ] AC4 all 45+ cases registered and green (done locally); Linux CI green (after push)
+- [x] AC4 all 45+ cases registered and green; Linux CI run 49321085788 green
 - [x] AC5 `real` ≤ 1m40s in two consecutive runs; before/after table
 
 ## Validation
@@ -32,7 +32,7 @@
 - [x] `bash scripts/validate.sh quick` (shellcheck on `PATH`) — whole gate, timing
 - [x] `TESTS_ONLY=<case> bash tests/run.sh` — per rewritten rule, green then red under mutation
 - [x] differential run old vs new — byte-identical behavior
-- [ ] `gh run watch <id> --exit-status` — Linux CI
+- [x] `gh run watch <id> --exit-status` — Linux CI
 
 ## Deviations
 
@@ -166,6 +166,9 @@ None.
   in_progress → human_review.
 
 - 2026-12-14: Human approved in chat ("duyet"). human_review → merging.
+
+- 2026-12-14: Pushed c0daff7..d678ec0 (`harness-git-push`: gate green,
+  secret-scan clean). Linux CI `quick` run 49321085788 green. merging → done.
 
 ## Confusions
 

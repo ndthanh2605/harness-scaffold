@@ -337,47 +337,6 @@ is now an L0 rule in `scripts/harness-check.sh` and was deleted from
 `CLAUDE.md`. Still prose: "correct skill per git operation" and "workpad
 updated throughout").
 
-## Missing Harness Capability
-
-### Title
-
-Quick Gate Is Back Near 2m00s After the Update-Mode Cases
-
-### Discovered While
-
-US-028 (installer update mode).
-
-### Current Pain
-
-US-027 brought `validate.sh quick` to 1m25s against a 2m00s target. US-028
-added two install cases; the longest, `install_update_keeps_seeds`, takes
-~31 s alone (three installer runs, one over `file://`). The rung now takes
-about 1m51s, 9 s under the target.
-
-### Evidence
-
-2026-12-14, same machine, shellcheck on `PATH`: `83410d0` (before US-028)
-real 1m35.6s, sys 3m19.7s; with US-028 real 1m50.7s and 1m53.3s, sys
-3m55s and 3m46s. Starting the longest case first changed nothing, so the
-cost is MSYS process creation across all 8 jobs, not one late tail.
-
-### Suggested Improvement
-
-The hot spots deferred from US-027: the `deviation_scan_*` cases (~19 s each,
-run the shipped `.harness/deviation-scan.example`, so a fix helps consumers
-too) and the installer (`install_*` cases, ~14 s per run). Same technique as
-US-027: fewer forks, differential run, a mutation per rewritten rule.
-
-### Risk
-
-Normal (shipped scripts, behavior must stay identical).
-
-### Status
-
-accepted — US-030 (2026-12-14). Scope chosen by the human: the two shipped
-scripts, `.harness/deviation-scan.example` and `scripts/install-harness.sh`,
-not the test fixtures.
-
 ## Archived
 
 Closed items (implemented, done, rejected) are kept verbatim, in their
@@ -414,3 +373,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - Installer Cannot Update Managed Files Without Overwriting Seeds (done)
 - ADOPTION.md Says the Installer Overwrites CLAUDE.md (done)
 - Seed List Is Copied Into Three Docs (done)
+- Quick Gate Is Back Near 2m00s After the Update-Mode Cases (done)

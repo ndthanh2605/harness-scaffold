@@ -10,22 +10,24 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-14, after US-029 "Seed list single source".
+Last updated: 2026-12-14, after US-030 "Quick gate speed after update mode".
 Phases 2, 2b, 3 and 4b are complete. Phase 4 has only the parked
 justification-comment item left. The Phase 5 precondition was rechecked on
 2026-12-14 over US-024..US-028 and does not hold: no reverted commit, but
 the latest sweep (`d5e09d7`) promoted `manifest-list-in-prose`. The human
 chose to work the open backlog items first, then recheck after a sweep that
 promotes nothing. Done since: "ADOPTION.md Says the Installer Overwrites
-CLAUDE.md" (tiny), "Seed List Is Copied Into Three Docs" (US-029). Next:
-"Quick Gate Is Back Near 2m00s After the Update-Mode Cases".
+CLAUDE.md" (tiny), "Seed List Is Copied Into Three Docs" (US-029), "Quick
+Gate Is Back Near 2m00s After the Update-Mode Cases" (US-030). Next: the
+story-close sweep, then the Phase 5 recheck (criterion (b) is the human's
+call).
 
 ## Resume Checklist (start of every session)
 
 1. `git pull` (via `harness-git-pull` once a story is open), then
    `bash scripts/validate.sh quick`. It must be green before new work starts.
 2. Read this file, then the newest story workpad
-   (`docs/stories/US-029-seed-list-single-source.workpad.md` at the time of writing)
+   (`docs/stories/US-030-quick-gate-speed-after-update-mode.workpad.md` at the time of writing)
    for open decisions.
 3. Pick the first unticked item below. Run `harness-intake` on it.
 4. When the story is done, run `harness-gardener diff <previous tip>` on the
@@ -214,6 +216,10 @@ stories) recorded it on each backlog item under "Consumer evidence".
 - [x] **Installer update mode** (US-028). Done 2026-12-14:
   `install-harness.sh --update` refreshes managed files after a backup and
   keeps seeds (now six). The quick rung went 1m36s → about 1m50s on Git Bash.
+- [x] **Quick gate back under target after update mode** (US-030). Done
+  2026-12-14: fewer forks in `.harness/deviation-scan.example` and
+  `scripts/install-harness.sh`, same behavior; the rung went 1m35s → about
+  1m24s under the same load (consumer scan on a 31-packet repo 6.9s → 2.3s).
 
 ## Phase 5 — Outer loop (gated)
 

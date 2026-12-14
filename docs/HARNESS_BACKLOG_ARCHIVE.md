@@ -1394,3 +1394,42 @@ Normal (shipped check and installer help text).
 ### Status
 
 done (US-029, pushed `e433228..bc78957` on 2026-12-14: the seeds are named once, in a ```` ```seeds ```` block in `docs/ADOPTION.md`; `--help` and README point there; `scripts/harness-check.sh` fails when the block and the manifest `src:dst` targets differ either way or the block is missing. New case `seed_list_matches_manifest`; mutations killed (CR strip on Linux); 45 cases green; Linux CI run 49277112545 green. Independent rerun by `harness-supervise` found no defect.)
+
+## Missing Harness Capability
+
+### Title
+
+Quick Gate Is Back Near 2m00s After the Update-Mode Cases
+
+### Discovered While
+
+US-028 (installer update mode).
+
+### Current Pain
+
+US-027 brought `validate.sh quick` to 1m25s against a 2m00s target. US-028
+added two install cases; the longest, `install_update_keeps_seeds`, takes
+~31 s alone (three installer runs, one over `file://`). The rung now takes
+about 1m51s, 9 s under the target.
+
+### Evidence
+
+2026-12-14, same machine, shellcheck on `PATH`: `83410d0` (before US-028)
+real 1m35.6s, sys 3m19.7s; with US-028 real 1m50.7s and 1m53.3s, sys
+3m55s and 3m46s. Starting the longest case first changed nothing, so the
+cost is MSYS process creation across all 8 jobs, not one late tail.
+
+### Suggested Improvement
+
+The hot spots deferred from US-027: the `deviation_scan_*` cases (~19 s each,
+run the shipped `.harness/deviation-scan.example`, so a fix helps consumers
+too) and the installer (`install_*` cases, ~14 s per run). Same technique as
+US-027: fewer forks, differential run, a mutation per rewritten rule.
+
+### Risk
+
+Normal (shipped scripts, behavior must stay identical).
+
+### Status
+
+done (US-030, pushed `c0daff7..d678ec0` on 2026-12-14: `.harness/deviation-scan.example` and `scripts/install-harness.sh` cut forks with identical behavior (41 + 17 differential scenarios, mutations 18/18 and 8/8 killed); `validate.sh quick` 1m35.0s → about 1m24s under the same load, 45 cases; Linux CI run 49321085788 green. Independent rerun by `harness-supervise` found no defect.)

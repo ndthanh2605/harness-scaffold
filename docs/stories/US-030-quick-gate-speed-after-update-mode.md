@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine — transition only when the gate is fully met:
   todo         → in_progress  : agent fills in US-030-quick-gate-speed-after-update-mode.workpad.md (new-story.sh created it), runs pull skill, begins implementation
@@ -168,9 +168,18 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-Add commands, reports, screenshots, or links after validation exists.
-
-Optional: when text cannot carry the proof (a visual or device check), keep the
-files in a `US-030-artifacts/` folder next to this story and link them by
-relative path. For a repo with a UI, copy `docs/templates/feature-map.md` to
-`docs/product/features/` to record how to drive each feature.
+- Commits `9bade9d` (packet, backlog accepted), `6d3390f` (fork cuts in
+  `.harness/deviation-scan.example` and `scripts/install-harness.sh`),
+  `a2d00f8` (supervise result), `d678ec0` (approval).
+- Pushed: c0daff7..d678ec0 to origin/main on 2026-12-14. Linux CI `quick`
+  run 49321085788 green on `d678ec0`.
+- AC1: baseline, per-case times and the `bash -x` process profile of both
+  scripts are in the workpad Notes.
+- AC2/AC3: differential runs byte-identical, 41 deviation-scan scenarios and
+  17 installer scenarios (output, rc, target tree, temp files left);
+  mutations 18/18 (scan) and 8/8 (installer) killed, each confirmed applied.
+  `harness-supervise` reran both differentials (41/41, 17/17) and the gate;
+  no defect.
+- AC4: 45 cases registered and green; Linux CI green (above).
+- AC5: `validate.sh quick` real 1m23.5s and 1m24.1s (control with the old
+  scripts under the same load: 1m35.0s); supervise rerun 1m31.8s.
