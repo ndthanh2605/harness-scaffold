@@ -2,7 +2,7 @@
 
 ## Status
 
-human_review
+merging
 
 <!-- State machine — transition only when the gate is fully met:
   todo         → in_progress  : agent fills in US-028-installer-update-mode.workpad.md (new-story.sh created it), runs pull skill, begins implementation

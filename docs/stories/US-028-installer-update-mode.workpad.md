@@ -114,3 +114,6 @@ None.
   against the 2m00s target (backlog item filed); Linux CI and the
   TEST_MATRIX row come at push and close-out. No L3 category touched.
 - 2026-12-14: in_progress → human_review.
+- 2026-12-14: Human approved in chat ("duyệt, push và đóng story đi"),
+  accepting the quick-rung timing with the speed work left to its backlog
+  item. human_review → merging.
