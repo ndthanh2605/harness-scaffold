@@ -14,7 +14,7 @@
   register them in `ALL_CASES`; prove each is killed (see D1).
 - [x] 3. Docs: `.harness/README.md`, `docs/HARNESS.md` → `## Validation Ladder`.
 - [x] 4. AC6 integration run on this repo, shellcheck hidden and on `PATH`.
-- [ ] 5. `docs/TEST_MATRIX.md` row (done); supervise; human_review.
+- [x] 5. `docs/TEST_MATRIX.md` row (done); supervise; human_review.
 
 ## Acceptance Criteria
 
@@ -38,7 +38,7 @@ Every departure from the approved plan that crosses an `[INVARIANT]` (see
 its entry is still `open` (not yet `ratified`). Leave this reading "None." when
 empty.
 
-### D1 — AC2/AC4 cases are proved by mutation, not by revert  (status: open)
+### D1 — AC2/AC4 cases are proved by mutation, not by revert  (status: ratified)
 - Planned: Validation → Unit: "Each new case fails when the `validate.sh`
   change is reverted."
 - Actual / proposed: only `validate_skip_line_counted` (AC1) fails on revert
@@ -51,7 +51,7 @@ empty.
   `[INVARIANT]`).
 - Why: the plan's wording assumed every case tests new behavior; AC2 and AC4
   are regression guards for the `[INVARIANT]`s on the plain line and exit codes.
-- Resolution: needs human ratification.
+- Resolution: ratified by the human in chat on 2026-12-14 ("ratify D1 di").
 
 <!-- Template for each entry — copy below "None." (and remove "None.") when one occurs:
 ### D1 — <short title>  (status: open | ratified)
@@ -81,6 +81,12 @@ empty.
   `skipped: skip: shellcheck not installed (install it to lint shell gates)`;
   winget folder prepended → `ok: shellcheck: shell gates clean`,
   `=== validate:quick passed ===`.
+- 2026-12-14: harness-supervise (fresh subagent) on `c6a6a4f..3ece477`:
+  Declared Files match (8 of 8); the four validate cases, the revert run, M0,
+  M1, M2 and both AC6 runs reproduced; evidence substantiated; no ledger row.
+  Needs a decision: D1 (since ratified) and the Linux CI row, which can only
+  be checked after push.
+- 2026-12-14: D1 ratified by the human; in_progress → human_review.
 
 ## Confusions
 
