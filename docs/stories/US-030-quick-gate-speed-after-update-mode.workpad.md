@@ -165,6 +165,8 @@ None.
   18/18 and 8/8 rest on this workpad. Linux CI pending until push.
   in_progress → human_review.
 
+- 2026-12-14: Human approved in chat ("duyet"). human_review → merging.
+
 ## Confusions
 
 <!-- only include when something was genuinely unclear during execution -->
