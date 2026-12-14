@@ -87,6 +87,14 @@ empty.
   shellcheck on `PATH`: `tests/run.sh: all 41 case(s) passed.`,
   `=== validate:quick passed ===` (no skipped check).
 
+- 2026-12-14: `harness-supervise` (fresh subagent) on `7d3b5d0..48c7669`:
+  every touched file declared; reran `new_story_paths` (ok) and the
+  mutation (killed, file restored, tree clean); no ledger defect. Open
+  for the human: D1 ratification (AC4 text was reworded in `48c7669`
+  before ratification, marked "Scope clarified by D1"). Pending by timing:
+  Linux CI (after push) and packet `## Evidence` (at close).
+- 2026-12-14: `in_progress → human_review`.
+
 ## Confusions
 
 <!-- only include when something was genuinely unclear during execution -->
