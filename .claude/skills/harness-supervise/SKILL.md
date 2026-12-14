@@ -45,7 +45,7 @@ the taxonomy protects would defeat the taxonomy itself.
 
 ## Inputs
 
-- A story packet path (`docs/stories/US-XXX.md`, or the high-risk
+- A story packet path (`docs/stories/<ID>-<slug>.md`, or the high-risk
   `execplan.md`) at `in_progress` or claiming readiness for `human_review`.
 - Its workpad sibling.
 - Optionally, a `docs/HARNESS_BACKLOG.md` item claiming `implemented`.

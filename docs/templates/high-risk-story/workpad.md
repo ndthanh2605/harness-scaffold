@@ -1,7 +1,8 @@
 # US-XXX Workpad
 
 <!-- This is the live execution log for the story. Mutate freely.
-     Do not store contract material here — that belongs in US-XXX.md. -->
+     Do not store contract material here — that belongs in
+     overview.md, design.md, execplan.md and validation.md. -->
 
 **Environment:** `<host>:<abs-workdir>@<short-sha>`
 

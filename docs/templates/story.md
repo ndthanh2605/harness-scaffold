@@ -5,7 +5,7 @@
 todo
 
 <!-- State machine — transition only when the gate is fully met:
-  todo         → in_progress  : agent creates US-XXX.workpad.md from template, runs pull skill, begins implementation
+  todo         → in_progress  : agent fills in US-XXX.workpad.md (new-story.sh created it), runs pull skill, begins implementation
   in_progress  → human_review : workpad checked, validation green, deviations recorded + ratified, no uncommitted changes
   human_review → merging      : human approves in chat, recorded in workpad Notes
   human_review → rework       : human posts actionable feedback
@@ -98,9 +98,10 @@ Document any harness updates made or proposed because of this story.
 
 ## Workpad
 
-Execution state lives in `docs/stories/US-XXX.workpad.md`. The agent creates
-the sibling file from `docs/templates/story.workpad.md` at the
-`todo → in_progress` transition and updates it throughout execution. Do not
+Execution state lives in `docs/stories/US-XXX.workpad.md`.
+`scripts/new-story.sh` creates it from `docs/templates/story.workpad.md` with
+this packet; the agent fills it in at the `todo → in_progress` transition and
+updates it throughout execution. Do not
 embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence

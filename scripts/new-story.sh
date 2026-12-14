@@ -7,8 +7,10 @@
 #   --high-risk         : docs/stories/<US-ID>-<slug>/ bundle (overview, design,
 #                         execplan, validation, workpad)
 #
-# Pure file operations — language-agnostic. The "US-XXX" placeholder in the
-# templates is substituted with the real ID. Refuses to overwrite existing files.
+# Pure file operations — language-agnostic. Story paths in the templates
+# (US-XXX.md, US-XXX.workpad.md, US-XXX/workpad.md) become the real
+# <US-ID>-<slug> paths; every other "US-XXX" becomes the ID. Refuses to
+# overwrite existing files.
 #
 set -euo pipefail
 
@@ -22,7 +24,7 @@ ID="" SLUG="" HIGH_RISK=0
 for arg in "$@"; do
   case "$arg" in
     --high-risk) HIGH_RISK=1 ;;
-    -h|--help)   sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help)   sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*)          fail "unknown option '$arg'" ;;
     *) if [ -z "$ID" ]; then ID="$arg"; elif [ -z "$SLUG" ]; then SLUG="$arg"; else fail "unexpected argument '$arg'"; fi ;;
   esac
@@ -36,10 +38,15 @@ grep -qE '^[a-z0-9-]+$'       <<< "$SLUG" || fail "slug '$SLUG' should be kebab-
 title="$(printf '%s' "$SLUG" | tr '-' ' ' | awk '{for(i=1;i<=NF;i++){$i=toupper(substr($i,1,1)) substr($i,2)}; print}')"
 
 # Copy a template into place with US-XXX substituted, refusing to clobber.
+# Story paths go first: once US-XXX is replaced, they can no longer be matched.
+# ID and SLUG are validated above, so they are safe in a sed replacement.
 emit() {  # $1 = template path, $2 = destination path
   [ -f "$1" ] || fail "template '$1' not found"
   [ -e "$2" ] && fail "refusing to overwrite existing '$2'"
-  sed -e "s/US-XXX/${ID}/g" "$1" > "$2"
+  sed -e "s|US-XXX\.workpad\.md|${ID}-${SLUG}.workpad.md|g" \
+      -e "s|US-XXX/workpad\.md|${ID}-${SLUG}/workpad.md|g" \
+      -e "s|US-XXX\.md|${ID}-${SLUG}.md|g" \
+      -e "s/US-XXX/${ID}/g" "$1" > "$2"
   log "created $2"
 }
 

@@ -910,6 +910,30 @@ EOF
   done
 }
 
+# --- US-026: a scaffolded story names only story files that exist -------------------
+
+# Every `<ID>...md` reference in the files new-story.sh creates must resolve under
+# docs/stories/. The templates once named `US-XXX.workpad.md`, which became
+# `<ID>.workpad.md` while the generator created `<ID>-<slug>.workpad.md`.
+case_new_story_paths() {
+  local fx f ref n
+  fx="$(new_fixture)"
+  run bash "$fx/scripts/new-story.sh" US-901 path-probe
+  expect_rc 0 "new-story.sh US-901 path-probe"
+  run bash "$fx/scripts/new-story.sh" US-902 path-probe --high-risk
+  expect_rc 0 "new-story.sh US-902 path-probe --high-risk"
+  for f in "$fx"/docs/stories/US-901-path-probe.md "$fx"/docs/stories/US-901-path-probe.workpad.md \
+           "$fx"/docs/stories/US-902-path-probe/*.md; do
+    while IFS= read -r ref; do
+      [ -f "$fx/docs/stories/$ref" ] || case_fail "${f#"$fx"/} names docs/stories/$ref, which new-story.sh did not create"
+    done < <(grep -oE 'US-90[12][A-Za-z0-9/._-]*\.md' "$f" || true)
+  done
+  n="$(grep -cF 'US-901-path-probe.workpad.md' "$fx/docs/stories/US-901-path-probe.md" || true)"
+  [ "$n" -ge 2 ] || case_fail "normal packet names its workpad $n time(s); expected the state-machine comment and ## Workpad"
+  n="$(grep -cF 'US-902-path-probe/workpad.md' "$fx/docs/stories/US-902-path-probe/execplan.md" || true)"
+  [ "$n" -ge 2 ] || case_fail "high-risk execplan names its workpad $n time(s); expected the state-machine comment and ## Workpad"
+}
+
 # --- Runner --------------------------------------------------------------------------
 
 ALL_CASES=(
@@ -953,6 +977,7 @@ ALL_CASES=(
   commit_lint_why
   commit_lint_usage
   skills_call_scripts
+  new_story_paths
 )
 
 if [ -n "${TESTS_ONLY:-}" ]; then

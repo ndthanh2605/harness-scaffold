@@ -20,9 +20,10 @@ Record the sync result in the story workpad sibling.
 ## Inputs
 
 - A checked-out branch (may be behind its upstream).
-- The story workpad sibling (`docs/stories/US-XXX.workpad.md` for
-  Normal-lane stories, `docs/stories/US-XXX/workpad.md` inside the folder for
-  High-Risk), or none for tiny-lane work.
+- The story workpad sibling (`docs/stories/<ID>-<slug>.workpad.md` for
+  Normal-lane stories, `docs/stories/<ID>-<slug>/workpad.md` inside the folder
+  for High-Risk; `scripts/new-story.sh` creates it with the packet), or none
+  for tiny-lane work.
 
 ## Steps
 

@@ -119,9 +119,10 @@ todo -> in_progress -> human_review -> merging -> done
 ```
 
 The story packet is a stable contract. The workpad sibling
-(`US-XXX.workpad.md`) is the live execution log: plan, checked-off acceptance
-criteria, validation commands, notes, and the `## Deviations` record. The
-gates themselves are defined in `docs/HARNESS.md` → `### State Machine`.
+(`<ID>-<slug>.workpad.md`, created with the packet by `scripts/new-story.sh`)
+is the live execution log: plan, checked-off acceptance criteria, validation
+commands, notes, and the `## Deviations` record. The gates themselves are
+defined in `docs/HARNESS.md` → `### State Machine`.
 
 ### Enforcement tiers
 

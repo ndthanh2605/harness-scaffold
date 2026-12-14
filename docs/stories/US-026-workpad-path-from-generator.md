@@ -2,7 +2,7 @@
 
 ## Status
 
-todo
+in_progress
 
 <!-- State machine — transition only when the gate is fully met:
   todo         → in_progress  : agent fills in US-026-workpad-path-from-generator.workpad.md (new-story.sh created it), runs pull skill, begins implementation
@@ -65,11 +65,14 @@ name stay as they are (human decision 2026-12-14: history).
 - AC3: A `tests/run.sh` case, registered in `ALL_CASES`, proves AC1 and AC2.
   It fails on the pre-fix generator and templates, and a mutation that
   removes the generator's path substitution makes it fail again.
-- AC4: No shipped file still describes the workpad as `US-XXX.workpad.md`,
-  `US-XXX/workpad.md` or the packet as `US-XXX.md`, and no shipped file says
-  the agent *creates* the workpad at `todo → in_progress`. Excluded: the
+- AC4: No shipped file outside `docs/templates/` still describes the workpad
+  as `US-XXX.workpad.md`, `US-XXX/workpad.md` or the packet as `US-XXX.md`,
+  and no shipped file says the agent *creates* the workpad at
+  `todo → in_progress`. In `docs/templates/` those three forms stay as
+  generator placeholders; AC1 and AC2 prove they resolve. Excluded: the
   deprecated `harness-git-land` skill (kept as reference only), decision
-  records and old plans (history), and the 9 old packets.
+  records and old plans (history), and the 9 old packets. (Scope clarified
+  by D1.)
 
 ## Design Notes
 
