@@ -87,6 +87,8 @@ empty.
   Needs a decision: D1 (since ratified) and the Linux CI row, which can only
   be checked after push.
 - 2026-12-14: D1 ratified by the human; in_progress → human_review.
+- 2026-12-14: Human approved `3ece477` and `c3705ba` in chat ("duyet");
+  human_review → merging.
 
 ## Confusions
 
