@@ -416,7 +416,9 @@ Normal (shipped check and installer help text).
 
 ### Status
 
-proposed
+accepted — US-029 (2026-12-14). Design chosen by the human: one list in
+`docs/ADOPTION.md` (a `seeds` fenced block) plus an L0 rule in
+`scripts/harness-check.sh`.
 
 ## Archived
 
