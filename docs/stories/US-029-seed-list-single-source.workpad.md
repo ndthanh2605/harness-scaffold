@@ -15,7 +15,7 @@
   check, same guard (AC3).
 - [x] 4. `tests/run.sh`: new case, registered in `ALL_CASES` (AC4); mutation
   of the rule killed.
-- [ ] 5. `validate.sh quick` green with shellcheck; supervise; review.
+- [x] 5. `validate.sh quick` green with shellcheck; supervise; review.
 
 ## Acceptance Criteria
 
@@ -74,3 +74,12 @@ None.
   strip.
 - 2026-12-14: `bash scripts/validate.sh quick` with shellcheck: 45 cases,
   `=== validate:quick passed ===`, real 1m46.5s.
+- 2026-12-14: `harness-supervise` (fresh subagent) over e433228..8ff27f0:
+  no defect, no ledger row. All 8 touched files declared; Deviations "None.";
+  seeds block equals manifest `src:dst` targets (diff, 6 paths); case rerun
+  green; comparison mutation killed on Git Bash; CR-strip mutation killed on
+  WSL Debian; full gate 45 cases, `=== validate:quick passed ===`, 1m51s.
+  Open for the human: the `--help` text keeps one example seed
+  ("such as docs/TEST_MATRIX.md"), an example rather than a list; minor
+  notes (first block only, duplicate path not flagged) left as is.
+  in_progress → human_review.
