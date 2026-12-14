@@ -10,7 +10,7 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-14, after US-025 "Skipped gate visible".
+Last updated: 2026-12-14, after US-026 "Workpad path from generator".
 Phases 2, 2b and 3 are complete. Phase 4 has only the parked
 justification-comment item left. Next: check the Phase 5 entry precondition,
 or pick an unscheduled backlog item ("Installer Cannot Update Managed Files
@@ -21,7 +21,7 @@ Without Overwriting Seeds", "Quick Gate Takes Over 90 Seconds on Git Bash").
 1. `git pull` (via `harness-git-pull` once a story is open), then
    `bash scripts/validate.sh quick`. It must be green before new work starts.
 2. Read this file, then the newest story workpad
-   (`docs/stories/US-025-skipped-gate-visible.workpad.md` at the time of writing)
+   (`docs/stories/US-026-workpad-path-from-generator.workpad.md` at the time of writing)
    for open decisions.
 3. Pick the first unticked item below. Run `harness-intake` on it.
 4. When the story is done, run `harness-gardener diff <previous tip>` on the
@@ -174,8 +174,8 @@ every later sweep and check runs on proven gates.
   without shellcheck.
 - [x] Watch `status-gate-prose` (tallied). It recurred in the 2026-12-10
   sweep (count 3); promotion is now a Phase 2b story, above.
-- [ ] **Promote `template-workpad-path-wrong`** (normal, human decision
-  2026-12-14). Story: `docs/stories/US-026-workpad-path-from-generator.md`.
+- [x] **Promote `template-workpad-path-wrong`** (normal, human decision
+  2026-12-14), done 2026-12-14; pushed `7d3b5d0..1bb1371`. Story: `docs/stories/US-026-workpad-path-from-generator.md`.
   Backlog: "Story Templates Name a Workpad File That new-story.sh Does Not
   Create". `new-story.sh` writes the real workpad path into the packet; the
   9 old packets stay as history.

@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine — transition only when the gate is fully met:
   todo         → in_progress  : agent fills in US-026-workpad-path-from-generator.workpad.md (new-story.sh created it), runs pull skill, begins implementation
@@ -159,7 +159,23 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-Add commands, reports, screenshots, or links after validation exists.
+- Commits `60eb685` (packet, backlog item, ROADMAP item), `48c7669`
+  (generator, templates, aligned prose, case), `92fd9fc` (supervise result),
+  `1bb1371` (approval, D1 ratified).
+- Pushed: 7d3b5d0..1bb1371 to origin/main on 2026-12-14.
+- Unit (AC1–AC3): `TESTS_ONLY=new_story_paths bash tests/run.sh` failed on
+  the unfixed tree (`docs/stories/US-901-path-probe.md names
+  docs/stories/US-901.workpad.md, which new-story.sh did not create`) and
+  passes after the fix. Removing the three path `sed -e` expressions makes
+  it fail again with the same message. Reproduced by harness-supervise.
+- AC4: the remaining `US-XXX` path forms in shipped files are the
+  `docs/templates/` placeholders (D1, ratified) and the deprecated
+  `harness-git-land`.
+- Integration: `validate.sh quick` with shellcheck on `PATH`:
+  `tests/run.sh: all 41 case(s) passed.`, `=== validate:quick passed ===`.
+- Platform: Linux CI run 49212657998 on `1bb1371` green:
+  `ok: shellcheck: shell gates clean`, `ok: new_story_paths`,
+  `all 41 case(s) passed.`, `=== validate:quick passed ===`.
 
 Optional: when text cannot carry the proof (a visual or device check), keep the
 files in a `US-026-artifacts/` folder next to this story and link them by

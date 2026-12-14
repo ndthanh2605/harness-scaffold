@@ -410,56 +410,6 @@ Normal (installer behavior, existing installs).
 
 proposed
 
-## Missing Harness Capability
-
-### Title
-
-Story Templates Name a Workpad File That new-story.sh Does Not Create
-
-### Discovered While
-
-The 2026-12-14 garden sweep after US-025 (ledger row
-`template-workpad-path-wrong`).
-
-### Current Pain
-
-`scripts/new-story.sh` creates the workpad at scaffold time as
-`docs/stories/<ID>-<slug>.workpad.md` (high-risk: `<ID>-<slug>/workpad.md`).
-The templates it copies name a different file, `US-XXX.workpad.md` (high-risk:
-`US-XXX/workpad.md`), and say the agent creates it at `todo → in_progress`.
-The generator substitutes only `US-XXX`, so every new packet starts with a
-path that does not exist, and agents fix it by hand.
-
-### Evidence
-
-- Ledger row `template-workpad-path-wrong`: count 9, Rule of Three met.
-- 9 packets still say `agent creates US-0NN.workpad.md` (US-002..005,
-  US-019..022, US-025); US-020, US-021, US-022 and US-025 hand-fixed their
-  `## Workpad` path.
-- `grep -rn 'US-XXX\.workpad\|US-XXX/workpad'` hits
-  `docs/templates/story.md` (state-machine comment and `## Workpad`),
-  `docs/templates/high-risk-story/execplan.md` (same two places),
-  `.claude/skills/harness-git-pull/SKILL.md` (Inputs) and `README.md`.
-- `docs/HARNESS.md` state-machine table says the agent *creates* the workpad
-  at `todo → in_progress`, but `new-story.sh` already created it.
-
-### Suggested Improvement
-
-A Structure fix (Growth Rule rung 1): `new-story.sh` substitutes the real
-workpad path before the generic `US-XXX` substitution, so the wrong name
-cannot be produced. A `tests/run.sh` case scaffolds a normal and a high-risk
-story and asserts the packet names the workpad file that exists. Align the
-skill, README and HARNESS.md wording with what the generator does. Old
-packets stay as history (human decision 2026-12-14).
-
-### Risk
-
-Normal (shipped generator and templates change; the generator has no test).
-
-### Status
-
-accepted (US-026)
-
 ## Archived
 
 Closed items (implemented, done, rejected) are kept verbatim, in their
@@ -491,3 +441,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - Story Template Still Describes the PR Gate (implemented)
 - Model / Property Validation Row (TLA+, Lean, Property-Based Testing) (implemented)
 - A Skipped Gate Still Reads as Passed (done)
+- Story Templates Name a Workpad File That new-story.sh Does Not Create (done)

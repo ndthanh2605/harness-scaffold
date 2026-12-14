@@ -97,6 +97,8 @@ empty.
 - 2026-12-14: `in_progress → human_review`.
 - 2026-12-14: Human approved the story in chat and ratified D1.
   `human_review → merging`.
+- 2026-12-14: Pushed `7d3b5d0..1bb1371` after a green pre-push gate (41
+  cases); Linux CI run 49212657998 green. `merging → done`.
 
 ## Confusions
 
