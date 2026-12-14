@@ -205,20 +205,20 @@ case_budget_non_numeric() {
 # f6a9d40: shipped files cited decision records the installer does not ship.
 case_decision_citation() {
   local d; d="$(new_fixture)"
-  cp "$d/docs/ARCHITECTURE.md" "$d/arch.orig"
-  printf '\nSee docs/decisions/0008-tiers.md.\n' >> "$d/docs/ARCHITECTURE.md"
+  cp "$d/docs/GLOSSARY.md" "$d/glossary.orig"
+  printf '\nSee docs/decisions/0008-tiers.md.\n' >> "$d/docs/GLOSSARY.md"
   run bash "$d/scripts/harness-check.sh"
   expect_rc 1 "harness-check (shipped file cites docs/decisions/0008-*.md)"
-  expect_out "docs/ARCHITECTURE.md:" "harness-check (shipped file cites docs/decisions/0008-*.md)"
+  expect_out "docs/GLOSSARY.md:" "harness-check (shipped file cites docs/decisions/0008-*.md)"
   expect_out "cites decision record" "harness-check (shipped file cites docs/decisions/0008-*.md)"
-  cp "$d/arch.orig" "$d/docs/ARCHITECTURE.md"
-  printf '\nThis follows Decision 0009.\n' >> "$d/docs/ARCHITECTURE.md"
+  cp "$d/glossary.orig" "$d/docs/GLOSSARY.md"
+  printf '\nThis follows Decision 0009.\n' >> "$d/docs/GLOSSARY.md"
   run bash "$d/scripts/harness-check.sh"
   expect_rc 1 "harness-check (shipped file cites Decision 0009)"
   expect_out "cites decision record 'Decision 0009'" "harness-check (shipped file cites Decision 0009)"
   # Not citations: a number must have exactly 4 digits and not read as a year.
-  cp "$d/arch.orig" "$d/docs/ARCHITECTURE.md"
-  printf '\nSee Decision 12345 and ADR 2026.\n' >> "$d/docs/ARCHITECTURE.md"
+  cp "$d/glossary.orig" "$d/docs/GLOSSARY.md"
+  printf '\nSee Decision 12345 and ADR 2026.\n' >> "$d/docs/GLOSSARY.md"
   run bash "$d/scripts/harness-check.sh"
   expect_rc 0 "harness-check (shipped file mentions Decision 12345 and ADR 2026)"
   expect_no_out "cites decision record" "harness-check (shipped file mentions Decision 12345 and ADR 2026)"
@@ -641,6 +641,59 @@ case_install_merge_keeps_own_content() {
   grep -qF '<!-- HARNESS:BEGIN -->' "$t/CLAUDE.md" || case_fail "merge install did not add the managed block to CLAUDE.md"
 }
 
+# US-028: --update refreshes changed managed files (backup first) and keeps
+# seeds. The second run uses the remote code path (curl over file://).
+case_install_update_keeps_seeds() {
+  local d t r k f url seeds=(docs/TEST_MATRIX.md docs/ARCHITECTURE.md docs/stories/README.md docs/stories/backlog.md)
+  d="$(new_fixture)"; t="$(new_repo)"
+  run bash "$d/scripts/install-harness.sh" --directory "$t" --yes
+  expect_rc 0 "install-harness.sh --yes (before update)"
+  for f in "${seeds[@]}" docs/templates/story.md; do printf 'project line\n' >> "$t/$f"; done
+  rm "$t/docs/GARDEN_LEDGER.md"
+  to_crlf "$t/docs/GLOSSARY.md"
+  k="$(mktemp -d "$WORK/keep.XXXXXX")"
+  for f in "${seeds[@]}" docs/GLOSSARY.md; do mkdir -p "$k/$(dirname "$f")"; cp "$t/$f" "$k/$f"; done
+
+  run bash "$d/scripts/install-harness.sh" --directory "$t" --update --yes
+  expect_rc 0 "install-harness.sh --update"
+  expect_out "updated docs/templates/story.md (backup: .harness-backup/" "install-harness.sh --update"
+  cmp -s "$d/docs/templates/story.md" "$t/docs/templates/story.md" || case_fail "--update did not replace the changed managed file docs/templates/story.md"
+  grep -rqxF 'project line' "$t/.harness-backup" || case_fail "--update did not back up the replaced docs/templates/story.md"
+  for f in "${seeds[@]}"; do
+    cmp -s "$k/$f" "$t/$f" || case_fail "--update changed the seed $f"
+  done
+  cmp -s "$d/docs/templates/seed/GARDEN_LEDGER.md" "$t/docs/GARDEN_LEDGER.md" || case_fail "--update did not create the missing seed docs/GARDEN_LEDGER.md"
+  cmp -s "$k/docs/GLOSSARY.md" "$t/docs/GLOSSARY.md" || case_fail "--update rewrote docs/GLOSSARY.md, which differs from the source only in CRLF"
+  [ -z "$(find "$t/.harness-backup" -name GLOSSARY.md)" ] || case_fail "--update backed up docs/GLOSSARY.md, which differs only in CRLF"
+
+  # Remote source: only the changed file is updated, and it stays executable.
+  r="$(mktemp -d "$WORK/remote.XXXXXX")"
+  cp "$d/scripts/install-harness.sh" "$r/"
+  printf '# old line\n' >> "$t/scripts/validate.sh"
+  url="$d"
+  if command -v cygpath >/dev/null 2>&1; then url="/$(cygpath -m "$d")"; fi
+  run env HARNESS_SOURCE_BASE_URL="file://$url" bash "$r/install-harness.sh" --directory "$t" --update --yes
+  expect_rc 0 "install-harness.sh --update (remote source)"
+  expect_out "Created: 0, updated: 1," "install-harness.sh --update (remote source, second update run)"
+  cmp -s "$d/scripts/validate.sh" "$t/scripts/validate.sh" || case_fail "--update (remote) did not replace scripts/validate.sh"
+  [ -x "$t/scripts/validate.sh" ] || case_fail "--update (remote) left scripts/validate.sh not executable"
+  for f in "${seeds[@]}"; do
+    cmp -s "$k/$f" "$t/$f" || case_fail "--update (remote) changed the seed $f"
+  done
+}
+
+# US-028: --update refuses a project this installer never set up.
+case_install_update_needs_install() {
+  local d t; d="$(new_fixture)"; t="$(new_repo)"
+  mkdir -p "$t/docs"
+  printf 'own doc map\n' > "$t/docs/README.md"
+  run bash "$d/scripts/install-harness.sh" --directory "$t" --update --yes
+  expect_rc 1 "install-harness.sh --update (no docs/HARNESS.md)"
+  expect_out "has no docs/HARNESS.md. Install first" "install-harness.sh --update (no docs/HARNESS.md)"
+  [ "$(cat "$t/docs/README.md")" = "own doc map" ] || case_fail "--update without an install changed docs/README.md"
+  [ ! -e "$t/CLAUDE.md" ] && [ ! -e "$t/scripts" ] || case_fail "--update without an install wrote files"
+}
+
 # --- AC8: scripts/secret-scan.sh --------------------------------------------------
 
 SECRET_PATHS=(.env .env.local .envrc .env_local app.env config/.env.prod id_rsa id_rsa.pub server.key cert.pem a.p12 ca.crt x.secret secrets/token deploy/secrets/a.txt)
@@ -1021,6 +1074,8 @@ ALL_CASES=(
   manifest_skill_file_missing
   install_fresh_and_idempotent
   install_merge_keeps_own_content
+  install_update_keeps_seeds
+  install_update_needs_install
   install_tilde_target
   install_drive_target
   secret_scan_staged

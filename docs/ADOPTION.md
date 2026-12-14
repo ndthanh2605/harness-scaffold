@@ -271,6 +271,34 @@ capture it. Agents should be adding items there when they hit repeated confusion
 
 ---
 
+## Upgrading an Existing Install
+
+`--merge` never changes a file that exists, so it does not bring harness
+changes to an install. Use `--update`, dry run first:
+
+```bash
+bash /path/to/harness-experimental/scripts/install-harness.sh \
+  --directory /path/to/project --update --dry-run
+bash /path/to/harness-experimental/scripts/install-harness.sh \
+  --directory /path/to/project --update --yes
+```
+
+- **Managed files** (skills, templates, `docs/HARNESS.md`, the gate scripts,
+  `.harness/*.example`) that differ from the new version are copied to
+  `.harness-backup/<timestamp>/` and replaced. A file that differs only in
+  line endings (CRLF) is left alone. If you edited a managed file, take your
+  change back from the backup, or move it to a file the harness does not
+  manage.
+- **Seeds** are yours once installed and are never touched: `docs/TEST_MATRIX.md`,
+  `docs/HARNESS_BACKLOG.md`, `docs/GARDEN_LEDGER.md`, `docs/ARCHITECTURE.md`,
+  `docs/stories/README.md` and `docs/stories/backlog.md`. A missing seed is
+  created.
+- `CLAUDE.md` is merged by marker, as on every install: only the
+  `HARNESS:BEGIN/END` block changes.
+- `--update` refuses a target without `docs/HARNESS.md`. Install it first.
+
+---
+
 ## Optional: Choosing a Subagent Workflow
 
 This is an optional reference, not an execution gate. The consumer repository

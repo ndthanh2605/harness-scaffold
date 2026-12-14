@@ -370,6 +370,81 @@ accepted — US-028 (2026-12-14). Design chosen by the human: a new
 `docs/stories/backlog.md`, `docs/stories/README.md` and `docs/ARCHITECTURE.md`
 become seeds.
 
+## Missing Harness Capability
+
+### Title
+
+Quick Gate Is Back Near 2m00s After the Update-Mode Cases
+
+### Discovered While
+
+US-028 (installer update mode).
+
+### Current Pain
+
+US-027 brought `validate.sh quick` to 1m25s against a 2m00s target. US-028
+added two install cases; the longest, `install_update_keeps_seeds`, takes
+~31 s alone (three installer runs, one over `file://`). The rung now takes
+about 1m51s, 9 s under the target.
+
+### Evidence
+
+2026-12-14, same machine, shellcheck on `PATH`: `83410d0` (before US-028)
+real 1m35.6s, sys 3m19.7s; with US-028 real 1m50.7s and 1m53.3s, sys
+3m55s and 3m46s. Starting the longest case first changed nothing, so the
+cost is MSYS process creation across all 8 jobs, not one late tail.
+
+### Suggested Improvement
+
+The hot spots deferred from US-027: the `deviation_scan_*` cases (~19 s each,
+run the shipped `.harness/deviation-scan.example`, so a fix helps consumers
+too) and the installer (`install_*` cases, ~14 s per run). Same technique as
+US-027: fewer forks, differential run, a mutation per rewritten rule.
+
+### Risk
+
+Normal (shipped scripts, behavior must stay identical).
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+ADOPTION.md Says the Installer Overwrites CLAUDE.md
+
+### Discovered While
+
+US-028 (documenting `--update` in `docs/ADOPTION.md`).
+
+### Current Pain
+
+The brownfield conflict table says "`CLAUDE.md` exists | High — harness will
+overwrite it | Back it up first". Since Decision 0007 the installer merges
+`CLAUDE.md` by marker in every mode and never overwrites it; Step 2 also
+describes `--override` as replacing protected files wholesale. A consumer
+reading it takes needless manual steps.
+
+### Evidence
+
+`merge_claude_md()` in `scripts/install-harness.sh`; case
+`install_merge_keeps_own_content` proves content outside the managed block
+is kept.
+
+### Suggested Improvement
+
+Rewrite the conflict table and Steps 2–3 of Part 2 to match the installer.
+
+### Risk
+
+Tiny (docs only).
+
+### Status
+
+proposed
+
 ## Archived
 
 Closed items (implemented, done, rejected) are kept verbatim, in their

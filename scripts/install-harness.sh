@@ -17,6 +17,12 @@ Options:
                          docs/ and scripts/. Non-Harness content in those
                          paths is never touched.
       --force            Overwrite existing files after backing them up.
+      --update           Upgrade an existing Harness install: back up and
+                         replace each managed file that differs from this
+                         version; keep every seed (TEST_MATRIX.md,
+                         HARNESS_BACKLOG.md, GARDEN_LEDGER.md, ARCHITECTURE.md,
+                         stories/README.md, stories/backlog.md) the project
+                         already has. Needs docs/HARNESS.md in the target.
       --dry-run          Show what would change without writing files.
   -h, --help             Show this help.
 
@@ -30,6 +36,7 @@ Examples:
   scripts/install-harness.sh
   scripts/install-harness.sh --directory /path/to/project --yes
   scripts/install-harness.sh ./my-project --force
+  scripts/install-harness.sh ./my-project --update --dry-run
   curl -fsSL https://raw.githubusercontent.com/ndthanh2605/harness-scaffold/main/scripts/install-harness.sh | bash -s -- --yes
   curl -fsSL https://raw.githubusercontent.com/ndthanh2605/harness-scaffold/main/scripts/install-harness.sh | bash -s -- --merge --yes
 EOF
@@ -117,6 +124,11 @@ copy_file() {
       return
     fi
 
+    if [ "$CONFLICT_ACTION" = "update" ]; then
+      update_file "$src_relative" "$tgt_relative"
+      return
+    fi
+
     if [ "$CONFLICT_ACTION" = "merge" ]; then
       log "skip     $tgt_relative (merge keeps existing file)"
       SKIPPED=$((SKIPPED + 1))
@@ -146,6 +158,61 @@ copy_file() {
     log "created  $tgt_relative"
   fi
   CREATED=$((CREATED + 1))
+}
+
+# --update on an existing target file. A seed (src != dst) holds the project's
+# own content once installed, so it is kept. A managed file is replaced after
+# a backup, unless it already matches the source: a CRLF checkout of an
+# unchanged file is not a change.
+update_file() {
+  local src_relative="$1"
+  local tgt_relative="$2"
+  local target="$TARGET_DIR/$tgt_relative"
+
+  if [ "$src_relative" != "$tgt_relative" ]; then
+    log "skip     $tgt_relative (seed: project-owned)"
+    SKIPPED=$((SKIPPED + 1))
+    return
+  fi
+
+  local source download=""
+  if [ "$SOURCE_MODE" = "local" ]; then
+    source="$SOURCE_ROOT/$src_relative"
+    [ -f "$source" ] || fail "Source file missing: $source"
+  else
+    download="$(mktemp)"
+    source="$download"
+    curl -fsSL "$SOURCE_BASE_URL/$src_relative" -o "$download" \
+      || { rm -f "$download"; fail "Could not download $SOURCE_BASE_URL/$src_relative"; }
+  fi
+
+  if same_ignoring_cr "$source" "$target"; then
+    log "skip     $tgt_relative (already current)"
+    SKIPPED=$((SKIPPED + 1))
+  elif [ "$DRY_RUN" -eq 1 ]; then
+    log "update   $tgt_relative (backup first)"
+    UPDATED=$((UPDATED + 1))
+  else
+    local backup="$BACKUP_DIR/$tgt_relative"
+    mkdir -p "$(dirname "$backup")"
+    cp -p "$target" "$backup"
+    if [ -n "$download" ]; then
+      # Write through the existing file so it keeps its mode; mktemp's 0600
+      # must not reach the target.
+      cat "$download" > "$target"
+      case "$src_relative" in *.sh) chmod +x "$target" ;; esac
+    else
+      cp -p "$source" "$target"
+    fi
+    log "updated $tgt_relative (backup: ${backup#"$TARGET_DIR"/})"
+    UPDATED=$((UPDATED + 1))
+  fi
+  [ -z "$download" ] || rm -f "$download"
+}
+
+same_ignoring_cr() {
+  cmp -s "$1" "$2" && return 0
+  cmp -s <(tr -d '\r' < "$1") <(tr -d '\r' < "$2")
 }
 
 write_source_file() {
@@ -289,6 +356,10 @@ check_protected_target_paths() {
       log "Continuing with override. Existing harness-owned files will be backed up and replaced; anything else is left alone."
       return 0
       ;;
+    update)
+      # Already resolved, and the target checked, before this function runs.
+      return 0
+      ;;
     stop)
       warn_stop "target already contains protected Harness paths: $joined. Refusing to install so existing project instructions or docs are not mixed or overwritten."
       ;;
@@ -362,6 +433,10 @@ while [ "$#" -gt 0 ]; do
       REQUESTED_CONFLICT_ACTION="stop"
       shift
       ;;
+    --update)
+      REQUESTED_CONFLICT_ACTION="update"
+      shift
+      ;;
     --dry-run)
       DRY_RUN=1
       shift
@@ -427,6 +502,14 @@ UPDATED=0
 SKIPPED=0
 CONFLICT_ACTION="install"
 
+# Checked before anything is written: --update replaces managed files, and a
+# project that never had this harness may keep its own docs at those paths.
+if [ "$REQUESTED_CONFLICT_ACTION" = "update" ]; then
+  [ -f "$TARGET_DIR/docs/HARNESS.md" ] \
+    || fail "--update needs an existing Harness install, and $TARGET_DIR has no docs/HARNESS.md. Install first: run without --update (add --merge if docs/ or scripts/ already exist)."
+  CONFLICT_ACTION="update"
+fi
+
 if [ "$DRY_RUN" -eq 1 ]; then
   log "Dry run: no files will be written."
 elif [ ! -d "$TARGET_DIR" ]; then
@@ -455,6 +538,9 @@ else
   log "Harness source: $SOURCE_BASE_URL"
 fi
 log "Target project: $TARGET_DIR"
+if [ "$CONFLICT_ACTION" = "update" ]; then
+  log "Updating an existing install. Changed managed files will be backed up and replaced; seeds are kept."
+fi
 
 merge_claude_md
 
@@ -484,7 +570,7 @@ done <<'EOF'
 .claude/skills/principle-invariant-markers/SKILL.md
 .claude/skills/principle-default-posture/SKILL.md
 .claude/skills/principle-enforcement-tiers/SKILL.md
-docs/ARCHITECTURE.md
+docs/templates/seed/ARCHITECTURE.md:docs/ARCHITECTURE.md
 docs/FEATURE_INTAKE.md
 docs/GLOSSARY.md
 docs/HARNESS.md
@@ -494,8 +580,8 @@ docs/templates/seed/TEST_MATRIX.md:docs/TEST_MATRIX.md
 docs/templates/seed/GARDEN_LEDGER.md:docs/GARDEN_LEDGER.md
 docs/decisions/README.md
 docs/product/README.md
-docs/stories/README.md
-docs/stories/backlog.md
+docs/templates/seed/stories/README.md:docs/stories/README.md
+docs/templates/seed/stories/backlog.md:docs/stories/backlog.md
 docs/templates/decision.md
 docs/templates/feature-map.md
 docs/templates/spec-intake.md
@@ -525,10 +611,10 @@ EOF
 log ""
 log "Done. Created: $CREATED, updated: $UPDATED, skipped: $SKIPPED."
 
-if [ "$SKIPPED" -gt 0 ] && [ "$FORCE" -eq 0 ]; then
-  log "Existing files were left untouched. Re-run with --force to overwrite with backups."
+if [ "$SKIPPED" -gt 0 ] && [ "$FORCE" -eq 0 ] && [ "$CONFLICT_ACTION" != "update" ]; then
+  log "Existing files were left untouched. Re-run with --update to refresh managed files and keep seeds, or --force to overwrite everything with backups."
 fi
 
-if [ "$FORCE" -eq 1 ] && [ "$UPDATED" -gt 0 ] && [ "$DRY_RUN" -eq 0 ]; then
+if { [ "$FORCE" -eq 1 ] || [ "$CONFLICT_ACTION" = "update" ]; } && [ "$UPDATED" -gt 0 ] && [ "$DRY_RUN" -eq 0 ]; then
   log "Backups were written to: $BACKUP_DIR"
 fi

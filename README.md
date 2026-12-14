@@ -49,7 +49,10 @@ harness-scaffold (this repo)                consumer repo
 |  - skills, docs, templates     | -------> |            managed block only     |
 |  - scripts/, .harness/*.example|          | .claude/skills/harness-*, principle-*
 |  - seed files (TEST_MATRIX,    |          | docs/  scripts/  .harness/        |
-|    HARNESS_BACKLOG, LEDGER)    |          | + the project's own code and docs |
+|    HARNESS_BACKLOG, LEDGER,    |          | + the project's own code and docs |
+|    ARCHITECTURE, stories/      |          |                                   |
+|    README + backlog)           |          | --update: refresh managed files,  |
+|                                |          |   keep seeds                      |
 +--------------------------------+          +-----------------------------------+
 | local-only (never shipped)     |
 |  - tests/run.sh, .harness/quick|
