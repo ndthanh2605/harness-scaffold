@@ -148,6 +148,8 @@ empty.
   ledger defect. Pending by timing: Linux CI (after push) and packet
   `## Evidence` (at close).
 - 2026-12-14: `in_progress → human_review`.
+- 2026-12-14: Human approved `50b45c5`..`3dd0fe9` in chat ("ok");
+  `human_review → merging`.
 
 ## Confusions
 
