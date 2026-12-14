@@ -18,9 +18,11 @@ the latest sweep (`d5e09d7`) promoted `manifest-list-in-prose`. The human
 chose to work the open backlog items first, then recheck after a sweep that
 promotes nothing. Done since: "ADOPTION.md Says the Installer Overwrites
 CLAUDE.md" (tiny), "Seed List Is Copied Into Three Docs" (US-029), "Quick
-Gate Is Back Near 2m00s After the Update-Mode Cases" (US-030). Next: the
-story-close sweep, then the Phase 5 recheck (criterion (b) is the human's
-call).
+Gate Is Back Near 2m00s After the Update-Mode Cases" (US-030). The
+story-close sweep (`5fefab2`) promoted nothing. The Phase 5 precondition was
+rechecked again on 2026-12-14 over US-026..US-030 and **holds** (see the
+Phase 5 note). Next: opening Phase 5 work is a new intake that the human
+chooses.
 
 ## Resume Checklist (start of every session)
 
@@ -229,6 +231,16 @@ backlog item holds:
 - `harness-supervise` found no undeclared file or unratified deviation in
   them;
 - the latest gardener sweep promoted no new weed.
+
+Recheck 2026-12-14 over US-026..US-030: **holds**.
+- No reverted commit (`git log --oneline | grep -i revert` is empty).
+- Supervise found no undeclared file in any of the five. Deviations: US-026
+  D1 was still `open` when supervise ran; supervise surfaced it and the human
+  ratified it at approval, before push. US-027 D1 was ratified before
+  supervise. US-028..US-030 had none. The human decided that a deviation
+  ratified before push, even if after supervise, does not count as
+  "unratified".
+- The latest sweep (`5fefab2`) promoted no new weed.
 
 - [ ] **Git worktree isolation per story.** Backlog: "Git Worktree Isolation
   Per Story".
