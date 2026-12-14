@@ -41,7 +41,7 @@ Every departure from the approved plan that crosses an `[INVARIANT]` (see
 its entry is still `open` (not yet `ratified`). Leave this reading "None." when
 empty.
 
-### D1 — AC4 excludes the template placeholders  (status: open)
+### D1 — AC4 excludes the template placeholders  (status: ratified)
 - Planned: AC4 (committed in `60eb685`) said no shipped file keeps
   `US-XXX.workpad.md`, `US-XXX/workpad.md` or `US-XXX.md`.
 - Actual / proposed: AC4 excludes `docs/templates/`, where those forms stay
@@ -51,7 +51,8 @@ empty.
 - Why: the Structure fix keeps the placeholder in the template and makes the
   generator turn it into the real path; the committed AC4 wording would
   forbid the very input the fix relies on.
-- Resolution: needs the human's ratification at `human_review`.
+- Resolution: ratified by the human in chat on 2026-12-14, together with the
+  story approval.
 
 <!-- Template for each entry — copy below "None." (and remove "None.") when one occurs:
 ### D1 — <short title>  (status: open | ratified)
@@ -94,6 +95,8 @@ empty.
   before ratification, marked "Scope clarified by D1"). Pending by timing:
   Linux CI (after push) and packet `## Evidence` (at close).
 - 2026-12-14: `in_progress → human_review`.
+- 2026-12-14: Human approved the story in chat and ratified D1.
+  `human_review → merging`.
 
 ## Confusions
 
