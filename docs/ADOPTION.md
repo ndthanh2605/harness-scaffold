@@ -287,10 +287,18 @@ bash /path/to/harness-experimental/scripts/install-harness.sh \
   line endings (CRLF) is left alone. If you edited a managed file, take your
   change back from the backup, or move it to a file the harness does not
   manage.
-- **Seeds** are yours once installed and are never touched: `docs/TEST_MATRIX.md`,
-  `docs/HARNESS_BACKLOG.md`, `docs/GARDEN_LEDGER.md`, `docs/ARCHITECTURE.md`,
-  `docs/stories/README.md` and `docs/stories/backlog.md`. A missing seed is
-  created.
+- **Seeds** are yours once installed and are never touched. A missing seed is
+  created. The seeds are these files (`scripts/harness-check.sh` keeps this
+  list equal to the installer's `src:dst` manifest entries):
+
+  ```seeds
+  docs/ARCHITECTURE.md
+  docs/HARNESS_BACKLOG.md
+  docs/TEST_MATRIX.md
+  docs/GARDEN_LEDGER.md
+  docs/stories/README.md
+  docs/stories/backlog.md
+  ```
 - `CLAUDE.md` is merged by marker, as on every install: only the
   `HARNESS:BEGIN/END` block changes.
 - `--update` refuses a target without `docs/HARNESS.md`. Install it first.

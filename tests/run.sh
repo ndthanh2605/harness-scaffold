@@ -561,6 +561,29 @@ case_manifest_skill_file_missing() {
   expect_out "manifest ships local-only skill '.claude/skills/harness-git-land/references/x.md'" "harness-check (local-only skill file in manifest)"
 }
 
+case_seed_list_matches_manifest() {
+  local d a m; d="$(new_fixture)"
+  a="$d/docs/ADOPTION.md"; m="$d/scripts/install-harness.sh"
+  cp "$a" "$d/adoption.orig"; cp "$m" "$d/install.orig"
+  awk '{printf "%s\r\n", $0}' "$d/adoption.orig" > "$a"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (seeds block matches manifest, CRLF ADOPTION.md)"
+  cp "$d/adoption.orig" "$a"
+  awk '{print} /^done <<.EOF.$/ {print "docs/templates/story.md:docs/extra-seed.md"}' "$d/install.orig" > "$m"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (manifest seed missing from seeds block)"
+  expect_out "seeds block is missing 'docs/extra-seed.md'" "harness-check (manifest seed missing from seeds block)"
+  cp "$d/install.orig" "$m"
+  awk '{print} /^ *```seeds$/ {print "  docs/not-a-seed.md"}' "$d/adoption.orig" > "$a"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (seeds block names a non-seed)"
+  expect_out "seeds block names 'docs/not-a-seed.md'" "harness-check (seeds block names a non-seed)"
+  awk '{sub(/```seeds$/, "```text")} {print}' "$d/adoption.orig" > "$a"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (no seeds block)"
+  expect_out 'docs/ADOPTION.md: no ```seeds fenced block' "harness-check (no seeds block)"
+}
+
 # --- AC3: golden install --------------------------------------------------------
 
 case_install_fresh_and_idempotent() {
@@ -1072,6 +1095,7 @@ ALL_CASES=(
   deviation_scan_epic_branch
   manifest_local_only_and_missing
   manifest_skill_file_missing
+  seed_list_matches_manifest
   install_fresh_and_idempotent
   install_merge_keeps_own_content
   install_update_keeps_seeds

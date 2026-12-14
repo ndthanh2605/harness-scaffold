@@ -341,6 +341,40 @@ if [ -f scripts/install-harness.sh ]; then
       done < <(grep -noiE "$decision_cite_re" CLAUDE.md)
     fi
   fi
+
+  # Seed list (L0): the seeds are named once, in a ```seeds fenced block in
+  # docs/ADOPTION.md ("Upgrading an Existing Install"). It must equal the
+  # target of every `src:dst` manifest entry, both ways. The awk prints a
+  # '<seeds>' line when it finds the block, then one path per line. Proven by
+  # tests/run.sh case_seed_list_matches_manifest.
+  seed_lines=()
+  if [ -f docs/ADOPTION.md ]; then
+    mapfile -t seed_lines < <(awk '
+      { sub(/\r$/, "") }
+      f && /^[ \t]*```/ { exit }
+      f { sub(/^[ \t]+/, ""); sub(/[ \t]+$/, ""); if ($0 != "") print; next }
+      /^[ \t]*```seeds[ \t]*$/ { f = 1; print "<seeds>" }
+    ' docs/ADOPTION.md)
+  fi
+  if [ "${seed_lines[0]:-}" != "<seeds>" ]; then
+    viol "docs/ADOPTION.md: no \`\`\`seeds fenced block — add one under \"Upgrading an Existing Install\" listing the target of every src:dst entry in the scripts/install-harness.sh manifest, one path per line"
+  else
+    declare -A seed_in_doc=() seed_in_manifest=()
+    for sp in "${seed_lines[@]:1}"; do seed_in_doc[$sp]=1; done
+    for me in "${manifest_entries[@]:-}"; do
+      case "$me" in *:*) seed_in_manifest[${me#*:}]=1 ;; esac
+    done
+    for me in "${manifest_entries[@]:-}"; do
+      case "$me" in *:*) ;; *) continue ;; esac
+      sp="${me#*:}"
+      [ -n "${seed_in_doc[$sp]:-}" ] \
+        || viol "docs/ADOPTION.md: seeds block is missing '$sp' (a src:dst entry in the scripts/install-harness.sh manifest) — add it to the \`\`\`seeds block"
+    done
+    for sp in "${seed_lines[@]:1}"; do
+      [ -n "${seed_in_manifest[$sp]:-}" ] \
+        || viol "docs/ADOPTION.md: seeds block names '$sp', which is not a src:dst entry in the scripts/install-harness.sh manifest — remove it from the \`\`\`seeds block, or make it a seed in the manifest"
+    done
+  fi
 fi
 
 # --- Test matrix shape ---------------------------------------------------------

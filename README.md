@@ -48,10 +48,9 @@ harness-scaffold (this repo)                consumer repo
 | shipped payload (manifest)     | install  | CLAUDE.md  <!-- HARNESS:BEGIN --> |
 |  - skills, docs, templates     | -------> |            managed block only     |
 |  - scripts/, .harness/*.example|          | .claude/skills/harness-*, principle-*
-|  - seed files (TEST_MATRIX,    |          | docs/  scripts/  .harness/        |
-|    HARNESS_BACKLOG, LEDGER,    |          | + the project's own code and docs |
-|    ARCHITECTURE, stories/      |          |                                   |
-|    README + backlog)           |          | --update: refresh managed files,  |
+|  - seed files (src:dst entries;|          | docs/  scripts/  .harness/        |
+|    list: docs/ADOPTION.md)     |          | + the project's own code and docs |
+|                                |          | --update: refresh managed files,  |
 |                                |          |   keep seeds                      |
 +--------------------------------+          +-----------------------------------+
 | local-only (never shipped)     |
@@ -69,9 +68,12 @@ harness-scaffold (this repo)                consumer repo
 - **Managed `CLAUDE.md` block.** Only the content between
   `<!-- HARNESS:BEGIN -->` and `<!-- HARNESS:END -->` belongs to the harness.
   Text outside the markers is the project's and is never touched.
-- **Seeds, not copies.** `TEST_MATRIX.md`, `HARNESS_BACKLOG.md` and
-  `GARDEN_LEDGER.md` install from `docs/templates/seed/` as empty starting
-  points. This repository's own filled-in versions stay here.
+- **Seeds, not copies.** A seed is a `src:dst` manifest entry: it installs
+  from `docs/templates/seed/` as a starting point the project then owns, and
+  `--update` never touches it again. This repository's own filled-in versions
+  stay here. The list of seeds is kept once, in `docs/ADOPTION.md` →
+  "Upgrading an Existing Install"; `harness-check.sh` fails if it and the
+  manifest differ.
 - **Self-contained output.** Shipped files must not cite this repository's
   numbered decision records, because the consumer does not receive them.
   `harness-check.sh` enforces this.

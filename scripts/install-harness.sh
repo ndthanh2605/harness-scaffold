@@ -19,10 +19,12 @@ Options:
       --force            Overwrite existing files after backing them up.
       --update           Upgrade an existing Harness install: back up and
                          replace each managed file that differs from this
-                         version; keep every seed (TEST_MATRIX.md,
-                         HARNESS_BACKLOG.md, GARDEN_LEDGER.md, ARCHITECTURE.md,
-                         stories/README.md, stories/backlog.md) the project
-                         already has. Needs docs/HARNESS.md in the target.
+                         version; keep every seed the project already has
+                         (a starter file the project fills in, such as
+                         docs/TEST_MATRIX.md: a src:dst entry in this
+                         script's manifest; the full list is in the
+                         harness docs/ADOPTION.md, "Upgrading an Existing
+                         Install"). Needs docs/HARNESS.md in the target.
       --dry-run          Show what would change without writing files.
   -h, --help             Show this help.
 

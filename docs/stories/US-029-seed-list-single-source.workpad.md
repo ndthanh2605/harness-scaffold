@@ -7,29 +7,29 @@
 
 ## Plan
 
-- [ ] 1. `docs/ADOPTION.md`: replace the prose seed list with a `seeds`
+- [x] 1. `docs/ADOPTION.md`: replace the prose seed list with a `seeds`
   fenced block (AC1).
-- [ ] 2. `--help`, README diagram, README "Seeds, not copies." bullet:
+- [x] 2. `--help`, README diagram, README "Seeds, not copies." bullet:
   describe seeds by rule and point to ADOPTION.md (AC2).
-- [ ] 3. `scripts/harness-check.sh`: seed-list rule after the manifest drift
+- [x] 3. `scripts/harness-check.sh`: seed-list rule after the manifest drift
   check, same guard (AC3).
-- [ ] 4. `tests/run.sh`: new case, registered in `ALL_CASES` (AC4); mutation
+- [x] 4. `tests/run.sh`: new case, registered in `ALL_CASES` (AC4); mutation
   of the rule killed.
 - [ ] 5. `validate.sh quick` green with shellcheck; supervise; review.
 
 ## Acceptance Criteria
 
-- [ ] AC1 `seeds` block in ADOPTION.md equals the manifest seed targets
-- [ ] AC2 no other seed name lists; pointers to ADOPTION.md
-- [ ] AC3 harness-check fails on (a) missing, (b) extra, (c) no block; CRLF safe
-- [ ] AC4 new case registered and green
-- [ ] AC5 `install_*` cases unchanged and green
+- [x] AC1 `seeds` block in ADOPTION.md equals the manifest seed targets
+- [x] AC2 no other seed name lists; pointers to ADOPTION.md
+- [x] AC3 harness-check fails on (a) missing, (b) extra, (c) no block; CRLF safe
+- [x] AC4 new case registered and green
+- [x] AC5 `install_*` cases unchanged and green
 
 ## Validation
 
-- [ ] `bash scripts/validate.sh quick` (shellcheck on `PATH`) — whole gate
-- [ ] `TESTS_ONLY=<new case> bash tests/run.sh` — AC3/AC4
-- [ ] mutation: rule's comparison disabled → new case fails
+- [x] `bash scripts/validate.sh quick` (shellcheck on `PATH`) — whole gate
+- [x] `TESTS_ONLY=<new case> bash tests/run.sh` — AC3/AC4
+- [x] mutation: rule's comparison disabled → new case fails
 
 ## Deviations
 
@@ -55,3 +55,22 @@ None.
 - 2026-12-14: Intake: normal lane, 1 flag (Public contracts). Human chose
   "one list + rule". Found a fourth copy at README "Seeds, not copies."
   naming only 3 of 6 seeds (already drifted). todo → in_progress.
+- 2026-12-14: Implemented. `docs/ADOPTION.md` holds the ```seeds block (6
+  paths); `--help`, README diagram and README "Seeds, not copies." point to
+  it. `harness-check.sh` rule sits inside the existing
+  `[ -f scripts/install-harness.sh ]` block, reuses `manifest_entries`, and
+  walks both lists in written order so messages are deterministic.
+- 2026-12-14: New case `seed_list_matches_manifest` (registered after
+  `manifest_skill_file_missing`): CRLF ADOPTION.md passes; (a) extra
+  `src:dst` entry → "seeds block is missing 'docs/extra-seed.md'"; (b) extra
+  block line → "seeds block names 'docs/not-a-seed.md'"; (c) fence renamed →
+  "no ```seeds fenced block". Alone: 8.8s.
+- 2026-12-14: Mutations, each applied (`cmp` differs) and restored (`cmp`):
+  M1 doc set never filled → killed; M3 "extra path" viol replaced by `true`
+  → killed; M2 CR strip removed from the new awk → survives on Git Bash
+  because MSYS gawk already drops CR in text mode (`printf 'a\r\n' | awk
+  '{print length($0)}'` → 1), killed under WSL Debian (same check → 2; case
+  FAIL "no ```seeds fenced block"). Linux CI is the real proof of the CR
+  strip.
+- 2026-12-14: `bash scripts/validate.sh quick` with shellcheck: 45 cases,
+  `=== validate:quick passed ===`, real 1m46.5s.
