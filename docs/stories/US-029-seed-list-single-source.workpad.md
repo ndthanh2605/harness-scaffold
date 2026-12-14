@@ -83,3 +83,5 @@ None.
   ("such as docs/TEST_MATRIX.md"), an example rather than a list; minor
   notes (first block only, duplicate path not flagged) left as is.
   in_progress → human_review.
+- 2026-12-14: Human approved in chat ("duyet"); the `--help` example seed
+  stays. human_review → merging.
