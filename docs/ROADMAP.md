@@ -10,14 +10,15 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-14, after US-028 "Installer update mode".
-Phases 2, 2b and 3 are complete. Phase 4 has only the parked
-justification-comment item left. The Phase 5 precondition was checked on
-2026-12-14 and does not hold yet: every one of US-022..US-026 added a ledger
-row, and the latest sweep (`a4ce391`) recorded a promotion. Phase 4b is
-done (US-027, US-028). Next: recheck Phase 5 over US-024..US-028; the
-quick rung is back near 2m00s (backlog "Quick Gate Is Back Near 2m00s
-After the Update-Mode Cases").
+Last updated: 2026-12-14, Phase 5 recheck after US-028.
+Phases 2, 2b, 3 and 4b are complete. Phase 4 has only the parked
+justification-comment item left. The Phase 5 precondition was rechecked on
+2026-12-14 over US-024..US-028 and does not hold: no reverted commit, but
+the latest sweep (`d5e09d7`) promoted `manifest-list-in-prose`. The human
+chose to work the open backlog items first ("Seed List Is Copied Into Three
+Docs", "Quick Gate Is Back Near 2m00s After the Update-Mode Cases",
+"ADOPTION.md Says the Installer Overwrites CLAUDE.md"), then recheck after
+a sweep that promotes nothing.
 
 ## Resume Checklist (start of every session)
 
