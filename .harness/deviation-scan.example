@@ -42,28 +42,43 @@ MARKER_RE='(TODO|FIXME|HACK|(^|[^-A-Za-z])XXX([^A-Za-z]|$)|unimplemented!|todo!|
 # ----------------------------------------------------------------------------
 
 note() { printf '%s\n' "$*"; }
+# Each fork is slow on Git Bash, so per-line and per-packet work below uses bash
+# builtins (bash 3.2 compatible); grep still does every content regex match.
+# True when $1 is a whole line of $2.
+is_line() { case $'\n'"$2"$'\n' in *$'\n'"$1"$'\n'*) return 0 ;; esac; return 1; }
+# Print each line of $1 indented by four spaces.
+indent() { local l; while IFS= read -r l; do printf '    %s\n' "$l"; done <<< "$1"; }
 
 # --- Resolve the active story packet -----------------------------------------
 # Packets are discovered the way scripts/harness-check.sh does: normal US-*.md
 # (not *.workpad.md) at docs/stories/ root or directly in an epic folder, and
 # high-risk bundles via their execplan.md.
 all_packets() {
+  local epic epics=()
+  for epic in docs/stories/epics/E[0-9][0-9]-*; do
+    if [ -d "$epic" ]; then epics+=("$epic"); fi
+  done
   { find docs/stories -maxdepth 1 -type f -name 'US-*.md' ! -name '*.workpad.md'
-    for epic in docs/stories/epics/E[0-9][0-9]-*; do
-      [ -d "$epic" ] && find "$epic" -maxdepth 1 -type f -name 'US-*.md' ! -name '*.workpad.md'
-    done
+    if [ "${#epics[@]}" -gt 0 ]; then
+      find "${epics[@]}" -maxdepth 1 -type f -name 'US-*.md' ! -name '*.workpad.md'
+    fi
     find docs/stories -mindepth 2 -name 'execplan.md'
   } 2>/dev/null | sort
 }
-field_status() { awk '/^## Status/{f=1; next} f && NF {print; exit}' "$1" | tr -d '[:space:]'; }
-# The id of a packet: US-011 from .../US-011-slug.md or .../US-011-slug/execplan.md.
+# The id of a packet, into REPLY: US-011 from .../US-011-slug.md or
+# .../US-011-slug/execplan.md; empty if the name carries none.
 packet_id() {
-  local p="$1"; [ "$(basename "$p")" = execplan.md ] && p="$(dirname "$p")"
-  basename "$p" | grep -oE '^[A-Za-z]+-[0-9]+' || true
+  local p="$1" re='^[A-Za-z]+-[0-9]+'
+  if [ "${p##*/}" = execplan.md ]; then p="${p%/*}"; fi
+  REPLY=""
+  if [[ "${p##*/}" =~ $re ]]; then REPLY="${BASH_REMATCH[0]}"; fi
 }
-# The epic of a packet: E07 from docs/stories/epics/E07-auth/...; empty at root.
+# The epic of a packet, into REPLY: E07 from docs/stories/epics/E07-auth/...;
+# empty at root.
 packet_epic() {
-  printf '%s' "$1" | sed -nE 's#^docs/stories/epics/(E[0-9]+)-.*#\1#p'
+  local re='^docs/stories/epics/(E[0-9]+)-'
+  REPLY=""
+  if [[ "$1" =~ $re ]]; then REPLY="${BASH_REMATCH[1]}"; fi
 }
 
 [ -d docs/stories ] || { note "deviation-scan: no docs/stories directory — skip."; exit 0; }
@@ -78,33 +93,47 @@ elif [[ "$branch" == story/* ]]; then
   if [[ "$rest" =~ ^E[0-9]+-[A-Za-z]+-[0-9]+ ]]; then epic="${rest%%-*}"; rest="${rest#*-}"; fi
   id="$(printf '%s' "$rest" | grep -oE '^[A-Za-z]+-[0-9]+' || true)"
   [ -n "$id" ] || { note "deviation-scan: branch '$branch' has no story id — skip."; exit 0; }
-  PACKET="$(all_packets | while IFS= read -r p; do
-    if [ "$(packet_id "$p")" = "$id" ] && { [ -z "$epic" ] || [ "$(packet_epic "$p")" = "$epic" ]; }; then printf '%s\n' "$p"; fi
-  done)"
+  n=0
+  while IFS= read -r p; do
+    packet_id "$p"; [ "$REPLY" = "$id" ] || continue
+    if [ -n "$epic" ]; then packet_epic "$p"; [ "$REPLY" = "$epic" ] || continue; fi
+    PACKET="${PACKET:+$PACKET$'\n'}$p"; n=$((n + 1))
+  done < <(all_packets)
   if [ -z "$PACKET" ] && [ -n "$epic" ]; then
     note "deviation-scan: no packet for $id in epic $epic (docs/stories/epics/$epic-*/; branch $branch) — fix the branch name or add the packet."; exit 1
   fi
   [ -n "$PACKET" ] || { note "deviation-scan: no packet for $id (branch $branch) — fix the branch name or add the packet."; exit 1; }
-  if [ "$(printf '%s\n' "$PACKET" | grep -c .)" -gt 1 ]; then
+  if [ "$n" -gt 1 ]; then
     note "deviation-scan: several packets carry id $id; name the branch story/<epic>-$id-<slug> (e.g. story/E07-$id-...), or set STORY_DIR:"
-    printf '%s\n' "$PACKET" | sed 's/^/    /'
+    indent "$PACKET"
     exit 1
   fi
 else
   # Push-to-main workflow: the active story is the one packet in_progress.
-  active="$(all_packets | while IFS= read -r p; do if [ "$(field_status "$p")" = in_progress ]; then printf '%s\n' "$p"; fi; done)"
-  n="$(printf '%s' "$active" | grep -c . || true)"
+  # One awk reads every packet and prints, per packet with a status, its path
+  # and the first non-blank line after `## Status`; bash drops the whitespace.
+  packets=()
+  while IFS= read -r p; do packets+=("$p"); done < <(all_packets)
+  active="" n=0
+  if [ "${#packets[@]}" -gt 0 ]; then
+    while IFS= read -r p && IFS= read -r s; do
+      if [ "${s//[[:space:]]/}" = in_progress ]; then active="${active:+$active$'\n'}$p"; n=$((n + 1)); fi
+    done < <(awk 'FNR == 1 { f = 0; d = 0 }
+                  d { next }
+                  /^## Status/ { f = 1; next }
+                  f && NF { print FILENAME; print; d = 1 }' "${packets[@]}")
+  fi
   [ "$n" -gt 0 ] || { note "deviation-scan: no in_progress story — skip."; exit 0; }
   if [ "$n" -gt 1 ]; then
     note "deviation-scan: $n stories are in_progress; the scan needs exactly one. Move all but one out of in_progress, or set STORY_DIR:"
-    printf '%s\n' "$active" | sed 's/^/    /'
+    indent "$active"
     exit 1
   fi
   PACKET="$active"
 fi
 
 # Files whose ```files fences declare the story's scope.
-if [ -n "$PACKET" ] && [ "$(basename "$PACKET")" = execplan.md ]; then STORY_DIR="$(dirname "$PACKET")"; fi
+if [ -n "$PACKET" ] && [ "${PACKET##*/}" = execplan.md ]; then STORY_DIR="${PACKET%/*}"; fi
 if [ -n "${STORY_DIR:-}" ]; then
   PACKET_FILES="$(find "$STORY_DIR" -maxdepth 1 -type f -name '*.md' | sort)"
   WORKPAD="$STORY_DIR/workpad.md"
@@ -136,7 +165,10 @@ MAIN="$(main_ref)"
 merge_base() { if [ -n "$MAIN" ]; then git merge-base HEAD "$MAIN" 2>/dev/null || true; fi; }
 BASE="${DEVIATION_BASE:-}"; BASE_FROM="DEVIATION_BASE"
 if [ -z "$BASE" ] && [[ "$branch" != story/* ]] && [ -f "$WORKPAD" ]; then
-  sha="$(grep -oE 'HEAD: *[0-9a-f]{7,40}' "$WORKPAD" | head -n1 | grep -oE '[0-9a-f]{7,40}$' || true)"
+  sha="" re='HEAD: *([0-9a-f]{7,40})'
+  while IFS= read -r line || [ -n "$line" ]; do
+    if [[ "$line" =~ $re ]]; then sha="${BASH_REMATCH[1]}"; break; fi
+  done < "$WORKPAD"
   if [ -n "$sha" ] && git cat-file -e "${sha}^{commit}" 2>/dev/null; then BASE="$sha"; BASE_FROM="workpad HEAD"; fi
 fi
 if [ -z "$BASE" ]; then BASE="$(merge_base)"; BASE_FROM="merge-base with ${MAIN:-?}"; fi
@@ -154,15 +186,27 @@ untracked="$(git ls-files --others --exclude-standard 2>/dev/null || true)"
 changed="$({ git diff --name-only "$BASE" HEAD; git diff --name-only HEAD; git diff --cached --name-only; printf '%s\n' "$untracked"; } 2>/dev/null | sort -u | filter_src | grep -E "$EXT_RE" || true)"
 while IFS= read -r f; do
   [ -n "$f" ] && [ -f "$f" ] || continue
-  if grep -qxF "$f" <<< "$untracked"; then
+  if is_line "$f" "$untracked"; then
     added="$(sed 's/^/+/' "$f")"   # untracked: every line is added
   else
-    added="$({ git diff "$BASE" HEAD -- "$f"; git diff HEAD -- "$f"; } 2>/dev/null | grep -E '^\+' | grep -Ev '^\+\+\+' || true)"
+    # Lines that start with `+` but not `+++` (the diff's file header).
+    added="$({ git diff "$BASE" HEAD -- "$f"; git diff HEAD -- "$f"; } 2>/dev/null | grep -E '^\+($|[^+]|\+($|[^+]))' || true)"
   fi
-  hit="$(printf '%s\n' "$added" | grep -E "$MARKER_RE" | grep -v 'DEVIATION:' || true)"
+  hit="$(grep -E "$MARKER_RE" <<< "$added" || true)"
+  # Drop the lines that carry a DEVIATION: note; keep the rest, trailing blank
+  # lines trimmed as $(...) would.
+  kept=""
   if [ -n "$hit" ]; then
+    while IFS= read -r l; do
+      case "$l" in *DEVIATION:*) ;; *) kept="$kept$l"$'\n' ;; esac
+    done <<< "$hit"
+    while [ "${kept%$'\n'}" != "$kept" ]; do kept="${kept%$'\n'}"; done
+  fi
+  if [ -n "$kept" ]; then
     note "FAIL — workaround marker added without a DEVIATION: note in $f:"
-    printf '%s\n' "$hit" | sed 's/^+/    /'
+    while IFS= read -r l; do
+      case "$l" in +*) printf '    %s\n' "${l#+}" ;; *) printf '%s\n' "$l" ;; esac
+    done <<< "$kept"
     violations=$((violations + 1))
   fi
 done <<< "$changed"
@@ -172,7 +216,7 @@ declared="$(printf '%s\n' "$PACKET_FILES" | while IFS= read -r md; do [ -f "$md"
 new="$({ git diff --diff-filter=A --name-only "$BASE" HEAD; git diff --cached --diff-filter=A --name-only; printf '%s\n' "$untracked"; } 2>/dev/null | sort -u | filter_src || true)"
 while IFS= read -r f; do
   [ -n "$f" ] || continue
-  if ! grep -qxF "$f" <<< "$declared"; then
+  if ! is_line "$f" "$declared"; then
     note "FAIL — new source file not in $SCOPE ## Declared Files: $f"
     violations=$((violations + 1))
   fi

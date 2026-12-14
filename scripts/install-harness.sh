@@ -109,6 +109,24 @@ make_absolute_parent() {
   (cd "$parent" && printf '%s/%s\n' "$(pwd -P)" "$(basename "$path")")
 }
 
+# Create the folder that will hold file $1. Uses bash builtins and calls mkdir
+# only for a folder that is missing: each process is slow on Git Bash, and
+# this runs once per manifest file.
+make_parent() {
+  local dir="${1%/*}"
+  [ -d "$dir" ] || mkdir -p "$dir"
+}
+
+# One temporary file, reused by every remote --update download and removed at
+# exit, so an update does not create and delete one per manifest file.
+DOWNLOAD_TMP=""
+download_tmp() {
+  if [ -z "$DOWNLOAD_TMP" ]; then
+    DOWNLOAD_TMP="$(mktemp)"
+    trap 'rm -f "$DOWNLOAD_TMP"' EXIT
+  fi
+}
+
 # $1 = source-relative path (where the content comes from in this repo).
 # $2 = target-relative path (where it lands in the target project). Equal for
 # almost every manifest entry; they differ only for a seed file like
@@ -139,7 +157,7 @@ copy_file() {
         log "overwrite $tgt_relative (backup first)"
       else
         local backup="$BACKUP_DIR/$tgt_relative"
-        mkdir -p "$(dirname "$backup")"
+        make_parent "$backup"
         cp -p "$target" "$backup"
         write_source_file "$src_relative" "$target"
         log "updated $tgt_relative (backup: ${backup#"$TARGET_DIR"/})"
@@ -155,7 +173,7 @@ copy_file() {
   if [ "$DRY_RUN" -eq 1 ]; then
     log "create   $tgt_relative"
   else
-    mkdir -p "$(dirname "$target")"
+    make_parent "$target"
     write_source_file "$src_relative" "$target"
     log "created  $tgt_relative"
   fi
@@ -182,10 +200,11 @@ update_file() {
     source="$SOURCE_ROOT/$src_relative"
     [ -f "$source" ] || fail "Source file missing: $source"
   else
-    download="$(mktemp)"
+    download_tmp
+    download="$DOWNLOAD_TMP"
     source="$download"
     curl -fsSL "$SOURCE_BASE_URL/$src_relative" -o "$download" \
-      || { rm -f "$download"; fail "Could not download $SOURCE_BASE_URL/$src_relative"; }
+      || fail "Could not download $SOURCE_BASE_URL/$src_relative"
   fi
 
   if same_ignoring_cr "$source" "$target"; then
@@ -196,7 +215,7 @@ update_file() {
     UPDATED=$((UPDATED + 1))
   else
     local backup="$BACKUP_DIR/$tgt_relative"
-    mkdir -p "$(dirname "$backup")"
+    make_parent "$backup"
     cp -p "$target" "$backup"
     if [ -n "$download" ]; then
       # Write through the existing file so it keeps its mode; mktemp's 0600
@@ -209,7 +228,6 @@ update_file() {
     log "updated $tgt_relative (backup: ${backup#"$TARGET_DIR"/})"
     UPDATED=$((UPDATED + 1))
   fi
-  [ -z "$download" ] || rm -f "$download"
 }
 
 same_ignoring_cr() {
