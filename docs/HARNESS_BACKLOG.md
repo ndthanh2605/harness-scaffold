@@ -378,7 +378,8 @@ must still show every case killed).
 
 ### Status
 
-proposed
+accepted — US-027 (2026-12-14). Rerun 2026-12-14 at `dd9b4fd`: 4m26s for 41
+cases (user 2m06s, sys 6m44s).
 
 ## Missing Harness Capability
 

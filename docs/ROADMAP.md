@@ -10,11 +10,13 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-14, after US-026 "Workpad path from generator".
+Last updated: 2026-12-14, at the start of US-027 "Quick gate speed".
 Phases 2, 2b and 3 are complete. Phase 4 has only the parked
-justification-comment item left. Next: check the Phase 5 entry precondition,
-or pick an unscheduled backlog item ("Installer Cannot Update Managed Files
-Without Overwriting Seeds", "Quick Gate Takes Over 90 Seconds on Git Bash").
+justification-comment item left. The Phase 5 precondition was checked on
+2026-12-14 and does not hold yet: every one of US-022..US-026 added a ledger
+row, and the latest sweep (`a4ce391`) recorded a promotion. In progress:
+US-027 (Phase 4b). Next: "Installer Cannot Update Managed Files Without
+Overwriting Seeds", then recheck Phase 5.
 
 ## Resume Checklist (start of every session)
 
@@ -200,6 +202,14 @@ stories) recorded it on each backlog item under "Consumer evidence".
   Done in US-024 (2026-12-13): optional row in the story and high-risk
   validation templates, worded as Growth Rule item 4; `pstack-routing.md` row
   to `create-formal-verification-skill` with a fallback.
+
+## Phase 4b — Gate cost and installer upkeep (unscheduled items, 2026-12-14)
+
+- [ ] **Quick gate ≤ 2m00s on Git Bash** (US-027). Backlog: "Quick Gate
+  Takes Over 90 Seconds on Git Bash". Goes first: every later story pays
+  the gate, and the installer story adds cases.
+- [ ] **Installer update mode.** Backlog: "Installer Cannot Update Managed
+  Files Without Overwriting Seeds".
 
 ## Phase 5 — Outer loop (gated)
 
