@@ -2,7 +2,7 @@
 
 ## Status
 
-todo
+in_progress
 
 <!-- State machine — transition only when the gate is fully met:
   todo         → in_progress  : agent creates US-025.workpad.md from template, runs pull skill, begins implementation

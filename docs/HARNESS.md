@@ -382,4 +382,7 @@ code — so `validate:quick` is meaningful and green even in a harness-only repo
 exits non-zero); it is never falsely green. Agents must not claim a rung passes
 until its hook exists and has been run. A project deliberately opts a rung out by
 making its hook print `skip` as its only output **and** exit `0`; printing
-`skip` while still exiting non-zero is a failure, not an opt-out.
+`skip` while still exiting non-zero is a failure, not an opt-out. A hook that
+skips one check prints a line starting with `skip:`; the rung keeps its exit code,
+but a passing rung then ends `passed with N skipped check(s)` and names each one.
+Agents must not report such a rung as fully passed.

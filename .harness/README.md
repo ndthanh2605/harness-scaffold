@@ -29,6 +29,12 @@ never falsely green. This is deliberate: an agent must not claim a rung passes
 before it exists. To deliberately opt a rung out (genuinely not applicable to this
 project), make its hook print `skip` as its only output and exit 0.
 
+To skip one check inside a rung (a lint tool that is not installed), print a line
+that starts with `skip:` and the reason, then go on with the other checks. The rung
+keeps its exit code, but a passing rung then ends with
+`=== validate:<rung> passed with N skipped check(s) ===` and names each skipped
+check. Read that line as "not fully checked", never as a full pass.
+
 ## Setup
 
 Copy the example for each rung you want and make it executable:

@@ -100,6 +100,50 @@ case_validate_skip_nonzero() {
   expect_out "opted out" "validate.sh integration (hook prints skip, exits 0)"
 }
 
+# US-025: a hook that skipped a check made the rung read `passed` like a full
+# run (ledger skipped-gate-reads-green).
+case_validate_skip_line_counted() {
+  local d; d="$(new_fixture)"
+  printf '#!/bin/sh\necho "ok: a"\necho "skip: tool-x not installed"\necho "skip: tool-y not installed"\nexit 0\n' > "$d/.harness/integration"
+  chmod +x "$d/.harness/integration"
+  run bash "$d/scripts/validate.sh" integration
+  expect_rc 0 "validate.sh integration (two skip: lines, exit 0)"
+  expect_out "=== validate:integration passed with 2 skipped check(s) ===" "validate.sh integration (two skip: lines, exit 0)"
+  expect_out "skipped: skip: tool-x not installed" "validate.sh integration (two skip: lines, exit 0)"
+  expect_out "skipped: skip: tool-y not installed" "validate.sh integration (two skip: lines, exit 0)"
+  expect_no_out "=== validate:integration passed ===" "validate.sh integration (two skip: lines, exit 0)"
+  printf '#!/bin/sh\necho "skip: lint not installed"\necho "ok: suite"\n' > "$d/.harness/quick"
+  run bash "$d/scripts/validate.sh" quick
+  expect_rc 0 "validate.sh quick (one skip: line)"
+  expect_out "=== validate:quick passed with 1 skipped check(s) ===" "validate.sh quick (one skip: line)"
+  expect_out "skipped: skip: lint not installed" "validate.sh quick (one skip: line)"
+}
+
+case_validate_no_skip_line() {
+  local d; d="$(new_fixture)"
+  printf '#!/bin/sh\necho "ok: all checks ran"\n' > "$d/.harness/integration"
+  chmod +x "$d/.harness/integration"
+  run bash "$d/scripts/validate.sh" integration
+  expect_rc 0 "validate.sh integration (no skip: line)"
+  expect_out "=== validate:integration passed ===" "validate.sh integration (no skip: line)"
+  expect_no_out "skipped" "validate.sh integration (no skip: line)"
+  printf '#!/bin/sh\necho "ok: suite"\n' > "$d/.harness/quick"
+  run bash "$d/scripts/validate.sh" quick
+  expect_rc 0 "validate.sh quick (no skip: line)"
+  expect_out "=== validate:quick passed ===" "validate.sh quick (no skip: line)"
+  expect_no_out "skipped" "validate.sh quick (no skip: line)"
+}
+
+case_validate_skip_line_fails() {
+  local d; d="$(new_fixture)"
+  printf '#!/bin/sh\necho "skip: tool-x not installed"\nexit 4\n' > "$d/.harness/integration"
+  chmod +x "$d/.harness/integration"
+  run bash "$d/scripts/validate.sh" integration
+  expect_rc 1 "validate.sh integration (skip: line, exit 4)"
+  expect_out "hook exit 4" "validate.sh integration (skip: line, exit 4)"
+  expect_no_out "passed" "validate.sh integration (skip: line, exit 4)"
+}
+
 # d2f9157: packets inside docs/stories/epics/E01-*/ were never validated.
 case_epic_packet_missing_status() {
   local d; d="$(new_fixture)"
@@ -870,6 +914,9 @@ EOF
 
 ALL_CASES=(
   validate_skip_nonzero
+  validate_skip_line_counted
+  validate_no_skip_line
+  validate_skip_line_fails
   epic_packet_missing_status
   crlf_manifest_and_packet
   budget_non_numeric

@@ -20,6 +20,10 @@
 #                and FAILS (exit non-zero) — never a false green. A hook may opt
 #                out by printing `skip` as its only output AND exiting 0
 #                (treated as pass); printing `skip` and failing is a failure.
+#   skipped      a hook that skips one check (a missing tool) prints a line that
+#                starts with `skip:` and goes on. The rung keeps its exit code,
+#                but a passing rung then ends "passed with N skipped check(s)"
+#                and names each one, so it never reads like a full run.
 #
 # This is harness automation, not application code, and an unconfigured rung is
 # honest (non-zero), so it does not violate the "no fake validation" rule in
@@ -35,6 +39,19 @@ VALID_RUNGS="quick integration e2e platform release"
 log()  { printf '%s\n' "$*"; }
 fail() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 
+SKIPPED=""  # the `skip:` lines the last hook printed, one per line
+
+passed() {  # $1 = rung; the final line, naming any skipped check
+  local n
+  if [ -z "$SKIPPED" ]; then
+    log "=== validate:$1 passed ==="
+    return 0
+  fi
+  n="$(printf '%s\n' "$SKIPPED" | grep -c '')"
+  log "=== validate:$1 passed with $n skipped check(s) ==="
+  printf '%s\n' "$SKIPPED" | sed 's/^/skipped: /'
+}
+
 run_hook() {  # $1 = rung; returns hook exit code, or 127 if the hook is absent
   local rung="$1" hook=".harness/$1" out rc
   [ -f "$hook" ] || return 127
@@ -49,6 +66,7 @@ run_hook() {  # $1 = rung; returns hook exit code, or 127 if the hook is absent
     return 0
   fi
   printf '%s\n' "$out"
+  SKIPPED="$(printf '%s\n' "$out" | tr -d '\r' | grep '^skip:' || true)"
   return "$rc"
 }
 
@@ -66,14 +84,14 @@ if [ "$rung" = "quick" ]; then
     log "note: no .harness/quick hook — quick = harness-check only. Add .harness/quick (see .harness/quick.example) once the repo has code to lint or test."
   fi
   log ""
-  log "=== validate:quick passed ==="
+  passed quick
   exit 0
 fi
 
 # Non-quick rungs are pure project hooks.
 if run_hook "$rung"; then
   log ""
-  log "=== validate:$rung passed ==="
+  passed "$rung"
   exit 0
 else
   rc=$?

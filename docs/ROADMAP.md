@@ -167,7 +167,7 @@ every later sweep and check runs on proven gates.
   "Last ledger review".
 - [ ] **Promote `skipped-gate-reads-green`** (normal, human decision
   2026-12-13). Story: `docs/stories/US-025-skipped-gate-visible.md`
-  (`todo`). Backlog: "A Skipped Gate Still Reads as Passed". Make a
+  (`in_progress`). Backlog: "A Skipped Gate Still Reads as Passed". Make a
   skipped gate visible in the repo while keeping the skip path for machines
   without shellcheck.
 - [x] Watch `status-gate-prose` (tallied). It recurred in the 2026-12-10
