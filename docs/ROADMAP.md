@@ -10,12 +10,12 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-14, at the start of US-027 "Quick gate speed".
+Last updated: 2026-12-14, after US-027 "Quick gate speed".
 Phases 2, 2b and 3 are complete. Phase 4 has only the parked
 justification-comment item left. The Phase 5 precondition was checked on
 2026-12-14 and does not hold yet: every one of US-022..US-026 added a ledger
-row, and the latest sweep (`a4ce391`) recorded a promotion. In progress:
-US-027 (Phase 4b). Next: "Installer Cannot Update Managed Files Without
+row, and the latest sweep (`a4ce391`) recorded a promotion. US-027
+(Phase 4b) is done. Next: "Installer Cannot Update Managed Files Without
 Overwriting Seeds", then recheck Phase 5.
 
 ## Resume Checklist (start of every session)
@@ -23,7 +23,7 @@ Overwriting Seeds", then recheck Phase 5.
 1. `git pull` (via `harness-git-pull` once a story is open), then
    `bash scripts/validate.sh quick`. It must be green before new work starts.
 2. Read this file, then the newest story workpad
-   (`docs/stories/US-026-workpad-path-from-generator.workpad.md` at the time of writing)
+   (`docs/stories/US-027-quick-gate-speed.workpad.md` at the time of writing)
    for open decisions.
 3. Pick the first unticked item below. Run `harness-intake` on it.
 4. When the story is done, run `harness-gardener diff <previous tip>` on the
@@ -205,9 +205,10 @@ stories) recorded it on each backlog item under "Consumer evidence".
 
 ## Phase 4b — Gate cost and installer upkeep (unscheduled items, 2026-12-14)
 
-- [ ] **Quick gate ≤ 2m00s on Git Bash** (US-027). Backlog: "Quick Gate
-  Takes Over 90 Seconds on Git Bash". Goes first: every later story pays
-  the gate, and the installer story adds cases.
+- [x] **Quick gate ≤ 2m00s on Git Bash** (US-027). Done 2026-12-14:
+  `validate.sh quick` 4m26s → 1m25s on Git Bash (one-pass `harness-check.sh`,
+  default `TESTS_JOBS` 8). Next hot spots, if the rung slows again:
+  `deviation_scan_*` cases (~19 s each) and the install cases (~14 s).
 - [ ] **Installer update mode.** Backlog: "Installer Cannot Update Managed
   Files Without Overwriting Seeds".
 

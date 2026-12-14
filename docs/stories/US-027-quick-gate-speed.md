@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine — transition only when the gate is fully met:
   todo         → in_progress  : agent fills in US-027-quick-gate-speed.workpad.md (new-story.sh created it), runs pull skill, begins implementation
@@ -156,7 +156,25 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-Pending.
+- Commits `50b45c5` (packet, ROADMAP Phase 4b, backlog accepted),
+  `2d47f30` (one-pass `harness-check.sh`, case `harness_check_packet_rules`,
+  ROADMAP shellcheck note), `51e5361` (D1: default `TESTS_JOBS` 8),
+  `3dd0fe9` (supervise result), `b527281` (approval).
+- Pushed: dd9b4fd..b527281 to origin/main on 2026-12-14.
+- AC1: profile in the workpad `## Profile (AC1)`: harness-check 22.4 s, of
+  which per-packet checks 12.35 s at ~45 ms per process.
+- AC2/AC3: old vs new `harness-check.sh` output byte-identical on 18 seeded
+  violations under 3 budget settings (and on harness-supervise's own 11);
+  on this repo 22.4 s → 1.9 s. Mutations M1–M15 of the rewritten checks all
+  killed (2 rerun by harness-supervise). 42 cases registered and green.
+- AC4: `time bash scripts/validate.sh quick` with shellcheck on `PATH`:
+  real 1m24.6s and 1m25.7s (harness-supervise: 1m25.8s), was 4m25.8s;
+  `ok: shellcheck: shell gates clean`, `all 42 case(s) passed.`,
+  `=== validate:quick passed ===`.
+- AC5: ROADMAP note uses `cygpath -u`; the rung ran shellcheck.
+- Platform: Linux CI run 49237012129 on `b527281` green:
+  `ok: shellcheck: shell gates clean`, `ok: harness_check_packet_rules`,
+  `all 42 case(s) passed.`, `=== validate:quick passed ===`.
 
 Optional: when text cannot carry the proof (a visual or device check), keep the
 files in a `US-027-artifacts/` folder next to this story and link them by

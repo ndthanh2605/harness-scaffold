@@ -15,14 +15,14 @@
 - [x] 4. Fix the shellcheck `PATH` note in `docs/ROADMAP.md` (AC5).
 - [x] 5. Time `validate.sh quick` with shellcheck on `PATH`; before/after
   table (AC4).
-- [ ] 6. TEST_MATRIX row; commit; supervise (fresh agent); human_review; (done up to human_review)
+- [x] 6. TEST_MATRIX row; commit; supervise (fresh agent); human_review;
   push; Linux CI.
 
 ## Acceptance Criteria
 
 - [x] AC1 profile recorded before optimizing
 - [x] AC2 fewer process creations at profiled hot spots
-- [ ] AC3 all cases registered and green, mutations killed, messages and
+- [x] AC3 all cases registered and green, mutations killed, messages and
   exit codes unchanged, Linux CI green
 - [x] AC4 `real` ≤ 2m00s on Windows Git Bash with shellcheck on `PATH`
 - [x] AC5 ROADMAP shellcheck `PATH` note works
@@ -33,7 +33,7 @@
   green, ≥ 41 cases, `real` ≤ 2m00s
 - [x] `TESTS_ONLY=<case> bash tests/run.sh` per changed check, green then red
   under mutation
-- [ ] `gh run watch <id> --exit-status` on `quick.yml` — Linux CI green
+- [x] `gh run watch <id> --exit-status` on `quick.yml` — Linux CI green
 
 ## Before / After
 
@@ -150,6 +150,8 @@ empty.
 - 2026-12-14: `in_progress → human_review`.
 - 2026-12-14: Human approved `50b45c5`..`3dd0fe9` in chat ("ok");
   `human_review → merging`.
+- 2026-12-14: Pushed dd9b4fd..b527281; Linux CI run 49237012129 green;
+  `merging → done`.
 
 ## Confusions
 
