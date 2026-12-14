@@ -374,7 +374,9 @@ Normal (shipped scripts, behavior must stay identical).
 
 ### Status
 
-proposed
+accepted — US-030 (2026-12-14). Scope chosen by the human: the two shipped
+scripts, `.harness/deviation-scan.example` and `scripts/install-harness.sh`,
+not the test fixtures.
 
 ## Archived
 
