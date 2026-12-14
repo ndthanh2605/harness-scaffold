@@ -149,7 +149,7 @@ Review the output for:
 
 | Conflict type | Risk | Action |
 |---------------|------|--------|
-| `CLAUDE.md` exists | High — harness will overwrite it | Back it up first; merge manually after install |
+| `CLAUDE.md` exists | Low — merged, never overwritten | None. The installer adds or refreshes only the `<!-- HARNESS:BEGIN -->`…`<!-- HARNESS:END -->` block and keeps everything outside it, in every mode (backup in `.harness-backup/`) |
 | `docs/` exists | Low — `--merge` installs only missing files | Use `--merge`; existing docs are untouched |
 | `scripts/` exists | Low | Protected; `--merge` skips conflicts |
 | `.claude/skills/` exists | Low | Installer adds new files only |
@@ -163,36 +163,34 @@ bash /path/to/harness-experimental/scripts/install-harness.sh \
   --directory /path/to/project --merge --yes
 ```
 
-`--merge` keeps all existing protected files (`CLAUDE.md`, `docs/`, `scripts/`) and installs
-only the harness files that are missing. Your existing docs are preserved.
+`--merge` keeps every existing file under `docs/` and `scripts/` and installs only the
+harness files that are missing. Your existing docs are preserved.
 
-**If you want the full harness structure and are willing to merge manually:**
+**If an earlier copy of the harness files is already there and should be replaced:**
 
 ```bash
-# Back up first
-cp -r /path/to/project /tmp/project-backup-$(date +%Y%m%d)
-
 bash /path/to/harness-experimental/scripts/install-harness.sh \
   --directory /path/to/project --override --yes
 ```
 
-`--override` backs up and replaces protected files, then installs everything. You will need
-to re-apply your project's existing conventions manually afterward.
+`--override` replaces each harness file that already exists at its install path, after
+copying it to `.harness-backup/<timestamp>/`. Files the harness does not ship are left alone.
+It also replaces the starter files a project usually owns (such as `docs/stories/backlog.md`),
+so to refresh an existing install use `--update` instead (see "Upgrading an Existing Install").
+
+`CLAUDE.md` is handled the same way under every flag; see Step 3.
 
 ### Step 3: Integrate CLAUDE.md
 
-If your project had a `CLAUDE.md` before install (or you used `--merge` and it wasn't
-replaced), you now need to merge the harness instructions with your existing rules.
+The installer never overwrites `CLAUDE.md`. If the file exists, the installer appends the
+harness block between `<!-- HARNESS:BEGIN -->` and `<!-- HARNESS:END -->`, or refreshes that
+block if it is already there. Everything outside the block stays as it was. The previous file
+is copied to `.harness-backup/<timestamp>/CLAUDE.md`.
 
-Open the new `CLAUDE.md` (installed by the harness) and your backup. Merge them:
+After install, open `CLAUDE.md` and check how your rules sit next to the harness block:
 
-1. Keep the harness **Source Of Truth** list (items 1–10). Add any project-specific sources
-   below item 10.
-2. Keep the harness **Task Loop** checklist. Add project-specific checklist items after the
-   harness ones.
-3. Keep the harness **Harness Change Policy** and **Done Definition** sections verbatim —
-   these are the behavioral contracts agents rely on.
-4. Append any existing project-specific rules in a clearly labelled section at the bottom:
+1. Do not edit inside the markers. The next install or `--update` replaces that block.
+   Put project-specific sources, checklist items and rules outside it, for example:
 
    ```markdown
    ## Project-Specific Rules
@@ -200,7 +198,7 @@ Open the new `CLAUDE.md` (installed by the harness) and your backup. Merge them:
    [your existing CLAUDE.md content here]
    ```
 
-5. Review for conflicts: if your existing rules contradict the harness (e.g., a different
+2. Review for conflicts: if your existing rules contradict the harness (e.g., a different
    commit format), decide which wins and document the decision in `docs/decisions/`.
 
 ### Step 4: Map existing work — do the minimum

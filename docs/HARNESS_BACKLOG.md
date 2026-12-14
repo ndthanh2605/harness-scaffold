@@ -380,42 +380,6 @@ proposed
 
 ### Title
 
-ADOPTION.md Says the Installer Overwrites CLAUDE.md
-
-### Discovered While
-
-US-028 (documenting `--update` in `docs/ADOPTION.md`).
-
-### Current Pain
-
-The brownfield conflict table says "`CLAUDE.md` exists | High — harness will
-overwrite it | Back it up first". Since Decision 0007 the installer merges
-`CLAUDE.md` by marker in every mode and never overwrites it; Step 2 also
-describes `--override` as replacing protected files wholesale. A consumer
-reading it takes needless manual steps.
-
-### Evidence
-
-`merge_claude_md()` in `scripts/install-harness.sh`; case
-`install_merge_keeps_own_content` proves content outside the managed block
-is kept.
-
-### Suggested Improvement
-
-Rewrite the conflict table and Steps 2–3 of Part 2 to match the installer.
-
-### Risk
-
-Tiny (docs only).
-
-### Status
-
-proposed
-
-## Missing Harness Capability
-
-### Title
-
 Seed List Is Copied Into Three Docs
 
 ### Discovered While
@@ -488,3 +452,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - Story Templates Name a Workpad File That new-story.sh Does Not Create (done)
 - Quick Gate Takes Over 90 Seconds on Git Bash (done)
 - Installer Cannot Update Managed Files Without Overwriting Seeds (done)
+- ADOPTION.md Says the Installer Overwrites CLAUDE.md (done)

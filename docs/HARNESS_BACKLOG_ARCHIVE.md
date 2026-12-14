@@ -1316,3 +1316,39 @@ Normal (installer behavior, existing installs).
 ### Status
 
 done (US-028, pushed `485f0f6..1e3bfbb` on 2026-12-14: `install-harness.sh --update` backs up and replaces each managed file that differs from the source (CRs ignored), keeps every existing seed, creates a missing one, and refuses a target without `docs/HARNESS.md`; `docs/ARCHITECTURE.md`, `docs/stories/README.md` and `docs/stories/backlog.md` became seeds. New cases `install_update_keeps_seeds` (local and `file://` source) and `install_update_needs_install`; mutations M1–M4 killed; 44 cases green; Linux CI run 49249296255 green. Independent rerun by `harness-supervise` reproduced AC1–AC5, including two `--update` runs in a row both `updated: 0`.)
+
+## Missing Harness Capability
+
+### Title
+
+ADOPTION.md Says the Installer Overwrites CLAUDE.md
+
+### Discovered While
+
+US-028 (documenting `--update` in `docs/ADOPTION.md`).
+
+### Current Pain
+
+The brownfield conflict table says "`CLAUDE.md` exists | High — harness will
+overwrite it | Back it up first". Since Decision 0007 the installer merges
+`CLAUDE.md` by marker in every mode and never overwrites it; Step 2 also
+describes `--override` as replacing protected files wholesale. A consumer
+reading it takes needless manual steps.
+
+### Evidence
+
+`merge_claude_md()` in `scripts/install-harness.sh`; case
+`install_merge_keeps_own_content` proves content outside the managed block
+is kept.
+
+### Suggested Improvement
+
+Rewrite the conflict table and Steps 2–3 of Part 2 to match the installer.
+
+### Risk
+
+Tiny (docs only).
+
+### Status
+
+done (tiny lane, 2026-12-14: `docs/ADOPTION.md` Part 2 conflict table and Steps 2-3 now say `CLAUDE.md` is merged by marker under every flag, and that `--override` backs up and replaces only existing harness files, seeds included, pointing upgrades to `--update`.)
