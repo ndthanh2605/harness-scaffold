@@ -1,0 +1,59 @@
+# Validation
+
+## Proof Strategy
+
+The script is proven by `tests/run.sh` cases on throwaway fixture repos with
+a bare `origin`, then by mutations that each must make a case fail. The
+skill flow (pull rebase, push `HEAD:<default>`, remove) is proven by one
+end-to-end rehearsal in a temp clone (AC5). The docs are proven by
+`harness-check.sh` (manifest agreement, no decision citation in shipped
+files) inside `validate.sh quick`, then a fresh `harness-supervise`.
+
+## Test Plan
+
+| Layer | Cases |
+| --- | --- |
+| Unit | `story_worktree_start` (AC1: path, branch, first parent, output lines, idempotent second run) |
+| Unit | `story_worktree_start_epic` (AC2: epic branch name) |
+| Unit | `story_worktree_start_errors` (AC3: unknown ID, duplicate ID, occupied path) |
+| Unit | `story_worktree_remove` (AC4: unlanded commit refused, dirty tree refused, landed removed, nothing to remove → `skip`) |
+| Integration | `story_worktree_scan_parallel` (AC2: two worktrees, both `in_progress`, deviation-scan resolves each one's own packet) |
+| E2E | AC5 rehearsal in a temp clone, recorded in the workpad |
+| Platform | All cases run in Git Bash (Windows) locally and on Linux CI |
+| Performance | The new cases must keep `validate.sh quick` near its current ~1m24s under the same load; record before/after |
+| Logs/Audit | n/a |
+| Model/Property | n/a |
+
+## Mutations (AC6)
+
+| ID | Mutation in `scripts/story-worktree.sh` | Expected killer |
+| --- | --- | --- |
+| M1 | Branch prefix `story/` → `stories/` | `story_worktree_start` |
+| M2 | Epic branch drops the epic part | `story_worktree_start_epic` |
+| M3 | Base `origin/<default>` → current `HEAD` | `story_worktree_start` (first parent) |
+| M4 | Idempotent path: always `worktree add` (no existing-worktree lookup) | `story_worktree_start` (second run) |
+| M5 | Containment check before delete removed | `story_worktree_remove` (unlanded refused) |
+| M6 | Dirty-tree check removed | `story_worktree_remove` (dirty refused) |
+| M7 | `git branch -D` step removed | `story_worktree_remove` (branch gone) |
+| M8 | Unknown ID exits 0 | `story_worktree_start_errors` |
+| M9 | Duplicate-ID check removed | `story_worktree_start_errors` |
+| M10 | Occupied-path check removed | `story_worktree_start_errors` |
+
+## Fixtures
+
+- `new_repo` fixture plus a bare clone as `origin`, `origin/HEAD` set.
+- Packets: `docs/stories/US-101-alpha.md`, `docs/stories/US-102-beta/`
+  (high-risk folder), `docs/stories/epics/E07-x/US-007-big.md`, and a
+  duplicate `US-103` pair.
+- `STORY_WORKTREE_DIR` set inside the case's temp folder.
+
+## Commands
+
+```text
+TESTS_ONLY=story_worktree bash tests/run.sh
+bash scripts/validate.sh quick      # with shellcheck on PATH
+```
+
+## Acceptance Evidence
+
+Add results after verification.

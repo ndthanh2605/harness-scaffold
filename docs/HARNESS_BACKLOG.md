@@ -117,7 +117,8 @@ the latest `harness-gardener` sweep promoted no new weed.
 
 ### Status
 
-proposed
+accepted (2026-12-14, precondition holds; story
+`docs/stories/US-031-worktree-per-story/`)
 
 ## Missing Harness Capability
 
