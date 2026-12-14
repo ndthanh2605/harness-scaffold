@@ -155,6 +155,16 @@ None.
   restored (`cmp` against the new copies). The story cuts about 11 s real
   and 45 s sys off the rung (about 12%); both "after" runs are ≤ 1m40s.
 
+- 2026-12-14: **Supervise** (`harness-supervise`, fresh subagent, range
+  c0daff7..6d3390f): Declared Files match (5 touched, all declared;
+  `tests/run.sh` untouched); Deviations none; `validate.sh quick` rerun
+  `=== validate:quick passed ===`, 45 cases, real 1m31.8s; reference copies
+  byte-identical to `c0daff7`; differentials rerun `runs=41 diffs=0` and
+  `runs=17 diffs=0`; no L3 category touched; no ledger row. Not rerun by
+  supervise: the mutation scripts (they rewrite tracked files in place), so
+  18/18 and 8/8 rest on this workpad. Linux CI pending until push.
+  in_progress → human_review.
+
 ## Confusions
 
 <!-- only include when something was genuinely unclear during execution -->
