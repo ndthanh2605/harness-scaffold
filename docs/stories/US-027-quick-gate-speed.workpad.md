@@ -15,7 +15,7 @@
 - [x] 4. Fix the shellcheck `PATH` note in `docs/ROADMAP.md` (AC5).
 - [x] 5. Time `validate.sh quick` with shellcheck on `PATH`; before/after
   table (AC4).
-- [ ] 6. TEST_MATRIX row; commit; supervise (fresh agent); human_review;
+- [ ] 6. TEST_MATRIX row; commit; supervise (fresh agent); human_review; (done up to human_review)
   push; Linux CI.
 
 ## Acceptance Criteria
@@ -140,6 +140,14 @@ empty.
 - 2026-12-14: D1 ratified; default `TESTS_JOBS` 4 → 8 in `tests/run.sh`
   (usage line and default). Rung twice: 1m24.6s and 1m25.7s, 42 cases,
   shellcheck ran.
+- 2026-12-14: `harness-supervise` (fresh subagent) on `dd9b4fd..51e5361`:
+  all 7 touched files declared; D1 ratified, no open entry; reran
+  `validate.sh quick` (1m25.8s, 42 cases, shellcheck ran); own old-vs-new
+  differential on 11 seeded violations under 3 budget settings identical;
+  2 of the 15 mutations rerun independently, both killed, tree clean; no
+  ledger defect. Pending by timing: Linux CI (after push) and packet
+  `## Evidence` (at close).
+- 2026-12-14: `in_progress → human_review`.
 
 ## Confusions
 

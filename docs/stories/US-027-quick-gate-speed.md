@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+human_review
 
 <!-- State machine — transition only when the gate is fully met:
   todo         → in_progress  : agent fills in US-027-quick-gate-speed.workpad.md (new-story.sh created it), runs pull skill, begins implementation
