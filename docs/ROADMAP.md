@@ -174,6 +174,11 @@ every later sweep and check runs on proven gates.
   without shellcheck.
 - [x] Watch `status-gate-prose` (tallied). It recurred in the 2026-12-10
   sweep (count 3); promotion is now a Phase 2b story, above.
+- [ ] **Promote `template-workpad-path-wrong`** (normal, human decision
+  2026-12-14). Story: `docs/stories/US-026-workpad-path-from-generator.md`.
+  Backlog: "Story Templates Name a Workpad File That new-story.sh Does Not
+  Create". `new-story.sh` writes the real workpad path into the packet; the
+  9 old packets stay as history.
 
 ## Phase 4 — Talk-derived items that need a consumer repo with code
 
