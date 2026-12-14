@@ -10,17 +10,18 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-13, after the Phase 3 ledger review.
-Phases 2 and 2b are complete. Phase 4 has only the parked justification-comment
-item left. Next: the Phase 3 promotion of `skipped-gate-reads-green` (normal
-story).
+Last updated: 2026-12-14, after US-025 "Skipped gate visible".
+Phases 2, 2b and 3 are complete. Phase 4 has only the parked
+justification-comment item left. Next: check the Phase 5 entry precondition,
+or pick an unscheduled backlog item ("Installer Cannot Update Managed Files
+Without Overwriting Seeds", "Quick Gate Takes Over 90 Seconds on Git Bash").
 
 ## Resume Checklist (start of every session)
 
 1. `git pull` (via `harness-git-pull` once a story is open), then
    `bash scripts/validate.sh quick`. It must be green before new work starts.
 2. Read this file, then the newest story workpad
-   (`docs/stories/US-024-model-property-validation-row.workpad.md` at the time of writing)
+   (`docs/stories/US-025-skipped-gate-visible.workpad.md` at the time of writing)
    for open decisions.
 3. Pick the first unticked item below. Run `harness-intake` on it.
 4. When the story is done, run `harness-gardener diff <previous tip>` on the
@@ -165,10 +166,11 @@ every later sweep and check runs on proven gates.
   needs work (it recurred at count 4 because the 2026-12-12 PATH fix did
   not reach a new session); the result is in `docs/GARDEN_LEDGER.md` under
   "Last ledger review".
-- [ ] **Promote `skipped-gate-reads-green`** (normal, human decision
-  2026-12-13). Story: `docs/stories/US-025-skipped-gate-visible.md`
-  (`in_progress`). Backlog: "A Skipped Gate Still Reads as Passed". Make a
-  skipped gate visible in the repo while keeping the skip path for machines
+- [x] **Promote `skipped-gate-reads-green`** (normal, human decision
+  2026-12-13), done 2026-12-14; pushed `c6a6a4f..49d4d2f`. Story:
+  `docs/stories/US-025-skipped-gate-visible.md`. Backlog: "A Skipped Gate
+  Still Reads as Passed". `validate.sh` now ends a rung that skipped a check
+  with `passed with N skipped check(s)`; the skip path stays for machines
   without shellcheck.
 - [x] Watch `status-gate-prose` (tallied). It recurred in the 2026-12-10
   sweep (count 3); promotion is now a Phase 2b story, above.
@@ -229,8 +231,11 @@ backlog item holds:
   lints. US-019 and the status-gate edges pushed a red `main` this way
   (SC1010, SC2016, SC2129). Since 2026-12-12 the Windows dev machine has
   shellcheck 0.12.0 on its user PATH (winget `koalaman.shellcheck`); a
-  shell started before that needs the folder prepended to `PATH`. Confirm
-  the rung prints `ok: shellcheck`, not `skip:`. After every push touching `*.sh` or
+  shell started before that needs the folder prepended to `PATH`, and a
+  Claude Code session does not inherit it either (2026-12-13). Since US-025
+  the rung then ends `passed with 1 skipped check(s)`: prepend
+  `$LOCALAPPDATA/Microsoft/WinGet/Packages/koalaman.shellcheck_Microsoft.Winget.Source_8wekyb3d8bbwe`
+  and rerun until it ends `=== validate:quick passed ===`. After every push touching `*.sh` or
   `tests/run.sh`, watch the run: `gh run list --workflow quick.yml
   --limit 1`, then `gh run watch <id> --exit-status`.
 - Since US-019, `harness-check.sh` fails a backlog `implemented` or a

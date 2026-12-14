@@ -1149,3 +1149,47 @@ Normal (adds an optional row; removes nothing).
 implemented 2026-12-13 by US-024: an optional `Model/Property` row in the story
 and high-risk validation templates, worded as Growth Rule item 4, and a
 `pstack-routing.md` row to `create-formal-verification-skill` with a fallback.
+
+## Missing Harness Capability
+
+### Title
+
+A Skipped Gate Still Reads as Passed
+
+### Discovered While
+
+2026-12-13 ROADMAP Phase 3 ledger review (ledger row
+`skipped-gate-reads-green`, count 4).
+
+### Current Pain
+
+`.harness/quick` prints `skip: shellcheck not installed` and the rung still
+ends `=== validate:quick passed ===`. Agents read the green rung as linted.
+The 2026-12-12 fix was environmental (shellcheck on the Windows user PATH),
+but a new Claude Code session does not inherit that PATH entry, so the skip
+came back on the same machine.
+
+### Evidence
+
+Ledger row `skipped-gate-reads-green`: a false workpad claim in US-018, red
+CI on `main` after US-019 (run 48585995763) and after the status-gate edges
+(run 48819188280). Then on 2026-12-13, a fresh session printed `skip:` and
+`passed`. With the winget folder prepended to `PATH` by hand, the same hook
+printed `ok: shellcheck: shell gates clean`.
+
+### Suggested Improvement
+
+Make the skip visible in the repo and keep the skip path for machines
+without shellcheck. Options for the story to choose from: `.harness/quick`
+also looks for shellcheck in the winget package folder; `validate.sh` ends
+with `passed with N skipped gate(s)` instead of `passed`; or a
+`HARNESS_REQUIRE_SHELLCHECK=1` setting turns the skip into a failure.
+
+### Risk
+
+Normal (changes a validation rung's output or a gate's lookup; it does not
+weaken any requirement).
+
+### Status
+
+done (US-025, pushed `c6a6a4f..49d4d2f` on 2026-12-14: `scripts/validate.sh` ends a passing rung with "passed with N skipped check(s)" and names each `skip:` line; ledger row `skipped-gate-reads-green` promoted-L0)

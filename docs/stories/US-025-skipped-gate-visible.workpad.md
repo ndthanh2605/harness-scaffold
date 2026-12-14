@@ -89,6 +89,8 @@ empty.
 - 2026-12-14: D1 ratified by the human; in_progress → human_review.
 - 2026-12-14: Human approved `3ece477` and `c3705ba` in chat ("duyet");
   human_review → merging.
+- 2026-12-14: Pushed c6a6a4f..49d4d2f; Linux CI run 49199391289 green;
+  merging → done.
 
 ## Confusions
 

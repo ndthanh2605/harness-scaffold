@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine — transition only when the gate is fully met:
   todo         → in_progress  : agent creates US-025.workpad.md from template, runs pull skill, begins implementation
@@ -154,4 +154,18 @@ stable contract.
 
 ## Evidence
 
-Pending.
+- Commits `3ece477` (change, cases, docs), `c3705ba` (D1 ratified,
+  supervise result), `49d4d2f` (approval).
+- Pushed: c6a6a4f..49d4d2f to origin/main on 2026-12-14.
+- Unit: `validate_skip_line_counted`, `validate_no_skip_line`,
+  `validate_skip_line_fails` pass; `validate_skip_nonzero` still passes (AC3).
+  The revert of `scripts/validate.sh` kills the AC1 case; mutations M1 and M2
+  kill the AC2 and AC4 cases (D1, ratified). Reproduced by harness-supervise.
+- Integration (AC6) on this repo: shellcheck hidden →
+  `=== validate:quick passed with 1 skipped check(s) ===` and
+  `skipped: skip: shellcheck not installed (install it to lint shell gates)`;
+  shellcheck on `PATH` → `=== validate:quick passed ===`. 40 cases, exit 0
+  both times.
+- Platform: Linux CI run 49199391289 on `49d4d2f` green:
+  `ok: shellcheck: shell gates clean`, `all 40 case(s) passed.`,
+  `=== validate:quick passed ===`.
