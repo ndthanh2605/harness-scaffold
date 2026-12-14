@@ -102,3 +102,15 @@ None.
   Gate Is Back Near 2m00s After the Update-Mode Cases" filed.
 - 2026-12-14: Filed backlog "ADOPTION.md Says the Installer Overwrites
   CLAUDE.md" (pre-existing, out of scope).
+- 2026-12-14: `harness-supervise` (fresh subagent, range 485f0f6..64d94a3):
+  no defect, no ledger row. All 11 touched files declared; Deviations
+  "None." accepted (the `decision_citation` fixture change keeps every
+  assertion). Rerun: `=== validate:quick passed ===`, 44 cases, real 2m2.1s
+  while its own scratch installs ran alongside. It reran AC1–AC5 itself:
+  two `--update` runs in a row both `updated: 0`; `--update --force` keeps
+  seeds; the guard writes nothing, even for a missing target dir; the three
+  seeds are byte-identical to their 485f0f6 sources. It did not rerun the
+  DienChan E2E (the scratch copy was gone). For the human: the rung timing
+  against the 2m00s target (backlog item filed); Linux CI and the
+  TEST_MATRIX row come at push and close-out. No L3 category touched.
+- 2026-12-14: in_progress → human_review.
