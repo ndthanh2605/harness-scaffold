@@ -1352,3 +1352,45 @@ Tiny (docs only).
 ### Status
 
 done (tiny lane, 2026-12-14: `docs/ADOPTION.md` Part 2 conflict table and Steps 2-3 now say `CLAUDE.md` is merged by marker under every flag, and that `--override` backs up and replaces only existing harness files, seeds included, pointing upgrades to `--update`.)
+
+## Missing Harness Capability
+
+### Title
+
+Seed List Is Copied Into Three Docs
+
+### Discovered While
+
+`harness-gardener diff 485f0f6..ae6ad92` (US-028 story close).
+
+### Current Pain
+
+The manifest marks seeds by structure (`src:dst`), and `--update` keeps
+exactly those. The six seed paths are also written out by hand in three
+places: `scripts/install-harness.sh` `--help`, `docs/ADOPTION.md` "Upgrading
+an Existing Install", and the `README.md` overlay diagram. Adding a seed means
+three hand edits; a missed one tells consumers a file is kept, or replaced,
+when it is not.
+
+### Evidence
+
+`docs/GARDEN_LEDGER.md` row `manifest-list-in-prose`, count 3 (three files,
+one sweep), also raised by `harness-supervise` for US-028. All three copies
+match the manifest at `ae6ad92`; this is promotion by Rule of Three, not by a
+defect that shipped.
+
+### Suggested Improvement
+
+Structure first: keep the list only in `docs/ADOPTION.md`; `--help` and the
+README diagram say "seeds (the `src:dst` manifest entries; see
+docs/ADOPTION.md)". Then an L0 rule in `scripts/harness-check.sh`: every
+seed target in the manifest heredoc appears in that ADOPTION.md list and the
+list names no other path, with a `tests/run.sh` case.
+
+### Risk
+
+Normal (shipped check and installer help text).
+
+### Status
+
+done (US-029, pushed `e433228..bc78957` on 2026-12-14: the seeds are named once, in a ```` ```seeds ```` block in `docs/ADOPTION.md`; `--help` and README point there; `scripts/harness-check.sh` fails when the block and the manifest `src:dst` targets differ either way or the block is missing. New case `seed_list_matches_manifest`; mutations killed (CR strip on Linux); 45 cases green; Linux CI run 49277112545 green. Independent rerun by `harness-supervise` found no defect.)

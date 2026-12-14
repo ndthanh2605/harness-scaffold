@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine — transition only when the gate is fully met:
   todo         → in_progress  : agent fills in US-029-seed-list-single-source.workpad.md (new-story.sh created it), runs pull skill, begins implementation
@@ -141,7 +141,8 @@ workpad `## Deviations`, do not silently work around — when any of these occur
 
 ## Harness Delta
 
-None yet.
+New L0 rule in `scripts/harness-check.sh` (seed list ⇄ manifest). No backlog
+item filed.
 
 ## Workpad
 
@@ -153,9 +154,20 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-Add commands, reports, screenshots, or links after validation exists.
-
-Optional: when text cannot carry the proof (a visual or device check), keep the
-files in a `US-029-artifacts/` folder next to this story and link them by
-relative path. For a repo with a UI, copy `docs/templates/feature-map.md` to
-`docs/product/features/` to record how to drive each feature.
+- Commits `4d477ed` (packet, backlog accepted), `8ff27f0` (seeds block,
+  pointers, rule, case), `18771bc` (supervise result), `bc78957` (approval).
+- Pushed: e433228..bc78957 to origin/main on 2026-12-14.
+- AC1: `harness-supervise` diffed the ```` ```seeds ```` block against the
+  `src:dst` targets of the manifest heredoc: equal, 6 paths.
+- AC2: `--help`, README overlay diagram and README "Seeds, not copies." point
+  to `docs/ADOPTION.md`; `--help` keeps one example seed, accepted by the
+  human at approval.
+- AC3/AC4: case `seed_list_matches_manifest`: CRLF ADOPTION.md rc 0; (a)
+  "seeds block is missing 'docs/extra-seed.md'", (b) "seeds block names
+  'docs/not-a-seed.md'", (c) "no ```seeds fenced block", each rc 1.
+  Mutations M1, M3 killed on Git Bash; M2 (CR strip) killed on WSL Debian.
+- AC5: `tests/run.sh` diff only adds lines; every `install_*` case green.
+- `bash scripts/validate.sh quick` with shellcheck: 45 cases,
+  `=== validate:quick passed ===`, real 1m46.5s (supervise: 1m51s).
+- Platform: Linux CI run 49277112545 on `bc78957` green:
+  `all 45 case(s) passed.`, `=== validate:quick passed ===`.

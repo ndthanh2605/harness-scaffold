@@ -376,50 +376,6 @@ Normal (shipped scripts, behavior must stay identical).
 
 proposed
 
-## Missing Harness Capability
-
-### Title
-
-Seed List Is Copied Into Three Docs
-
-### Discovered While
-
-`harness-gardener diff 485f0f6..ae6ad92` (US-028 story close).
-
-### Current Pain
-
-The manifest marks seeds by structure (`src:dst`), and `--update` keeps
-exactly those. The six seed paths are also written out by hand in three
-places: `scripts/install-harness.sh` `--help`, `docs/ADOPTION.md` "Upgrading
-an Existing Install", and the `README.md` overlay diagram. Adding a seed means
-three hand edits; a missed one tells consumers a file is kept, or replaced,
-when it is not.
-
-### Evidence
-
-`docs/GARDEN_LEDGER.md` row `manifest-list-in-prose`, count 3 (three files,
-one sweep), also raised by `harness-supervise` for US-028. All three copies
-match the manifest at `ae6ad92`; this is promotion by Rule of Three, not by a
-defect that shipped.
-
-### Suggested Improvement
-
-Structure first: keep the list only in `docs/ADOPTION.md`; `--help` and the
-README diagram say "seeds (the `src:dst` manifest entries; see
-docs/ADOPTION.md)". Then an L0 rule in `scripts/harness-check.sh`: every
-seed target in the manifest heredoc appears in that ADOPTION.md list and the
-list names no other path, with a `tests/run.sh` case.
-
-### Risk
-
-Normal (shipped check and installer help text).
-
-### Status
-
-accepted — US-029 (2026-12-14). Design chosen by the human: one list in
-`docs/ADOPTION.md` (a `seeds` fenced block) plus an L0 rule in
-`scripts/harness-check.sh`.
-
 ## Archived
 
 Closed items (implemented, done, rejected) are kept verbatim, in their
@@ -455,3 +411,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - Quick Gate Takes Over 90 Seconds on Git Bash (done)
 - Installer Cannot Update Managed Files Without Overwriting Seeds (done)
 - ADOPTION.md Says the Installer Overwrites CLAUDE.md (done)
+- Seed List Is Copied Into Three Docs (done)

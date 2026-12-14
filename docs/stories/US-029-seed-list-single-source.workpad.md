@@ -85,3 +85,9 @@ None.
   in_progress → human_review.
 - 2026-12-14: Human approved in chat ("duyet"); the `--help` example seed
   stays. human_review → merging.
+- 2026-12-14: Pushed e433228..bc78957; CI 49277112545 green. merging → done.
+- 2026-12-14: Close-out found the packet and this workpad committed with CRLF
+  (`git ls-files --eol`: the only 2 `i/crlf` files in the repo). Cause:
+  edits made with Python `open(..., "w")` in text mode on Windows, which
+  writes `\r\n`. Normalized to LF in the close-out commit; `harness-check`
+  had passed on CRLF, so nothing caught it.

@@ -10,22 +10,22 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-14, Phase 5 recheck after US-028.
+Last updated: 2026-12-14, after US-029 "Seed list single source".
 Phases 2, 2b, 3 and 4b are complete. Phase 4 has only the parked
 justification-comment item left. The Phase 5 precondition was rechecked on
 2026-12-14 over US-024..US-028 and does not hold: no reverted commit, but
 the latest sweep (`d5e09d7`) promoted `manifest-list-in-prose`. The human
-chose to work the open backlog items first ("Seed List Is Copied Into Three
-Docs", "Quick Gate Is Back Near 2m00s After the Update-Mode Cases",
-"ADOPTION.md Says the Installer Overwrites CLAUDE.md"), then recheck after
-a sweep that promotes nothing.
+chose to work the open backlog items first, then recheck after a sweep that
+promotes nothing. Done since: "ADOPTION.md Says the Installer Overwrites
+CLAUDE.md" (tiny), "Seed List Is Copied Into Three Docs" (US-029). Next:
+"Quick Gate Is Back Near 2m00s After the Update-Mode Cases".
 
 ## Resume Checklist (start of every session)
 
 1. `git pull` (via `harness-git-pull` once a story is open), then
    `bash scripts/validate.sh quick`. It must be green before new work starts.
 2. Read this file, then the newest story workpad
-   (`docs/stories/US-028-installer-update-mode.workpad.md` at the time of writing)
+   (`docs/stories/US-029-seed-list-single-source.workpad.md` at the time of writing)
    for open decisions.
 3. Pick the first unticked item below. Run `harness-intake` on it.
 4. When the story is done, run `harness-gardener diff <previous tip>` on the
