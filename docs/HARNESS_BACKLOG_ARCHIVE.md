@@ -1286,3 +1286,33 @@ must still show every case killed).
 ### Status
 
 done (US-027, pushed `dd9b4fd..b527281` on 2026-12-14: `scripts/harness-check.sh` reads every packet and workpad in one awk pass and uses builtins for claims, manifest membership, citation numbers and one `wc` for skill budgets (22.4 s → 1.9 s on this repo, output identical); new case `harness_check_packet_rules`; default `TESTS_JOBS` 8 (D1). `validate.sh quick` 4m26s → 1m25s with shellcheck, 42 cases; Linux CI run 49237012129 green)
+
+## Missing Harness Capability
+
+### Title
+
+Installer Cannot Update Managed Files Without Overwriting Seeds
+
+### Discovered While
+
+US-023 (independent review).
+
+### Current Pain
+
+`install-harness.sh --merge` keeps every existing file, so a re-run adds a new
+template but not the changes to `docs/templates/story.md` or other managed files
+that point to it. `--force` delivers them but also overwrites the seeded
+`TEST_MATRIX.md`, `HARNESS_BACKLOG.md` and `GARDEN_LEDGER.md` (with a backup).
+
+### Suggested Improvement
+
+An update mode in `scripts/install-harness.sh` that refreshes managed files and
+keeps seeded and consumer-owned ones.
+
+### Risk
+
+Normal (installer behavior, existing installs).
+
+### Status
+
+done (US-028, pushed `485f0f6..1e3bfbb` on 2026-12-14: `install-harness.sh --update` backs up and replaces each managed file that differs from the source (CRs ignored), keeps every existing seed, creates a missing one, and refuses a target without `docs/HARNESS.md`; `docs/ARCHITECTURE.md`, `docs/stories/README.md` and `docs/stories/backlog.md` became seeds. New cases `install_update_keeps_seeds` (local and `file://` source) and `install_update_needs_install`; mutations M1–M4 killed; 44 cases green; Linux CI run 49249296255 green. Independent rerun by `harness-supervise` reproduced AC1–AC5, including two `--update` runs in a row both `updated: 0`.)

@@ -10,20 +10,21 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-14, after US-027 "Quick gate speed".
+Last updated: 2026-12-14, after US-028 "Installer update mode".
 Phases 2, 2b and 3 are complete. Phase 4 has only the parked
 justification-comment item left. The Phase 5 precondition was checked on
 2026-12-14 and does not hold yet: every one of US-022..US-026 added a ledger
-row, and the latest sweep (`a4ce391`) recorded a promotion. US-027
-(Phase 4b) is done. Next: "Installer Cannot Update Managed Files Without
-Overwriting Seeds", then recheck Phase 5.
+row, and the latest sweep (`a4ce391`) recorded a promotion. Phase 4b is
+done (US-027, US-028). Next: recheck Phase 5 over US-024..US-028; the
+quick rung is back near 2m00s (backlog "Quick Gate Is Back Near 2m00s
+After the Update-Mode Cases").
 
 ## Resume Checklist (start of every session)
 
 1. `git pull` (via `harness-git-pull` once a story is open), then
    `bash scripts/validate.sh quick`. It must be green before new work starts.
 2. Read this file, then the newest story workpad
-   (`docs/stories/US-027-quick-gate-speed.workpad.md` at the time of writing)
+   (`docs/stories/US-028-installer-update-mode.workpad.md` at the time of writing)
    for open decisions.
 3. Pick the first unticked item below. Run `harness-intake` on it.
 4. When the story is done, run `harness-gardener diff <previous tip>` on the
@@ -209,8 +210,9 @@ stories) recorded it on each backlog item under "Consumer evidence".
   `validate.sh quick` 4m26s → 1m25s on Git Bash (one-pass `harness-check.sh`,
   default `TESTS_JOBS` 8). Next hot spots, if the rung slows again:
   `deviation_scan_*` cases (~19 s each) and the install cases (~14 s).
-- [ ] **Installer update mode** (US-028, in progress). Backlog: "Installer
-  Cannot Update Managed Files Without Overwriting Seeds".
+- [x] **Installer update mode** (US-028). Done 2026-12-14:
+  `install-harness.sh --update` refreshes managed files after a backup and
+  keeps seeds (now six). The quick rung went 1m36s → about 1m50s on Git Bash.
 
 ## Phase 5 — Outer loop (gated)
 

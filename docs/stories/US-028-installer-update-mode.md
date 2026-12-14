@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine — transition only when the gate is fully met:
   todo         → in_progress  : agent fills in US-028-installer-update-mode.workpad.md (new-story.sh created it), runs pull skill, begins implementation
@@ -156,7 +156,8 @@ workpad `## Deviations`, do not silently work around — when any of these occur
 
 ## Harness Delta
 
-None yet.
+Backlog items filed: "Quick Gate Is Back Near 2m00s After the Update-Mode
+Cases", "ADOPTION.md Says the Installer Overwrites CLAUDE.md".
 
 ## Workpad
 
@@ -168,4 +169,32 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-Add commands, reports, screenshots, or links after validation exists.
+- Commits `83410d0` (packet, backlog accepted), `64d94a3` (`--update`,
+  seeds, cases, docs, backlog items), `7b0a310` (supervise result),
+  `1e3bfbb` (approval).
+- Pushed: 485f0f6..1e3bfbb to origin/main on 2026-12-14.
+- AC1–AC3: case `install_update_keeps_seeds`: changed
+  `docs/templates/story.md` replaced and its backup holds the project line;
+  the four edited seeds byte-identical; missing `GARDEN_LEDGER.md` created;
+  CRLF `GLOSSARY.md` neither rewritten nor backed up; a second run over a
+  `file://` source reports `Created: 0, updated: 1,` (only the file changed
+  in between) and keeps `scripts/validate.sh` executable.
+  `harness-supervise` reran two `--update` runs in a row: both `updated: 0`.
+- AC4: case `install_update_needs_install`: exit 1, "has no
+  docs/HARNESS.md. Install first", nothing written.
+- Mutations (workpad Notes): M1 seed skip, M2 backup, M3 CR compare, M4
+  guard, each applied (`cmp`) and killed.
+- AC5: the three seeds are byte-identical to their `485f0f6` sources;
+  `install_fresh_and_idempotent` and `install_merge_keeps_own_content`
+  unchanged and green.
+- AC6: `--help`, `docs/ADOPTION.md` "Upgrading an Existing Install", README
+  overlay diagram.
+- E2E: `--update --dry-run`, then `--update`, on a scratch copy of DienChan:
+  created 6, updated 25, skipped 18; `TEST_MATRIX.md`,
+  `HARNESS_BACKLOG.md`, `stories/README.md`, `stories/backlog.md`,
+  `ARCHITECTURE.md` byte-identical to DienChan's.
+- `bash scripts/validate.sh quick` with shellcheck 0.12.0: 44 cases,
+  `=== validate:quick passed ===`, real 1m50.7s, 1m53.3s and 1m44.4s
+  (baseline at `83410d0` the same day: 1m35.6s).
+- Platform: Linux CI run 49249296255 on `1e3bfbb` green:
+  `all 44 case(s) passed.`, `=== validate:quick passed ===`.

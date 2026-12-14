@@ -341,39 +341,6 @@ updated throughout").
 
 ### Title
 
-Installer Cannot Update Managed Files Without Overwriting Seeds
-
-### Discovered While
-
-US-023 (independent review).
-
-### Current Pain
-
-`install-harness.sh --merge` keeps every existing file, so a re-run adds a new
-template but not the changes to `docs/templates/story.md` or other managed files
-that point to it. `--force` delivers them but also overwrites the seeded
-`TEST_MATRIX.md`, `HARNESS_BACKLOG.md` and `GARDEN_LEDGER.md` (with a backup).
-
-### Suggested Improvement
-
-An update mode in `scripts/install-harness.sh` that refreshes managed files and
-keeps seeded and consumer-owned ones.
-
-### Risk
-
-Normal (installer behavior, existing installs).
-
-### Status
-
-accepted — US-028 (2026-12-14). Design chosen by the human: a new
-`--update` flag; a changed managed file is overwritten after a backup;
-`docs/stories/backlog.md`, `docs/stories/README.md` and `docs/ARCHITECTURE.md`
-become seeds.
-
-## Missing Harness Capability
-
-### Title
-
 Quick Gate Is Back Near 2m00s After the Update-Mode Cases
 
 ### Discovered While
@@ -478,3 +445,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - A Skipped Gate Still Reads as Passed (done)
 - Story Templates Name a Workpad File That new-story.sh Does Not Create (done)
 - Quick Gate Takes Over 90 Seconds on Git Bash (done)
+- Installer Cannot Update Managed Files Without Overwriting Seeds (done)

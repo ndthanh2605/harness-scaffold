@@ -17,7 +17,7 @@
 - [x] 4. `tests/run.sh` cases for AC1–AC4; mutation per rule (seed skip,
   backup, CR compare, guard), each mutation checked as applied.
 - [x] 5. E2E: `--update --dry-run` on a scratchpad copy of DienChan.
-- [ ] 6. `validate.sh quick` with shellcheck on `PATH`; time it (was
+- [x] 6. `validate.sh quick` with shellcheck on `PATH`; time it (was
   1m25s); TEST_MATRIX row; supervise (fresh agent); human_review; push;
   Linux CI.
 
@@ -35,7 +35,7 @@
 - [x] `TESTS_ONLY="<new cases> install_fresh_and_idempotent install_merge_keeps_own_content" bash tests/run.sh`
 - [x] `time bash scripts/validate.sh quick` (shellcheck on `PATH`) — ends
   `=== validate:quick passed ===`
-- [ ] `gh run watch <id> --exit-status` — Linux CI green
+- [x] `gh run watch <id> --exit-status` — Linux CI green
 
 ## Deviations
 
@@ -117,3 +117,6 @@ None.
 - 2026-12-14: Human approved in chat ("duyệt, push và đóng story đi"),
   accepting the quick-rung timing with the speed work left to its backlog
   item. human_review → merging.
+- 2026-12-14: Push gate green (1m44.4s). Pushed 485f0f6..1e3bfbb; Linux CI
+  run 49249296255 green. Closed out: Evidence, TEST_MATRIX row, backlog item
+  archived, ROADMAP ticked. merging → done.
