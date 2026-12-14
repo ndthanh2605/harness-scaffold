@@ -8,7 +8,7 @@
 #
 # Usage: bash tests/run.sh                    run every case
 #        TESTS_ONLY="case1 case2" bash tests/run.sh   run the named cases
-#        TESTS_JOBS=<n> bash tests/run.sh     cases run in parallel (default 4)
+#        TESTS_JOBS=<n> bash tests/run.sh     cases run in parallel (default 8)
 #
 # Each case works in its own temp copy of the working tree (uncommitted changes
 # included) and never writes to the repository. Prints one `ok:` or `FAIL:` line
@@ -1054,7 +1054,7 @@ if [ "${#CASES[@]}" -eq 0 ]; then
   printf 'Error: TESTS_ONLY selects no case, so nothing would be checked\n' >&2
   exit 2
 fi
-JOBS="${TESTS_JOBS:-4}"
+JOBS="${TESTS_JOBS:-8}"
 case "$JOBS" in ''|*[!0-9]*|0) printf 'Error: TESTS_JOBS must be a positive whole number\n' >&2; exit 2 ;; esac
 
 start_case() {  # $1 = case name; runs it in the background, recording rc

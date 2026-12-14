@@ -13,7 +13,7 @@
 - [x] 3. Prove unchanged behavior: full suite, one mutation per changed
   check, reread each mutated file (AC3).
 - [x] 4. Fix the shellcheck `PATH` note in `docs/ROADMAP.md` (AC5).
-- [ ] 5. Time `validate.sh quick` (blocked on D1) with shellcheck on `PATH`; before/after
+- [x] 5. Time `validate.sh quick` with shellcheck on `PATH`; before/after
   table (AC4).
 - [ ] 6. TEST_MATRIX row; commit; supervise (fresh agent); human_review;
   push; Linux CI.
@@ -24,12 +24,12 @@
 - [x] AC2 fewer process creations at profiled hot spots
 - [ ] AC3 all cases registered and green, mutations killed, messages and
   exit codes unchanged, Linux CI green
-- [ ] AC4 `real` ≤ 2m00s on Windows Git Bash with shellcheck on `PATH`
+- [x] AC4 `real` ≤ 2m00s on Windows Git Bash with shellcheck on `PATH`
 - [x] AC5 ROADMAP shellcheck `PATH` note works
 
 ## Validation
 
-- [ ] `time bash scripts/validate.sh quick` (shellcheck on `PATH`) — rung
+- [x] `time bash scripts/validate.sh quick` (shellcheck on `PATH`) — rung
   green, ≥ 41 cases, `real` ≤ 2m00s
 - [x] `TESTS_ONLY=<case> bash tests/run.sh` per changed check, green then red
   under mutation
@@ -45,6 +45,8 @@
 | + new case, run 2 | 1m47.5s | 0m49.1s | 2m47.6s | 42 | ran |
 | `tests/run.sh` only, `TESTS_JOBS=4` | 105s | | | 42 | n/a |
 | `tests/run.sh` only, `TESTS_JOBS=8` | 83s | | | 42 | n/a |
+| After D1 (default `TESTS_JOBS=8`), run 1 | 1m24.6s | 0m55.4s | 3m12.0s | 42 | ran |
+| After D1, run 2 | 1m25.7s | 0m55.5s | 3m10.9s | 42 | ran |
 
 ## Profile (AC1)
 
@@ -83,7 +85,7 @@ Every departure from the approved plan that crosses an `[INVARIANT]` (see
 its entry is still `open` (not yet `ratified`). Leave this reading "None." when
 empty.
 
-### D1 — Raise the default `TESTS_JOBS` from 4 to 8  (status: open)
+### D1 — Raise the default `TESTS_JOBS` from 4 to 8  (status: ratified)
 - Planned: the speed-up comes only from fewer process creations (Product
   Contract; `[FLEX]` "How processes are cut").
 - Actual / proposed: after the `harness-check.sh` rewrite the rung runs
@@ -95,7 +97,7 @@ empty.
 - Crosses invariant: the Product Contract's method (parallelism, not fewer
   processes). No case or check changes.
 - Why: the rung must stay under 2m00s reliably, not on a good run.
-- Resolution: needs the human. Alternatives: (a) ratify D1; (b) declare
+- Resolution: ratified by the human in chat on 2026-12-14 ("duyet", option a). Alternatives were: (a) ratify D1; (b) declare
   `.harness/deviation-scan.example` and cut its processes (shipped hook,
   larger change); (c) accept 1m47s–2m00s and relax AC4.
 
@@ -135,6 +137,9 @@ empty.
   path whose `:` splits PATH in Git Bash. `cygpath -u` fixes it;
   `shellcheck --version` prints 0.12.0 and the rung prints
   `ok: shellcheck: shell gates clean`.
+- 2026-12-14: D1 ratified; default `TESTS_JOBS` 4 → 8 in `tests/run.sh`
+  (usage line and default). Rung twice: 1m24.6s and 1m25.7s, 42 cases,
+  shellcheck ran.
 
 ## Confusions
 
