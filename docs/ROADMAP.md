@@ -248,9 +248,11 @@ backlog item holds:
   shellcheck 0.12.0 on its user PATH (winget `koalaman.shellcheck`); a
   shell started before that needs the folder prepended to `PATH`, and a
   Claude Code session does not inherit it either (2026-12-13). Since US-025
-  the rung then ends `passed with 1 skipped check(s)`: prepend
-  `$LOCALAPPDATA/Microsoft/WinGet/Packages/koalaman.shellcheck_Microsoft.Winget.Source_8wekyb3d8bbwe`
-  and rerun until it ends `=== validate:quick passed ===`. After every push touching `*.sh` or
+  the rung then ends `passed with 1 skipped check(s)`. In Git Bash, convert
+  the folder first, since a raw `C:\...` entry splits at its `:` and is lost
+  (US-027): `export PATH="$(cygpath -u "$LOCALAPPDATA")/Microsoft/WinGet/Packages/koalaman.shellcheck_Microsoft.Winget.Source_8wekyb3d8bbwe:$PATH"`,
+  then check `shellcheck --version` and rerun until the rung ends
+  `=== validate:quick passed ===`. After every push touching `*.sh` or
   `tests/run.sh`, watch the run: `gh run list --workflow quick.yml
   --limit 1`, then `gh run watch <id> --exit-status`.
 - Since US-019, `harness-check.sh` fails a backlog `implemented` or a

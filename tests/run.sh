@@ -934,6 +934,67 @@ case_new_story_paths() {
   [ "$n" -ge 2 ] || case_fail "high-risk execplan names its workpad $n time(s); expected the state-machine comment and ## Workpad"
 }
 
+# --- US-027: every packet rule of harness-check, after the one-pass rewrite ----------
+
+# harness-check reads every packet and workpad in one awk pass. Each rule must
+# still fire on its own packet, once, and the template placeholder
+# "(status: open | ratified)" must not count as an open deviation.
+case_harness_check_packet_rules() {
+  local d s n sk want
+  d="$(new_fixture)"; s="$d/docs/stories"
+  printf '# x\n\n## Status\n\ntodo\n' > "$s/US-911-noac.md"
+  printf '# x\n\n## Acceptance Criteria\n\n- a\n\n## Status\n\n' > "$s/US-912-novalue.md"
+  printf '# x\n\n## Status\n\nin progress\n\n## Acceptance Criteria\n' > "$s/US-913-bad.md"
+  printf '# x\n\n## Status\n\nin_progress\n\n## Acceptance Criteria\n' > "$s/US-914-nowp.md"
+  cat > "$s/US-915-fence.md" <<'EOF'
+# x
+
+## Status
+
+todo
+
+## Acceptance Criteria
+
+```bash
+x
+```
+
+```files
+a.md
+EOF
+  printf '# x\n\n## Status\n\ndone\n\n## Acceptance Criteria\n\n## Evidence\n\n- ok\n' > "$s/US-916-dev.md"
+  printf '### D1 — x  (status: open)\n### D2 — y  (status: open | ratified)\n' > "$s/US-916-dev.workpad.md"
+  printf '# x\n\n## Status\n\ndone\n\n## Acceptance Criteria\n\n## Evidence\n\n- ok\n' > "$s/US-917-placeholder.md"
+  printf '### D1 — <t>  (status: open | ratified)\n' > "$s/US-917-placeholder.workpad.md"
+  mkdir -p "$s/US-918-hr"
+  printf '# x\n\n## Status\n\ndone\n\n## Evidence\n\nPending.\n' > "$s/US-918-hr/execplan.md"
+  printf '### D1 — x  (STATUS: OPEN)\n' > "$s/US-918-hr/workpad.md"
+  printf '\n- [x] **probe** US-914 and US-913, again US-914\n' >> "$d/docs/ROADMAP.md"
+  run env HARNESS_BUDGET_SKILL=1 bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (one packet per rule)"
+  expect_out "US-911-noac.md: missing '## Acceptance Criteria'" "harness-check (no AC)"
+  expect_out "US-912-novalue.md: '## Status' has no value" "harness-check (empty Status)"
+  expect_out "US-913-bad.md: invalid status 'inprogress'" "harness-check (invalid status)"
+  expect_out "US-914-nowp.md: status is in_progress but workpad 'docs/stories/US-914-nowp.workpad.md' is missing" "harness-check (no workpad)"
+  expect_out "US-915-fence.md: a '\`\`\`files' fence is not closed" "harness-check (open files fence)"
+  expect_out "US-916-dev.workpad.md: a '## Deviations' entry is still open" "harness-check (open deviation)"
+  expect_no_out "US-917-placeholder.workpad.md" "harness-check (template placeholder deviation)"
+  expect_out "US-918-hr/execplan.md: status is done but '## Evidence' still reads Pending" "harness-check (high-risk Pending)"
+  expect_out "US-918-hr/workpad.md: a '## Deviations' entry is still open" "harness-check (high-risk open deviation)"
+  n="$(printf '%s\n' "$OUT" | grep -c '^FAIL: ' || true)"
+  [ "$n" -eq 10 ] || case_fail "harness-check (one packet per rule): expected 10 FAIL lines, got $n: $(printf '%s\n' "$OUT" | grep '^FAIL: ' | sed 's/ — .*//' | tr '\n' '|')"
+  n="$(printf '%s\n' "$OUT" | grep 'ticked \[x\] but names' | cut -d' ' -f7 | tr '\n' ' ')"
+  [ "$n" = "US-913, US-914, " ] || case_fail "harness-check (ROADMAP claim): expected US-913 then US-914, once each; got '$n'"
+  n=0
+  for sk in "$d"/.claude/skills/*/SKILL.md; do
+    n=$((n + 1))
+    want="${sk#"$d"/}: $(wc -l < "$sk" | tr -d ' ') lines, over budget (1)."
+    expect_out "$want" "harness-check (HARNESS_BUDGET_SKILL=1)"
+  done
+  [ "$(printf '%s\n' "$OUT" | grep -c 'lines, over budget (1)\.' || true)" -eq "$n" ] \
+    || case_fail "harness-check (HARNESS_BUDGET_SKILL=1): expected one warn per SKILL.md ($n)"
+}
+
 # --- Runner --------------------------------------------------------------------------
 
 ALL_CASES=(
@@ -978,6 +1039,7 @@ ALL_CASES=(
   commit_lint_usage
   skills_call_scripts
   new_story_paths
+  harness_check_packet_rules
 )
 
 if [ -n "${TESTS_ONLY:-}" ]; then

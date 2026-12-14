@@ -21,11 +21,6 @@ violations=0
 viol() { printf 'FAIL: %s\n' "$*" >&2; violations=$((violations + 1)); }
 ok()   { printf 'ok: %s\n' "$*"; }
 
-# First non-empty token after a '## Status' heading, whitespace-stripped.
-field_status() {
-  awk '{ sub(/\r$/, "") } /^## Status/{f=1; next} f && NF {print; exit}' "$1" | tr -d '[:space:]'
-}
-
 # --- Collect story packets, excluding index files and workpad siblings ---------
 # Normal-lane packets live at docs/stories/ root OR directly inside an epic
 # folder (docs/stories/README.md documents both). `-maxdepth 1` per location
@@ -47,32 +42,97 @@ packet_count=$(( ${#normal_stories[@]} + ${#hr_execplans[@]} ))
 # Story ID -> status, filled by check_packet; read by the closure-claim rules.
 declare -A story_status=()
 
-# The US-NNN prefix of a packet's file name, or of its high-risk bundle folder.
+# The US-NNN prefix of a packet's file name, or of its high-risk bundle folder;
+# sets SID (empty when the name has none).
 story_id() {
   local b="$1"
+  SID=""
   case "$b" in */execplan.md) b="${b%/execplan.md}" ;; esac
   b="${b##*/}"
-  [[ "$b" =~ ^(US-[0-9]+) ]] && printf '%s' "${BASH_REMATCH[1]}"
+  if [[ "$b" =~ ^(US-[0-9]+) ]]; then SID="${BASH_REMATCH[1]}"; fi
 }
+
+# --- Scan every packet and workpad in one awk pass -----------------------------
+# Process creation dominates the run time on Windows Git Bash, so the per-file
+# facts come from one awk over all files, not several greps per packet. One
+# line per file, fields split by \037 (a tab would let `read` merge an empty
+# status field with its neighbour), in argument order (an empty file gets one too):
+#   path, has '## Status', has '## Acceptance Criteria', status value
+#   (first non-empty line after '## Status', all whitespace removed), 'files'
+#   fence left open, '## Evidence' line starting "Pending" (outside fenced
+#   blocks, after any bullet and emphasis), "(status: open)" deviation entry.
+# A real deviation entry reads "(status: open)"; the template placeholder reads
+# "(status: open | ratified)", which the closing-paren anchor does not match.
+# A 'files' fence is tracked on its own: other code blocks (```bash) must not
+# close it.
+declare -A pk_status_h=() pk_ac_h=() pk_status=() pk_files_open=() pk_pending=() pk_open_dev=()
+scan_files=()
+for f in "${normal_stories[@]:-}"; do
+  [ -n "$f" ] || continue
+  scan_files+=("$f")
+  [ -f "${f%.md}.workpad.md" ] && scan_files+=("${f%.md}.workpad.md")
+done
+for f in "${hr_execplans[@]:-}"; do
+  [ -n "$f" ] || continue
+  scan_files+=("$f")
+  [ -f "${f%/*}/workpad.md" ] && scan_files+=("${f%/*}/workpad.md")
+done
+if [ "${#scan_files[@]}" -gt 0 ]; then
+  while IFS=$'\037' read -r p a b c d e g; do
+    pk_status_h[$p]="$a"; pk_ac_h[$p]="$b"; pk_status[$p]="$c"
+    pk_files_open[$p]="$d"; pk_pending[$p]="$e"; pk_open_dev[$p]="$g"
+  done < <(awk '
+    function emit(i) {
+      printf "%s\037%d\037%d\037%s\037%d\037%d\037%d\n", ARGV[i], sh[i], ah[i], sv[i], fo[i], pe[i], od[i]
+    }
+    FNR == 1 {
+      while (ARGV[k] != FILENAME) k++
+      sf = 0; sdone = 0; infiles = 0; fence = 0; ev = 0
+    }
+    {
+      sub(/\r$/, "")
+      if ($0 ~ /^## Status/) sh[k] = 1
+      if ($0 ~ /^## Acceptance Criteria/) ah[k] = 1
+      if (!sdone) {
+        if ($0 ~ /^## Status/) sf = 1
+        else if (sf && NF) { v = $0; gsub(/[[:space:]]/, "", v); sv[k] = v; sdone = 1 }
+      }
+      if ($0 ~ /^```files/) infiles = 1
+      else if (infiles && $0 ~ /^```/) infiles = 0
+      fo[k] = infiles
+      if (tolower($0) ~ /status:[[:space:]]*open[[:space:]]*\)/) od[k] = 1
+      if ($0 ~ /^[[:space:]]*(\140\140\140|~~~)/) fence = !fence
+      else if (!fence) {
+        if ($0 ~ /^## /) ev = ($0 ~ /^## Evidence/)
+        else if (ev) {
+          l = tolower($0)
+          sub(/^[[:space:]]*([-*+]|[0-9]+[.)])?[[:space:]]*[*_]*/, "", l)
+          if (l ~ /^pending([^a-z0-9]|$)/) pe[k] = 1
+        }
+      }
+    }
+    END { for (i = 1; i < ARGC; i++) emit(i) }
+  ' "${scan_files[@]}")
+fi
 
 # --- Check one story packet ----------------------------------------------------
 # $1 = packet file, $2 = workpad path, $3 = require_ac (1 for normal-lane story.md;
 # 0 for high-risk execplan.md, whose acceptance criteria live in the workpad).
 check_packet() {
-  local f="$1" workpad="$2" require_ac="$3" st id
+  local f="$1" workpad="$2" require_ac="$3" st
   [ -f "$f" ] || return 0
 
-  grep -qE '^## Status' "$f" || viol "$f: missing '## Status' — add the heading and a status value from docs/templates/story.md"
+  [ "${pk_status_h[$f]:-0}" -eq 1 ] || viol "$f: missing '## Status' — add the heading and a status value from docs/templates/story.md"
   if [ "$require_ac" -eq 1 ]; then
-    grep -qE '^## Acceptance Criteria' "$f" || viol "$f: missing '## Acceptance Criteria' — add the section from docs/templates/story.md with at least one AC"
+    [ "${pk_ac_h[$f]:-0}" -eq 1 ] || viol "$f: missing '## Acceptance Criteria' — add the section from docs/templates/story.md with at least one AC"
   fi
 
-  st="$(field_status "$f")"
-  id="$(story_id "$f")"
-  [ -z "$id" ] || story_status[$id]="$st"
+  st="${pk_status[$f]:-}"
+  story_id "$f"
+  [ -z "$SID" ] || story_status[$SID]="$st"
   if [ -z "$st" ]; then
     viol "$f: '## Status' has no value — put one status on the line below it (todo, in_progress, human_review, merging, rework, done, blocked)"
-  elif ! grep -qE "$VALID_STATUS_RE" <<< "$st"; then
+  elif ! [[ "$st" =~ $VALID_STATUS_RE ]]; then
     viol "$f: invalid status '$st' — use one of todo, in_progress, human_review, merging, rework, done, blocked (docs/HARNESS.md → State Machine)"
   fi
 
@@ -82,40 +142,15 @@ check_packet() {
   fi
 
   # Declared Files fence, if present, must be closed (lenient — optional section).
-  # Track the 'files' fence specifically: counting all bare ``` closings would be
-  # fooled by other code blocks (```bash, etc.) and miss a genuinely open fence.
-  if grep -qE '^```files' "$f"; then
-    awk '
-      /^```files/       { infiles=1; next }
-      infiles && /^```/ { infiles=0; next }
-      END               { exit infiles }
-    ' "$f" || viol "$f: a '\`\`\`files' fence is not closed — add a closing \`\`\` line after the last declared file"
-  fi
+  [ "${pk_files_open[$f]:-0}" -eq 0 ] || viol "$f: a '\`\`\`files' fence is not closed — add a closing \`\`\` line after the last declared file"
 
   # A done story must not carry an unratified (open) deviation in its workpad.
-  # A real entry reads "(status: open)"; the template placeholder reads
-  # "(status: open | ratified)". Anchor on the closing paren so only genuine open
-  # entries match — not the placeholder (the ' |' after open defeats the '\)').
-  if [ "$st" = "done" ] && [ -f "$workpad" ]; then
-    if grep -qiE 'status:[[:space:]]*open[[:space:]]*\)' "$workpad"; then
-      viol "$workpad: a '## Deviations' entry is still open on a done story — get it ratified and set '(status: ratified)', or move the story out of done"
-    fi
+  if [ "$st" = "done" ] && [ -f "$workpad" ] && [ "${pk_open_dev[$workpad]:-0}" -eq 1 ]; then
+    viol "$workpad: a '## Deviations' entry is still open on a done story — get it ratified and set '(status: ratified)', or move the story out of done"
   fi
 
-  # A done story must not have an '## Evidence' line that starts "Pending"
-  # (after any bullet and emphasis). Fenced blocks are examples, not claims.
-  if [ "$st" = "done" ] && awk '
-      { sub(/\r$/, "") }
-      /^[[:space:]]*(\140\140\140|~~~)/ { fence = !fence; next }
-      fence   { next }
-      /^## /  { ev = ($0 ~ /^## Evidence/); next }
-      ev {
-        l = tolower($0)
-        sub(/^[[:space:]]*([-*+]|[0-9]+[.)])?[[:space:]]*[*_]*/, "", l)
-        if (l ~ /^pending([^a-z0-9]|$)/) { found = 1; exit }
-      }
-      END     { exit !found }
-    ' "$f"; then
+  # A done story must not have an '## Evidence' line that starts "Pending".
+  if [ "$st" = "done" ] && [ "${pk_pending[$f]:-0}" -eq 1 ]; then
     viol "$f: status is done but '## Evidence' still reads Pending — record the proof (commands, pushed range, CI run), or move the story out of done"
   fi
 }
@@ -126,18 +161,33 @@ for f in "${normal_stories[@]:-}"; do
 done
 for f in "${hr_execplans[@]:-}"; do
   [ -n "$f" ] || continue
-  check_packet "$f" "$(dirname "$f")/workpad.md" 0
+  check_packet "$f" "${f%/*}/workpad.md" 0
 done
 
 # --- Closure claims must not run ahead of the story they name (L0) ------------
 # $1 = where the claim is, $2 = claim text. A story ID with no packet is skipped.
+# IDs are taken in byte order, each once, with bash builtins (no subprocess).
 check_claim() {
-  local where="$1" id st
-  while IFS= read -r id; do
-    st="${story_status[$id]:-}"
+  local where="$1" rest="$2" id st i j
+  local -a ids=()
+  local -A seen=()
+  while [[ "$rest" =~ US-[0-9]+ ]]; do
+    id="${BASH_REMATCH[0]}"
+    rest="${rest#*"$id"}"
+    [ -z "${seen[$id]:-}" ] || continue
+    seen[$id]=1
+    i=${#ids[@]}
+    while [ "$i" -gt 0 ] && [[ "${ids[i-1]}" > "$id" ]]; do
+      ids[i]="${ids[i-1]}"; i=$((i - 1))
+    done
+    ids[i]="$id"
+  done
+  for j in "${ids[@]:-}"; do
+    [ -n "$j" ] || continue
+    st="${story_status[$j]:-}"
     if [ -z "$st" ] || [ "$st" = "done" ]; then continue; fi
-    viol "$where names $id, which is $st — finish the story (status done) first, or withdraw the claim until then"
-  done < <(grep -oE 'US-[0-9]+' <<< "$2" | sort -u)
+    viol "$where names $j, which is $st — finish the story (status done) first, or withdraw the claim until then"
+  done
 }
 
 # A backlog or archived item whose '### Status' starts with 'implemented', in
@@ -231,6 +281,11 @@ if [ -f scripts/install-harness.sh ]; then
     done
   done
 
+  declare -A in_manifest=()
+  for me in "${manifest_skills_dir_entries[@]:-}"; do
+    [ -n "$me" ] && in_manifest[$me]=1
+  done
+
   for sf in "${actual_skill_files[@]:-}"; do
     [ -n "$sf" ] || continue
     is_local_only=0
@@ -238,7 +293,7 @@ if [ -f scripts/install-harness.sh ]; then
       case "$sf" in "$lod"*) is_local_only=1 ;; esac
     done
     [ "$is_local_only" -eq 0 ] || continue
-    grep -qxF "$sf" < <(printf '%s\n' "${manifest_skills_dir_entries[@]:-}") \
+    [ -n "${in_manifest[$sf]:-}" ] \
       || viol "scripts/install-harness.sh: manifest is missing '$sf' (shipped but not installed downstream) — add it to the manifest heredoc in scripts/install-harness.sh, or add its skill to local_only_skills in scripts/harness-check.sh if it must not ship"
   done
 
@@ -252,29 +307,38 @@ if [ -f scripts/install-harness.sh ]; then
   # reads `src:dst`; the shipped content is `src`. CLAUDE.md is merged by marker,
   # so its HARNESS:BEGIN/END block, marker lines included, is scanned. The regex
   # avoids `\b` (not portable to BSD grep): it consumes one leading non-word char,
-  # which cite_viol trims. Which numbers count is proven by case_decision_citation
+  # which cite_check trims. Which numbers count is proven by case_decision_citation
   # in tests/run.sh.
   decision_cite_re='(^|[^[:alnum:]_])(decisions/[0-9]+[-a-z0-9]*(\.md)?|(decisions?|adr)( record)?[ _#-]{0,2}[0-9]+)'
-  cite_viol() {  # $1 = file; stdin = grep -no lines, "<line>:<match>"
-    local file="$1" ln m num
-    while IFS=: read -r ln m; do
-      [ -n "$ln" ] || continue
-      m="${m#[^[:alnum:]]}"
-      num="$(printf '%s' "$m" | grep -oE '[0-9]+' | head -n1)"
-      [ "${#num}" -eq 4 ] || continue
-      case "$num" in 19??|20??) continue ;; esac
-      viol "$file:$ln: cites decision record '$m', which the installer does not ship — cite the docs/HARNESS.md section that states the rule instead"
-    done
+  cite_check() {  # $1 = file, $2 = line, $3 = match; the number is read with builtins
+    local m="${3#[^[:alnum:]]}" num=""
+    if [[ "$m" =~ [0-9]+ ]]; then num="${BASH_REMATCH[0]}"; fi
+    [ "${#num}" -eq 4 ] || return 0
+    case "$num" in 19??|20??) return 0 ;; esac
+    viol "$1:$2: cites decision record '$m', which the installer does not ship — cite the docs/HARNESS.md section that states the rule instead"
   }
+  # One grep over every shipped source, in manifest order. A source path holds
+  # no ':' (the manifest splits `src:dst` on the first one), so each output line
+  # splits as file, line, match.
+  cite_srcs=()
   for me in "${manifest_entries[@]:-}"; do
     src="${me%%:*}"
     [ -n "$src" ] && [ -f "$src" ] || continue
-    cite_viol "$src" < <(grep -noiE "$decision_cite_re" "$src")
+    cite_srcs+=("$src")
   done
+  if [ "${#cite_srcs[@]}" -gt 0 ]; then
+    while IFS=: read -r file ln m; do
+      [ -n "$ln" ] || continue
+      cite_check "$file" "$ln" "$m"
+    done < <(grep -HnoiE "$decision_cite_re" "${cite_srcs[@]}")
+  fi
   if [ -f CLAUDE.md ]; then
     read -r cb ce < <(awk '/<!-- HARNESS:BEGIN -->/ && !b {b=NR} /<!-- HARNESS:END -->/ && b && !e {e=NR} END {print b+0, e+0}' CLAUDE.md)
     if [ "$cb" -gt 0 ] && [ "$ce" -ge "$cb" ]; then
-      cite_viol CLAUDE.md < <(grep -noiE "$decision_cite_re" CLAUDE.md | awk -F: -v b="$cb" -v e="$ce" '$1 >= b && $1 <= e')
+      while IFS=: read -r ln m; do
+        [ -n "$ln" ] || continue
+        if [ "$ln" -ge "$cb" ] && [ "$ln" -le "$ce" ]; then cite_check CLAUDE.md "$ln" "$m"; fi
+      done < <(grep -noiE "$decision_cite_re" CLAUDE.md)
     fi
   fi
 fi
@@ -302,12 +366,18 @@ budget_skill="$(budget_or_default "${HARNESS_BUDGET_SKILL:-}" 200 HARNESS_BUDGET
 budget_claude_md="$(budget_or_default "${HARNESS_BUDGET_CLAUDE_MD:-}" 150 HARNESS_BUDGET_CLAUDE_MD)"
 budget_backlog="$(budget_or_default "${HARNESS_BUDGET_BACKLOG:-}" 800 HARNESS_BUDGET_BACKLOG)"
 
-while IFS= read -r sf; do
-  [ -n "$sf" ] || continue
-  n=$(wc -l < "$sf" | tr -d '[:space:]')
-  [ "$n" -le "$budget_skill" ] \
-    || warn "$sf: $n lines, over budget ($budget_skill). Move detail to references/ or replace prose with a check (HARNESS_BUDGET_SKILL overrides)."
-done < <(find .claude/skills -mindepth 2 -maxdepth 2 -name 'SKILL.md' 2>/dev/null | sort)
+# One wc over every SKILL.md: it prints "<n> <path>" per file in argument order
+# (then a total line, which the count bound skips).
+mapfile -t skill_mds < <(find .claude/skills -mindepth 2 -maxdepth 2 -name 'SKILL.md' 2>/dev/null | sort)
+if [ "${#skill_mds[@]}" -gt 0 ]; then
+  i=0
+  while [ "$i" -lt "${#skill_mds[@]}" ] && read -r n _; do
+    sf="${skill_mds[i]}"
+    i=$((i + 1))
+    [ "$n" -le "$budget_skill" ] \
+      || warn "$sf: $n lines, over budget ($budget_skill). Move detail to references/ or replace prose with a check (HARNESS_BUDGET_SKILL overrides)."
+  done < <(wc -l "${skill_mds[@]}")
+fi
 
 if [ -f CLAUDE.md ] && grep -q 'HARNESS:BEGIN' CLAUDE.md; then
   n=$(awk '/HARNESS:BEGIN/{c=1;next} /HARNESS:END/{c=0} c' CLAUDE.md | wc -l | tr -d '[:space:]')
