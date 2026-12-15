@@ -1600,6 +1600,388 @@ case_story_worktree_packet_lookup() {
   expect_out "branch: story/E08-US-008-login" "start US-008"
 }
 
+# --- scripts/deviations.sh (US-032) ------------------------------------------------------
+
+mk_wp() {  # $1 = path; the workpad body comes from stdin
+  mkdir -p "$(dirname "$1")"
+  cat > "$1"
+}
+dv() {  # $1 = fixture, rest = deviations.sh arguments
+  local d="$1"; shift
+  run bash "$d/scripts/deviations.sh" "$@"
+}
+expect_eq() {  # $1 = expected output, $2 = what was run
+  [ "$OUT" = "$1" ] || case_fail "$2: output differs. expected: $(printf '%s' "$1" | tr '\n' '~') got: $(printf '%s' "$OUT" | tr '\n' '~')"
+}
+
+# Four workpad locations, an epic story ID in front, and every field, exactly.
+case_deviations_locations_and_fields() {
+  local d s; d="$(new_fixture)"; s="$d/docs/stories"
+  mk_wp "$s/US-001-alpha.workpad.md" <<'X'
+# US-001 Workpad
+## Deviations
+### D1 — Plain title  (status: ratified)
+- Planned: a
+- Crosses invariant: the file list
+- Why: b
+X
+  mk_wp "$s/US-002-beta/workpad.md" <<'X'
+## Deviations
+### D1 — Beta one (status: open)
+- Crosses invariant: an API
+### D2 — Beta two (status: ratified)
+- Crosses invariant: a dependency
+X
+  mk_wp "$s/epics/E07-auth/US-007-login.workpad.md" <<'X'
+### D1 — Epic flat (status: open)
+- Crosses invariant: epic flat text
+X
+  mk_wp "$s/epics/E07-auth/US-008-x/workpad.md" <<'X'
+### D1 — Epic bundle (status: ratified)
+- Crosses invariant: epic bundle text
+X
+  mk_wp "$s/epics/E08-pay/US-007-pay.workpad.md" <<'X'
+### D1 — Same ID, other epic (status: open)
+- Crosses invariant: other epic text
+X
+  mk_wp "$s/epics/E08-pay/US-009-notes/notes.md" <<'X'
+### D1 — Not a workpad (status: open)
+X
+  mk_wp "$s/US-003-gamma.md" <<'X'
+### D1 — A packet, not a workpad (status: open)
+X
+  dv "$d"
+  expect_rc 0 "deviations.sh"
+  expect_eq "US-001 D1 ratified | Plain title | invariant: the file list | docs/stories/US-001-alpha.workpad.md
+US-002 D1 open | Beta one | invariant: an API | docs/stories/US-002-beta/workpad.md
+US-002 D2 ratified | Beta two | invariant: a dependency | docs/stories/US-002-beta/workpad.md
+E07-US-007 D1 open | Epic flat | invariant: epic flat text | docs/stories/epics/E07-auth/US-007-login.workpad.md
+E07-US-008 D1 ratified | Epic bundle | invariant: epic bundle text | docs/stories/epics/E07-auth/US-008-x/workpad.md
+E08-US-007 D1 open | Same ID, other epic | invariant: other epic text | docs/stories/epics/E08-pay/US-007-pay.workpad.md
+entries: 6, open: 3" "deviations.sh"
+}
+
+# Template entries in HTML comments and fences are not entries.
+case_deviations_skip_comments_and_fences() {
+  local d; d="$(new_fixture)"
+  mk_wp "$d/docs/stories/US-001-a.workpad.md" <<'X'
+## Deviations
+None.
+<!-- Template for each entry:
+### D1 — <short title>  (status: open | ratified)
+- Crosses invariant: <which>
+-->
+<!-- one line ### D2 — hidden (status: open) -->
+text <!-- inline opener
+### D3 — hidden in a multi-line comment (status: open)
+--> text after the closer
+```md
+### D4 — in a backtick fence (status: open)
+```
+~~~
+### D5 — in a tilde fence (status: open)
+~~~
+### D6 — shows `<!--` in the title (status: open)
+- Crosses invariant: real six
+<!--
+```
+-->
+### D7 — after a comment that holds a fence marker (status: ratified)
+```
+<!--
+```
+### D8 — after a fence that holds a comment opener (status: open)
+X
+  dv "$d"
+  expect_rc 0 "deviations.sh"
+  expect_eq 'US-001 D6 open | shows `<!--` in the title | invariant: real six | docs/stories/US-001-a.workpad.md
+US-001 D7 ratified | after a comment that holds a fence marker | invariant: (missing) | docs/stories/US-001-a.workpad.md
+US-001 D8 open | after a fence that holds a comment opener | invariant: (missing) | docs/stories/US-001-a.workpad.md
+entries: 3, open: 2' "deviations.sh"
+}
+
+# Spacing, text after the status, separators, odd titles, CRLF.
+case_deviations_heading_forms() {
+  local d f; d="$(new_fixture)"; f="$d/docs/stories/US-001-a.workpad.md"
+  mk_wp "$f" <<'X'
+### D1 — Spaces before status      (status: ratified)
+- Crosses invariant: one
+### D2 — Text after (status: ratified) — last occurrence
+- Crosses invariant: two
+### D3 — Title with `code`, a - dash, and (parens) (status: open)
+- Crosses invariant: three
+### D4 - Ascii hyphen separator (status: open)
+- Crosses invariant: four
+### D5 — The status says (status: ratified — resolved via `US-019`, see D1)
+- Crosses invariant: five
+### D10 — Two digits (status: open)
+- Crosses invariant: ten
+#### D11 — Wrong heading level (status: open)
+### Dx — Not a deviation id (status: open)
+X
+  to_crlf "$f"
+  dv "$d"
+  expect_rc 0 "deviations.sh on CRLF"
+  expect_eq 'US-001 D1 ratified | Spaces before status | invariant: one | docs/stories/US-001-a.workpad.md
+US-001 D2 ratified | Text after | invariant: two | docs/stories/US-001-a.workpad.md
+US-001 D3 open | Title with `code`, a - dash, and (parens) | invariant: three | docs/stories/US-001-a.workpad.md
+US-001 D4 open | Ascii hyphen separator | invariant: four | docs/stories/US-001-a.workpad.md
+US-001 D5 ratified | The status says | invariant: five | docs/stories/US-001-a.workpad.md
+US-001 D10 open | Two digits | invariant: ten | docs/stories/US-001-a.workpad.md
+entries: 6, open: 3' "deviations.sh on CRLF"
+}
+
+# A field that wraps over several lines; a missing field; where a field ends.
+case_deviations_wrapped_fields() {
+  local d; d="$(new_fixture)"
+  mk_wp "$d/docs/stories/US-001-a.workpad.md" <<'X'
+### D1 — Wrapped (status: open)
+- Planned: p
+- Crosses invariant: first line of the field
+  second line, indented
+lazy third line
+- Why: w
+### D2 — Older entry (status: ratified)
+- Planned: p
+- Why: w
+### D3 — Empty field (status: open)
+- Crosses invariant:
+- Why: w
+### D4 — Ends at a blank line (status: open)
+- Crosses invariant: four
+
+A stray paragraph.
+### D5 — Ends at a heading (status: open)
+- Crosses invariant: five
+## Notes
+- Crosses invariant: not part of D5
+### D6 — Second field ignored (status: open)
+- Crosses invariant: six
+- Crosses invariant: other
+### D7 — Bold label (status: open)
+- **Crosses invariant:** seven
+X
+  dv "$d"
+  expect_rc 0 "deviations.sh"
+  expect_eq 'US-001 D1 open | Wrapped | invariant: first line of the field second line, indented lazy third line | docs/stories/US-001-a.workpad.md
+US-001 D2 ratified | Older entry | invariant: (missing) | docs/stories/US-001-a.workpad.md
+US-001 D3 open | Empty field | invariant: (missing) | docs/stories/US-001-a.workpad.md
+US-001 D4 open | Ends at a blank line | invariant: four | docs/stories/US-001-a.workpad.md
+US-001 D5 open | Ends at a heading | invariant: five | docs/stories/US-001-a.workpad.md
+US-001 D6 open | Second field ignored | invariant: six | docs/stories/US-001-a.workpad.md
+US-001 D7 open | Bold label | invariant: seven | docs/stories/US-001-a.workpad.md
+entries: 7, open: 6' "deviations.sh"
+}
+
+# A status that is missing or neither open nor ratified is unknown, never dropped.
+case_deviations_unknown_status() {
+  local d; d="$(new_fixture)"
+  mk_wp "$d/docs/stories/US-001-a.workpad.md" <<'X'
+### D1 — No status at all
+### D2 — Placeholder outside a comment  (status: open | ratified)
+### D3 — Odd word (status: pending)
+### D4 — Empty (status: )
+### D5 — Upper case (status: OPEN)
+### D6 — Open plus text (status: open — waiting on review)
+### D7 — Longer word (status: openly)
+### D8 — Hyphenated (status: open-ended)
+### D9 — Spaced (status : ratified)
+X
+  dv "$d"
+  expect_rc 0 "deviations.sh"
+  expect_eq 'US-001 D1 unknown | No status at all | invariant: (missing) | docs/stories/US-001-a.workpad.md
+US-001 D2 unknown | Placeholder outside a comment | invariant: (missing) | docs/stories/US-001-a.workpad.md
+US-001 D3 unknown | Odd word | invariant: (missing) | docs/stories/US-001-a.workpad.md
+US-001 D4 unknown | Empty | invariant: (missing) | docs/stories/US-001-a.workpad.md
+US-001 D5 open | Upper case | invariant: (missing) | docs/stories/US-001-a.workpad.md
+US-001 D6 open | Open plus text | invariant: (missing) | docs/stories/US-001-a.workpad.md
+US-001 D7 unknown | Longer word | invariant: (missing) | docs/stories/US-001-a.workpad.md
+US-001 D8 unknown | Hyphenated | invariant: (missing) | docs/stories/US-001-a.workpad.md
+US-001 D9 ratified | Spaced | invariant: (missing) | docs/stories/US-001-a.workpad.md
+entries: 9, open: 2' "deviations.sh"
+}
+
+# Shared by the filter cases: the same ID in several places, and IDs that share a prefix.
+mk_dv_filters() {
+  local d s; d="$(new_fixture)"; s="$d/docs/stories"
+  mk_wp "$s/US-031-big.workpad.md" <<'X'
+### D1 — Thirty-one (status: ratified)
+- Crosses invariant: Public contracts
+X
+  mk_wp "$s/US-003-small.workpad.md" <<'X'
+### D1 — Three (status: open)
+- Crosses invariant: the file list
+X
+  mk_wp "$s/US-007-root.workpad.md" <<'X'
+### D1 — Root seven (status: open)
+- Crosses invariant: a [INVARIANT] marker
+### D2 — Root seven again (status: ratified)
+- Crosses invariant: the public API
+X
+  mk_wp "$s/epics/E07-x/US-007-a.workpad.md" <<'X'
+### D1 — E07 seven (status: open)
+- Crosses invariant: a dependency
+X
+  mk_wp "$s/epics/E08-y/US-007-b/workpad.md" <<'X'
+### D1 — E08 seven (status: ratified)
+X
+  printf '%s\n' "$d"
+}
+
+case_deviations_filter_status() {
+  local d; d="$(mk_dv_filters)"
+  dv "$d" --status open
+  expect_rc 0 "--status open"
+  expect_eq "US-003 D1 open | Three | invariant: the file list | docs/stories/US-003-small.workpad.md
+US-007 D1 open | Root seven | invariant: a [INVARIANT] marker | docs/stories/US-007-root.workpad.md
+E07-US-007 D1 open | E07 seven | invariant: a dependency | docs/stories/epics/E07-x/US-007-a.workpad.md
+entries: 3, open: 3" "--status open"
+  dv "$d" --status ratified
+  expect_rc 0 "--status ratified"
+  expect_out "entries: 3, open: 0" "--status ratified"
+  expect_out "US-031 D1 ratified" "--status ratified"
+  ! grep -qF ' open |' <<< "$OUT" || case_fail "--status ratified listed an open entry"
+}
+
+case_deviations_filter_story() {
+  local d n; d="$(mk_dv_filters)"
+  dv "$d" --story US-03
+  expect_rc 0 "--story US-03"
+  expect_out "no entry matches" "--story US-03 (a prefix of US-031 and US-003, not equal to either)"
+  dv "$d" --story US-031
+  expect_out "entries: 1, open: 0" "--story US-031"
+  expect_out "US-031 D1" "--story US-031"
+  dv "$d" --story US-007
+  expect_rc 0 "--story US-007"
+  expect_out "entries: 4, open: 2" "--story US-007 matches that ID in every epic"
+  dv "$d" --story E07-US-007
+  expect_eq "E07-US-007 D1 open | E07 seven | invariant: a dependency | docs/stories/epics/E07-x/US-007-a.workpad.md
+entries: 1, open: 1" "--story E07-US-007"
+  dv "$d" --story e08-us-007
+  expect_out "E08-US-007 D1 ratified" "--story e08-us-007 (case ignored)"
+  expect_out "entries: 1, open: 0" "--story e08-us-007"
+  dv "$d" --story E09-US-007
+  expect_out "no entry matches" "--story E09-US-007"
+  n="$(grep -c '^US-007 ' <<< "$OUT" || true)"
+  [ "$n" -eq 0 ] || case_fail "--story E09-US-007 listed a root entry"
+}
+
+case_deviations_filter_invariant() {
+  local d; d="$(mk_dv_filters)"
+  dv "$d" --invariant PUBLIC
+  expect_rc 0 "--invariant PUBLIC"
+  expect_out "US-031 D1" "--invariant PUBLIC (case ignored)"
+  expect_out "US-007 D2" "--invariant PUBLIC"
+  expect_out "entries: 2, open: 0" "--invariant PUBLIC"
+  dv "$d" --invariant '[invariant]'
+  expect_out "entries: 1, open: 1" "--invariant '[invariant]' is plain text"
+  expect_out "US-007 D1" "--invariant '[invariant]'"
+  dv "$d" --invariant '.*'
+  expect_out "no entry matches" "--invariant '.*' is not a pattern"
+  dv "$d" --invariant missing
+  expect_out "no entry matches" "--invariant never matches a missing field"
+  # The filters combine.
+  dv "$d" --status open --invariant public
+  expect_out "no entry matches" "--status open --invariant public"
+  dv "$d" --status ratified --invariant public --story US-007
+  expect_eq "US-007 D2 ratified | Root seven again | invariant: the public API | docs/stories/US-007-root.workpad.md
+entries: 1, open: 0" "--status ratified --invariant public --story US-007"
+  dv "$d" --story US-007 --status open
+  expect_out "entries: 2, open: 2" "--story US-007 --status open"
+}
+
+case_deviations_usage_and_help() {
+  local d a; d="$(mk_dv_filters)"
+  for a in "--bogus" "--status" "--status closed" "--story" "--story bad" "--story E07" \
+           "--invariant" "stray" "--status open --status ratified" \
+           "--story US-007 --story US-008" "--invariant a --invariant b"; do
+    # shellcheck disable=SC2086  # split on purpose: each word is one argument
+    dv "$d" $a
+    expect_rc 2 "deviations.sh $a"
+    expect_out "Usage:" "deviations.sh $a"
+  done
+  dv "$d" --invariant ""
+  expect_rc 2 "--invariant with an empty value"
+  dv "$d" --story ""
+  expect_rc 2 "--story with an empty value"
+  dv "$d" -h
+  expect_rc 0 "-h"
+  expect_out "Usage:" "-h"
+  expect_out "current tree" "-h says the log covers only the current tree"
+  expect_out "its own branch" "-h says where an unlanded story's deviations are"
+  dv "$d" --help
+  expect_rc 0 "--help"
+  expect_out "current tree" "--help"
+  # -h after a valid option.
+  dv "$d" --status open -h
+  expect_rc 0 "--status open -h"
+}
+
+case_deviations_empty() {
+  local d; d="$(new_fixture)"
+  dv "$d"
+  expect_rc 0 "no workpad at all"
+  expect_out "no workpad" "no workpad at all"
+  rm -rf "$d/docs/stories"
+  dv "$d"
+  expect_rc 0 "no docs/stories"
+  expect_out "no workpad" "no docs/stories"
+  mk_wp "$d/docs/stories/US-001-a.workpad.md" <<'X'
+## Deviations
+
+None.
+<!-- ### D1 — template (status: open | ratified) -->
+X
+  dv "$d"
+  expect_rc 0 "a workpad without entries"
+  expect_out "no entry matches" "a workpad without entries"
+  dv "$d" --status open
+  expect_rc 0 "--status open, no entries"
+  expect_out "no entry matches" "--status open, no entries"
+}
+
+# Nothing is written: not in the tree, not in the temp directory.
+case_deviations_read_only() {
+  local d t before after; d="$(mk_dv_filters)"; t="$(mktemp -d "$WORK/tmp.XXXXXX")"
+  git -C "$d" add -A
+  gcommit "$d" fixture
+  before="$(cd "$d" && find . -path ./.git -prune -o -type f -print | sort | xargs cksum)"
+  run env TMPDIR="$t" TMP="$t" TEMP="$t" bash "$d/scripts/deviations.sh"
+  expect_rc 0 "deviations.sh"
+  run env TMPDIR="$t" TMP="$t" TEMP="$t" bash "$d/scripts/deviations.sh" --status open --story US-007 --invariant a
+  expect_rc 0 "deviations.sh with filters"
+  run env TMPDIR="$t" TMP="$t" TEMP="$t" bash "$d/scripts/deviations.sh" --bogus
+  expect_rc 2 "deviations.sh --bogus"
+  after="$(cd "$d" && find . -path ./.git -prune -o -type f -print | sort | xargs cksum)"
+  [ "$before" = "$after" ] || case_fail "the working tree changed"
+  [ -z "$(git -C "$d" status --porcelain)" ] || case_fail "git status is not clean after a run"
+  [ -z "$(ls -A "$t")" ] || case_fail "the temp directory holds: $(ls -A "$t" | tr '\n' ' ')"
+}
+
+# One awk for all workpads, however many there are.
+case_deviations_single_awk() {
+  local d i n bin real log; d="$(new_fixture)"; bin="$d.bin"; log="$d.awk.log"
+  for i in 1 2 3 4 5 6 7 8; do
+    mk_wp "$d/docs/stories/US-00$i-x.workpad.md" <<'X'
+### D1 — One (status: open)
+- Crosses invariant: a
+X
+    mk_wp "$d/docs/stories/epics/E01-e/US-00$i-y/workpad.md" <<'X'
+### D1 — Two (status: ratified)
+X
+  done
+  real="$(command -v awk)"
+  mkdir -p "$bin"
+  printf '#!/bin/sh\necho call >> "%s"\nexec "%s" "$@"\n' "$log" "$real" > "$bin/awk"
+  chmod +x "$bin/awk"
+  : > "$log"
+  run env PATH="$bin:$PATH" bash "$d/scripts/deviations.sh"
+  expect_rc 0 "deviations.sh with an awk shim"
+  expect_out "entries: 16, open: 8" "deviations.sh with an awk shim"
+  n="$(wc -l < "$log" | tr -d ' ')"
+  [ "$n" -eq 1 ] || case_fail "awk ran $n times for 16 workpads, expected once"
+}
+
 # --- Runner --------------------------------------------------------------------------
 
 ALL_CASES=(
@@ -1664,6 +2046,18 @@ ALL_CASES=(
   story_worktree_landed_is_remote
   story_worktree_resume
   story_worktree_packet_lookup
+  deviations_locations_and_fields
+  deviations_skip_comments_and_fences
+  deviations_heading_forms
+  deviations_wrapped_fields
+  deviations_unknown_status
+  deviations_filter_status
+  deviations_filter_story
+  deviations_filter_invariant
+  deviations_usage_and_help
+  deviations_empty
+  deviations_read_only
+  deviations_single_awk
 )
 
 if [ -n "${TESTS_ONLY:-}" ]; then
