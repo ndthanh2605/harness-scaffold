@@ -2272,17 +2272,18 @@ case_story_worktree_remove_links() {
   wt "$d" remove US-102
   expect_file "$d/node_modules/keep.txt" "remove (tracked symlink and a link)"
   expect_rc 0 "remove (tracked symlink and a link)"
-  # A junction in place of a tracked folder with the same content is clean to git.
+  # A junction in place of a tracked folder with the same content is clean to
+  # git, in any letter case (on Linux the other name is untracked: refused too).
   wt "$d" start US-101
   expect_rc 0 "start US-101 again"
   w="$d.wt/US-101-alpha"
   cp -R "$w/docs/stories/US-102-beta" "$x/beta"; rm -r "$w/docs/stories/US-102-beta"
   printf 'precious\n' > "$x/beta/.env"
-  mk_link "$w/docs/stories/US-102-beta" "$x/beta"
+  mk_link "$w/docs/stories/US-102-BETA" "$x/beta"
   wt "$d" remove US-101
   expect_file "$x/beta/.env" "remove (link in place of a tracked folder)"
   expect_rc 1 "remove (link in place of a tracked folder)"
-  [ -L "$w/docs/stories/US-102-beta" ] || case_fail "remove (refused): the link is gone"
+  [ -L "$w/docs/stories/US-102-BETA" ] || case_fail "remove (refused): the link is gone"
 }
 
 # F1, second kind: Git Bash shows a junction to a volume path as a plain folder.
@@ -2462,7 +2463,7 @@ case_story_worktree_remove_scan_fails() {
   WT_LINKS_IN="$d"; trap unlink_all EXIT
   mkdir -p "$d/node_modules"; printf 'precious\n' > "$d/node_modules/keep.txt"
   mk_link "$w/node_modules" "$d/node_modules"
-  for t in find xargs powershell.exe; do
+  for t in find xargs rm powershell.exe; do
     if [ "$t" = powershell.exe ] && ! is_windows; then continue; fi
     real="$(command -v "$t")"
     mkdir "$d.$t"
