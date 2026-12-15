@@ -48,82 +48,6 @@ proposed | accepted | implemented | rejected
 
 ### Title
 
-Git Worktree Isolation Per Story (Autonomous Multi-Agent Support)
-
-### Discovered While
-
-Symphony execution layer design session — evaluating what Symphony's orchestrator
-provides that the harness git skills do not cover.
-
-### Current Pain
-
-The git skills (commit, push, pull, land) assume the agent is already on the
-correct branch in the correct working directory. There is no skill or protocol
-for creating an isolated workspace per story before work begins. This means:
-
-- Two agents working simultaneously on different stories would trample each
-  other's working tree.
-- Agents have no standard way to create and clean up a per-story branch.
-- The harness cannot support autonomous task pickup (agent selects a `todo`
-  story and starts work) without first solving workspace isolation.
-
-### Evidence
-
-Consumer evidence (2026-12-08, read-only survey of `F:\Projects\DienChan`, which runs an older harness install, 66 `done` stories):
-the maintainer already runs 6 story worktrees there through Orca
-(`e03-us008`, `e07-us002`, ...). Parallel worktrees that merge back to the
-main branch can leave two packets `in_progress` at once, and the US-011
-`deviation-scan` then exits 1 by design. The worktree design must say which
-story a worktree owns, so the scan does not have to guess from status.
-
-In-repo incident (2026-12-08): two agent sessions shared this repository's
-working tree. Push `5d151d3..ab1fcdd`, made by the session recording the
-audit, also carried `f6a9d40` and `aacbd95` from the US-012 session, before
-US-012 was reviewed (`docs/stories/US-012-check-unshipped-decision-citations.md:137`).
-The human then accepted pushing other sessions' commits (US-014 records the
-range instead of blocking). The structural fix for unreviewed work leaving
-early is still one worktree per session.
-
-### Suggested Improvement
-
-Add a `worktree.md` skill to `.claude/skills/` that:
-
-1. Creates a `git worktree` for the story (`git worktree add ../US-XXX story/US-XXX`).
-2. Is called at the `todo → in_progress` state transition, before the `pull` skill.
-3. Records the worktree path in the story workpad Environment stamp.
-4. Tears down the worktree at `done` (`git worktree remove`).
-
-Update the story template state machine to reference this skill at the
-`todo → in_progress` gate. Update the `pull` skill to pull into the worktree
-rather than the main workspace.
-
-This enables agents to autonomously pick well-planned isolated stories, work
-in parallel without conflict, and commit independently — each story gets its
-own working tree from the moment an agent claims it.
-
-### Risk
-
-Normal — touches story state machine and two existing skills, but no
-application code. Testable by running two agents against different stories.
-
-### Precondition (added by US-010)
-
-Do not accept this item until the single-agent inner loop is measurably
-clean. Parallel agents multiply whatever the inner loop produces, weeds
-included ("don't automate a bad loop", Lauren Tan, *All Code Is Slop*).
-Proposed bar: across the last 5 done stories, no reverted commit, and
-`harness-supervise` found no undeclared file or unratified deviation;
-the latest `harness-gardener` sweep promoted no new weed.
-
-### Status
-
-accepted (2026-12-14, precondition holds; story
-`docs/stories/US-031-worktree-per-story/`)
-
-## Missing Harness Capability
-
-### Title
-
 Mechanical Plan-Deviation Enforcement via `harness-cli`
 
 ### Discovered While
@@ -375,3 +299,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - ADOPTION.md Says the Installer Overwrites CLAUDE.md (done)
 - Seed List Is Copied Into Three Docs (done)
 - Quick Gate Is Back Near 2m00s After the Update-Mode Cases (done)
+- Git Worktree Isolation Per Story (Autonomous Multi-Agent Support) (done)

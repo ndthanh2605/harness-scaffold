@@ -77,4 +77,11 @@ bash scripts/validate.sh quick      # with shellcheck on PATH
 
 ## Acceptance Evidence
 
-Add results after verification.
+- `validate.sh quick` on `74c9c75`: 54 cases, `=== validate:quick passed ===`.
+- Mutations M1–M27: 27/27 killed (on the script as shipped in `ec4d7b0`).
+- `harness-supervise` on `f55c7f4`: 8 defects; the fixes are in `ec4d7b0`
+  and were not supervised a second time (human decision).
+- AC5 rehearsal ran on the version before those fixes.
+- Linux CI run 49570071505 green on `74c9c75`.
+
+Pushed: 6c3df50..74c9c75 to origin/main on 2026-12-15.

@@ -4,7 +4,7 @@ Weed tallies persisted across `harness-gardener` runs. The Rule of Three
 counts recurrences from this file, so keep `id`s stable and never delete a
 row. A pulled weed stays at `tallied`, and a retired rule moves to `retired`.
 
-Last sweep: 12aa9fb (2026-12-14, diff c825934..12aa9fb: US-030 quick gate speed after update mode; no new promotion; `gate-rule-no-case` recurred in `.harness/deviation-scan.example` (count 2, tallied: 9 rewritten rules proven only by a scratch differential, one prefix-only assertion); no marker or timing hit in the diff, no `warn:`, no CRLF commit, L2 debt 0)
+Last sweep: 74c9c75 (2026-12-15, diff 12aa9fb..74c9c75: US-031 worktree per story, from the supervise findings and the gate, no separate gardener pass; promoted `stale-state-machine-copy` (structure); `gate-rule-no-case` reached count 3 and its promotion is open; three new rows tallied and pulled in the story)
 
 Last ledger review: 2026-12-13 (ROADMAP Phase 3, after 3 or more sweeps). Rows at count 3 or more: `status-gate-prose` (already promoted-L0) and `skipped-gate-reads-green` (recurred, count 4, set to `proposed` by human decision). Every other row is below count 3 or already promoted. Counts are per row `id`, not summed per `kind`, so the parked Phase 4 justification-comment item stays parked
 

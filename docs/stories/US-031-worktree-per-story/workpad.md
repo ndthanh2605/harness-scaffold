@@ -25,7 +25,7 @@
 - [x] AC4 remove refuses unlanded/dirty, removes landed, skip
 - [x] AC5 rehearsal, linear history
 - [x] AC6 mutations killed
-- [ ] AC7 docs agree; quick gate green; CI green
+- [x] AC7 docs agree; quick gate green; CI green
 - [x] AC8 supervise
 
 ## Validation
@@ -133,6 +133,9 @@ empty.
 - 2026-12-15: Human gave this session full authority in chat ("b hay toan
   quyen xu ly session nay - t always approve cac de xuat cua b").
   `in_progress → human_review → merging`.
+- 2026-12-15: Pushed `6c3df50..74c9c75`. CI run 49570071505 green.
+  `merging → done`. The human asked to close now and fix any remaining issue
+  in a later session.
 
 ## Confusions
 

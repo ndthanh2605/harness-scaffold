@@ -10,7 +10,7 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-14, after US-030 "Quick gate speed after update mode".
+Last updated: 2026-12-15, after US-031 "Worktree per story".
 Phases 2, 2b, 3 and 4b are complete. Phase 4 has only the parked
 justification-comment item left. The Phase 5 precondition was rechecked on
 2026-12-14 over US-024..US-028 and does not hold: no reverted commit, but
@@ -21,15 +21,16 @@ CLAUDE.md" (tiny), "Seed List Is Copied Into Three Docs" (US-029), "Quick
 Gate Is Back Near 2m00s After the Update-Mode Cases" (US-030). The
 story-close sweep (`5fefab2`) promoted nothing. The Phase 5 precondition was
 rechecked again on 2026-12-14 over US-026..US-030 and **holds** (see the
-Phase 5 note). Next: opening Phase 5 work is a new intake that the human
-chooses.
+Phase 5 note). The human opened Phase 5 the same day: US-031 is done. Next:
+US-032, a bash list of deviations across stories (no `harness-cli`; not
+started, no packet yet).
 
 ## Resume Checklist (start of every session)
 
 1. `git pull` (via `harness-git-pull` once a story is open), then
    `bash scripts/validate.sh quick`. It must be green before new work starts.
 2. Read this file, then the newest story workpad
-   (`docs/stories/US-030-quick-gate-speed-after-update-mode.workpad.md` at the time of writing)
+   (`docs/stories/US-031-worktree-per-story/workpad.md` at the time of writing)
    for open decisions.
 3. Pick the first unticked item below. Run `harness-intake` on it.
 4. When the story is done, run `harness-gardener diff <previous tip>` on the
@@ -242,8 +243,9 @@ Recheck 2026-12-14 over US-026..US-030: **holds**.
   "unratified".
 - The latest sweep (`5fefab2`) promoted no new weed.
 
-- [ ] **Git worktree isolation per story.** Backlog: "Git Worktree Isolation
-  Per Story".
+- [x] **Git worktree isolation per story.** Backlog: "Git Worktree Isolation
+  Per Story". Done 2026-12-15 in US-031: `scripts/story-worktree.sh` and
+  `harness-git-worktree` (decision 0010).
 - [ ] **`harness-cli` deviation/intervention record + `story verify`
   gate.** Backlog: "Mechanical Plan-Deviation Enforcement via
   `harness-cli`".
