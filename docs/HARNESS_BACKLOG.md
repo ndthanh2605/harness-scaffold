@@ -48,7 +48,7 @@ proposed | accepted | implemented | rejected
 
 ### Title
 
-Mechanical Plan-Deviation Enforcement via `harness-cli`
+Queryable Deviation Log Across Stories
 
 ### Discovered While
 
@@ -67,30 +67,28 @@ record: bash gates are diff/branch-scoped and project-opt-in, with no queryable
 history of deviations across stories. A `harness-cli` durable surface would close
 that gap.
 
+### Evidence
+
+Deviations are spread over dozens of workpads in three kinds of location, and
+the only way to list them is an ad hoc `grep`, which also returns the template
+entry that each workpad holds inside an HTML comment.
+
 ### Suggested Improvement
 
-Once the scaffold gains a `harness-cli` (as in `repository-harness`), add a
-mechanical deviation gate modeled on that surface:
-
-1. A durable deviation/intervention record (cf. `harness-cli intervention add`)
-   so deviations live in the durable layer, not only in workpad prose.
-2. A `story verify` check that fails when the workpad `## Deviations` has an
-   `open` (unratified) entry, when an added source file is absent from the
-   story's `## Declared Files`, or when a workaround marker was introduced
-   without a logged, ratified deviation.
-3. Wire that check into whatever validation gate the state machine enforces at
-   `in_progress → human_review` (the equivalent of chronicler's `validate:quick`
-   chaining), so "done via an undocumented workaround" no longer passes.
+A read-only bash script that lists every deviation from all workpads, filtered
+by story, status and invariant (human decision, 2026-12-14: no `harness-cli`,
+no new language). Retitled on 2026-12-15 from "Mechanical Plan-Deviation
+Enforcement via `harness-cli`". The gates that title asked for already exist:
+`harness-check.sh` fails an open deviation on a `done` story, and
+`deviation-scan` catches undeclared files and markers.
 
 ### Risk
 
-Normal — adds CLI behavior and a state-machine gate, but no product/application
-code. Testable with seeded story packets (positive: ratified deviation passes;
-negative: open deviation / undeclared file / unannotated workaround fails).
+Normal: a new shipped script that only reads.
 
 ### Status
 
-proposed
+accepted (US-032)
 
 ## Missing Harness Capability
 
@@ -261,6 +259,43 @@ proposed (partly done in US-019: the "correct state-machine gate" question
 is now an L0 rule in `scripts/harness-check.sh` and was deleted from
 `CLAUDE.md`. Still prose: "correct skill per git operation" and "workpad
 updated throughout").
+
+## Missing Harness Capability
+
+### Title
+
+Installed Scripts Break Across Windows and Linux
+
+### Discovered While
+
+2026-12-15 platform check before the consumer rollout (ROADMAP Phase 6).
+
+### Current Pain
+
+The installer sets no line-ending rules, and nothing notices a hook committed
+without its exec bit. A repo set up on Windows passes its gate there and fails
+in a Linux or WSL checkout.
+
+### Evidence
+
+Both reproduced with a temporary install: a CRLF checkout stops Linux bash with
+`set: pipefail: invalid option name`, and a hook stored as `100644` stops
+`validate.sh` in a Linux clone with `exists but is not executable`. In
+consumers: JustMessenger tracks `.harness/quick` and `.harness/platform` as
+`100644`, and had to add its own LF rule with a comment naming this problem.
+
+### Suggested Improvement
+
+Merge a managed block of LF rules into the target's `.gitattributes`, and make
+`harness-check.sh` fail a tracked rung hook without the exec bit.
+
+### Risk
+
+Normal: touches the installer and adds one check.
+
+### Status
+
+accepted (US-033)
 
 ## Archived
 
