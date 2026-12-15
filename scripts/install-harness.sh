@@ -583,6 +583,7 @@ done <<'EOF'
 .claude/skills/harness-git-commit/SKILL.md
 .claude/skills/harness-git-push/SKILL.md
 .claude/skills/harness-git-pull/SKILL.md
+.claude/skills/harness-git-worktree/SKILL.md
 .claude/skills/harness-supervise/SKILL.md
 .claude/skills/harness-gardener/SKILL.md
 .claude/skills/harness-gardener/references/audit.md
@@ -617,6 +618,7 @@ scripts/README.md
 scripts/validate.sh
 scripts/harness-check.sh
 scripts/new-story.sh
+scripts/story-worktree.sh
 scripts/secret-scan.sh
 scripts/commit-lint.sh
 .harness/README.md

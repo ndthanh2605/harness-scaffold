@@ -2,7 +2,7 @@
 
 ## Status
 
-todo
+in_progress
 
 <!-- State machine — transition only when the gate is fully met:
   todo         → in_progress  : agent fills in US-031-worktree-per-story/workpad.md (new-story.sh created it), runs pull skill, begins implementation
@@ -122,6 +122,7 @@ tests/run.sh
 scripts/install-harness.sh
 scripts/README.md
 CLAUDE.md
+README.md
 docs/HARNESS.md
 docs/templates/story.md
 docs/templates/high-risk-story/execplan.md

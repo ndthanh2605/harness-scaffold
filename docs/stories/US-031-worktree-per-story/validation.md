@@ -38,6 +38,9 @@ files) inside `validate.sh quick`, then a fresh `harness-supervise`.
 | M8 | Unknown ID exits 0 | `story_worktree_start_errors` |
 | M9 | Duplicate-ID check removed | `story_worktree_start_errors` |
 | M10 | Occupied-path check removed | `story_worktree_start_errors` |
+| M11 | Run-from-inside check removed (D1) | `story_worktree_remove` |
+| M12 | `--no-track` removed | `story_worktree_start` (no upstream) |
+| M13 | Epic filter of the packet lookup removed (D1) | `story_worktree_start_epic` |
 
 ## Fixtures
 

@@ -9,8 +9,10 @@
   `story/<epic>-<ID>-<slug>` for a packet under
   `docs/stories/epics/<epic>-*/`. This is the naming `deviation-scan`
   already parses, so no scan change is needed.
-- **Default branch**: `origin/HEAD` (for example `origin/main`), else the
-  local `main`, else `master`. Same order as `deviation-scan`.
+- **Default branch**: `origin/HEAD` (for example `origin/main`), else
+  `origin/main`, `origin/master`, then local `main`, `master`. Remote refs
+  come first (unlike `deviation-scan`), because `remove` must prove that a
+  commit is on the remote.
 
 Rules:
 
@@ -40,11 +42,15 @@ harness-git-push   → gate, then git push origin HEAD:<default>
                      (rejected if not fast-forward → pull again)
       |
       v
-merging → done (commit, push again), then from any worktree:
+merging → done (commit, push again), then from the main working tree:
 story-worktree.sh remove US-NNN
 ```
 
 ## Interface Contract
+
+`<ID>` is `US-007` or, when the ID repeats across epics, `E07-US-007` (D1).
+Packets are looked up on the default branch, not in the working tree, so
+`start` refuses a packet that is not pushed yet.
 
 `scripts/story-worktree.sh` (bash, no `mapfile` / `declare -A`, so bash 3.2
 works):
@@ -52,7 +58,7 @@ works):
 | Call | Effect | Exit |
 | --- | --- | --- |
 | `start <ID>` | Resolve the packet for `<ID>`; derive the branch. If the branch is checked out in a worktree, print that path. Else `git fetch` (if `origin` exists) and `git worktree add -b <branch> <path> <default>`; if the branch exists without a worktree, add a worktree for it. Print `worktree: <path>` and `branch: <branch>`. | 0 on success; 1 with a fix line on: unknown ID, several packets for the ID, target path exists and is not that worktree |
-| `remove <ID>` | Find the worktree of the story branch. Refuse when it has uncommitted changes, or when the branch has commits not in the remote default branch. Else `git worktree remove <path>` and `git branch -D <branch>`. | 0 removed, or nothing to remove (prints `skip`); 1 refused, with the reason and fix |
+| `remove <ID>` | Find the worktree of the story branch. Refuse when run from inside it (D1), when it has uncommitted changes, or when the branch has commits not in the remote default branch. Else `git worktree remove <path>` and `git branch -D <branch>`. | 0 removed, or nothing to remove (prints `skip`); 1 refused, with the reason and fix |
 | `path <ID>` | Print the worktree path, if any. | 0 found; 1 none |
 | anything else | usage line | 2 |
 

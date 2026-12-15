@@ -1,0 +1,75 @@
+---
+name: harness-git-worktree
+description: >
+  Give a story its own git worktree and branch, and remove both once the story
+  has landed, with scripts/story-worktree.sh. Invoke when a normal or
+  high-risk story moves from todo to in_progress (start) and after it is done
+  (remove), or when parallel agent sessions need separate working trees. Tiny
+  work without a packet does not use it.
+---
+
+# Harness Git Worktree
+
+## Goal
+
+One worktree per story, on the story's own branch. Parallel sessions then
+never share a working tree, and a push never carries another story's commits.
+
+## Inputs
+
+- The story ID (`US-007`), or `E07-US-007` when the ID repeats across epics.
+- The story packet, committed and pushed on the main branch with `## Status`
+  `todo`. `start` refuses a packet that is not there yet.
+
+## Start (`todo → in_progress`)
+
+1. Create the worktree, or find the one that already exists:
+
+   ```bash
+   bash scripts/story-worktree.sh start <ID>
+   ```
+
+   It prints `worktree: <path>` and `branch: story/<ID>-<slug>` (with the
+   epic in front for an epic packet). A worktree made by another tool is
+   reused when it is on that branch.
+
+2. Work only in that path from here on: `cd <path>`, and use absolute paths
+   under it for file edits. Leave the main working tree alone.
+
+3. Files that git ignores (`.env`, installed dependencies, build output) are
+   not in a new worktree. Run the project's setup there if the gate needs it.
+
+4. Run `harness-git-pull`, then move the packet to `in_progress` and fill in
+   the workpad. The Environment stamp carries the worktree path:
+   `<host>:<worktree path>@<short-sha>`.
+
+Commit on the story branch. Do not push it before `merging`; then
+`harness-git-push` lands it on the main branch as a fast-forward.
+
+## Remove (after `done`)
+
+1. Push the commit that sets `done` (`harness-git-push`).
+2. From the main working tree, not from inside the worktree:
+
+   ```bash
+   bash scripts/story-worktree.sh remove <ID>
+   git pull --ff-only
+   ```
+
+   `remove` refuses when the worktree has uncommitted changes or the branch
+   has a commit that is not on the main branch. Follow the fix in its message;
+   never bypass it with `git worktree remove --force`. Ignored files in the
+   worktree are deleted with it, so copy out any you want to keep.
+
+To abandon a story with unlanded commits, ask the human first: deleting its
+branch loses them.
+
+## Output
+
+`start`: a worktree on the story branch, its path in the workpad.
+`remove`: no worktree and no branch left for the story.
+
+## Related Skills
+
+- `harness-git-pull`: rebases a story branch onto the main branch.
+- `harness-git-push`: lands a story branch on the main branch at `merging`.

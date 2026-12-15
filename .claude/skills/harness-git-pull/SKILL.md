@@ -60,7 +60,11 @@ Record the sync result in the story workpad sibling.
    git merge "$DEFAULT"
    ```
 
-   Merge is the default convention. Use `git rebase "$DEFAULT"` instead of the
+   On a `story/*` branch, rebase instead of merging (`git rebase "$DEFAULT"`):
+   it lands on the default branch as a fast-forward, and nobody else has it,
+   because it is not pushed before `merging`.
+
+   On any other branch, merge is the default convention. Use `git rebase "$DEFAULT"` instead of the
    merge only when the project uses rebase (`git config pull.rebase`) and the
    branch is not shared.
 

@@ -162,13 +162,19 @@ fully met. Never advance status optimistically.
 
 | From | To | Gate |
 |---|---|---|
-| `todo` | `in_progress` | Agent fills in the workpad sibling (`scripts/new-story.sh` created it with the packet), runs `harness-git-pull`, begins implementation |
+| `todo` | `in_progress` | Agent fills in the workpad sibling (`scripts/new-story.sh` created it with the packet), creates the story's worktree (`harness-git-worktree`) and works only there, runs `harness-git-pull`, begins implementation |
 | `in_progress` | `human_review` | Workpad Plan + AC checked off, validation green, any plan deviations recorded and ratified (see Plan Deviation Protocol), no uncommitted changes. The `harness-supervise` skill (L2, see Enforcement below) runs here — additive: the gate itself is unchanged, the human now receives a pre-triaged report alongside the agent's summary. No PR is required — the agent presents the work (commits, diff, summary) in chat. |
 | `human_review` | `merging` | Human approves in chat; the agent records the approval in the workpad Notes |
 | `human_review` | `rework` | Human posts actionable feedback |
 | `rework` | `in_progress` | Agent resets workpad, re-implements |
-| `merging` | `done` | Changes pushed to `origin/main`, test matrix row updated, Evidence complete |
+| `merging` | `done` | Story branch landed on `origin/main` as a fast-forward (`harness-git-push`), test matrix row updated, Evidence complete. Once the `done` commit is pushed too, the worktree is removed (`harness-git-worktree`) |
 | `any` | `blocked` | External blocker documented, human action needed |
+
+Each normal or high-risk story has its own `git worktree` on branch
+`story/<ID>-<slug>` (`story/<epic>-<ID>-<slug>` in an epic), so parallel
+sessions never share a working tree. The packet is committed and pushed on
+the main branch first. The story branch syncs by rebase and is not pushed
+before `merging`. Tiny work has no packet and stays on the main branch.
 
 Story-execution status (`todo … done`) is distinct from behavior-proof
 status in `TEST_MATRIX.md` (`planned … implemented … retired`). Both stay.

@@ -44,6 +44,10 @@ toolchain — that keeps the scaffold general.
   decision-record references, the test matrix). Needs no product code; it is the always-on base of `validate:quick`.
 - **`new-story.sh <US-ID> <slug> [--high-risk]`** — scaffolds a story packet (and
   workpad) from `docs/templates/`.
+- **`story-worktree.sh start | path | remove <ID>`** — one `git worktree` per
+  story on branch `story/<ID>-<slug>`, next to the repo in `<repo>.worktrees/`
+  (`STORY_WORKTREE_DIR` overrides). `remove` refuses uncommitted changes and
+  commits that are not on the main branch. Called by `harness-git-worktree`.
 - **`secret-scan.sh --staged | <base>..<head>`** — refuses secret-looking file
   paths (`.env*`, `id_rsa`, `*.key`, `*.pem`, `secrets/`, ...), in any letter
   case, before a commit

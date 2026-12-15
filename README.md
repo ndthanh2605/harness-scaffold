@@ -100,6 +100,7 @@ Every request passes through the same loop:
 human intent
   -> harness-intake        classify input type, count risk flags, pick lane
                            (tiny | normal | high-risk), locate the story
+  -> harness-git-worktree  the story's own worktree and branch (normal / high-risk)
   -> harness-git-pull      sync before editing
   -> work in the lane      tiny: patch directly
                            normal: story packet + workpad sibling
@@ -108,7 +109,8 @@ human intent
   -> harness-git-commit    explicit staging, secret-scan, commit-lint
   -> harness-supervise     independent re-verification (normal / high-risk)
   -> human review in chat  no PR gate
-  -> harness-git-push      quick gate + range secret-scan, then push to main
+  -> harness-git-push      quick gate + range secret-scan, then land on main
+                           (fast-forward only); the worktree is then removed
   -> harness delta         docs, matrix rows, backlog, ledger tallies
 ```
 
@@ -177,6 +179,7 @@ are shipped:
 | Skill | Role |
 | --- | --- |
 | `harness-intake` | Classify the request, pick the lane, locate or propose the story (task start) |
+| `harness-git-worktree` | One git worktree and branch per story; removed once the story has landed |
 | `harness-git-pull` | Sync with the upstream before editing; record the result |
 | `harness-git-commit` | Explicit staging, secret scan, deviation self-check, linted conventional message |
 | `harness-git-push` | `validate.sh quick` + range secret scan, push, record the pushed range (no PR) |
@@ -200,6 +203,7 @@ installing the overlay from any project directory.
 | `scripts/secret-scan.sh` | Refuse secret-looking paths before a commit or push |
 | `scripts/commit-lint.sh` | Enforce the commit message contract |
 | `scripts/new-story.sh` | Scaffold a story packet and workpad from templates |
+| `scripts/story-worktree.sh` | Create, find and safely remove a story's worktree |
 | `scripts/install-harness.sh` | Install or update the overlay in a target repo (not shipped) |
 | `tests/run.sh` | Fixture-based tests for the scripts above (local-only) |
 

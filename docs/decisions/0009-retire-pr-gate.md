@@ -4,7 +4,8 @@ Date: 2026-11-01
 
 ## Status
 
-Accepted — 2026-11-01
+Accepted — 2026-11-01. Item 2 ("No feature branches by default") is superseded
+by `docs/decisions/0010-worktree-per-story.md`.
 
 ## Context
 

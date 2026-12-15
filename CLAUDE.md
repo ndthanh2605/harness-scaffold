@@ -34,7 +34,7 @@ Read in this order:
 10. `.claude/skills/` for skill contracts:
     - `harness-intake` — feature intake, lane classification, story location (invoke at task start)
     - `harness-gardener` — periodic weed sweep; a recurring failure pattern is tallied in `docs/GARDEN_LEDGER.md` and promoted to a check, not prose (see `docs/HARNESS.md` → `## Growth Rule`)
-    - `harness-git-commit`, `harness-git-push`, `harness-git-pull` — git workflow contracts (use these, not the global commit-commands skills). There is no PR merge step: stories push directly to `main` and move to `done`.
+    - `harness-git-worktree`, `harness-git-pull`, `harness-git-commit`, `harness-git-push` — git workflow contracts (use these, not the global commit-commands skills). Each story runs in its own worktree and branch and lands on `main` as a fast-forward; there is no PR merge step.
 
 This harness does not ship with a project-specific `SPEC.md`. When the human
 provides a spec for a new project, treat that spec as input material for the
@@ -66,7 +66,7 @@ For every task:
    - Did we discover a repeated failure pattern?
    - Did the next agent need a clearer instruction?
    - Was the workpad sibling updated throughout execution?
-   - Was the correct skill used for each git operation (commit, push, pull)?
+   - Was the correct skill used for each git operation (worktree, commit, push, pull)?
    - Were any plan deviations recorded and ratified (not silently worked around)?
 7. Update routine harness files directly, or add a proposal to
    `docs/HARNESS_BACKLOG.md` when the change is structural.

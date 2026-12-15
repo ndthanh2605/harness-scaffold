@@ -135,8 +135,9 @@ requests, the human has acknowledged it.
 
 If proceeding:
 
-- If story is `todo`: transition to `in_progress` only after running the `pull`
-  skill and creating the workpad sibling. Record the transition in the workpad.
+- If story is `todo`: transition to `in_progress` only after creating the
+  story's worktree (`harness-git-worktree`), running the `pull` skill in it
+  and filling in the workpad sibling. Record the transition in the workpad.
 - If story is already `in_progress`: confirm you are the intended continuation
   (check workpad Notes for prior agent context).
 - If story is `blocked`: do not proceed without human resolution of the blocker.

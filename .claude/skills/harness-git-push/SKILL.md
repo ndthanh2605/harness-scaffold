@@ -67,6 +67,16 @@ describes the default flow), and record what was pushed.
    git push -u origin HEAD       # first push of a new branch
    ```
 
+   On a `story/*` branch, push only after the human approved the story
+   (`merging`), and push to the default branch, not to the story branch:
+
+   ```bash
+   DEFAULT="$(git symbolic-ref --short refs/remotes/origin/HEAD)"   # e.g. origin/main
+   git push origin "HEAD:${DEFAULT#origin/}"
+   ```
+
+   Never add `--force`: git accepts this push only as a fast-forward.
+
    If rejected (non-fast-forward): stop and run the `harness-git-pull` skill
    to sync first, then return to step 1 of this skill.
 
@@ -89,4 +99,5 @@ the pushed range is recorded. No PR is created or required.
 ## Related Skills
 
 - `harness-git-pull`: run this first if push is rejected (non-fast-forward).
+- `harness-git-worktree`: remove the worktree once its story is `done`.
 - `harness-git-commit`: run before this skill, to produce the commit(s) being pushed.

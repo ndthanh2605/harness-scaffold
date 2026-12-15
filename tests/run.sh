@@ -1071,6 +1071,147 @@ EOF
     || case_fail "harness-check (HARNESS_BUDGET_SKILL=1): expected one warn per SKILL.md ($n)"
 }
 
+# --- US-031: one worktree per story ----------------------------------------------
+
+# A scan repo plus story-worktree.sh and a bare origin holding main; local main
+# is one unpushed commit ahead. Prints its path; worktrees go to <path>.wt.
+mk_wt_repo() {
+  local d e; d="$(mk_scan_repo)"; e="$d/docs/stories/epics"
+  mkdir -p "$d/scripts" "$d/docs/stories/US-102-beta" "$e/E07-x" "$e/E02-y"
+  cp "$BASE/scripts/story-worktree.sh" "$d/scripts/"
+  mk_scan_packet "$d/docs/stories/US-101-alpha.md" in_progress src/a.js
+  printf '# Workpad\n' > "$d/docs/stories/US-101-alpha.workpad.md"
+  mk_scan_packet "$d/docs/stories/US-102-beta/execplan.md" in_progress src/b.js
+  mk_scan_packet "$e/E07-x/US-007-big.md" todo
+  mk_scan_packet "$e/E07-x/US-103-one.md" todo
+  mk_scan_packet "$e/E02-y/US-103-two.md" todo
+  git -C "$d" add -A
+  gcommit "$d" packets
+  git init -q --bare "$d.origin"
+  git -C "$d" remote add origin "$d.origin"
+  git -C "$d" push -q origin main
+  git -C "$d" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+  mk_scan_packet "$d/docs/stories/US-104-unpushed.md" todo
+  git -C "$d" add -A
+  gcommit "$d" unpushed
+  printf '%s\n' "$d"
+}
+wt() {  # $1 = repo, rest = story-worktree.sh arguments; run from the repo
+  local d="$1"; shift
+  run env -C "$d" STORY_WORKTREE_DIR="$d.wt" bash scripts/story-worktree.sh "$@"
+}
+wt_count() { git -C "$1" worktree list --porcelain | grep -c '^worktree '; }
+
+case_story_worktree_start() {
+  local d first; d="$(mk_wt_repo)"
+  wt "$d" start US-101
+  expect_rc 0 "start US-101"
+  expect_out "branch: story/US-101-alpha" "start US-101"
+  expect_out "/US-101-alpha" "start US-101 (path)"
+  first="$(grep '^worktree: ' <<< "$OUT")"
+  [ "$(git -C "$d.wt/US-101-alpha" rev-parse --abbrev-ref HEAD)" = story/US-101-alpha ] \
+    || case_fail "start US-101: wrong branch in the new worktree"
+  [ "$(git -C "$d" rev-parse story/US-101-alpha)" = "$(git -C "$d" rev-parse origin/main)" ] \
+    || case_fail "start US-101: the branch does not start at origin/main"
+  if git -C "$d" rev-parse --verify -q 'story/US-101-alpha@{u}' >/dev/null 2>&1; then
+    case_fail "start US-101: the story branch must have no upstream"
+  fi
+  wt "$d" start US-101
+  expect_rc 0 "second start US-101"
+  [ "$(grep '^worktree: ' <<< "$OUT")" = "$first" ] || case_fail "second start: expected '$first', got: $OUT"
+  [ "$(wt_count "$d")" -eq 2 ] || case_fail "second start: expected 2 worktrees, got $(wt_count "$d")"
+  wt "$d" path US-101
+  expect_rc 0 "path US-101"
+  [ "worktree: $OUT" = "$first" ] || case_fail "path US-101: expected the path of '$first', got: $OUT"
+  wt "$d" path US-102
+  expect_rc 1 "path US-102 (no worktree)"
+  wt "$d" start
+  expect_rc 2 "start without an ID"
+}
+
+case_story_worktree_start_epic() {
+  local d; d="$(mk_wt_repo)"
+  wt "$d" start US-007
+  expect_rc 0 "start US-007 (epic packet)"
+  expect_out "branch: story/E07-US-007-big" "start US-007"
+  wt "$d" start E02-US-103
+  expect_rc 0 "start E02-US-103 (id repeated across epics)"
+  expect_out "branch: story/E02-US-103-two" "start E02-US-103"
+  wt "$d" path E07-US-103
+  expect_rc 1 "path E07-US-103 (only E02 has a worktree)"
+}
+
+case_story_worktree_start_errors() {
+  local d; d="$(mk_wt_repo)"
+  wt "$d" start US-10
+  expect_rc 1 "start US-10 (unknown id, prefix of US-101)"
+  expect_out "no packet for US-10 on origin/main" "start US-10"
+  wt "$d" start US-104
+  expect_rc 1 "start US-104 (packet not pushed)"
+  expect_out "push" "start US-104 names the fix"
+  wt "$d" start US-103
+  expect_rc 1 "start US-103 (two packets)"
+  expect_out "E07-US-103" "start US-103 lists the epic-qualified ids"
+  mkdir -p "$d.wt/US-101-alpha"
+  wt "$d" start US-101
+  expect_rc 1 "start US-101 (occupied path)"
+  expect_out "already exists" "start US-101 (occupied path)"
+  if git -C "$d" rev-parse --verify -q story/US-101-alpha >/dev/null; then
+    case_fail "start US-101 (occupied path): left a branch behind"
+  fi
+}
+
+case_story_worktree_remove() {
+  local d w; d="$(mk_wt_repo)"; w="$d.wt/US-101-alpha"
+  wt "$d" remove US-101
+  expect_rc 0 "remove US-101 (nothing to remove)"
+  expect_out "skip" "remove US-101 (nothing to remove)"
+  wt "$d" start US-101
+  expect_rc 0 "start US-101"
+  printf 'x\n' > "$w/new.txt"
+  wt "$d" remove US-101
+  expect_rc 1 "remove US-101 (untracked file)"
+  expect_out "uncommitted" "remove US-101 (untracked file)"
+  [ -f "$w/new.txt" ] || case_fail "remove US-101 (dirty): the worktree lost its file"
+  git -C "$w" add new.txt
+  gcommit "$w" work
+  wt "$d" remove US-101
+  expect_rc 1 "remove US-101 (unlanded commit)"
+  expect_out "not on origin/main" "remove US-101 (unlanded commit)"
+  [ -f "$w/new.txt" ] || case_fail "remove US-101 (unlanded): the worktree is gone"
+  git -C "$d" rev-parse --verify -q story/US-101-alpha >/dev/null || case_fail "remove US-101 (unlanded): the branch is gone"
+  git -C "$w" push -q origin HEAD:main
+  run env -C "$w" STORY_WORKTREE_DIR="$d.wt" bash scripts/story-worktree.sh remove US-101
+  expect_rc 1 "remove US-101 from inside its worktree"
+  expect_out "inside" "remove US-101 from inside its worktree"
+  wt "$d" remove US-101
+  expect_rc 0 "remove US-101 (landed)"
+  expect_out "removed:" "remove US-101 (landed)"
+  [ ! -e "$w" ] || case_fail "remove US-101 (landed): the folder is still there"
+  if git -C "$d" rev-parse --verify -q story/US-101-alpha >/dev/null; then
+    case_fail "remove US-101 (landed): the branch is still there"
+  fi
+}
+
+# Two stories in_progress at once: the scan exits 1 on main, but resolves each
+# worktree's own packet from its branch.
+case_story_worktree_scan_parallel() {
+  local d; d="$(mk_wt_repo)"
+  run bash "$d/.harness/deviation-scan"
+  expect_rc 1 "deviation-scan (main, two in_progress)"
+  expect_out "2 stories are in_progress" "deviation-scan (main)"
+  wt "$d" start US-101
+  expect_rc 0 "start US-101"
+  wt "$d" start US-102
+  expect_rc 0 "start US-102"
+  run env -C "$d.wt/US-101-alpha" bash .harness/deviation-scan
+  expect_rc 0 "deviation-scan (worktree US-101)"
+  expect_out "story packet = docs/stories/US-101-alpha.md" "deviation-scan (worktree US-101)"
+  run env -C "$d.wt/US-102-beta" bash .harness/deviation-scan
+  expect_rc 0 "deviation-scan (worktree US-102)"
+  expect_out "story packet = docs/stories/US-102-beta" "deviation-scan (worktree US-102)"
+}
+
 # --- Runner --------------------------------------------------------------------------
 
 ALL_CASES=(
@@ -1119,6 +1260,11 @@ ALL_CASES=(
   skills_call_scripts
   new_story_paths
   harness_check_packet_rules
+  story_worktree_start
+  story_worktree_start_epic
+  story_worktree_start_errors
+  story_worktree_remove
+  story_worktree_scan_parallel
 )
 
 if [ -n "${TESTS_ONLY:-}" ]; then
