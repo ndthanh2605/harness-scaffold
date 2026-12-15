@@ -1680,6 +1680,8 @@ text <!-- inline opener
 ```
 ~~~
 ### D5 — in a tilde fence (status: open)
+```
+### D5b — still in the tilde fence (status: open)
 ~~~
 ### D6 — shows `<!--` in the title (status: open)
 - Crosses invariant: real six
@@ -1691,13 +1693,15 @@ text <!-- inline opener
 <!--
 ```
 ### D8 — after a fence that holds a comment opener (status: open)
+### D9 — Title before a comment <!-- a note --> (status: open)
 X
   dv "$d"
   expect_rc 0 "deviations.sh"
-  expect_eq 'US-001 D6 open | shows `<!--` in the title | invariant: real six | docs/stories/US-001-a.workpad.md
+  expect_eq $'US-001 D6 open | shows `<!--` in the title | invariant: real six | docs/stories/US-001-a.workpad.md
 US-001 D7 ratified | after a comment that holds a fence marker | invariant: (missing) | docs/stories/US-001-a.workpad.md
 US-001 D8 open | after a fence that holds a comment opener | invariant: (missing) | docs/stories/US-001-a.workpad.md
-entries: 3, open: 2' "deviations.sh"
+US-001 D9 open | Title before a comment | invariant: (missing) | docs/stories/US-001-a.workpad.md
+entries: 4, open: 3' "deviations.sh"
 }
 
 # Spacing, text after the status, separators, odd titles, CRLF.
@@ -1716,19 +1720,22 @@ case_deviations_heading_forms() {
 - Crosses invariant: five
 ### D10 — Two digits (status: open)
 - Crosses invariant: ten
+### D6 — Title says (status: open) before the real one (status: ratified)
+- Crosses invariant: six
 #### D11 — Wrong heading level (status: open)
 ### Dx — Not a deviation id (status: open)
 X
   to_crlf "$f"
   dv "$d"
   expect_rc 0 "deviations.sh on CRLF"
-  expect_eq 'US-001 D1 ratified | Spaces before status | invariant: one | docs/stories/US-001-a.workpad.md
+  expect_eq $'US-001 D1 ratified | Spaces before status | invariant: one | docs/stories/US-001-a.workpad.md
 US-001 D2 ratified | Text after | invariant: two | docs/stories/US-001-a.workpad.md
 US-001 D3 open | Title with `code`, a - dash, and (parens) | invariant: three | docs/stories/US-001-a.workpad.md
 US-001 D4 open | Ascii hyphen separator | invariant: four | docs/stories/US-001-a.workpad.md
 US-001 D5 ratified | The status says | invariant: five | docs/stories/US-001-a.workpad.md
 US-001 D10 open | Two digits | invariant: ten | docs/stories/US-001-a.workpad.md
-entries: 6, open: 3' "deviations.sh on CRLF"
+US-001 D6 ratified | Title says (status: open) before the real one | invariant: six | docs/stories/US-001-a.workpad.md
+entries: 7, open: 3' "deviations.sh on CRLF"
 }
 
 # A field that wraps over several lines; a missing field; where a field ends.
@@ -1760,6 +1767,15 @@ A stray paragraph.
 - Crosses invariant: other
 ### D7 — Bold label (status: open)
 - **Crosses invariant:** seven
+### D8 — Ends at a numbered item (status: open)
+- Crosses invariant: eight
+1. a numbered item
+### D9 — Ends at a fence (status: open)
+- Crosses invariant: nine
+```
+fenced text
+```
+text after the fence
 X
   dv "$d"
   expect_rc 0 "deviations.sh"
@@ -1770,7 +1786,9 @@ US-001 D4 open | Ends at a blank line | invariant: four | docs/stories/US-001-a.
 US-001 D5 open | Ends at a heading | invariant: five | docs/stories/US-001-a.workpad.md
 US-001 D6 open | Second field ignored | invariant: six | docs/stories/US-001-a.workpad.md
 US-001 D7 open | Bold label | invariant: seven | docs/stories/US-001-a.workpad.md
-entries: 7, open: 6' "deviations.sh"
+US-001 D8 open | Ends at a numbered item | invariant: eight | docs/stories/US-001-a.workpad.md
+US-001 D9 open | Ends at a fence | invariant: nine | docs/stories/US-001-a.workpad.md
+entries: 9, open: 8' "deviations.sh"
 }
 
 # A status that is missing or neither open nor ratified is unknown, never dropped.
@@ -1955,7 +1973,7 @@ case_deviations_read_only() {
   after="$(cd "$d" && find . -path ./.git -prune -o -type f -print | sort | xargs cksum)"
   [ "$before" = "$after" ] || case_fail "the working tree changed"
   [ -z "$(git -C "$d" status --porcelain)" ] || case_fail "git status is not clean after a run"
-  [ -z "$(ls -A "$t")" ] || case_fail "the temp directory holds: $(ls -A "$t" | tr '\n' ' ')"
+  [ -z "$(find "$t" -mindepth 1)" ] || case_fail "the temp directory holds: $(find "$t" -mindepth 1 | tr '\n' ' ')"
 }
 
 # One awk for all workpads, however many there are.
