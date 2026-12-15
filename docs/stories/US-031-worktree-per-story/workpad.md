@@ -75,6 +75,17 @@ empty.
 - Why: the step described the flow without a worktree and with a PR.
 - Resolution: ratified by the human in chat on 2026-12-15, before the edit.
 
+### D5 — `new_story_paths` expects one workpad reference, not two  (status: ratified)
+- Planned: existing cases stay unchanged.
+- Actual / proposed: the case counted the reference in the state-machine
+  comment and the one in `## Workpad`. The comment is now a pointer to
+  `docs/HARNESS.md` (ledger `stale-state-machine-copy`, third recurrence), so
+  one is left. Every reference must still resolve to a created file.
+- Crosses invariant: an existing case's expectation.
+- Why: the third copy of the state machine had drifted again.
+- Resolution: approved under the human's blanket authority for this session
+  (chat, 2026-12-15), not reviewed one by one.
+
 <!-- Template for each entry — copy below "None." (and remove "None.") when one occurs:
 ### D1 — <short title>  (status: open | ratified)
 - Planned: <what the plan said>

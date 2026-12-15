@@ -1005,9 +1005,9 @@ case_new_story_paths() {
     done < <(grep -oE 'US-90[12][A-Za-z0-9/._-]*\.md' "$f" || true)
   done
   n="$(grep -cF 'US-901-path-probe.workpad.md' "$fx/docs/stories/US-901-path-probe.md" || true)"
-  [ "$n" -ge 2 ] || case_fail "normal packet names its workpad $n time(s); expected the state-machine comment and ## Workpad"
+  [ "$n" -ge 1 ] || case_fail "normal packet does not name its workpad; expected it in ## Workpad"
   n="$(grep -cF 'US-902-path-probe/workpad.md' "$fx/docs/stories/US-902-path-probe/execplan.md" || true)"
-  [ "$n" -ge 2 ] || case_fail "high-risk execplan names its workpad $n time(s); expected the state-machine comment and ## Workpad"
+  [ "$n" -ge 1 ] || case_fail "high-risk execplan does not name its workpad; expected it in ## Workpad"
 }
 
 # --- US-027: every packet rule of harness-check, after the one-pass rewrite ----------
