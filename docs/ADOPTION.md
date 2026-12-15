@@ -32,7 +32,8 @@ The installer copies the harness file manifest — `CLAUDE.md`, `HARNESS.md`,
 your project. It does not scaffold app code, package configs, or CI. Those arrive only when
 a story needs them.
 
-After install, commit the harness baseline:
+On Windows, read "Line Endings and the Exec Bit" below before you commit a
+`.harness/` hook. After install, commit the harness baseline:
 
 ```bash
 git add -A
@@ -153,6 +154,7 @@ Review the output for:
 | Conflict type | Risk | Action |
 |---------------|------|--------|
 | `CLAUDE.md` exists | Low — merged, never overwritten | None. The installer adds or refreshes only the `<!-- HARNESS:BEGIN -->`…`<!-- HARNESS:END -->` block and keeps everything outside it, in every mode (backup in `.harness-backup/`) |
+| `.gitattributes` exists | Low — merged, never overwritten | None. Only the block between `# HARNESS:BEGIN` and `# HARNESS:END` is added or refreshed (see "Line Endings and the Exec Bit") |
 | `docs/` exists | Low — `--merge` installs only missing files | Use `--merge`; existing docs are untouched |
 | `scripts/` exists | Low | Protected; `--merge` skips conflicts |
 | `.claude/skills/` exists | Low | Installer adds new files only |
@@ -310,7 +312,67 @@ bash /path/to/harness-experimental/scripts/install-harness.sh \
   ```
 - `CLAUDE.md` is merged by marker, as on every install: only the
   `HARNESS:BEGIN/END` block changes.
+- `.gitattributes` is merged the same way, between `# HARNESS:BEGIN` and
+  `# HARNESS:END`. After the first `--update` that adds the block, refresh
+  the files you already have checked out (next section).
 - `--update` refuses a target without `docs/HARNESS.md`. Install it first.
+
+---
+
+## Line Endings and the Exec Bit
+
+A project that is used on both Windows and Linux (WSL and CI included) loses
+two things on the way: Git for Windows can check scripts out with CRLF, which
+bash on Linux cannot run, and it does not record `chmod +x`.
+
+### What the `.gitattributes` block does
+
+Every install adds a block between `# HARNESS:BEGIN` and `# HARNESS:END` to
+`.gitattributes`, and refreshes it later. It sets `text eol=lf` for everything
+under `.harness/` and for each script the harness ships, so git checks these
+files out with LF on every system. It covers no other path, and the installer
+changes nothing outside the markers. The previous file is copied to
+`.harness-backup/<timestamp>/`.
+
+The last matching line wins in git. To treat one of these paths differently,
+add your rule below the block. A hook that is a compiled program needs this,
+because `text` lets git change the bytes of the file:
+
+```text
+/.harness/platform -text
+```
+
+### Commit a hook with its exec bit
+
+`chmod +x` is enough on Linux and macOS. On Windows, set the bit in git, then
+commit:
+
+```bash
+git add .harness/quick
+git update-index --chmod=+x .harness/quick
+git ls-files -s .harness/quick    # starts with 100755
+```
+
+`scripts/harness-check.sh` fails on every system when git tracks a rung hook
+(`quick`, `integration`, `e2e`, `platform`, `release`) without the bit.
+
+### Refresh files that already have CRLF
+
+The block acts when git checks a file out. A working tree that already has
+CRLF keeps it, and `--update` leaves a file alone when only its line endings
+differ. Run this once in Git Bash or on Linux, in each such working tree,
+after the block is in `.gitattributes`. It removes the CR from tracked files
+that git must keep as LF, and it keeps your uncommitted edits:
+
+```bash
+git ls-files --eol | grep -E 'w/(crlf|mixed) .*eol=lf' | cut -f2 | while IFS= read -r f; do
+  sed -i 's/\r$//' "$f"
+done
+```
+
+`git status` now lists each of these files. Run `git add` on them: a file that
+differed only in line endings drops out of the list. What stays is your own
+edits, and files that were committed with CRLF. Commit those too.
 
 ---
 

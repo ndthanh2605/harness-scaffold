@@ -43,7 +43,15 @@ Copy the example for each rung you want and make it executable:
 cp .harness/quick.example .harness/quick
 chmod +x .harness/quick
 $EDITOR .harness/quick    # replace the sample commands with your stack's
+git add .harness/quick
+git update-index --chmod=+x .harness/quick
 ```
+
+The last command puts the exec bit in git. Git on Windows does not record
+`chmod`, and `scripts/harness-check.sh` fails when a tracked hook lacks the bit,
+because the hook could not run in a Linux checkout. The harness block in
+`.gitattributes` gives every file in this folder LF line endings; a hook that is
+a compiled program needs a line `/.harness/<rung> -text` below that block.
 
 Commit your real hooks — they are project policy. The `*.example` files are
 shipped by the scaffold and are safe to keep alongside your real hooks; a

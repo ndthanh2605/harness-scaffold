@@ -49,7 +49,8 @@ harness-scaffold (this repo)                consumer repo
 |  - skills, docs, templates     | -------> |            managed block only     |
 |  - scripts/, .harness/*.example|          | .claude/skills/harness-*, principle-*
 |  - seed files (src:dst entries;|          | docs/  scripts/  .harness/        |
-|    list: docs/ADOPTION.md)     |          | + the project's own code and docs |
+|    list: docs/ADOPTION.md)     |          | .gitattributes: managed block only|
+|                                |          | + the project's own code and docs |
 |                                |          | --update: refresh managed files,  |
 |                                |          |   keep seeds                      |
 +--------------------------------+          +-----------------------------------+
@@ -68,6 +69,10 @@ harness-scaffold (this repo)                consumer repo
 - **Managed `CLAUDE.md` block.** Only the content between
   `<!-- HARNESS:BEGIN -->` and `<!-- HARNESS:END -->` belongs to the harness.
   Text outside the markers is the project's and is never touched.
+- **Managed `.gitattributes` block.** Between `# HARNESS:BEGIN` and
+  `# HARNESS:END`, it keeps the shipped scripts and `.harness/` at LF in every
+  checkout, so an install committed on Windows also runs on Linux. See
+  `docs/ADOPTION.md` → "Line Endings and the Exec Bit".
 - **Seeds, not copies.** A seed is a `src:dst` manifest entry: it installs
   from `docs/templates/seed/` as a starting point the project then owns, and
   `--update` never touches it again. This repository's own filled-in versions
@@ -256,6 +261,7 @@ fresh one is created; if it already has one, only the content between
 `<!-- HARNESS:BEGIN -->`/`<!-- HARNESS:END -->` is created or replaced —
 everything else in that file, written by the target project, is never
 touched. `CLAUDE.md` existing is never itself a reason to stop or prompt.
+`.gitattributes` is merged the same way.
 
 If the target already has `docs/` or `scripts/`, choose one:
 

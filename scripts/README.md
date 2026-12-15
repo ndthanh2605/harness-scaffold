@@ -20,6 +20,12 @@ curl -fsSL "https://raw.githubusercontent.com/ndthanh2605/harness-scaffold/main/
 curl -fsSL "https://raw.githubusercontent.com/ndthanh2605/harness-scaffold/main/scripts/install-harness.sh?$(date +%s)" | bash -s -- --merge --yes
 ```
 
+In every mode the installer also writes one marked block in the target's
+`.gitattributes` (LF for `.harness/` and the shipped scripts) and leaves the
+rest of that file alone. It takes the script names from its manifest. After you
+add a script to the manifest, refresh this repository's own block with
+`bash scripts/install-harness.sh --directory . --merge --yes`.
+
 The installer must stay limited to harness files. Do not use it to scaffold
 application source folders, package scripts, CI, tests, platform shells, or fake
 validation commands. The installer script is not part of the installed project
@@ -41,7 +47,8 @@ toolchain — that keeps the scaffold general.
   own artifacts (story sections, workpad siblings, `## Declared Files` fences, no
   unratified deviations or "Pending" Evidence on done stories, no backlog
   `implemented` or ROADMAP `[x]` naming a story that is not done,
-  decision-record references, the test matrix). Needs no product code; it is the always-on base of `validate:quick`.
+  decision-record references, the test matrix), and that each rung hook git
+  tracks has its exec bit. Needs no product code; it is the always-on base of `validate:quick`.
 - **`new-story.sh <US-ID> <slug> [--high-risk]`** — scaffolds a story packet (and
   workpad) from `docs/templates/`.
 - **`story-worktree.sh start | path | remove <ID>`** — one `git worktree` per

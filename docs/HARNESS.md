@@ -267,8 +267,10 @@ what it always caught, with human review remaining the backstop at the
   shipped file (a manifest source, or the managed block of `CLAUDE.md`)
   cites a numbered decision record (`docs/decisions/<NNNN>-*`, `Decision
   <NNNN>`, `ADR-<NNNN>`), because the installer ships none; cite the section
-  of this file that states the rule instead. This needs no product code, so
-  it runs even in a harness-only repo.
+  of this file that states the rule instead. It also fails when git tracks a
+  rung hook (`.harness/quick`, `integration`, `e2e`, `platform`, `release`)
+  without the exec bit, which `validate.sh` could not run in a Linux checkout.
+  This needs no product code, so it runs even in a harness-only repo.
 - **L1 — source markers (opt-in, project-level).** `.harness/deviation-scan`
   (shipped as `.harness/deviation-scan.example`) is a language-agnostic gate
   that fails on workaround markers added without a `DEVIATION:` note and on
@@ -381,8 +383,8 @@ release      .harness/release — full suite, log checks, performance smoke
 `scripts/harness-check.sh` validates the harness's **own** artifacts (story
 sections, workpad siblings, `## Declared Files` fences, no unratified deviations or
 "Pending" Evidence on done stories, no backlog `implemented` or ROADMAP `[x]` naming
-a story that is not done, decision-record references, the test matrix) and needs no product
-code — so `validate:quick` is meaningful and green even in a harness-only repo.
+a story that is not done, decision-record references, the test matrix, the exec bit of
+tracked rung hooks) and needs no product code — so `validate:quick` is meaningful and green even in a harness-only repo.
 
 **Honest by construction.** A rung with no configured hook **fails** (the runner
 exits non-zero); it is never falsely green. Agents must not claim a rung passes
