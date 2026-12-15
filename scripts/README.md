@@ -55,6 +55,14 @@ toolchain — that keeps the scaffold general.
   story on branch `story/<ID>-<slug>`, next to the repo in `<repo>.worktrees/`
   (`STORY_WORKTREE_DIR` overrides). `remove` refuses uncommitted changes and
   commits that are not on the main branch. Called by `harness-git-worktree`.
+- **`deviations.sh [--status open|ratified] [--story <ID>] [--invariant <text>]`** —
+  read-only list of every plan deviation in the workpads of the current tree
+  (all four locations, epic stories as `E07-US-007`): story, entry, status,
+  title, `Crosses invariant` text, workpad path, then `entries: N, open: M`.
+  The filters combine. Entries in HTML comments and fenced blocks (the workpad
+  template) are skipped; a status that is not `open` or `ratified` shows as
+  `unknown`. The deviations of a story that has not landed are on its own
+  branch, not in this tree. A report, not a gate: `harness-check.sh` is the gate.
 - **`secret-scan.sh --staged | <base>..<head>`** — refuses secret-looking file
   paths (`.env*`, `id_rsa`, `*.key`, `*.pem`, `secrets/`, ...), in any letter
   case, before a commit

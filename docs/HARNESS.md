@@ -302,9 +302,12 @@ Mechanically checkable deviations (an undeclared file, a workaround marker
 without a `DEVIATION:` note) stay caught at L0/L1 as above — no change there.
 Deviations that are hard to verify by pattern-matching stay at L3, unchanged.
 
-Beyond these, recording deviations honestly remains the agent's responsibility; a
-richer durable surface (a `harness-cli` deviation/intervention record + a
-`story verify` gate) stays the future option in `docs/HARNESS_BACKLOG.md`. This
+Beyond these, recording deviations honestly remains the agent's responsibility.
+`scripts/deviations.sh` is the read side: it lists every deviation recorded in
+the workpads of the current tree, filterable by story, status and invariant. It
+is a report, not a gate. A richer durable surface (a `harness-cli`
+deviation/intervention record + a `story verify` gate) stays the future option
+in `docs/HARNESS_BACKLOG.md`. This
 project's own `docs/decisions/` records the rationale for the Plan Deviation
 Protocol, config-driven validation, and the enforcement tiers, where tracked
 locally.

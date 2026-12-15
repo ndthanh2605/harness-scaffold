@@ -209,6 +209,7 @@ installing the overlay from any project directory.
 | `scripts/commit-lint.sh` | Enforce the commit message contract |
 | `scripts/new-story.sh` | Scaffold a story packet and workpad from templates |
 | `scripts/story-worktree.sh` | Create, find and safely remove a story's worktree |
+| `scripts/deviations.sh` | List the plan deviations recorded in every workpad, filterable (read-only) |
 | `scripts/install-harness.sh` | Install or update the overlay in a target repo (not shipped) |
 | `tests/run.sh` | Fixture-based tests for the scripts above (local-only) |
 

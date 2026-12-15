@@ -720,6 +720,7 @@ scripts/validate.sh
 scripts/harness-check.sh
 scripts/new-story.sh
 scripts/story-worktree.sh
+scripts/deviations.sh
 scripts/secret-scan.sh
 scripts/commit-lint.sh
 .harness/README.md
