@@ -17,7 +17,7 @@
 - [x] 5. Mutation per rule, on Git Bash and on WSL.
 - [x] 6. AC3 comparison with DienChan's real file; AC4 rehearsal with WSL.
 - [x] 7. Docs (AC7), with the documented commands run; TEST_MATRIX row.
-- [ ] 8. Full gate on Git Bash and on WSL.
+- [x] 8. Full gate on Git Bash and on WSL.
 
 ## Acceptance Criteria
 
@@ -31,7 +31,7 @@
 
 ## Validation
 
-- [ ] `bash scripts/validate.sh quick` (shellcheck on `PATH`) — whole gate
+- [x] `bash scripts/validate.sh quick` (shellcheck on `PATH`) — whole gate
 - [x] mutation run — each new rule has a case that fails without it
 - [x] `git check-attr` before/after on DienChan's `.gitattributes`
 - [x] AC4 rehearsal script — Windows commit and clone, run by WSL Debian
@@ -108,6 +108,12 @@ None.
   `platform-masked-defect`).
 - 2026-12-15: Not run: bash 3.2 and BSD tools (no such machine here). The new
   installer code avoids `mapfile`, associative arrays and `sed -i`.
+- 2026-12-15: **Gate.** Git Bash with shellcheck: `=== validate:quick passed
+  ===`, 60 cases, real 4m42s / user 1m28s / sys 5m45s, with other agents running.
+  Control, a clone of `0fb7713` run later: 54 cases, real 2m41s / user 1m08s /
+  sys 4m18s. The loads differ, but the six cases clearly add time. WSL Debian at
+  `f68b08d`: 60 cases, 3.0s, `passed with 1 skipped check(s)` (no shellcheck
+  there). Linux CI waits for the push.
 
 ## Confusions
 
