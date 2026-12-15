@@ -1,0 +1,16 @@
+# The installer and the test suite are not shipped, so the block below does not
+# name them; bash on Linux and WSL runs them too.
+/scripts/*.sh text eol=lf
+/tests/*.sh text eol=lf
+# HARNESS:BEGIN
+# Managed by the harness installer, which replaces this block. Bash on Linux
+# and WSL cannot run CRLF scripts, so these files get LF in every checkout.
+# Keep your own rules outside the markers. A rule below the block wins over it.
+/.harness/** text eol=lf
+/scripts/validate.sh text eol=lf
+/scripts/harness-check.sh text eol=lf
+/scripts/new-story.sh text eol=lf
+/scripts/story-worktree.sh text eol=lf
+/scripts/secret-scan.sh text eol=lf
+/scripts/commit-lint.sh text eol=lf
+# HARNESS:END

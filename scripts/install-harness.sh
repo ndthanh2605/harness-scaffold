@@ -29,10 +29,11 @@ Options:
   -h, --help             Show this help.
 
 Safety:
-  CLAUDE.md is always merged safely by marker and is never a reason to
-  prompt. If docs/ or scripts/ already exist, interactive installs ask
-  whether to merge missing files, override after backup, or stop. Non-
-  interactive installs stop unless --merge or --override is provided.
+  CLAUDE.md and .gitattributes are always merged safely by marker and are
+  never a reason to prompt. If docs/ or scripts/ already exist, interactive
+  installs ask whether to merge missing files, override after backup, or
+  stop. Non-interactive installs stop unless --merge or --override is
+  provided.
 
 Examples:
   scripts/install-harness.sh
@@ -340,6 +341,94 @@ merge_claude_md() {
   rm -f "$block_file"
 }
 
+# Prints "<first> <last>" line numbers for each managed block of file $1. A
+# marker without its partner is not a block, so the text next to it is kept.
+attr_blocks() {
+  LC_ALL=C awk '
+    { sub(/\r$/, "") }
+    $0 == "# HARNESS:BEGIN" { b = NR; next }
+    $0 == "# HARNESS:END" && b { print b, NR; b = 0 }
+  ' "$1"
+}
+
+# The target's .gitattributes belongs to the project, like CLAUDE.md: only the
+# block between the markers is written, in every mode. It gives the files that
+# Linux bash runs LF in every checkout. The last matching line wins in git, so
+# the block names only harness paths. $ATTR_SCRIPTS: one line per shipped
+# script, collected from the manifest.
+merge_gitattributes() {
+  local target="$TARGET_DIR/.gitattributes"
+  local nl=$'\n' crlf=$'\r\n' block
+  block="# HARNESS:BEGIN
+# Managed by the harness installer, which replaces this block. Bash on Linux
+# and WSL cannot run CRLF scripts, so these files get LF in every checkout.
+# Keep your own rules outside the markers. A rule below the block wins over it.
+/.harness/** text eol=lf
+${ATTR_SCRIPTS}# HARNESS:END"
+
+  if [ ! -e "$target" ]; then
+    if [ "$DRY_RUN" -eq 1 ]; then
+      log "create   .gitattributes"
+    else
+      printf '%s\n' "$block" > "$target"
+      log "created  .gitattributes"
+    fi
+    CREATED=$((CREATED + 1))
+    return
+  fi
+
+  local blocks first last
+  blocks="$(attr_blocks "$target")"
+  if [ -n "$blocks" ] && [ "${blocks#*"$nl"}" = "$blocks" ]; then
+    first="${blocks% *}"
+    last="${blocks#* }"
+    if [ "$(head -n "$last" "$target" | tail -n +"$first" | tr -d '\r')" = "$block" ]; then
+      log "skip     .gitattributes (managed block already current)"
+      SKIPPED=$((SKIPPED + 1))
+      return
+    fi
+  fi
+
+  local what="append managed block; existing content preserved"
+  [ -z "$blocks" ] || what="replace managed block; content outside untouched"
+  if [ "$DRY_RUN" -eq 1 ]; then
+    log "merge    .gitattributes ($what)"
+    UPDATED=$((UPDATED + 1))
+    return
+  fi
+
+  local backup="$BACKUP_DIR/.gitattributes"
+  make_parent "$backup"
+  cp -p "$target" "$backup"
+  # Written from the backup. head and tail copy the project's bytes as they
+  # are; awk on Git Bash would drop every CR.
+  local line="" pos=1 written=0
+  IFS= read -r line < "$backup" || true
+  case "$line" in *$'\r') block="${block//$nl/$crlf}"$'\r' ;; esac
+  {
+    while read -r first last; do
+      [ -n "$first" ] || continue
+      if [ "$first" -gt "$pos" ]; then
+        head -n "$((first - 1))" "$backup" | tail -n +"$pos"
+      fi
+      if [ "$written" -eq 0 ]; then
+        printf '%s\n' "$block"
+        written=1
+      fi
+      pos=$((last + 1))
+    done <<< "$blocks"
+    tail -n +"$pos" "$backup"
+    if [ "$written" -eq 0 ]; then
+      if [ -s "$backup" ] && [ "$(tail -c 1 "$backup" | wc -l)" -eq 0 ]; then
+        printf '\n'
+      fi
+      printf '%s\n' "$block"
+    fi
+  } > "$target"
+  log "merged   .gitattributes ($what, backup: ${backup#"$TARGET_DIR"/})"
+  UPDATED=$((UPDATED + 1))
+}
+
 # Note: .claude/ is not protected here because target projects may already
 # use it for their own settings; new files under .claude/skills/ install
 # only into matching subdirectories and never overwrite without --force.
@@ -564,6 +653,7 @@ fi
 
 merge_claude_md
 
+ATTR_SCRIPTS=""
 while IFS= read -r line; do
   [ -n "$line" ] || continue
   case "$line" in
@@ -577,6 +667,7 @@ while IFS= read -r line; do
       ;;
   esac
   copy_file "$src_relative" "$tgt_relative"
+  case "$tgt_relative" in *.sh) ATTR_SCRIPTS="$ATTR_SCRIPTS/$tgt_relative text eol=lf"$'\n' ;; esac
 done <<'EOF'
 .claude/skills/harness-intake/SKILL.md
 .claude/skills/harness-intake/references/pstack-routing.md
@@ -629,6 +720,8 @@ scripts/commit-lint.sh
 .harness/release.example
 .harness/deviation-scan.example
 EOF
+
+merge_gitattributes
 
 log ""
 log "Done. Created: $CREATED, updated: $UPDATED, skipped: $SKIPPED."

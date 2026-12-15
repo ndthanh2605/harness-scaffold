@@ -719,6 +719,174 @@ case_install_update_needs_install() {
 
 # --- US-033: portable installs ---------------------------------------------------
 
+# Cuts the manifest of fixture $1's installer to four files, so that a case can
+# run it many times.
+slim_manifest() {
+  awk '/^done <<.EOF.$/ { print; print "docs/HARNESS.md\nscripts/README.md\nscripts/validate.sh\nscripts/harness-check.sh"; skip = 1; next }
+       /^EOF$/ { skip = 0 }
+       !skip' "$1/scripts/install-harness.sh" > "$1/install.slim"
+  cat "$1/install.slim" > "$1/scripts/install-harness.sh"
+}
+
+attrs() {  # $1 = repo, rest = paths; prints "<path>: <attribute>: <value>" lines
+  local t="$1"; shift
+  git -C "$t" check-attr text eol -- "$@"
+}
+
+expect_lf_block() {  # $1 = repo, $2 = what was run
+  local f want
+  [ -f "$1/.gitattributes" ] || case_fail "$2: no .gitattributes"
+  [ "$(grep -c '^# HARNESS:BEGIN' "$1/.gitattributes")" = 1 ] || case_fail "$2: expected one managed block in .gitattributes"
+  for f in .harness/quick .harness/lib/x.py .harness/README.md scripts/validate.sh scripts/harness-check.sh; do
+    want="$f: text: set"$'\n'"$f: eol: lf"
+    [ "$(attrs "$1" "$f")" = "$want" ] || case_fail "$2: $f is not 'text eol=lf': $(attrs "$1" "$f" | tr '\n' ' ')"
+  done
+}
+
+# Windows checkouts gave installed scripts CRLF, which Linux bash cannot run.
+# Every mode that writes must leave the block, and the block must change no
+# attribute of a path the harness does not own.
+case_install_gitattributes_every_mode() {
+  local d t r url before mode
+  local others=(app/vendor/a.js scripts/own.sh scripts/README.md docs/HARNESS.md sub/scripts/validate.sh sub/.harness/quick quick .harness-backup/x .gitattributes)
+  d="$(new_fixture)"; slim_manifest "$d"
+  t="$(new_repo)"
+  run bash "$d/scripts/install-harness.sh" --directory "$t" --yes
+  expect_rc 0 "install-harness.sh --yes"
+  expect_out "created  .gitattributes" "install-harness.sh --yes"
+  expect_lf_block "$t" "install-harness.sh --yes"
+  for mode in --merge --override --update; do
+    rm "$t/.gitattributes"
+    run bash "$d/scripts/install-harness.sh" --directory "$t" "$mode" --yes
+    expect_rc 0 "install-harness.sh $mode"
+    expect_lf_block "$t" "install-harness.sh $mode"
+  done
+
+  # The remote path, as in `curl ... | bash`: the script is read from stdin.
+  rm "$t/.gitattributes"
+  url="$d"
+  if command -v cygpath >/dev/null 2>&1; then url="/$(cygpath -m "$d")"; fi
+  r="$(mktemp -d "$WORK/remote.XXXXXX")"
+  cd "$r"
+  run env HARNESS_SOURCE_BASE_URL="file://$url" bash -s -- --directory "$t" --update --yes < "$d/scripts/install-harness.sh"
+  expect_rc 0 "install-harness.sh --update (remote source)"
+  expect_lf_block "$t" "install-harness.sh --update (remote source)"
+
+  # --force, over rules that cover harness paths too: the block wins for those
+  # and changes nothing for the others.
+  t="$(new_repo)"
+  printf 'app/vendor/** -text\n*.sh -text\n*.md text eol=crlf\n' > "$t/.gitattributes"
+  before="$(attrs "$t" "${others[@]}")"
+  run bash "$d/scripts/install-harness.sh" --directory "$t" --force --yes
+  expect_rc 0 "install-harness.sh --force"
+  expect_lf_block "$t" "install-harness.sh --force"
+  [ "$(attrs "$t" "${others[@]}")" = "$before" ] || case_fail "the block changed attributes of a path the harness does not own: $(attrs "$t" "${others[@]}" | diff <(printf '%s\n' "$before") - | tr '\n' ' ')"
+}
+
+# An existing .gitattributes is the project's file: only the block may change.
+# $w/<name>/in is the file before, $w/<name>/want the exact bytes after.
+case_install_gitattributes_merge() {
+  local d t w block cblock name old
+  d="$(new_fixture)"; slim_manifest "$d"
+  w="$(mktemp -d "$WORK/attr.XXXXXX")"
+  t="$(new_repo)"
+  run bash "$d/scripts/install-harness.sh" --directory "$t" --yes
+  expect_rc 0 "install-harness.sh --yes"
+  block="$w/block"; cblock="$w/cblock"
+  cp "$t/.gitattributes" "$block"
+  cp "$block" "$cblock"; to_crlf "$cblock"
+
+  old='# HARNESS:BEGIN\n/old.sh text eol=lf\n# HARNESS:END\n'
+  mkdir "$w/crlf" "$w/no_newline" "$w/empty" "$w/old_block" "$w/old_crlf" "$w/messy"
+  printf '# mine\r\n*.png binary\r\n' > "$w/crlf/in"
+  { cat "$w/crlf/in"; cat "$cblock"; } > "$w/crlf/want"
+  printf '# mine\n*.png binary' > "$w/no_newline/in"
+  { cat "$w/no_newline/in"; printf '\n'; cat "$block"; } > "$w/no_newline/want"
+  : > "$w/empty/in"
+  cp "$block" "$w/empty/want"
+  # A refresh keeps the block's place, and a last line without a newline.
+  printf 'a -text\n\n%bb -text' "$old" > "$w/old_block/in"
+  { printf 'a -text\n\n'; cat "$block"; printf 'b -text'; } > "$w/old_block/want"
+  printf 'a -text\n%bb -text\n' "$old" > "$w/old_crlf/in"; to_crlf "$w/old_crlf/in"
+  { printf 'a -text\r\n'; cat "$cblock"; printf 'b -text\r\n'; } > "$w/old_crlf/want"
+  # A marker without its partner, or inside a longer line, is content: the text
+  # next to it stays. Of two blocks one is left.
+  printf '# HARNESS:END\na -text\n# HARNESS:BEGIN\nb -text\n%bc -text\n%bd -text\n# see # HARNESS:BEGIN\ne -text\n# HARNESS:END of it\n# HARNESS:BEGIN\n' "$old" "$old" > "$w/messy/in"
+  { printf '# HARNESS:END\na -text\n# HARNESS:BEGIN\nb -text\n'; cat "$block"
+    printf 'c -text\nd -text\n# see # HARNESS:BEGIN\ne -text\n# HARNESS:END of it\n# HARNESS:BEGIN\n'; } > "$w/messy/want"
+
+  for name in crlf no_newline empty old_block old_crlf messy; do
+    cp "$w/$name/in" "$t/.gitattributes"
+    rm -rf "$t/.harness-backup"
+    case "$name" in crlf|old_block)  # one append, one replace
+      run bash "$d/scripts/install-harness.sh" --directory "$t" --update --dry-run --yes
+      expect_rc 0 "--dry-run ($name)"
+      expect_out "merge    .gitattributes" "--dry-run ($name)"
+      cmp -s "$w/$name/in" "$t/.gitattributes" || case_fail "--dry-run changed .gitattributes ($name)"
+      [ ! -e "$t/.harness-backup" ] || case_fail "--dry-run wrote a backup ($name)" ;;
+    esac
+    run bash "$d/scripts/install-harness.sh" --directory "$t" --update --yes
+    expect_rc 0 "--update ($name)"
+    cmp -s "$w/$name/want" "$t/.gitattributes" || case_fail "--update ($name): unexpected .gitattributes: $(diff "$w/$name/want" "$t/.gitattributes" | od -c | head -n 4 | tr '\n' ' ')"
+    cmp -s "$w/$name/in" "$t"/.harness-backup/*/.gitattributes || case_fail "--update ($name): no backup of the previous .gitattributes"
+    case "$name" in crlf|old_block|messy)
+      rm -rf "$t/.harness-backup"
+      run bash "$d/scripts/install-harness.sh" --directory "$t" --update --yes
+      expect_out "skip     .gitattributes (managed block already current)" "second --update ($name)"
+      cmp -s "$w/$name/want" "$t/.gitattributes" || case_fail "second --update changed .gitattributes ($name)"
+      [ ! -e "$t/.harness-backup" ] || case_fail "second --update wrote a backup ($name)" ;;
+    esac
+  done
+  # A file committed with LF and checked out with CRLF is still current.
+  cp "$w/old_block/want" "$t/.gitattributes"; to_crlf "$t/.gitattributes"
+  run bash "$d/scripts/install-harness.sh" --directory "$t" --update --dry-run --yes
+  expect_out "skip     .gitattributes (managed block already current)" "--dry-run (CRLF checkout)"
+  # A dry run on a project without the file only names it.
+  rm "$t/.gitattributes"
+  run bash "$d/scripts/install-harness.sh" --directory "$t" --update --dry-run --yes
+  expect_out "create   .gitattributes" "--dry-run (no .gitattributes)"
+  [ ! -e "$t/.gitattributes" ] || case_fail "--dry-run created .gitattributes"
+}
+
+# With the full manifest: the block names every shipped script and no other
+# one, and this repository carries the same block.
+case_install_gitattributes_manifest() {
+  local d t shipped pinned; d="$(new_fixture)"; t="$(new_repo)"
+  run bash "$d/scripts/install-harness.sh" --directory "$t" --yes
+  expect_rc 0 "install-harness.sh --yes"
+  shipped="$(cd "$t" && find . -type f -name '*.sh' | sed 's/^\.//' | LC_ALL=C sort)"
+  pinned="$(awk '$1 ~ /\.sh$/ && $2 == "text" && $3 == "eol=lf" { print $1 }' "$t/.gitattributes" | LC_ALL=C sort)"
+  [ -n "$shipped" ] && [ "$shipped" = "$pinned" ] || case_fail "shipped scripts and .gitattributes differ: $(diff <(printf '%s\n' "$shipped") <(printf '%s\n' "$pinned") | tr '\n' ' ')"
+  cmp -s "$t/.gitattributes" <(awk '{ sub(/\r$/, "") } /^# HARNESS:BEGIN$/ { f = 1 } f { print } /^# HARNESS:END$/ { f = 0 }' "$d/.gitattributes") \
+    || case_fail "the managed block in this repository's .gitattributes is not the one the installer writes — run: bash scripts/install-harness.sh --directory . --merge --yes"
+}
+
+# The whole defect: commit an install the way Windows does (autocrlf, no file
+# modes), clone it the same way, and run it.
+case_install_survives_windows_commit() {
+  local d t c f; d="$(new_fixture)"; t="$(new_repo)"
+  git -C "$t" config core.autocrlf true
+  git -C "$t" config core.fileMode false
+  run bash "$d/scripts/install-harness.sh" --directory "$t" --yes
+  expect_rc 0 "install-harness.sh --yes"
+  printf '#!/usr/bin/env bash\nset -euo pipefail\necho "ok: hook ran"\n' > "$t/.harness/quick"
+  chmod +x "$t/.harness/quick"
+  git -C "$t" add -A
+  git -C "$t" update-index --chmod=+x .harness/quick
+  gcommit "$t" "install"
+  c="$(mktemp -d "$WORK/clone.XXXXXX")"
+  git clone -q -c core.autocrlf=true "$t" "$c"
+  if cmp -s "$c/docs/HARNESS.md" <(tr -d '\r' < "$c/docs/HARNESS.md"); then
+    case_fail "the clone has no CRLF at all, so it proves nothing"
+  fi
+  for f in "$c"/scripts/*.sh "$c"/.harness/*; do
+    cmp -s "$f" <(tr -d '\r' < "$f") || case_fail "${f#"$c"/} has CRLF in an autocrlf clone"
+  done
+  run bash "$c/scripts/validate.sh" quick
+  expect_rc 0 "validate.sh quick in the clone"
+  expect_out "ok: hook ran" "validate.sh quick in the clone"
+}
+
 # A hook committed from Windows has no exec bit in git; the gate passed there
 # and stopped in a Linux clone.
 case_harness_check_hook_exec_bit() {
@@ -1422,6 +1590,10 @@ ALL_CASES=(
   install_update_needs_install
   install_tilde_target
   install_drive_target
+  install_gitattributes_every_mode
+  install_gitattributes_merge
+  install_gitattributes_manifest
+  install_survives_windows_commit
   harness_check_hook_exec_bit
   validate_hook_not_executable
   secret_scan_staged
