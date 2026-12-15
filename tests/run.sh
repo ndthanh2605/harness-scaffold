@@ -72,6 +72,8 @@ run() {
 
 # Expectation failures end the case with a message for the summary line.
 case_fail() { printf '%s\n' "$*" > "$CASE_MSG"; exit 1; }
+# Ends a case that cannot run on this platform; the summary names it.
+not_applicable() { printf '%s\n' "$*" > "${CASE_MSG%.msg}.na"; exit 0; }
 expect_rc() {  # $1 = expected exit code, $2 = what was run
   [ "$RC" -eq "$1" ] || case_fail "$2: expected exit $1, got $RC; output: $(printf '%s' "$OUT" | tail -n 3 | tr '\n' ' ')"
 }
@@ -2211,6 +2213,282 @@ X
   [ "$n" -eq 1 ] || case_fail "awk ran $n times for 16 workpads, expected once"
 }
 
+# --- US-034: remove deletes only the story's own worktree --------------------------
+
+is_windows() { case "$OSTYPE" in msys*|cygwin*) return 0 ;; *) return 1 ;; esac }
+
+# A folder link: an NTFS junction on Windows, a symlink elsewhere. $3 overrides
+# the junction's target with a Windows path. Every case that uses this sets
+# WT_LINKS_IN, and unlink_all runs when it ends, so that the suite's own cleanup
+# never meets a junction.
+mk_link() {  # $1 = link, $2 = target folder, $3 = target as a Windows path
+  if is_windows; then
+    (cd "$(dirname "$1")" && MSYS_NO_PATHCONV=1 cmd.exe /c mklink /J "$(basename "$1")" "${3:-$(cygpath -w "$2")}") >/dev/null
+  else
+    ln -s "$2" "$1"
+  fi
+  [ -L "$1" ] || [ -n "${3:-}" ] || case_fail "fixture: $1 is not a link"
+}
+unlink_all() { find "$WORK/${WT_LINKS_IN##*/}"* -type l -exec rm -f {} + 2>/dev/null || true; }
+
+# mk_wt_repo with ignored folders, US-101 started; prints the repo's path.
+mk_started_repo() {
+  local d; d="$(mk_wt_repo)"
+  printf 'node_modules\nvendor/\n.env\n.claude/worktrees/\n' >> "$d/.git/info/exclude"
+  (wt "$d" start US-101; expect_rc 0 "start US-101")
+  printf '%s\n' "$d"
+}
+expect_file() {  # $1 = file that must hold "precious", $2 = after what
+  [ "$(cat "$1" 2>/dev/null)" = precious ] || case_fail "$2: $1 was deleted or changed"
+}
+
+# F1: git worktree remove follows junctions and empties their target.
+case_story_worktree_remove_links() {
+  local d w x t; d="$(mk_started_repo)"; w="$d.wt/US-101-alpha"; x="$d.ext"
+  WT_LINKS_IN="$d"; trap unlink_all EXIT
+  mkdir -p "$d/node_modules" "$x/lib" "$x/inner" "$x/gone" "$w/vendor/deep/a b"
+  for t in "$d/node_modules" "$x/lib" "$x/inner"; do printf 'precious\n' > "$t/keep.txt"; done
+  mk_link "$x/lib/inner" "$x/inner"
+  mk_link "$w/node_modules" "$d/node_modules"
+  mk_link "$w/vendor/deep/a b/l'ïb & \$x [1]" "$x/lib"
+  mk_link "$w/vendor/dangling" "$x/gone"; rmdir "$x/gone"
+  mk_link "$w/vendor/loop" "$w"
+  wt "$d" remove US-101
+  expect_file "$d/node_modules/keep.txt" "remove (top-level link)"
+  expect_file "$x/lib/keep.txt" "remove (link deep in an ignored folder)"
+  expect_file "$x/inner/keep.txt" "remove (link inside a link's target)"
+  [ -L "$x/lib/inner" ] || case_fail "remove: unlinked a link outside the worktree"
+  expect_rc 0 "remove (worktree with links)"
+  [ ! -e "$w" ] || case_fail "remove (worktree with links): the folder is still there"
+  # A tracked symlink is git's to delete: unlinking it would make the tree dirty.
+  t="$(printf 'docs' | git -C "$d" hash-object -w --stdin)"
+  git -C "$d" update-index --add --cacheinfo "120000,$t,tracked-link"
+  gcommit "$d" "tracked symlink"
+  git -C "$d" push -q origin HEAD:main
+  wt "$d" start US-102
+  expect_rc 0 "start US-102"
+  w="$d.wt/US-102-beta"
+  mk_link "$w/node_modules" "$d/node_modules"
+  wt "$d" remove US-102
+  expect_file "$d/node_modules/keep.txt" "remove (tracked symlink and a link)"
+  expect_rc 0 "remove (tracked symlink and a link)"
+  # A junction in place of a tracked folder with the same content is clean to git.
+  wt "$d" start US-101
+  expect_rc 0 "start US-101 again"
+  w="$d.wt/US-101-alpha"
+  cp -R "$w/docs/stories/US-102-beta" "$x/beta"; rm -r "$w/docs/stories/US-102-beta"
+  printf 'precious\n' > "$x/beta/.env"
+  mk_link "$w/docs/stories/US-102-beta" "$x/beta"
+  wt "$d" remove US-101
+  expect_file "$x/beta/.env" "remove (link in place of a tracked folder)"
+  expect_rc 1 "remove (link in place of a tracked folder)"
+  [ -L "$w/docs/stories/US-102-beta" ] || case_fail "remove (refused): the link is gone"
+}
+
+# F1, second kind: Git Bash shows a junction to a volume path as a plain folder.
+case_story_worktree_remove_volume_junction() {
+  local d w x vol; is_windows || not_applicable "junctions exist only on Windows"
+  d="$(mk_started_repo)"; w="$d.wt/US-101-alpha"; x="$d.ext"
+  mkdir -p "$x" "$w/vendor/ü b"
+  printf 'precious\n' > "$x/keep.txt"
+  vol="$(cygpath -w "$x")"
+  vol="$(MSYS_NO_PATHCONV=1 cmd.exe /c "mountvol ${vol:0:2} /L" | tr -d '\r ')${vol:3}"
+  mk_link "$w/vendor/ü b/vol" "$x" "$vol"
+  expect_file "$w/vendor/ü b/vol/keep.txt" "fixture (junction to $vol)"
+  wt "$d" remove US-101
+  (cd "$w/vendor/ü b" && MSYS_NO_PATHCONV=1 cmd.exe /c rmdir vol) >/dev/null 2>&1 || true
+  expect_file "$x/keep.txt" "remove (junction to a volume path)"
+  expect_rc 1 "remove (junction to a volume path)"
+  expect_out 'ü b\vol' "remove (junction to a volume path) names it"
+  wt "$d" remove US-101
+  expect_rc 0 "remove (junction to a volume path removed)"
+}
+
+# F2: a worktree in an ignored folder of the story's worktree.
+case_story_worktree_remove_nested() {
+  local d w n; d="$(mk_started_repo)"; w="$d.wt/US-101-alpha"; n="$w/.claude/worktrees/help er"
+  git -C "$w" worktree add -q -b helper "$n"
+  printf 'precious\n' > "$n/README.md"
+  wt "$d" remove US-101
+  expect_file "$n/README.md" "remove (nested worktree)"
+  expect_rc 1 "remove (nested worktree)"
+  expect_out ".claude/worktrees/help er" "remove (nested worktree) names it"
+  git -C "$d" worktree remove --force "$n"
+  # A worktree of another repository is not in this one's list.
+  git -C "$d.origin" worktree add -q -b other "$n" main
+  printf 'precious\n' > "$n/README.md"
+  wt "$d" remove US-101
+  expect_file "$n/README.md" "remove (nested worktree of another repository)"
+  expect_rc 1 "remove (nested worktree of another repository)"
+  git -C "$d.origin" worktree remove --force "$n"
+  # A folder that only shares the name's start is not inside.
+  git -C "$d" worktree add -q -b near "$w-near"
+  wt "$d" remove US-101
+  expect_rc 0 "remove (a sibling worktree with a longer name)"
+  [ -f "$w-near/README.md" ] || case_fail "remove: the sibling worktree is gone"
+}
+
+# F3: the worktree is on another branch.
+case_story_worktree_remove_other_branch() {
+  local d w; d="$(mk_started_repo)"; w="$d.wt/US-101-alpha"
+  git -C "$d" worktree move "$w" "$d.else/US-101-alpha" 2>/dev/null \
+    || { mkdir -p "$d.else"; git -C "$d" worktree move "$w" "$d.else/US-101-alpha"; }
+  w="$d.else/US-101-alpha"
+  git -C "$w" checkout -q -b fix
+  wt "$d" remove US-101
+  expect_rc 1 "remove (worktree on another branch)"
+  expect_out "/US-101-alpha" "remove (worktree on another branch) names the folder"
+  git -C "$d" rev-parse --verify -q story/US-101-alpha >/dev/null || case_fail "remove (worktree on another branch): the story branch is gone"
+  # The story branch renamed away: there is no story branch, but the folder is.
+  git -C "$d" branch -D -q story/US-101-alpha
+  wt "$d" remove US-101
+  expect_rc 1 "remove (story branch gone, its worktree on another branch)"
+  git -C "$w" checkout -q -b story/US-101-alpha
+  wt "$d" remove US-101
+  expect_rc 0 "remove (back on the story branch)"
+}
+
+# F4: the story branch is checked out in the main working tree.
+case_story_worktree_start_main_tree() {
+  local d; d="$(mk_wt_repo)"
+  git -C "$d" checkout -q -b story/US-101-alpha origin/main
+  wt "$d" start US-101
+  expect_rc 1 "start (story branch in the main working tree)"
+  expect_out "main working tree" "start (story branch in the main working tree)"
+  expect_no_out "worktree: " "start (story branch in the main working tree)"
+  git -C "$d" checkout -q main
+  wt "$d" start US-101
+  expect_rc 0 "start (main working tree switched away)"
+}
+
+# F5: a delete that fails halfway. The held file is open without delete sharing
+# on Windows and in a read-only folder elsewhere. The worktree was moved, so its
+# folder is not where `start` would put it.
+case_story_worktree_remove_leftover() {
+  local d w h i
+  is_windows || [ "$(id -u)" -ne 0 ] || not_applicable "root can delete from a read-only folder"
+  d="$(mk_started_repo)"; w="$d.moved"; h="$w/vendor/held"
+  git -C "$d" worktree move "$d.wt/US-101-alpha" "$w"
+  mkdir -p "$h"; printf 'x\n' > "$h/f.txt"
+  if is_windows; then
+    trap 'touch "$WT_RELEASE"; wait' EXIT
+    WT_RELEASE="$d.release"
+    powershell.exe -NoProfile -NonInteractive -Command "\$f=[IO.File]::Open('$(cygpath -w "$h/f.txt")','Open','Read','Read'); [IO.File]::WriteAllText('$(cygpath -w "$d.ready")','x'); for(\$i=0; \$i -lt 1200 -and -not (Test-Path '$(cygpath -w "$d.release")'); \$i++){Start-Sleep -Milliseconds 100}" &
+    for ((i = 0; i < 600; i++)); do [ ! -e "$d.ready" ] || break; sleep 0.1; done
+    [ -e "$d.ready" ] || case_fail "fixture: the file holder did not start"
+  else
+    chmod 555 "$h"
+  fi
+  wt "$d" remove US-101
+  expect_rc 1 "remove (a file cannot be deleted)"
+  expect_out ".moved" "remove (a file cannot be deleted) names the folder"
+  [ -e "$h/f.txt" ] || case_fail "fixture: the held file was deleted"
+  wt "$d" remove US-101
+  expect_rc 1 "second remove (the folder is still there)"
+  expect_out ".moved" "second remove names the folder"
+  git -C "$d" rev-parse --verify -q story/US-101-alpha >/dev/null || case_fail "second remove: the story branch is gone"
+  if is_windows; then touch "$d.release"; wait; else chmod 755 "$h"; fi
+  rm -rf "$w"
+  wt "$d" remove US-101
+  expect_rc 0 "remove (leftover folder deleted)"
+  if git -C "$d" rev-parse --verify -q story/US-101-alpha >/dev/null; then case_fail "remove (leftover deleted): the branch is still there"; fi
+  # Left by an older version of the script: in the usual place, not recorded.
+  mkdir -p "$d.wt/US-102-beta"
+  wt "$d" remove US-102
+  expect_rc 1 "remove (folder left, no branch)"
+  git -C "$d" branch story/US-102-beta origin/main
+  wt "$d" remove US-102
+  expect_rc 1 "remove (folder left, branch there)"
+  # The same name in a shared STORY_WORKTREE_DIR, but another repository's.
+  git -C "$d" branch -q -D story/US-102-beta
+  rmdir "$d.wt/US-102-beta"
+  git -C "$d.origin" worktree add -q -b other "$d.wt/US-102-beta" main
+  wt "$d" remove US-102
+  expect_rc 0 "remove (the folder is another repository's worktree)"
+}
+
+case_story_worktree_remove_lists_ignored() {
+  local d w; d="$(mk_started_repo)"; w="$d.wt/US-101-alpha"
+  git -C "$d" config status.showUntrackedFiles no
+  mkdir -p "$w/vendor/ü"; printf 'x\n' | tee "$w/.env" "$w/vendor/ü/a.txt" "$w/vendor/b.txt" >/dev/null
+  wt "$d" remove US-101
+  expect_rc 0 "remove (ignored files)"
+  expect_out "ignored: .env" "remove names an ignored file"
+  expect_out "ignored: vendor/" "remove names an ignored folder"
+  expect_no_out "a.txt" "remove collapses an ignored folder"
+  [ "$(tail -n 1 <<< "$OUT" | cut -d' ' -f1)" = removed: ] || case_fail "remove: the last line is not 'removed:': $OUT"
+}
+
+# Nothing is unlinked before every check has passed, git's own checks included.
+case_story_worktree_remove_checks_first() {
+  local d w g; d="$(mk_started_repo)"; w="$d.wt/US-101-alpha"
+  WT_LINKS_IN="$d"; trap unlink_all EXIT
+  mkdir -p "$d/node_modules"; printf 'precious\n' > "$d/node_modules/keep.txt"
+  mk_link "$w/node_modules" "$d/node_modules"
+  g="$(git -C "$w" rev-parse --absolute-git-dir)"
+  refused() {  # $1 = expected output, $2 = state
+    wt "$d" remove US-101
+    expect_rc 1 "remove ($2)"
+    expect_out "$1" "remove ($2)"
+    [ -L "$w/node_modules" ] || case_fail "remove ($2): refused, but the link is gone"
+    expect_file "$d/node_modules/keep.txt" "remove ($2)"
+  }
+  git -C "$d" worktree lock "$w"
+  refused "locked" "locked worktree"
+  git -C "$d" worktree unlock "$w"
+  # A merge that stopped keeps the edits it stashed away outside git status.
+  printf 'precious\n' > "$w/README.md"
+  git -C "$d" branch side "$(git -C "$d" -c user.name=t -c user.email=t@example.invalid commit-tree -p origin/main -m side 'origin/main^{tree}')"
+  git -C "$w" -c user.name=t -c user.email=t@example.invalid merge -q --autostash --no-ff --no-commit side >/dev/null 2>&1
+  [ -z "$(git -C "$w" status --porcelain)" ] || case_fail "fixture: the autostash should leave a clean tree"
+  refused "autostash" "edits in a merge autostash"
+  git -C "$w" merge --abort
+  expect_file "$w/README.md" "merge --abort"
+  git -C "$w" checkout -q -- README.md
+  cp "$g/index" "$d.index"; printf 'junk\n' > "$g/index"
+  refused "git status failed" "unreadable index"
+  cp "$d.index" "$g/index"
+  mkdir "$w/sub"
+  git -C "$w" update-index --add --cacheinfo "160000,$(git -C "$d" rev-parse HEAD),sub"
+  gcommit "$w" submodule
+  refused "not on origin/main" "unlanded commit"
+  git -C "$w" push -q origin HEAD:main
+  refused "submodule" "submodule"
+}
+
+# A search for links that fails halfway must not pass for "no links".
+case_story_worktree_remove_scan_fails() {
+  local d w t real; d="$(mk_started_repo)"; w="$d.wt/US-101-alpha"
+  WT_LINKS_IN="$d"; trap unlink_all EXIT
+  mkdir -p "$d/node_modules"; printf 'precious\n' > "$d/node_modules/keep.txt"
+  mk_link "$w/node_modules" "$d/node_modules"
+  for t in find xargs powershell.exe; do
+    if [ "$t" = powershell.exe ] && ! is_windows; then continue; fi
+    real="$(command -v "$t")"
+    mkdir "$d.$t"
+    # find stops early with its exit code as the only sign; xargs fails for
+    # ls-files alone, so that the unlinking itself would still work.
+    case "$t" in
+      find)  printf '#!/bin/sh\n"%s" "$@"\nexit 1\n' "$real" ;;
+      xargs) printf '#!/bin/sh\ncase "$*" in *ls-files*) exit 1 ;; esac\nexec "%s" "$@"\n' "$real" ;;
+      *)     printf '#!/bin/sh\nexit 1\n' ;;
+    esac > "$d.$t/$t"
+    chmod +x "$d.$t/$t"
+    PATH="$d.$t:$PATH" wt "$d" remove US-101
+    expect_rc 1 "remove ($t fails)"
+    [ -L "$w/node_modules" ] || case_fail "remove ($t fails): refused, but the link is gone"
+    expect_file "$d/node_modules/keep.txt" "remove ($t fails)"
+  done
+  rm -f "$w/node_modules"
+  mv "$w" "$d.real"
+  mk_link "$w" "$d.real"
+  wt "$d" remove US-101
+  expect_rc 1 "remove (the worktree's folder is a link)"
+  expect_out "is a link" "remove (the worktree's folder is a link)"
+  [ -L "$w" ] || case_fail "remove (the worktree's folder is a link): the link is gone"
+  [ -f "$d.real/README.md" ] || case_fail "remove (the worktree's folder is a link): its target was emptied"
+}
+
 # --- Runner --------------------------------------------------------------------------
 
 ALL_CASES=(
@@ -2291,6 +2569,15 @@ ALL_CASES=(
   deviations_warn_unread
   deviations_warn_unclosed_and_reset
   deviations_warn_in_section
+  story_worktree_remove_links
+  story_worktree_remove_volume_junction
+  story_worktree_remove_nested
+  story_worktree_remove_other_branch
+  story_worktree_start_main_tree
+  story_worktree_remove_leftover
+  story_worktree_remove_lists_ignored
+  story_worktree_remove_checks_first
+  story_worktree_remove_scan_fails
 )
 
 if [ -n "${TESTS_ONLY:-}" ]; then
@@ -2334,9 +2621,12 @@ for c in "${CASES[@]}"; do
 done
 wait || true
 
-failed=0
+failed=0 na=0
 for c in "${CASES[@]}"; do
-  if [ "$(cat "$WORK/$c.rc" 2>/dev/null || echo 1)" = "0" ]; then
+  if [ -s "$WORK/$c.na" ]; then
+    na=$((na + 1))
+    printf 'n/a: %s: %s\n' "$c" "$(cat "$WORK/$c.na")"
+  elif [ "$(cat "$WORK/$c.rc" 2>/dev/null || echo 1)" = "0" ]; then
     printf 'ok: %s\n' "$c"
   else
     failed=$((failed + 1))
@@ -2353,4 +2643,8 @@ if [ "$failed" -gt 0 ]; then
   printf 'tests/run.sh: %d of %d case(s) failed.\n' "$failed" "${#CASES[@]}"
   exit 1
 fi
-printf 'tests/run.sh: all %d case(s) passed.\n' "${#CASES[@]}"
+if [ "$na" -gt 0 ]; then
+  printf 'tests/run.sh: %d case(s) passed, %d not applicable here.\n' "$((${#CASES[@]} - na))" "$na"
+else
+  printf 'tests/run.sh: all %d case(s) passed.\n' "${#CASES[@]}"
+fi
