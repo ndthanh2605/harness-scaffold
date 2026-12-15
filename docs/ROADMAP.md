@@ -276,6 +276,9 @@ repo. The items below have no backlog entry yet; intake files one, with its
   (CRLF) and a commit made on Windows (lost exec bit). Backlog: "Installed
   Scripts Break Across Windows and Linux".
 
+- [ ] **US-034 Worktree remove data loss** (high-risk, this repo, before any
+  consumer `--update`). Backlog: "Worktree Remove Can Delete Files Outside the
+  Worktree".
 - [x] **Fix the brownfield audit contradiction in `docs/ADOPTION.md`** (tiny,
   this repo, do first so that `--update` ships it). `README.md` says to run
   `harness-gardener audit` once after installing. `ADOPTION.md` never mentions

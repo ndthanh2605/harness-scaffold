@@ -297,6 +297,40 @@ Normal: touches the installer and adds one check.
 
 accepted (US-033)
 
+## Missing Harness Capability
+
+### Title
+
+Worktree Remove Can Delete Files Outside the Worktree
+
+### Discovered While
+
+2026-12-15 independent review of the final US-031 version.
+
+### Current Pain
+
+`story-worktree.sh remove` deletes through NTFS junctions and takes nested
+worktrees with it, and reports success.
+
+### Evidence
+
+Reproduced twice in throwaway repos: with `node_modules` in the worktree
+junctioned to the main tree's, `remove` printed `removed:` with exit 0 and the
+main tree's folder was empty. Four related gaps are listed in the US-034
+overview.
+
+### Suggested Improvement
+
+Refuse or unlink before deleting, with one test case per gap.
+
+### Risk
+
+High-risk: data loss is a hard gate.
+
+### Status
+
+accepted (US-034)
+
 ## Archived
 
 Closed items (implemented, done, rejected) are kept verbatim, in their
