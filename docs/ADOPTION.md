@@ -134,9 +134,10 @@ A brownfield project has existing code, existing conventions, and possibly exist
 `CLAUDE.md`, or agent config. The harness needs to fit alongside what already works —
 not replace it wholesale.
 
-**The key insight:** the harness governs future work, not past work. Do not audit your
-existing codebase or try to retroactively story-ize everything. Start using the harness for
-new work and let it grow naturally.
+**The key insight:** the harness governs future work, not past work. Do not write stories
+for work that is already done. Start using the harness for new work and let it grow
+naturally. One baseline audit after installing (Step 6) is different: it reads the codebase
+to find what will trip up agents, and each finding you act on becomes new work.
 
 ### Step 1: Audit conflicts before installing
 
@@ -205,7 +206,7 @@ After install, open `CLAUDE.md` and check how your rules sit next to the harness
 
 ### Step 4: Map existing work — do the minimum
 
-Resist the urge to audit everything. Do only this:
+Resist the urge to document everything. Do only this:
 
 **In-flight work (being actively developed):**
 - Create a story packet for each active work stream
@@ -243,7 +244,13 @@ from undoing deliberate choices.
 A useful test: "If a new agent saw only the code and not this ADR, would it make a costly
 mistake?" If yes, write the ADR. If no, skip it.
 
-### Step 6: Run your first intake
+### Step 6: Run the baseline audit once
+
+Commit the install, then ask your agent to run `harness-gardener audit`. It records how long
+your checks take, what the fix history repeats, and one verdict per layer. Do not fix
+everything it finds: pick two or three items and take each through intake as its own story.
+
+### Step 7: Run your first intake
 
 Pick the next piece of planned work and run it through `docs/FEATURE_INTAKE.md` as if the
 harness had always been there. Classify it, create a story packet, run the risk checklist.
@@ -253,7 +260,7 @@ product docs are good enough to anchor a story. If they aren't — and for most 
 projects they won't be yet — the intake will surface what's missing. That's the friction the
 harness is designed to catch.
 
-### Step 7: Stabilization — expect friction for 2–4 stories
+### Step 8: Stabilization — expect friction for 2–4 stories
 
 The first few stories through a brownfield harness will feel slower than before. This is
 normal. The harness is learning the shape of your project:
