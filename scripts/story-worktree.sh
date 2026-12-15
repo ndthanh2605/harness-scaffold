@@ -12,13 +12,15 @@
 #
 # `start` branches from the main branch and needs the packet to be there, so
 # commit and push the packet first. `remove` refuses when the worktree has
-# uncommitted changes, when the branch has a commit that is not on the main
-# branch, and when run from inside the worktree.
+# uncommitted changes, when the branch has a commit that is not on the
+# remote main branch, when run from inside the worktree, and whenever it cannot
+# tell (folder missing, HEAD not on the story branch, hidden changes).
 #
 # Env overrides:
 #   STORY_WORKTREE_DIR=<abs dir>  parent of the worktrees
 #                                 (default: <repo>.worktrees next to the repo)
-#   DEVIATION_MAIN=<git ref>      force the main branch (as in deviation-scan)
+#   DEVIATION_MAIN=<git ref>      force the main branch (as in deviation-scan);
+#                                 with an origin it must be a remote ref
 #
 # Exit 0 done, 1 refused (the message names the fix), 2 wrong usage.
 #
@@ -49,12 +51,14 @@ cd "$MAIN_TREE"
 HAS_ORIGIN=0
 if git remote get-url origin >/dev/null 2>&1; then HAS_ORIGIN=1; fi
 
-# Remote refs come before local ones: only a commit on the remote is landed.
+# With an origin, only its refs count: a commit on local main is not landed.
 main_ref() {
-  local r
+  local r refs="main master"
   if [ -n "${DEVIATION_MAIN:-}" ]; then printf '%s\n' "$DEVIATION_MAIN"; return; fi
-  r="$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null || true)"
-  for r in $r origin/main origin/master main master; do
+  if [ "$HAS_ORIGIN" -eq 1 ]; then
+    refs="$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null || true) origin/main origin/master"
+  fi
+  for r in $refs; do
     if git rev-parse --verify --quiet "${r}^{commit}" >/dev/null; then printf '%s\n' "$r"; return; fi
   done
 }
@@ -65,16 +69,42 @@ resolve_main() {
     log "warn: git fetch failed; using the last fetched state of origin."
   fi
   MAIN="$(main_ref)"
-  [ -n "$MAIN" ] || fail "no main branch found; set DEVIATION_MAIN (e.g. origin/trunk)."
+  [ -n "$MAIN" ] || fail "no main branch found on the remote or locally — run: git remote set-head origin -a (or set DEVIATION_MAIN, e.g. origin/trunk)."
   git rev-parse --verify --quiet "${MAIN}^{commit}" >/dev/null \
     || fail "DEVIATION_MAIN '$MAIN' is not a commit; set it to your main branch (e.g. origin/master)."
+  if [ "$HAS_ORIGIN" -eq 1 ]; then
+    case "$(git rev-parse --symbolic-full-name "$MAIN")" in
+      refs/remotes/*) ;;
+      *) fail "DEVIATION_MAIN '$MAIN' is not a remote branch; a story lands on the remote, so use e.g. origin/main." ;;
+    esac
+  fi
 }
 
-# The path of the worktree that has branch $1 checked out; empty if none.
-worktree_of() {
-  git worktree list --porcelain | awk -v want="branch refs/heads/$1" '
-    /^worktree / { path = substr($0, 10) }
-    $0 == want   { print path; exit }'
+# The worktree of story branch $1, into WT (empty if none) and WT_STATE:
+# ok; detached (mid-rebase, or HEAD moved off the branch); missing (git knows
+# the worktree, but its folder is gone or moved).
+find_worktree() {
+  local want="refs/heads/$1" name="${1#story/}" line p="" gitdir f
+  WT="" WT_STATE=""
+  while IFS= read -r line; do
+    case "$line" in
+      "worktree "*) p="${line#worktree }" ;;
+      "branch $want") WT="$p"; WT_STATE=ok; break ;;
+      detached)
+        if [ "${p##*/}" = "$name" ]; then WT="$p"; WT_STATE=detached; fi
+        gitdir="$(git -C "$p" rev-parse --absolute-git-dir 2>/dev/null || true)"
+        for f in "$gitdir/rebase-merge/head-name" "$gitdir/rebase-apply/head-name"; do
+          if [ -f "$f" ] && [ "$(cat "$f")" = "$want" ]; then WT="$p"; WT_STATE=detached; fi
+        done ;;
+    esac
+  done < <(git worktree list --porcelain)
+  if [ -n "$WT" ] && [ ! -e "$WT/.git" ]; then WT_STATE=missing; fi
+}
+
+# Never prune here: that would also drop other worktrees whose folder is away.
+refuse_missing() {
+  [ "$WT_STATE" != missing ] \
+    || fail "the folder $WT is missing — if it moved, run: git worktree repair <new path>; if it is gone for good, run: git worktree prune"
 }
 
 # The story's local branch, into BRANCH (empty if none), from the id alone.
@@ -103,16 +133,18 @@ find_packet() {
       */execplan.md)   p="${p%/execplan.md}"; name="${p##*/}" ;;
       *.workpad.md)    continue ;;
       docs/stories/epics/*/*/*) continue ;;
-      docs/stories/epics/*/*.md | docs/stories/*.md) name="${p##*/}"; name="${name%.md}" ;;
+      docs/stories/epics/*/*.md) name="${p##*/}"; name="${name%.md}" ;;
+      docs/stories/*/*) continue ;;
+      docs/stories/*.md) name="${p##*/}"; name="${name%.md}" ;;
       *) continue ;;
     esac
     case "$name" in "$ID"|"$ID"-*) ;; *) continue ;; esac
     epic=""
     if [[ "$p" =~ $epic_re ]]; then epic="${BASH_REMATCH[1]}"; fi
     if [ -n "$EPIC" ] && [ "$epic" != "$EPIC" ]; then continue; fi
-    NAME="${epic:+$epic-}$name"
+    NAME="${epic:+$epic-}$name" NAME_EPIC="$epic"
     found="${found:+$found, }$NAME"; n=$((n + 1))
-  done < <(git ls-tree -r --name-only "$MAIN" -- docs/stories)
+  done < <(git -c core.quotePath=false ls-tree -r --name-only "$MAIN" -- docs/stories)
   [ "$n" -gt 0 ] || fail "no packet for $WANT on $MAIN — commit the packet there and push it first."
   [ "$n" -eq 1 ] || fail "several packets carry $WANT on $MAIN: $found — use the epic-qualified id (e.g. E07-$ID)."
 }
@@ -121,10 +153,14 @@ cmd_start() {
   local root path
   resolve_main
   find_packet
+  EPIC="$NAME_EPIC"
+  find_branch
+  [ -z "$BRANCH" ] || [ "$BRANCH" = "story/$NAME" ] \
+    || fail "the packet is now $NAME but the story already has a branch — run: git branch -m $BRANCH story/$NAME"
   BRANCH="story/$NAME"
-  git worktree prune
-  path="$(worktree_of "$BRANCH")"
-  if [ -z "$path" ]; then
+  find_worktree "$BRANCH"
+  refuse_missing
+  if [ -z "$WT" ]; then
     root="${STORY_WORKTREE_DIR:-$MAIN_TREE.worktrees}"
     path="$root/$NAME"
     [ ! -e "$path" ] || fail "$path already exists and is not the worktree of $BRANCH — move it away, or set STORY_WORKTREE_DIR."
@@ -136,41 +172,56 @@ cmd_start() {
     else
       git worktree add -q --no-track -b "$BRANCH" "$path" "$MAIN" || fail "git worktree add failed for $BRANCH at $path."
     fi
-    path="$(worktree_of "$BRANCH")"
+    find_worktree "$BRANCH"
   fi
-  log "worktree: $path"
+  log "worktree: $WT"
   log "branch: $BRANCH"
+  [ "$WT_STATE" = ok ] || log "warn: HEAD there is not on $BRANCH — finish or abort the rebase, or check the branch out."
 }
 
 cmd_path() {
-  local path=""
+  WT=""
   find_branch
-  if [ -n "$BRANCH" ]; then path="$(worktree_of "$BRANCH")"; fi
-  [ -n "$path" ] || fail "no worktree for $WANT — create it with: story-worktree.sh start $WANT"
-  log "$path"
+  if [ -n "$BRANCH" ]; then find_worktree "$BRANCH"; refuse_missing; fi
+  [ -n "$WT" ] || fail "no worktree for $WANT — create it with: story-worktree.sh start $WANT"
+  log "$WT"
+}
+
+# The first existing file of worktree $1 whose changes the index flags
+# skip-worktree or assume-unchanged hide from git status, into HIDDEN.
+find_hidden() {
+  local line
+  HIDDEN=""
+  while IFS= read -r line; do
+    case "$line" in
+      [a-z]' '*|S' '*) if [ -e "$1/${line#? }" ]; then HIDDEN="${line#? }"; return; fi ;;
+    esac
+  done < <(git -C "$1" -c core.quotePath=false ls-files -v)
 }
 
 cmd_remove() {
-  local path
   find_branch
   if [ -z "$BRANCH" ]; then log "skip: no story branch for $WANT, nothing to remove."; exit 0; fi
   resolve_main
-  git worktree prune
-  path="$(worktree_of "$BRANCH")"
-  if [ -n "$path" ]; then
-    [ "$path" != "$MAIN_TREE" ] || fail "$BRANCH is checked out in the main working tree — switch that tree to another branch first."
-    [ "$(git -C "$path" rev-parse --show-toplevel)" != "$CALLER_TOP" ] \
-      || fail "you are inside $path — cd to $MAIN_TREE and run this again."
-    [ -z "$(git -C "$path" status --porcelain)" ] \
-      || fail "$path has uncommitted changes — commit or discard them first."
+  find_worktree "$BRANCH"
+  refuse_missing
+  if [ -n "$WT" ]; then
+    [ "$WT" != "$MAIN_TREE" ] || fail "$BRANCH is checked out in the main working tree — switch that tree to another branch first."
+    [ "$WT_STATE" = ok ] || fail "HEAD in $WT is not on $BRANCH — finish or abort the rebase, or check the branch out."
+    [ "$(git -C "$WT" rev-parse --show-toplevel)" != "$CALLER_TOP" ] \
+      || fail "you are inside $WT — cd to $MAIN_TREE and run this again."
+    [ -z "$(git -C "$WT" status --porcelain --untracked-files=all)" ] \
+      || fail "$WT has uncommitted changes — commit or discard them first."
+    find_hidden "$WT"
+    [ -z "$HIDDEN" ] || fail "git status hides changes to $HIDDEN in $WT — run: git update-index --no-skip-worktree --no-assume-unchanged '$HIDDEN', then check it."
   fi
   git merge-base --is-ancestor "refs/heads/$BRANCH" "$MAIN" \
     || fail "$BRANCH has commits that are not on $MAIN — land them first (harness-git-push), or delete the branch yourself to abandon them."
-  if [ -n "$path" ]; then
-    git worktree remove "$path" || fail "git worktree remove failed for $path — close programs that use the folder and run this again."
+  if [ -n "$WT" ]; then
+    git worktree remove "$WT" || fail "git worktree remove failed for $WT — close programs that use the folder and run this again."
   fi
   git branch -q -D "$BRANCH" || fail "could not delete $BRANCH."
-  log "removed: ${path:-no worktree}, branch $BRANCH"
+  log "removed: ${WT:-no worktree}, branch $BRANCH"
 }
 
 "cmd_$CMD"

@@ -9,10 +9,10 @@
   `story/<epic>-<ID>-<slug>` for a packet under
   `docs/stories/epics/<epic>-*/`. This is the naming `deviation-scan`
   already parses, so no scan change is needed.
-- **Default branch**: `origin/HEAD` (for example `origin/main`), else
-  `origin/main`, `origin/master`, then local `main`, `master`. Remote refs
-  come first (unlike `deviation-scan`), because `remove` must prove that a
-  commit is on the remote.
+- **Default branch**: with an `origin`, only its refs count: `origin/HEAD`,
+  else `origin/main`, `origin/master`, else refuse (D3). Local `main` or
+  `master` is used only in a repo without `origin`. This is stricter than
+  `deviation-scan`, because `remove` must prove a commit is on the remote.
 
 Rules:
 
@@ -66,8 +66,14 @@ Path: `$STORY_WORKTREE_DIR/<ID>-<slug>` (epic: `<epic>-<ID>-<slug>`), where
 `STORY_WORKTREE_DIR` defaults to `<parent of repo top>/<repo name>.worktrees`.
 Overridable so tests and consumers can choose.
 
-`DEVIATION_MAIN` is honored the same way as in `deviation-scan` to force the
-default branch.
+`DEVIATION_MAIN` forces the default branch, as in `deviation-scan`. With an
+`origin` it must name a remote ref (D3).
+
+Further refusals (D3, all exit 1 with a fix line): the registered folder is
+missing or moved (the script never runs `git worktree prune`); `remove` when
+HEAD is not on the story branch, or when an index flag hides changes; `start`
+when the packet was renamed and the branch still has the old name. During a
+rebase, `start` and `path` report the same worktree; `start` adds a `warn:`.
 
 Skill `harness-git-worktree` (`.claude/skills/harness-git-worktree/SKILL.md`)
 states when to call `start` and `remove`, the Environment stamp, and the

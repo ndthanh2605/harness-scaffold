@@ -104,11 +104,13 @@ Add a row to `docs/TEST_MATRIX.md` for this story.
 When you're ready to implement, hand the story to Claude Code (or dispatch via
 `opencode-dispatch`). The agent will:
 
-1. Create a workpad sibling (`docs/stories/US-001-<name>.workpad.md`) from the template.
-2. Run the `pull` skill to sync the branch.
-3. Work through the implementation, updating the workpad's Plan and Notes throughout.
+1. Create the story's own worktree and branch (`harness-git-worktree`), once the story
+   packet is pushed on your main branch.
+2. Run `harness-git-pull` there to sync the branch.
+3. Fill in the workpad (`docs/stories/US-001-<name>.workpad.md`, created with the packet)
+   and update its Plan and Notes throughout the implementation.
 4. Transition the story status through the state machine as gates are met.
-5. Advance to `human_review` when the PR is ready and validation is green.
+5. Advance to `human_review` when validation is green, and present the work in chat.
 
 You review, approve or give feedback, and the story lands.
 

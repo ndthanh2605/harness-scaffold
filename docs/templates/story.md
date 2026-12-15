@@ -4,15 +4,8 @@
 
 todo
 
-<!-- State machine — transition only when the gate is fully met:
-  todo         → in_progress  : agent fills in US-XXX.workpad.md (new-story.sh created it), creates the worktree (harness-git-worktree), runs pull skill, begins implementation
-  in_progress  → human_review : workpad checked, validation green, deviations recorded + ratified, no uncommitted changes
-  human_review → merging      : human approves in chat, recorded in workpad Notes
-  human_review → rework       : human posts actionable feedback
-  rework       → in_progress  : agent resets workpad, re-implements
-  merging      → done         : story branch landed on origin/main, test matrix updated, Evidence complete; then remove the worktree
-  any          → blocked      : external blocker documented, human action needed
--->
+<!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
+     States: todo, in_progress, human_review, rework, merging, done, blocked. -->
 
 ## Lane
 

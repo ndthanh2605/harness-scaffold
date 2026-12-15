@@ -18,6 +18,10 @@ files) inside `validate.sh quick`, then a fresh `harness-supervise`.
 | Unit | `story_worktree_start_errors` (AC3: unknown ID, duplicate ID, occupied path) |
 | Unit | `story_worktree_remove` (AC4: unlanded commit refused, dirty tree refused, landed removed, nothing to remove → `skip`) |
 | Integration | `story_worktree_scan_parallel` (AC2: two worktrees, both `in_progress`, deviation-scan resolves each one's own packet) |
+| Unit | `story_worktree_remove_hidden_work` (D3: hidden untracked file, index flags, detached HEAD, moved folder, main working tree) |
+| Unit | `story_worktree_landed_is_remote` (D3: local main never counts as landed; a landing by another clone is fetched) |
+| Unit | `story_worktree_resume` (mid-rebase, branch without a worktree, renamed packet, two branches) |
+| Unit | `story_worktree_packet_lookup` (subfolders are no packets; non-ASCII epic folder) |
 | E2E | AC5 rehearsal in a temp clone, recorded in the workpad |
 | Platform | All cases run in Git Bash (Windows) locally and on Linux CI |
 | Performance | The new cases must keep `validate.sh quick` near its current ~1m24s under the same load; record before/after |
@@ -41,6 +45,20 @@ files) inside `validate.sh quick`, then a fresh `harness-supervise`.
 | M11 | Run-from-inside check removed (D1) | `story_worktree_remove` |
 | M12 | `--no-track` removed | `story_worktree_start` (no upstream) |
 | M13 | Epic filter of the packet lookup removed (D1) | `story_worktree_start_epic` |
+| M14 | `--untracked-files=all` removed | `story_worktree_remove_hidden_work` |
+| M15 | Index-flag check removed | `story_worktree_remove_hidden_work` |
+| M16 | HEAD-on-branch check in `remove` removed | `story_worktree_remove_hidden_work` |
+| M17 | Missing-folder check replaced by `git worktree prune` | `story_worktree_remove_hidden_work` |
+| M18 | Main-working-tree check removed | `story_worktree_remove_hidden_work` |
+| M19 | Remote-ref check on `DEVIATION_MAIN` removed | `story_worktree_landed_is_remote` |
+| M20 | Local `main` allowed as a fallback with an origin | `story_worktree_landed_is_remote` |
+| M21 | `git fetch` removed | `story_worktree_landed_is_remote` |
+| M22 | Rebase lookup removed | `story_worktree_resume` |
+| M23 | Existing branch not reused | `story_worktree_resume` |
+| M24 | Renamed-packet check removed | `story_worktree_resume` |
+| M25 | Several-branches check removed | `story_worktree_resume` |
+| M26 | Subfolder filter removed | `story_worktree_packet_lookup` |
+| M27 | `core.quotePath=false` removed from the packet lookup | `story_worktree_packet_lookup` |
 
 ## Fixtures
 
@@ -53,7 +71,7 @@ files) inside `validate.sh quick`, then a fresh `harness-supervise`.
 ## Commands
 
 ```text
-TESTS_ONLY=story_worktree bash tests/run.sh
+TESTS_ONLY="$(grep -oE '^  story_worktree_[a-z_]+$' tests/run.sh | tr -d '\n')" bash tests/run.sh
 bash scripts/validate.sh quick      # with shellcheck on PATH
 ```
 

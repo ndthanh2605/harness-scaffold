@@ -1212,6 +1212,135 @@ case_story_worktree_scan_parallel() {
   expect_out "story packet = docs/stories/US-102-beta" "deviation-scan (worktree US-102)"
 }
 
+# The supervise findings on US-031: states in which `remove` lost work or
+# called an unpushed commit landed.
+case_story_worktree_remove_hidden_work() {
+  local d w flag; d="$(mk_wt_repo)"; w="$d.wt/US-101-alpha"
+  wt "$d" start US-101
+  expect_rc 0 "start US-101"
+  git -C "$d" config status.showUntrackedFiles no
+  printf 'x\n' > "$w/new.txt"
+  wt "$d" remove US-101
+  expect_rc 1 "remove (untracked file hidden by status.showUntrackedFiles=no)"
+  expect_out "uncommitted" "remove (status.showUntrackedFiles=no)"
+  [ -f "$w/new.txt" ] || case_fail "remove: the hidden untracked file is gone"
+  rm "$w/new.txt"
+  for flag in skip-worktree assume-unchanged; do
+    git -C "$w" update-index "--$flag" README.md
+    printf 'edited\n' > "$w/README.md"
+    wt "$d" remove US-101
+    expect_rc 1 "remove (edit hidden by --$flag)"
+    expect_out "README.md" "remove (edit hidden by --$flag) names the file"
+    [ -f "$w/README.md" ] || case_fail "remove: the edit hidden by --$flag is gone"
+    git -C "$w" update-index "--no-$flag" README.md
+    git -C "$w" checkout -q -- README.md
+  done
+  git -C "$w" checkout -q --detach
+  wt "$d" remove US-101
+  expect_rc 1 "remove (detached HEAD)"
+  expect_out "not on story/US-101-alpha" "remove (detached HEAD)"
+  git -C "$w" checkout -q story/US-101-alpha
+  mv "$w" "$d.moved"
+  wt "$d" remove US-101
+  expect_rc 1 "remove (worktree folder moved)"
+  expect_out "git worktree repair" "remove (worktree folder moved)"
+  git -C "$d" rev-parse --verify -q story/US-101-alpha >/dev/null || case_fail "remove (folder moved): the branch is gone"
+  wt "$d" start US-102
+  expect_rc 0 "start US-102 (another worktree's folder is missing)"
+  mv "$d.moved" "$w"
+  git -C "$w" status >/dev/null 2>&1 || case_fail "start US-102 dropped the metadata of a worktree whose folder was away"
+  git -C "$d" worktree remove "$w"
+  git -C "$d" checkout -q story/US-101-alpha
+  wt "$d" remove US-101
+  expect_rc 1 "remove (story branch in the main working tree)"
+  expect_out "main working tree" "remove (story branch in the main working tree)"
+}
+
+case_story_worktree_landed_is_remote() {
+  local d w; d="$(mk_wt_repo)"; w="$d.wt/US-101-alpha"
+  wt "$d" start US-101
+  expect_rc 0 "start US-101"
+  printf 'x\n' > "$w/new.txt"
+  git -C "$w" add new.txt
+  gcommit "$w" work
+  git -C "$d" -c user.name=t -c user.email=t@example.invalid merge -q -m m story/US-101-alpha
+  run env DEVIATION_MAIN=main STORY_WORKTREE_DIR="$d.wt" bash "$d/scripts/story-worktree.sh" remove US-101
+  expect_rc 1 "remove (landed only on local main, DEVIATION_MAIN=main)"
+  expect_out "remote" "remove (DEVIATION_MAIN=main)"
+  # A remote whose default branch is neither main nor master, origin/HEAD unset.
+  git -C "$d.origin" branch -m main trunk
+  git -C "$d" symbolic-ref -d refs/remotes/origin/HEAD
+  git -C "$d" update-ref -d refs/remotes/origin/main
+  wt "$d" remove US-101
+  expect_rc 1 "remove (no remote main branch known)"
+  expect_out "git remote set-head origin -a" "remove (no remote main branch known)"
+  [ -f "$w/new.txt" ] || case_fail "remove (unpushed): the worktree is gone"
+  # Landed by another clone: only a fetch can tell.
+  git -C "$d" fetch -q origin
+  git -C "$d" remote set-head origin trunk
+  git clone -q "$d.origin" "$d.clone" 2>/dev/null
+  git -C "$d.clone" fetch -q "$d" story/US-101-alpha
+  git -C "$d.clone" push -q origin FETCH_HEAD:trunk
+  wt "$d" remove US-101
+  expect_rc 0 "remove (landed on trunk by another clone)"
+}
+
+case_story_worktree_resume() {
+  local d w p; d="$(mk_wt_repo)"; w="$d.wt/US-101-alpha"
+  # A rebase that stops on a conflict leaves HEAD detached.
+  wt "$d" start US-101
+  expect_rc 0 "start US-101"
+  git -C "$d" worktree move "$w" "$d.elsewhere"; w="$d.elsewhere"
+  printf 'story\n' > "$w/README.md"; git -C "$w" add -A; gcommit "$w" story
+  git -C "$d" checkout -q -b side origin/main
+  printf 'side\n' > "$d/README.md"; git -C "$d" add -A; gcommit "$d" side
+  git -C "$d" push -q origin side:main
+  if git -C "$w" -c user.name=t -c user.email=t@example.invalid rebase -q origin/main >/dev/null 2>&1; then
+    case_fail "fixture: the rebase should stop on a conflict"
+  fi
+  wt "$d" path US-101
+  expect_rc 0 "path US-101 (mid-rebase)"
+  p="$OUT"
+  wt "$d" start US-101
+  expect_rc 0 "start US-101 (mid-rebase)"
+  expect_out "worktree: $p" "start US-101 (mid-rebase) reports the same worktree"
+  expect_out "warn:" "start US-101 (mid-rebase)"
+  git -C "$w" rebase --abort
+  # The branch exists, its worktree does not: the commits are picked up again.
+  git -C "$d" worktree remove "$w"
+  wt "$d" start US-101
+  expect_rc 0 "start US-101 (branch without a worktree)"
+  [ "$(cat "$d.wt/US-101-alpha/README.md")" = story ] || case_fail "start US-101: the existing branch was not reused"
+  # A second branch for the same story is refused, by name.
+  git -C "$d" branch -m story/US-101-alpha story/US-101-old
+  wt "$d" start US-101
+  expect_rc 1 "start US-101 (packet renamed after start)"
+  expect_out "git branch -m story/US-101-old story/US-101-alpha" "start US-101 (packet renamed)"
+  git -C "$d" branch story/US-101-more
+  wt "$d" remove US-101
+  expect_rc 1 "remove US-101 (two branches)"
+  expect_out "several branches" "remove US-101 (two branches)"
+}
+
+# Only top-level and epic packets count, as in deviation-scan.
+case_story_worktree_packet_lookup() {
+  local d s; d="$(mk_wt_repo)"; s="$d/docs/stories"
+  mkdir -p "$s/archive" "$s/epics/E08-đăng-nhập"
+  mk_scan_packet "$s/archive/US-050-old.md" todo
+  mk_scan_packet "$s/US-102-beta/US-102-appendix.md" todo
+  mk_scan_packet "$s/epics/E08-đăng-nhập/US-008-login.md" todo
+  git -C "$d" add -A
+  gcommit "$d" more
+  git -C "$d" push -q origin main
+  wt "$d" start US-050
+  expect_rc 1 "start US-050 (a file in docs/stories/archive is no packet)"
+  wt "$d" start US-102
+  expect_rc 0 "start US-102 (a bundle file named like a packet)"
+  wt "$d" start US-008
+  expect_rc 0 "start US-008 (epic folder with non-ASCII letters)"
+  expect_out "branch: story/E08-US-008-login" "start US-008"
+}
+
 # --- Runner --------------------------------------------------------------------------
 
 ALL_CASES=(
@@ -1265,6 +1394,10 @@ ALL_CASES=(
   story_worktree_start_errors
   story_worktree_remove
   story_worktree_scan_parallel
+  story_worktree_remove_hidden_work
+  story_worktree_landed_is_remote
+  story_worktree_resume
+  story_worktree_packet_lookup
 )
 
 if [ -n "${TESTS_ONLY:-}" ]; then

@@ -56,9 +56,10 @@ Commit on the story branch. Do not push it before `merging`; then
    git pull --ff-only
    ```
 
-   `remove` refuses when the worktree has uncommitted changes or the branch
-   has a commit that is not on the main branch. Follow the fix in its message;
-   never bypass it with `git worktree remove --force`. Ignored files in the
+   `remove` refuses when the worktree has uncommitted changes, when the
+   branch has a commit that is not on the remote main branch, and when it
+   cannot tell. Follow the fix in its message; never bypass it with
+   `git worktree remove --force`. Ignored files in the
    worktree are deleted with it, so copy out any you want to keep.
 
 To abandon a story with unlanded commits, ask the human first: deleting its
