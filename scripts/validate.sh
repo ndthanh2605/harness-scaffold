@@ -55,7 +55,7 @@ passed() {  # $1 = rung; the final line, naming any skipped check
 run_hook() {  # $1 = rung; returns hook exit code, or 127 if the hook is absent
   local rung="$1" hook=".harness/$1" out rc
   [ -f "$hook" ] || return 127
-  [ -x "$hook" ] || fail "hook '$hook' exists but is not executable (chmod +x $hook)"
+  [ -x "$hook" ] || fail "hook '$hook' exists but is not executable — run 'chmod +x $hook', then 'git update-index --chmod=+x $hook' once git tracks it and commit (on Windows git does not record chmod)"
   log "=== .harness/$rung ==="
   # Run once; capture so a single-line `skip` sentinel can opt out. The opt-out
   # is valid only on a clean exit: a hook that prints `skip` and still fails is

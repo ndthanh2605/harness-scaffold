@@ -425,6 +425,20 @@ if [ -f docs/HARNESS_BACKLOG.md ]; then
     || warn "docs/HARNESS_BACKLOG.md: $n lines, over budget ($budget_backlog). Move implemented and rejected items to docs/HARNESS_BACKLOG_ARCHIVE.md, leaving one index line each (HARNESS_BUDGET_BACKLOG overrides)."
 fi
 
+# --- Rung hooks keep their exec bit in git --------------------------------------
+# validate.sh runs a rung hook directly. A hook committed from Windows is stored
+# without the exec bit, which shows only in a Linux checkout, so the mode is read
+# from the git index: `-x` says nothing on Windows. Mode 100644 is the defect;
+# a symlink (120000) has no exec bit of its own.
+if hook_index="$(git ls-files -s -- .harness/quick .harness/integration .harness/e2e .harness/platform .harness/release 2>/dev/null)"; then
+  while read -r mode _ _ hook; do
+    [ "$mode" = 100644 ] || continue
+    viol "$hook: tracked by git without the exec bit, so validate.sh cannot run it in a Linux checkout — run 'git update-index --chmod=+x $hook' and commit it"
+  done <<< "$hook_index"
+elif [ -e .git ]; then
+  warn "git could not list the .harness/ hooks, so their exec bits were not checked — run 'git ls-files -s .harness' to see why."
+fi
+
 # --- Report --------------------------------------------------------------------
 printf '\n'
 if [ "$violations" -eq 0 ]; then

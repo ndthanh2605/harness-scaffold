@@ -717,6 +717,56 @@ case_install_update_needs_install() {
   [ ! -e "$t/CLAUDE.md" ] && [ ! -e "$t/scripts" ] || case_fail "--update without an install wrote files"
 }
 
+# --- US-033: portable installs ---------------------------------------------------
+
+# A hook committed from Windows has no exec bit in git; the gate passed there
+# and stopped in a Linux clone.
+case_harness_check_hook_exec_bit() {
+  local d r oid rungs=(quick integration e2e platform release); d="$(new_fixture)"
+  git -C "$d" config core.fileMode false
+  rm "$d/scripts/install-harness.sh"  # as in a consumer; the run is faster without its manifest checks
+  for r in "${rungs[@]}"; do printf '#!/bin/sh\necho ok\n' > "$d/.harness/$r"; chmod +x "$d/.harness/$r"; done
+  git -C "$d" add .harness/README.md .harness/*.example
+  git -C "$d" update-index --chmod=-x .harness/quick.example
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (untracked hooks; tracked examples without the exec bit)"
+  for r in "${rungs[@]}"; do git -C "$d" add ".harness/$r"; git -C "$d" update-index --chmod=-x ".harness/$r"; done
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (tracked hooks without the exec bit)"
+  expect_out "FAILED with 5 violation(s)" "harness-check (tracked hooks without the exec bit)"
+  for r in "${rungs[@]}"; do
+    expect_out ".harness/$r: tracked by git without the exec bit" "harness-check (tracked hooks without the exec bit)"
+    expect_out "git update-index --chmod=+x .harness/$r" "harness-check (tracked hooks without the exec bit)"
+    git -C "$d" update-index --chmod=+x ".harness/$r"
+  done
+  # A symlink has no exec bit of its own.
+  oid="$(printf 'quick' | git -C "$d" hash-object -w --stdin)"
+  git -C "$d" update-index --cacheinfo "120000,$oid,.harness/e2e"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (tracked hooks with the exec bit; one is a symlink)"
+  # An index that git cannot read is reported, not passed in silence.
+  printf 'broken' > "$d/.git/index"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (unreadable git index)"
+  expect_out "warn: git could not list the .harness/ hooks" "harness-check (unreadable git index)"
+  rm -rf "$d/.git"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (not a git repo)"
+  expect_no_out "git could not list" "harness-check (not a git repo)"
+}
+
+case_validate_hook_not_executable() {
+  local d; d="$(new_fixture)"
+  # No shebang: Git Bash derives the exec bit from it and ignores chmod.
+  printf 'echo ok\n' > "$d/.harness/integration"
+  chmod -x "$d/.harness/integration"
+  run bash "$d/scripts/validate.sh" integration
+  expect_rc 1 "validate.sh integration (hook not executable)"
+  expect_out "hook '.harness/integration' exists but is not executable" "validate.sh integration (hook not executable)"
+  expect_out "chmod +x .harness/integration" "validate.sh integration (hook not executable)"
+  expect_out "git update-index --chmod=+x .harness/integration" "validate.sh integration (hook not executable)"
+}
+
 # --- AC8: scripts/secret-scan.sh --------------------------------------------------
 
 SECRET_PATHS=(.env .env.local .envrc .env_local app.env config/.env.prod id_rsa id_rsa.pub server.key cert.pem a.p12 ca.crt x.secret secrets/token deploy/secrets/a.txt)
@@ -1372,6 +1422,8 @@ ALL_CASES=(
   install_update_needs_install
   install_tilde_target
   install_drive_target
+  harness_check_hook_exec_bit
+  validate_hook_not_executable
   secret_scan_staged
   secret_scan_superset_of_old_regex
   secret_scan_range
