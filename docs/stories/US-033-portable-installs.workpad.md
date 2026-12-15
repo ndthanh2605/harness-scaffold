@@ -7,34 +7,34 @@
 
 ## Plan
 
-- [ ] 1. Failing cases in `tests/run.sh`: block in every mode, merge of an
+- [x] 1. Failing cases in `tests/run.sh`: block in every mode, merge of an
   existing file, exec-bit check, `validate.sh` message, commit/clone round trip.
-- [ ] 2. `install-harness.sh`: collect the `*.sh` targets in the manifest loop,
+- [x] 2. `install-harness.sh`: collect the `*.sh` targets in the manifest loop,
   then write or replace the block in `.gitattributes` (AC1, AC2, AC3).
-- [ ] 3. `.gitattributes` of this repo, kept equal to the installer's block by
+- [x] 3. `.gitattributes` of this repo, kept equal to the installer's block by
   a case.
-- [ ] 4. `harness-check.sh` exec-bit check (AC5), `validate.sh` message (AC6).
-- [ ] 5. Mutation per rule, on Git Bash and on WSL.
-- [ ] 6. AC3 comparison with DienChan's real file; AC4 rehearsal with WSL.
-- [ ] 7. Docs (AC7), with the documented commands run; TEST_MATRIX row.
+- [x] 4. `harness-check.sh` exec-bit check (AC5), `validate.sh` message (AC6).
+- [x] 5. Mutation per rule, on Git Bash and on WSL.
+- [x] 6. AC3 comparison with DienChan's real file; AC4 rehearsal with WSL.
+- [x] 7. Docs (AC7), with the documented commands run; TEST_MATRIX row.
 - [ ] 8. Full gate on Git Bash and on WSL.
 
 ## Acceptance Criteria
 
-- [ ] AC1 block in every mode that writes
-- [ ] AC2 merge of an existing `.gitattributes`
-- [ ] AC3 narrow block, DienChan's pins unchanged
-- [ ] AC4 end-to-end rehearsal with WSL
-- [ ] AC5 exec-bit check in `harness-check.sh`
-- [ ] AC6 `validate.sh` message
-- [ ] AC7 `docs/ADOPTION.md`
+- [x] AC1 block in every mode that writes
+- [x] AC2 merge of an existing `.gitattributes`
+- [x] AC3 narrow block, DienChan's pins unchanged
+- [x] AC4 end-to-end rehearsal with WSL
+- [x] AC5 exec-bit check in `harness-check.sh`
+- [x] AC6 `validate.sh` message
+- [x] AC7 `docs/ADOPTION.md`
 
 ## Validation
 
 - [ ] `bash scripts/validate.sh quick` (shellcheck on `PATH`) — whole gate
-- [ ] mutation run — each new rule has a case that fails without it
-- [ ] `git check-attr` before/after on DienChan's `.gitattributes`
-- [ ] AC4 rehearsal script — Windows commit and clone, run by WSL Debian
+- [x] mutation run — each new rule has a case that fails without it
+- [x] `git check-attr` before/after on DienChan's `.gitattributes`
+- [x] AC4 rehearsal script — Windows commit and clone, run by WSL Debian
 
 ## Deviations
 
@@ -59,6 +59,55 @@ None.
 - 2026-12-15: Intake done and approved under the user's delegation of
   2026-12-15. Worktree and branch created from main (origin/main fetched,
   nothing to merge). todo → in_progress. HEAD: 0fb7713
+- 2026-12-15: **Red first.** The six new cases failed on the scripts of
+  `0fb7713`, each for the missing behavior (no `.gitattributes` written, no
+  violation for a `100644` hook, no git fix in the message).
+- 2026-12-15: **Design.** The block is generated in the manifest loop, so the
+  script list has no second copy for consumers. This repo's own `.gitattributes`
+  does have one; case `install_gitattributes_manifest` fails when it is stale and
+  names the command that refreshes it. Outside the block this repo also pins
+  `/scripts/*.sh` and `/tests/*.sh`, because the installer and the suite are not
+  shipped. Text outside the block is copied with `head` and `tail`: awk on Git
+  Bash drops every CR.
+- 2026-12-15: **For the next rebase.** US-032 adds a script to the manifest. After
+  the rebase run `bash scripts/install-harness.sh --directory . --merge --yes`
+  and commit `.gitattributes`.
+- 2026-12-15: **Limit of AC1.** `text eol=lf` on all of `.harness/` also covers a
+  hook that is a compiled program, and git may change its bytes. Built as the AC
+  says; `docs/ADOPTION.md` and `.harness/README.md` give the opt-out line, which
+  goes below the block and wins. `text=auto eol=lf` would avoid this but is not
+  what the AC asks for.
+- 2026-12-15: **Addition.** `harness-check.sh` prints a `warn:` line, never a
+  violation, when `.git` exists and git cannot list the hooks (for example a
+  clone owned by another user). Otherwise the check would be skipped in silence.
+- 2026-12-15: **AC3**, scratch `ac3.sh`, `git check-attr text eol` over every
+  tracked path of the consumer. DienChan: the file's own 984 bytes identical, 20
+  paths with `-text` same before and after; the only paths that changed are 7
+  under `.harness/` and 3 shipped scripts. JustMessenger: 195 bytes identical,
+  5 pinned paths same.
+- 2026-12-15: **AC4**, scratch `ac4.sh`, Git for Windows 2.47.1 and WSL Debian
+  (bash 5.2.37). Control with the installer of `0fb7713`: 15 CRLF files, WSL
+  stops with `set: pipefail: invalid option name`, exit 2. New installer: the
+  gate on Windows first fails on the `100644` hook; after the command from the
+  message it passes. In a Windows clone with `core.autocrlf=true`, hooks and
+  shipped scripts are `w/lf` (39 other files have CRLF, so the setting was
+  active), and WSL runs `validate.sh quick` there with exit 0. A clone made by
+  Linux git with `core.autocrlf=true` gives the same.
+- 2026-12-15: **AC7**, same script, commands extracted from `docs/ADOPTION.md`.
+  On an old CRLF clone after `--update`, the refresh left no CRLF in pinned
+  files and kept an uncommitted edit. The first draft of the text was wrong:
+  `git status` lists every refreshed file until `git add`, because the size
+  changed. Text corrected and rehearsed. A file committed with CRLF went from
+  `i/crlf` to `i/lf`.
+- 2026-12-15: **Mutations**, scratch `mutate.py`: exact pair, one match required,
+  file reread and `git diff --numstat` not empty before the case runs. WSL Debian
+  (mawk): 39/39 killed. The first run was 37/38: M18 (marker matched inside a
+  longer line) survived, so the case got a stronger input; H02 died for the
+  wrong reason and was rewritten. Git Bash, 7 rerun: 6 killed, M20 (CR strip in
+  the marker search) survives because MSYS gawk drops CR itself (ledger
+  `platform-masked-defect`).
+- 2026-12-15: Not run: bash 3.2 and BSD tools (no such machine here). The new
+  installer code avoids `mapfile`, associative arrays and `sed -i`.
 
 ## Confusions
 
