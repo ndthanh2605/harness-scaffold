@@ -24,6 +24,8 @@ rechecked again on 2026-12-14 over US-026..US-030 and **holds** (see the
 Phase 5 note). The human opened Phase 5 the same day: US-031 is done. Next:
 US-032, a bash list of deviations across stories (no `harness-cli`; not
 started, no packet yet).
+2026-12-15: added Phase 6 (consumer rollout and SDLC audit gaps), which starts
+after US-031 is `done`.
 
 ## Resume Checklist (start of every session)
 
@@ -246,9 +248,82 @@ Recheck 2026-12-14 over US-026..US-030: **holds**.
 - [x] **Git worktree isolation per story.** Backlog: "Git Worktree Isolation
   Per Story". Done 2026-12-15 in US-031: `scripts/story-worktree.sh` and
   `harness-git-worktree` (decision 0010).
-- [ ] **`harness-cli` deviation/intervention record + `story verify`
-  gate.** Backlog: "Mechanical Plan-Deviation Enforcement via
-  `harness-cli`".
+- [ ] **US-032 Deviation log across stories**: a bash script, no
+  `harness-cli` (human decision, 2026-12-14). Backlog: "Queryable Deviation
+  Log Across Stories".
+
+## Phase 6 — Consumer rollout and SDLC audit gaps
+
+Source: a 2026-12-15 comparison of the overlay with the audit prompt shared
+alongside <https://grok.com/news/reinvent-the-sdlc-around-superintelligence>
+(the prompt was read, not the article). Most of the prompt is already covered
+by the Growth Rule, `harness-gardener` and `harness-supervise`. This phase
+holds only what is missing.
+
+Placement: extend `harness-gardener` and its `references/`. Do not add a new
+skill, and do not put audit work into `harness-intake`, which runs on every
+task. Each audit finding enters through `harness-intake` as its own story.
+
+Entry condition: US-031 is `done`, because the installer copies from this
+repo. The items below have no backlog entry yet; intake files one, with its
+`Evidence`, before work starts.
+
+**6a. Make installs portable, then roll out to DienChan** (in this order; the
+`.harness/quick` item does not depend on the others)
+
+- [ ] **US-033 Portable installs** (normal, this repo, before any consumer
+  `--update`). Installed scripts and hooks must survive a Windows checkout
+  (CRLF) and a commit made on Windows (lost exec bit). Backlog: "Installed
+  Scripts Break Across Windows and Linux".
+
+- [x] **Fix the brownfield audit contradiction in `docs/ADOPTION.md`** (tiny,
+  this repo, do first so that `--update` ships it). `README.md` says to run
+  `harness-gardener audit` once after installing. `ADOPTION.md` never mentions
+  the gardener and says "Do not audit your existing codebase". Add the audit
+  step and limit that sentence to not writing stories for past work. Done
+  2026-12-15.
+- [ ] **Update the DienChan install.** Its harness skills were last changed on
+  2026-12-03: no gardener, ledger, feature-map template or `Model/Property`
+  row. Resolve the uncommitted deletions there (`splash.png` files) first, then
+  run `--update --dry-run`, review, `--update --yes`, and commit it alone.
+- [ ] **Configure `.harness/quick` in DienChan.** Wire in the existing
+  `scripts/check-*.mjs`, each only after confirming it is fast and writes no
+  files. Without the hook, `quick` is `harness-check.sh` only.
+- [ ] **Run `harness-gardener audit` on DienChan** and take 2–3 items through
+  intake: at least one that removes a copied bad pattern and one that improves
+  self-verification. Record what the audit missed; that is the evidence for 6b.
+- [ ] **Cold-start the DienChan driver.** A fresh agent given only the feature
+  map launches the app, reaches one feature and captures evidence. Fix the
+  driver or the map wherever it gets stuck.
+- [ ] **Roll out to JustMessenger and LeanGoes-Dict** after DienChan works.
+  Both have the same gaps in their install; LeanGoes-Dict also has no
+  `.harness/quick`. Prepare both on branches alongside DienChan, and hold them
+  until DienChan works.
+
+**6b. Close the gaps in the overlay** (each needs evidence from 6a)
+
+- [ ] **Extend `references/audit.md`** (normal): trace a past agent mistake to
+  the file or API it was copied from, and ask whether an agent can launch the
+  app, reach the changed behavior and observe the result.
+- [ ] **Evidence by domain** (normal): one shared reference that says what
+  counts as proof per kind of project (UI, pipeline or compiler, service). The
+  story template points to it.
+- [ ] **Supervise checks the kind of evidence** (normal, after the item above):
+  `harness-supervise` flags proof that does not fit the domain, and requires a
+  cold-start run for a new driver, script or feature map.
+- [ ] **Rule ablation** (normal): `harness-gardener/references/ablation.md`.
+  Run representative tasks with and without 1–3 costly rules, then keep,
+  demote or propose deleting each. Start after about 5 consumer stories, with
+  the Task Loop step 6 questions (backlog: "Task Loop Step 6 Questions Are
+  Prose That Checks Could Answer"). Removing a validation requirement stays L3.
+
+**6c. Outer feedback loop** (parked)
+
+- [ ] **Triage-to-evidence loop, or one narrow autonomous lane.** Do not start
+  until a consumer driver passes a cold start and the Phase 5 precondition
+  still holds. This is the one item that may justify its own skill, since its
+  input and cadence differ from the gardener's. Relaxing human review for a
+  lane changes the feature workflow, so it needs an L3 decision.
 
 ## Working Notes (gotchas hit in earlier sessions)
 
