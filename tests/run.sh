@@ -811,9 +811,9 @@ case_install_gitattributes_merge() {
   { printf 'a -text\r\n'; cat "$cblock"; printf 'b -text\r\n'; } > "$w/old_crlf/want"
   # A marker without its partner, or inside a longer line, is content: the text
   # next to it stays. Of two blocks one is left.
-  printf '# HARNESS:END\na -text\n# HARNESS:BEGIN\nb -text\n%bc -text\n%bd -text\n# see # HARNESS:BEGIN\ne -text\n# HARNESS:END of it\n# HARNESS:BEGIN\n' "$old" "$old" > "$w/messy/in"
+  printf '# HARNESS:END\na -text\n# HARNESS:BEGIN\nb -text\n%bc -text\n%bd -text\n# see # HARNESS:BEGIN\ne -text\n# HARNESS:END\n# HARNESS:BEGIN\nf -text\n# HARNESS:END of it\n' "$old" "$old" > "$w/messy/in"
   { printf '# HARNESS:END\na -text\n# HARNESS:BEGIN\nb -text\n'; cat "$block"
-    printf 'c -text\nd -text\n# see # HARNESS:BEGIN\ne -text\n# HARNESS:END of it\n# HARNESS:BEGIN\n'; } > "$w/messy/want"
+    printf 'c -text\nd -text\n# see # HARNESS:BEGIN\ne -text\n# HARNESS:END\n# HARNESS:BEGIN\nf -text\n# HARNESS:END of it\n'; } > "$w/messy/want"
 
   for name in crlf no_newline empty old_block old_crlf messy; do
     cp "$w/$name/in" "$t/.gitattributes"
