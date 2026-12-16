@@ -10,12 +10,11 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-16, after US-035 and US-036.
+Last updated: 2026-12-16, after the consumer merges.
 Phases 2, 2b, 3, 4b and 5 are complete. Phase 4 has only the parked
-justification-comment item left. Phase 6: the overlay work of 6a and 6b is done
-(US-033 to US-036), except rule ablation, which waits for about five consumer
-stories. The consumer updates are on branches and wait for the human's review and
-merge; tick those items of 6a then. 6c stays parked.
+justification-comment item left. Phase 6: 6a is complete, and 6b except rule
+ablation, which is US-037. The human asked to run it now on replays of closed
+stories instead of waiting for five consumer stories. 6c stays parked.
 
 ## Resume Checklist (start of every session)
 
@@ -276,22 +275,22 @@ repo. The items below have no backlog entry yet; intake files one, with its
   the gardener and says "Do not audit your existing codebase". Add the audit
   step and limit that sentence to not writing stories for past work. Done
   2026-12-15.
-- [ ] **Update the DienChan install.** Prepared on its branch
-  `chore/harness-quick-gate`, with the quick hook and the audit; waits for the
-  human's review and merge, like the branches of the next items.
-- [ ] **Configure `.harness/quick` in DienChan.** Wire in the existing
+- [x] **Update the DienChan install.** Merged and pushed 2026-12-16 with the
+  quick hook, the audit, the browser checks and the driver cold start
+  (`98dca3a`).
+- [x] **Configure `.harness/quick` in DienChan.** Wire in the existing
   `scripts/check-*.mjs`, each only after confirming it is fast and writes no
   files. Without the hook, `quick` is `harness-check.sh` only.
-- [ ] **Run `harness-gardener audit` on DienChan** and take 2–3 items through
+- [x] **Run `harness-gardener audit` on DienChan** and take 2–3 items through
   intake: at least one that removes a copied bad pattern and one that improves
   self-verification. Record what the audit missed; that is the evidence for 6b.
-- [ ] **Cold-start the DienChan driver.** A fresh agent given only the feature
+- [x] **Cold-start the DienChan driver.** A fresh agent given only the feature
   map launches the app, reaches one feature and captures evidence. Fix the
   driver or the map wherever it gets stuck.
-- [ ] **Roll out to JustMessenger and LeanGoes-Dict** after DienChan works.
+- [x] **Roll out to JustMessenger and LeanGoes-Dict** after DienChan works.
   Both have the same gaps in their install; LeanGoes-Dict also has no
-  `.harness/quick`. Prepare both on branches alongside DienChan, and hold them
-  until DienChan works.
+  `.harness/quick`. Merged 2026-12-16: LeanGoes-Dict `f61acb4` (pushed),
+  JustMessenger `364d44e` (no remote).
 
 **6b. Close the gaps in the overlay** (each needs evidence from 6a)
 
