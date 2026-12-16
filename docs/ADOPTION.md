@@ -328,19 +328,24 @@ bash on Linux cannot run, and it does not record `chmod +x`.
 ### What the `.gitattributes` block does
 
 Every install adds a block between `# HARNESS:BEGIN` and `# HARNESS:END` to
-`.gitattributes`, and refreshes it later. It sets `text eol=lf` for everything
-under `.harness/` and for each script the harness ships, so git checks these
-files out with LF on every system. It covers no other path, and the installer
-changes nothing outside the markers. The previous file is copied to
-`.harness-backup/<timestamp>/`.
+`.gitattributes`, and refreshes it later. It sets `text=auto eol=lf` for
+everything under `.harness/` and `text eol=lf` for each script the harness
+ships, so git checks these files out with LF on every system. With `text=auto`
+git leaves a hook that is a compiled program alone. The block covers no other
+path, and the installer changes nothing outside the markers. The previous file
+is copied to `.harness-backup/<timestamp>/`.
 
 The last matching line wins in git. To treat one of these paths differently,
-add your rule below the block. A hook that is a compiled program needs this,
-because `text` lets git change the bytes of the file:
+add your rule below the block. A text file under `.harness/` that must keep
+CRLF needs this, for example:
 
 ```text
-/.harness/platform -text
+/.harness/fixtures/*.csv -text
 ```
+
+Git ignores a `.gitattributes` that is a symbolic link. The installer then
+writes no rules and prints a warning: replace the link with a regular file and
+run the installer again with `--update`.
 
 ### Commit a hook with its exec bit
 
@@ -365,7 +370,7 @@ after the block is in `.gitattributes`. It removes the CR from tracked files
 that git must keep as LF, and it keeps your uncommitted edits:
 
 ```bash
-git ls-files --eol | grep -E 'w/(crlf|mixed) .*eol=lf' | cut -f2 | while IFS= read -r f; do
+git -c core.quotePath=false ls-files --eol | grep -E 'w/(crlf|mixed) .*eol=lf' | cut -f2 | while IFS= read -r f; do
   sed -i 's/\r$//' "$f"
 done
 ```

@@ -343,6 +343,8 @@ merge_claude_md() {
 
 # Prints "<first> <last>" line numbers for each managed block of file $1. A
 # marker without its partner is not a block, so the text next to it is kept.
+# Every block is refreshed in place and none is removed: removal could pair up
+# two lone markers, and the next run would take the lines between for a block.
 attr_blocks() {
   LC_ALL=C awk '
     { sub(/\r$/, "") }
@@ -354,7 +356,8 @@ attr_blocks() {
 # The target's .gitattributes belongs to the project, like CLAUDE.md: only the
 # block between the markers is written, in every mode. It gives the files that
 # Linux bash runs LF in every checkout. The last matching line wins in git, so
-# the block names only harness paths. $ATTR_SCRIPTS: one line per shipped
+# the block names only harness paths, and text=auto leaves a hook that is a
+# compiled program alone. $ATTR_SCRIPTS: one line per shipped
 # script, collected from the manifest.
 merge_gitattributes() {
   local target="$TARGET_DIR/.gitattributes"
@@ -363,8 +366,16 @@ merge_gitattributes() {
 # Managed by the harness installer, which replaces this block. Bash on Linux
 # and WSL cannot run CRLF scripts, so these files get LF in every checkout.
 # Keep your own rules outside the markers. A rule below the block wins over it.
-/.harness/** text eol=lf
+/.harness/** text=auto eol=lf
 ${ATTR_SCRIPTS}# HARNESS:END"
+
+  # Before the -e test, which is false for a dangling link.
+  if [ -L "$target" ]; then
+    log "skip     .gitattributes (symbolic link)"
+    printf '%s\n' "Warning: .gitattributes is a symbolic link, which git ignores, so the LF rules were not installed. Replace the link with a regular file, then run the installer again with --update." >&2
+    SKIPPED=$((SKIPPED + 1))
+    return
+  fi
 
   if [ ! -e "$target" ]; then
     if [ "$DRY_RUN" -eq 1 ]; then
@@ -377,12 +388,14 @@ ${ATTR_SCRIPTS}# HARNESS:END"
     return
   fi
 
-  local blocks first last
+  local blocks first last current
   blocks="$(attr_blocks "$target")"
-  if [ -n "$blocks" ] && [ "${blocks#*"$nl"}" = "$blocks" ]; then
-    first="${blocks% *}"
-    last="${blocks#* }"
-    if [ "$(head -n "$last" "$target" | tail -n +"$first" | tr -d '\r')" = "$block" ]; then
+  if [ -n "$blocks" ]; then
+    current=1
+    while read -r first last; do
+      [ "$(head -n "$last" "$target" | tail -n +"$first" | tr -d '\r')" = "$block" ] || current=0
+    done <<< "$blocks"
+    if [ "$current" -eq 1 ]; then
       log "skip     .gitattributes (managed block already current)"
       SKIPPED=$((SKIPPED + 1))
       return
@@ -402,23 +415,20 @@ ${ATTR_SCRIPTS}# HARNESS:END"
   cp -p "$target" "$backup"
   # Written from the backup. head and tail copy the project's bytes as they
   # are; awk on Git Bash would drop every CR.
-  local line="" pos=1 written=0
+  local line="" pos=1
   IFS= read -r line < "$backup" || true
   case "$line" in *$'\r') block="${block//$nl/$crlf}"$'\r' ;; esac
   {
     while read -r first last; do
-      [ -n "$first" ] || continue
+      [ -n "$first" ] || continue  # no block yet
       if [ "$first" -gt "$pos" ]; then
         head -n "$((first - 1))" "$backup" | tail -n +"$pos"
       fi
-      if [ "$written" -eq 0 ]; then
-        printf '%s\n' "$block"
-        written=1
-      fi
+      printf '%s\n' "$block"
       pos=$((last + 1))
     done <<< "$blocks"
     tail -n +"$pos" "$backup"
-    if [ "$written" -eq 0 ]; then
+    if [ -z "$blocks" ]; then
       if [ -s "$backup" ] && [ "$(tail -c 1 "$backup" | wc -l)" -eq 0 ]; then
         printf '\n'
       fi

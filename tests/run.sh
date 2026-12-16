@@ -734,12 +734,13 @@ attrs() {  # $1 = repo, rest = paths; prints "<path>: <attribute>: <value>" line
 }
 
 expect_lf_block() {  # $1 = repo, $2 = what was run
-  local f want
+  local f want text
   [ -f "$1/.gitattributes" ] || case_fail "$2: no .gitattributes"
   [ "$(grep -c '^# HARNESS:BEGIN' "$1/.gitattributes")" = 1 ] || case_fail "$2: expected one managed block in .gitattributes"
   for f in .harness/quick .harness/lib/x.py .harness/README.md scripts/validate.sh scripts/harness-check.sh; do
-    want="$f: text: set"$'\n'"$f: eol: lf"
-    [ "$(attrs "$1" "$f")" = "$want" ] || case_fail "$2: $f is not 'text eol=lf': $(attrs "$1" "$f" | tr '\n' ' ')"
+    case "$f" in *.sh) text="set" ;; *) text="auto" ;; esac
+    want="$f: text: $text"$'\n'"$f: eol: lf"
+    [ "$(attrs "$1" "$f")" = "$want" ] || case_fail "$2: expected text $text and eol lf for $f, got: $(attrs "$1" "$f" | tr '\n' ' ')"
   done
 }
 
@@ -809,11 +810,13 @@ case_install_gitattributes_merge() {
   { printf 'a -text\n\n'; cat "$block"; printf 'b -text'; } > "$w/old_block/want"
   printf 'a -text\n%bb -text\n' "$old" > "$w/old_crlf/in"; to_crlf "$w/old_crlf/in"
   { printf 'a -text\r\n'; cat "$cblock"; printf 'b -text\r\n'; } > "$w/old_crlf/want"
-  # A marker without its partner, or inside a longer line, is content: the text
-  # next to it stays. Of two blocks one is left.
-  printf '# HARNESS:END\na -text\n# HARNESS:BEGIN\nb -text\n%bc -text\n%bd -text\n# see # HARNESS:BEGIN\ne -text\n# HARNESS:END\n# HARNESS:BEGIN\nf -text\n# HARNESS:END of it\n' "$old" "$old" > "$w/messy/in"
+  # A marker without its partner, or inside a longer line, is content. Every
+  # complete block is refreshed in place: removing one would let the unpaired
+  # markers around it form a new block, and the next run would drop its lines.
+  printf '# HARNESS:END\na -text\n# HARNESS:BEGIN\nb -text\n%bc -text\n# HARNESS:BEGIN\n*.png binary\n%b*.psd -text\n# HARNESS:END\n# see # HARNESS:BEGIN\ne -text\n# HARNESS:END\n# HARNESS:BEGIN\nf -text\n# HARNESS:END of it\n' "$old" "$old" > "$w/messy/in"
   { printf '# HARNESS:END\na -text\n# HARNESS:BEGIN\nb -text\n'; cat "$block"
-    printf 'c -text\nd -text\n# see # HARNESS:BEGIN\ne -text\n# HARNESS:END\n# HARNESS:BEGIN\nf -text\n# HARNESS:END of it\n'; } > "$w/messy/want"
+    printf 'c -text\n# HARNESS:BEGIN\n*.png binary\n'; cat "$block"
+    printf '*.psd -text\n# HARNESS:END\n# see # HARNESS:BEGIN\ne -text\n# HARNESS:END\n# HARNESS:BEGIN\nf -text\n# HARNESS:END of it\n'; } > "$w/messy/want"
 
   for name in crlf no_newline empty old_block old_crlf messy; do
     cp "$w/$name/in" "$t/.gitattributes"
@@ -841,11 +844,43 @@ case_install_gitattributes_merge() {
   cp "$w/old_block/want" "$t/.gitattributes"; to_crlf "$t/.gitattributes"
   run bash "$d/scripts/install-harness.sh" --directory "$t" --update --dry-run --yes
   expect_out "skip     .gitattributes (managed block already current)" "--dry-run (CRLF checkout)"
+  # A stale second block is seen behind a current first one.
+  { cat "$block"; printf '%b' "$old"; } > "$t/.gitattributes"
+  run bash "$d/scripts/install-harness.sh" --directory "$t" --update --dry-run --yes
+  expect_out "merge    .gitattributes" "--dry-run (stale second block)"
   # A dry run on a project without the file only names it.
   rm "$t/.gitattributes"
   run bash "$d/scripts/install-harness.sh" --directory "$t" --update --dry-run --yes
   expect_out "create   .gitattributes" "--dry-run (no .gitattributes)"
   [ ! -e "$t/.gitattributes" ] || case_fail "--dry-run created .gitattributes"
+}
+
+# Git ignores a symlinked .gitattributes, and the link may lead out of the
+# project: nothing is written through it, and the user is told.
+case_install_gitattributes_symlink() {
+  local d t o mode args; d="$(new_fixture)"; slim_manifest "$d"
+  o="$(mktemp -d "$WORK/outside.XXXXXX")"
+  t="$(new_repo)"
+  printf '*.png binary\n' > "$o/attrs"
+  # winsymlinks: Git Bash would copy the file instead of linking it.
+  MSYS=winsymlinks:sys ln -s "$o/attrs" "$t/.gitattributes"
+  for mode in "--force --dry-run" --force --override "--update --dry-run" --update; do
+    if [ "$mode" = "--update --dry-run" ]; then  # from here on, a dangling link
+      mv "$t/.gitattributes" "$o/link"
+      MSYS=winsymlinks:sys ln -s "$o/missing" "$t/.gitattributes"
+    fi
+    [ -L "$t/.gitattributes" ] || case_fail "no symlink was made, so the case proves nothing ($mode)"
+    read -r -a args <<< "$mode"
+    run bash "$d/scripts/install-harness.sh" --directory "$t" --yes "${args[@]}"
+    expect_rc 0 "install-harness.sh $mode (symlinked .gitattributes)"
+    expect_out "Warning: .gitattributes is a symbolic link" "install-harness.sh $mode (symlinked .gitattributes)"
+    expect_out "rules were not installed" "install-harness.sh $mode (symlinked .gitattributes)"
+    expect_out "Done. Created:" "install-harness.sh $mode (symlinked .gitattributes)"
+    [ -L "$t/.gitattributes" ] || case_fail "install-harness.sh $mode replaced the link"
+    [ "$(cat "$o/attrs")" = "*.png binary" ] || case_fail "install-harness.sh $mode wrote through the link"
+    [ ! -e "$o/missing" ] || case_fail "install-harness.sh $mode created the target of a dangling link"
+  done
+  [ -f "$t/scripts/validate.sh" ] || case_fail "the rest of the install did not complete"
 }
 
 # With the full manifest: the block names every shipped script and no other
@@ -866,20 +901,26 @@ case_install_gitattributes_manifest() {
 case_install_survives_windows_commit() {
   local d t c f; d="$(new_fixture)"; t="$(new_repo)"
   git -C "$t" config core.autocrlf true
+  # A compiled hook: its bytes must not change, also when the project pins it.
+  printf '.harness/platform binary\n' > "$t/.gitattributes"
   git -C "$t" config core.fileMode false
   run bash "$d/scripts/install-harness.sh" --directory "$t" --yes
   expect_rc 0 "install-harness.sh --yes"
   printf '#!/usr/bin/env bash\nset -euo pipefail\necho "ok: hook ran"\n' > "$t/.harness/quick"
   chmod +x "$t/.harness/quick"
+  printf 'MZ\0\1\r\nbinary\r\n\0\n' | tee "$t/.harness/platform" > "$t/.harness/release"
   git -C "$t" add -A
-  git -C "$t" update-index --chmod=+x .harness/quick
+  git -C "$t" update-index --chmod=+x .harness/quick .harness/platform .harness/release
   gcommit "$t" "install"
   c="$(mktemp -d "$WORK/clone.XXXXXX")"
   git clone -q -c core.autocrlf=true "$t" "$c"
   if cmp -s "$c/docs/HARNESS.md" <(tr -d '\r' < "$c/docs/HARNESS.md"); then
     case_fail "the clone has no CRLF at all, so it proves nothing"
   fi
-  for f in "$c"/scripts/*.sh "$c"/.harness/*; do
+  for f in platform release; do
+    cmp -s "$t/.harness/$f" "$c/.harness/$f" || case_fail "the binary hook .harness/$f changed between commit and clone"
+  done
+  for f in "$c"/scripts/*.sh "$c"/.harness/*.example "$c"/.harness/README.md "$c"/.harness/quick; do
     cmp -s "$f" <(tr -d '\r' < "$f") || case_fail "${f#"$c"/} has CRLF in an autocrlf clone"
   done
   run bash "$c/scripts/validate.sh" quick
@@ -1592,6 +1633,7 @@ ALL_CASES=(
   install_drive_target
   install_gitattributes_every_mode
   install_gitattributes_merge
+  install_gitattributes_symlink
   install_gitattributes_manifest
   install_survives_windows_commit
   harness_check_hook_exec_bit

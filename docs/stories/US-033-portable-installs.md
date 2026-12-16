@@ -40,8 +40,9 @@ Backlog: "Installed Scripts Break Across Windows and Linux".
 
 - AC1: Every install mode that writes files (fresh, `--merge`, `--override`,
   `--force`, `--update`) leaves the target `.gitattributes` with one managed
-  block, marked like the `CLAUDE.md` block, that sets `text eol=lf` for
-  `.harness/` files and for each shell script the harness ships.
+  block, marked like the `CLAUDE.md` block, that sets `text=auto eol=lf` for
+  `.harness/` files and `text eol=lf` for each shell script the harness ships
+  (changed by D1 in the workpad).
 - AC2: An existing `.gitattributes` is merged: everything outside the block
   stays byte-identical, the previous file is backed up, and a second run
   changes nothing. `--dry-run` reports the change and writes nothing. It works

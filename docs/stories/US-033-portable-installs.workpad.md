@@ -43,7 +43,27 @@ Every departure from the approved plan that crosses an `[INVARIANT]` (see
 its entry is still `open` (not yet `ratified`). Leave this reading "None." when
 empty.
 
-None.
+### D1 — `.harness/` files use `text=auto`, not `text`  (status: ratified)
+- Planned: AC1 set `text eol=lf` for all `.harness/` files.
+- Actual / proposed: `/.harness/** text=auto eol=lf`. The shipped scripts, listed
+  by name, keep `text eol=lf`. AC1 in the packet is reworded to match.
+- Crosses invariant: AC1 (unmarked, so `[INVARIANT]`).
+- Why: supervise showed that the planned rule turns a project's own `binary`
+  pin on `.harness/platform` into text, and git then changes the bytes of the
+  file. That breaks the hook contract ("any language").
+- Resolution: ratified by the main session on 2026-12-15, under the authority the
+  user delegated that day; not ratified by the user directly.
+
+### D2 — A file that already has several complete blocks keeps them  (status: open)
+- Planned: AC1 says every install leaves one managed block.
+- Actual / proposed: each complete block is refreshed in place and none is
+  removed. A file with no block or one block still ends with exactly one.
+- Crosses invariant: AC1 ("one managed block"), only for a file that already has
+  two or more.
+- Why: removing a block can pair two lone markers around it, and the next run then
+  deletes project lines (F1). Keeping project lines is a marked `[INVARIANT]`.
+- Resolution: the main session named this fix in its message after supervise, but
+  did not mention AC1's wording. Needs its confirmation.
 
 <!-- Template for each entry — copy below "None." (and remove "None.") when one occurs:
 ### D1 — <short title>  (status: open | ratified)
