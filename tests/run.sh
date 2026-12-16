@@ -2235,6 +2235,9 @@ unlink_all() { find "$WORK/${WT_LINKS_IN##*/}"* -type l -exec rm -f {} + 2>/dev/
 mk_started_repo() {
   local d; d="$(mk_wt_repo)"
   printf 'node_modules\nvendor/\n.env\n.claude/worktrees/\n' >> "$d/.git/info/exclude"
+  # For the git commands that commit on their own (stash, rebase --quit, notes):
+  # a CI machine has no global identity.
+  git -C "$d" config user.name tests; git -C "$d" config user.email tests@example.invalid
   (wt "$d" start US-101; expect_rc 0 "start US-101")
   printf '%s\n' "$d"
 }
