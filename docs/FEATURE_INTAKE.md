@@ -123,6 +123,13 @@ Hard gates:
 - External provider behavior.
 - Removing or weakening validation requirements.
 
+What narrows the scope: an instruction that names the exact value to change,
+such as "switch the default model to `<model-id>`". Go on in the normal lane
+without asking again, and reopen the story that owns the value, so its evidence
+and matrix row are renewed. This covers that value only. Stop and ask when the
+value is left open ("use a newer model"), or when the work needs another change
+behind a hard gate.
+
 ## Output
 
 At the end of intake, the agent should be able to say:

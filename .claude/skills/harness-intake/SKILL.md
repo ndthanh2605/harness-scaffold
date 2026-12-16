@@ -66,7 +66,9 @@ to this request. Then apply:
 - Removing or weakening any validation requirement
 
 If a hard gate applies and the human has not explicitly narrowed scope,
-stop and ask before proceeding.
+stop and ask before proceeding. An instruction that names the exact value to
+change does narrow it, to the normal lane: see "What narrows the scope" in
+`docs/FEATURE_INTAKE.md`.
 
 ---
 

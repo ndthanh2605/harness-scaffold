@@ -260,7 +260,9 @@ L3: it changes a risk classification rule.
 
 ### Status
 
-proposed
+accepted (2026-12-16: the human chose "go on in the normal lane". The rule is in
+`docs/FEATURE_INTAKE.md`, and `harness-intake` Step 3 points to it. Open: no fresh
+agent has replayed tasks A and C with the new text yet)
 
 ## Missing Harness Capability
 
