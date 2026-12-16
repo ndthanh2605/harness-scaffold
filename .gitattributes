@@ -11,6 +11,7 @@
 /scripts/harness-check.sh text eol=lf
 /scripts/new-story.sh text eol=lf
 /scripts/story-worktree.sh text eol=lf
+/scripts/deviations.sh text eol=lf
 /scripts/secret-scan.sh text eol=lf
 /scripts/commit-lint.sh text eol=lf
 # HARNESS:END

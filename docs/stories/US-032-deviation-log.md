@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+merging
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -89,6 +89,7 @@ Anything not marked is treated as `[INVARIANT]` by default.
 ## Declared Files
 
 ```files
+.gitattributes
 scripts/deviations.sh
 scripts/install-harness.sh
 scripts/README.md

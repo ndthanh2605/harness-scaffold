@@ -65,6 +65,16 @@ empty.
   the user delegated that day, not by the user directly. The packet's AC1, AC5
   and AC6 now carry the wording.
 
+### D2 — `.gitattributes` added to Declared Files  (status: ratified)
+- Planned: Declared Files without `.gitattributes`.
+- Actual / proposed: one line for `scripts/deviations.sh` in the managed block,
+  written by `install-harness.sh --merge`.
+- Crosses invariant: the declared file list.
+- Why: US-033 landed first, and its case `install_gitattributes_manifest` requires
+  the block to name every shipped script.
+- Resolution: ratified by the main session on 2026-12-16, under the authority the
+  user delegated on 2026-12-15; not ratified by the user directly.
+
 <!-- Template for each entry — copy below "None." (and remove "None.") when one occurs:
 ### D1 — <short title>  (status: open | ratified)
 - Planned: <what the plan said>
@@ -135,3 +145,8 @@ empty.
   lines before a `<!--` can hide entries if a later `-->` closes it, because the
   backtick guard counts per line. Accepted by the re-check: only `## Deviations`
   counts as the section (N2), and rare false warnings (N3).
+- 2026-12-16: **Approved under delegation** by the main session, not by the user
+  directly. Supervised twice; the last fix (N1) was checked by the main session
+  with its own fixtures and a DienChan copy, not by a third supervise run.
+  Rebased onto `03c60f0`; the TEST_MATRIX conflict kept both rows. in_progress →
+  human_review → merging.
