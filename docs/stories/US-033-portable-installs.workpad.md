@@ -92,7 +92,7 @@ empty.
 - 2026-12-15: **For the next rebase.** US-032 adds a script to the manifest. After
   the rebase run `bash scripts/install-harness.sh --directory . --merge --yes`
   and commit `.gitattributes`.
-- 2026-12-15: **Limit of AC1.** `text eol=lf` on all of `.harness/` also covers a
+- 2026-12-15: **Limit of AC1** (superseded by D1). `text eol=lf` on all of `.harness/` also covers a
   hook that is a compiled program, and git may change its bytes. Built as the AC
   says; `docs/ADOPTION.md` and `.harness/README.md` give the opt-out line, which
   goes below the block and wins. `text=auto eol=lf` would avoid this but is not
@@ -134,6 +134,31 @@ empty.
   sys 4m18s. The loads differ, but the six cases clearly add time. WSL Debian at
   `f68b08d`: 60 cases, 3.0s, `passed with 1 skipped check(s)` (no shellcheck
   there). Linux CI waits for the push.
+- 2026-12-15: **Supervise** (separate agent, tip 172e564): all ACs confirmed on
+  realistic input, gate green. It found edge cases that break an invariant, listed
+  below. It agreed with the `warn:` line and with this repo's extra LF rules.
+- 2026-12-16: **Fixes after supervise**, `382c1c3` and `3fba8f8`; each case red
+  first on 172e564.
+  - F1, a second run deleted project lines: blocks are refreshed in place, none
+    is removed (D2). Case `install_gitattributes_merge`, input `messy`.
+  - F2, write through a symlinked `.gitattributes`: warned and skipped in every
+    mode, the rest of the install completes. Case `install_gitattributes_symlink`.
+  - F3, binary hook changed by git: `text=auto` (D1). Binary hooks with CRLF bytes,
+    pinned and not pinned, in case `install_survives_windows_commit`. The opt-out
+    line stays documented, now for a text file that must keep CRLF.
+  - F4, refresh command skipped non-ASCII names: `core.quotePath=false`. Run by
+    scratch `ac4.sh` with `.harness/ghi chú tiếng Việt.md`: CRLF before, LF after.
+    It also matched `.harness/quick` committed with CRLF under `text=auto`
+    (`i/crlf` before, `i/lf` after `git add`).
+  - F5 and F6: one backlog item, `proposed`, not fixed here.
+- 2026-12-16: **Fuzz**, scratch `fuzz.py`: random markers, EOLs and content, five
+  runs per input with two block versions (A A B B A), compared with an oracle
+  written apart from the installer. WSL: 6000 inputs (2 seeds), 0 failed. Git
+  Bash: 150 inputs, 0 failed. Control on the installer of 172e564, 600 inputs: 2
+  changed a project line.
+- 2026-12-16: **Mutations** on WSL: 46/46 killed (M19 retired, N01 to N08 new).
+  Git Bash rerun of N01, N03, N04, N08: killed. `ac3.sh` and `ac4.sh` rerun with
+  the new rule: same results as before.
 
 ## Confusions
 
