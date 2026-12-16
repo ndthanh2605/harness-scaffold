@@ -17,7 +17,7 @@ shell. Experiments happen in a clone outside the repo, never in the repo:
 
 ```bash
 T="$(mktemp -d)"; echo "$T"   # set T to this path again in every new shell
-git clone -q . "$T/clone"
+git clone -q . "${T:?}/clone"
 git -C "$T/clone" remote set-url --push origin none   # its origin is your repo
 git -C "$T/clone" rev-parse --short HEAD              # must be the audited SHA
 ```
@@ -73,6 +73,7 @@ Take a rung out of the list when the rules above say to ask first. For one that
 writes into the repo, run this block from `$T/clone` instead.
 
 ```bash
+: "${T:?}"   # stop here when T is not set
 git status --porcelain > "$T/before"
 for r in quick integration e2e platform release; do
   if [ "$r" != quick ] && [ ! -f ".harness/$r" ]; then
@@ -142,7 +143,7 @@ last wrote each line the fix removed (skip the docs among them):
 fix=HEAD   # the SHA of the fix
 git -c core.quotePath=false diff --name-only --diff-filter=M "$fix^" "$fix" |
 while read -r f; do
-  git diff -U0 "$fix^" "$fix" -- "$f" |
+  git diff --no-color --no-ext-diff -U0 "$fix^" "$fix" -- "$f" |
     sed -nE 's/^@@ -([0-9]+)(,([0-9]+))? .*/\1 \3/p' |
   while read -r from n; do
     [ "$n" = 0 ] || git blame -w -M -s -f -L "$from,+${n:-1}" "$fix^" -- "$f"
@@ -151,7 +152,8 @@ done
 ```
 
 It prints nothing for a fix that only adds lines: something was missing, so
-blame the code around the addition. If the commit it names only moved or
+blame the code around the addition. It skips files the fix renamed or deleted:
+blame those by hand, under the old name. If the commit it names only moved or
 reformatted the line, search for the text. The search also finds the source
 and the copies:
 
@@ -186,8 +188,9 @@ it. Then, for one fix at a time:
 
 ```bash
 fix=HEAD       # the SHA of the fix
-paths='.'      # the files that hold the behavior, without the tests of the fix
-git diff --binary "$fix^" "$fix" -- $paths | git -C "$T/clone" apply -R --3way
+# Replace . with the files that hold the behavior, without the tests of the fix.
+git diff --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ --binary \
+  "$fix^" "$fix" -- . | git -C "${T:?}/clone" apply -R --3way
 git -C "$T/clone" diff HEAD --stat     # read it: is the defect back?
 ```
 
@@ -196,7 +199,7 @@ Run the checks in the clone (`(cd "$T/clone" && bash scripts/validate.sh quick)`
 rebuilding first if they read a build. Then clean up before the next fix:
 
 ```bash
-git -C "$T/clone" reset -q --hard && git -C "$T/clone" clean -fdq
+git -C "${T:?}/clone" reset -q --hard && git -C "$T/clone" clean -fdq
 ```
 
 When the patch fails or reports `with conflicts`, the fix no longer applies,

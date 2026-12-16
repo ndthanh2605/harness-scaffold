@@ -71,7 +71,7 @@ tree find the same weeds.
 | `workaround` | suppressed warning, marker, swallowed error | copied as "how we do it here" |
 | `justification-comment` | prose defending a shortcut ("we use setTimeout because...") | the next agent finds the excuse convincing |
 | `nondeterministic` | sleeps, timing patches, order- or clock-dependent tests | produces flaky proof |
-| `unverifiable` | code with no test, command, or artifact that proves it works, or whose proof runs in no rung | cannot be checked by a reviewer or agent |
+| `unverifiable` | code with no test, command, or artifact that proves it works, or with a repeatable check that could run in a rung but is wired into none (recorded proof from a device or a person is fine) | cannot be checked by a reviewer or agent |
 | `token-cost` | duplicated prose rules, over-budget skill/CLAUDE.md, prose a check already enforces | every agent run pays for it |
 
 Give each weed a stable kebab-case `id` (for example
