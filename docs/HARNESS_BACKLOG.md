@@ -331,6 +331,45 @@ High-risk: data loss is a hard gate.
 
 accepted (US-034)
 
+## Missing Harness Capability
+
+### Title
+
+Hook Exec-Bit Check Misses a Symlinked Hook and a Pre-Commit Run
+
+### Discovered While
+
+US-033 supervise, 2026-12-15 (findings F5 and F6).
+
+### Current Pain
+
+`scripts/harness-check.sh` fails a rung hook that git tracks without its exec
+bit. In two rare setups it passes instead, without a warning, and the hook
+still fails in a Linux checkout.
+
+### Evidence
+
+Both reproduced by the US-033 reviewer. F5: `.harness/quick` is a symlink to a
+file tracked as `100644`; the check passes, because it reads the mode of the
+link (`120000`) only, and `validate.sh` fails in the Linux clone. F6: the
+harness is in a subfolder of a linked worktree, and `harness-check.sh` runs from
+a pre-commit hook; git exports `GIT_DIR` there, so `git ls-files` finds no hook
+and the check passes.
+
+### Suggested Improvement
+
+F5: for a hook tracked as `120000`, check the mode of the file it points to. F6:
+find the hooks from the top of the worktree, or clear the exported `GIT_DIR`
+without losing the index of the commit in progress. Add a case for each.
+
+### Risk
+
+Tiny to normal: one check, no new file.
+
+### Status
+
+proposed
+
 ## Archived
 
 Closed items (implemented, done, rejected) are kept verbatim, in their
