@@ -48,6 +48,7 @@ None.
 - 2026-12-16: **Not covered.** Not run in DienChan itself, where the gap was found. No
   independent review was run. Linux is checked by CI after the push.
 - 2026-12-16: in_progress → human_review.
+- 2026-12-16: The human approved in chat ("duyet"). human_review → merging.
 
 ## Confusions
 
