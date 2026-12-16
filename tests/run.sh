@@ -1658,7 +1658,7 @@ US-002 D2 ratified | Beta two | invariant: a dependency | docs/stories/US-002-be
 E07-US-007 D1 open | Epic flat | invariant: epic flat text | docs/stories/epics/E07-auth/US-007-login.workpad.md
 E07-US-008 D1 ratified | Epic bundle | invariant: epic bundle text | docs/stories/epics/E07-auth/US-008-x/workpad.md
 E08-US-007 D1 open | Same ID, other epic | invariant: other epic text | docs/stories/epics/E08-pay/US-007-pay.workpad.md
-entries: 6, open: 3" "deviations.sh"
+entries: 6, open: 3, unknown: 0" "deviations.sh"
 }
 
 # Template entries in HTML comments and fences are not entries.
@@ -1701,7 +1701,7 @@ X
 US-001 D7 ratified | after a comment that holds a fence marker | invariant: (missing) | docs/stories/US-001-a.workpad.md
 US-001 D8 open | after a fence that holds a comment opener | invariant: (missing) | docs/stories/US-001-a.workpad.md
 US-001 D9 open | Title before a comment | invariant: (missing) | docs/stories/US-001-a.workpad.md
-entries: 4, open: 3' "deviations.sh"
+entries: 4, open: 3, unknown: 0' "deviations.sh"
 }
 
 # Spacing, text after the status, separators, odd titles, CRLF.
@@ -1734,8 +1734,9 @@ US-001 D3 open | Title with `code`, a - dash, and (parens) | invariant: three | 
 US-001 D4 open | Ascii hyphen separator | invariant: four | docs/stories/US-001-a.workpad.md
 US-001 D5 ratified | The status says | invariant: five | docs/stories/US-001-a.workpad.md
 US-001 D10 open | Two digits | invariant: ten | docs/stories/US-001-a.workpad.md
-US-001 D6 ratified | Title says (status: open) before the real one | invariant: six | docs/stories/US-001-a.workpad.md
-entries: 7, open: 3' "deviations.sh on CRLF"
+US-001 D6 unknown | Title says | invariant: six | docs/stories/US-001-a.workpad.md
+deviations: warning: docs/stories/US-001-a.workpad.md: heading not read as an entry (it must read ### D<n> - title (status: open or ratified)): #### D11 — Wrong heading level (status: open)
+entries: 7, open: 3, unknown: 1, warnings: 1' "deviations.sh on CRLF"
 }
 
 # A field that wraps over several lines; a missing field; where a field ends.
@@ -1776,6 +1777,8 @@ A stray paragraph.
 fenced text
 ```
 text after the fence
+### D10 — Other label (status: open)
+- Invariant crossed: ten
 X
   dv "$d"
   expect_rc 0 "deviations.sh"
@@ -1788,7 +1791,8 @@ US-001 D6 open | Second field ignored | invariant: six | docs/stories/US-001-a.w
 US-001 D7 open | Bold label | invariant: seven | docs/stories/US-001-a.workpad.md
 US-001 D8 open | Ends at a numbered item | invariant: eight | docs/stories/US-001-a.workpad.md
 US-001 D9 open | Ends at a fence | invariant: nine | docs/stories/US-001-a.workpad.md
-entries: 9, open: 8' "deviations.sh"
+US-001 D10 open | Other label | invariant: ten | docs/stories/US-001-a.workpad.md
+entries: 10, open: 9, unknown: 0' "deviations.sh"
 }
 
 # A status that is missing or neither open nor ratified is unknown, never dropped.
@@ -1816,7 +1820,7 @@ US-001 D6 open | Open plus text | invariant: (missing) | docs/stories/US-001-a.w
 US-001 D7 unknown | Longer word | invariant: (missing) | docs/stories/US-001-a.workpad.md
 US-001 D8 unknown | Hyphenated | invariant: (missing) | docs/stories/US-001-a.workpad.md
 US-001 D9 ratified | Spaced | invariant: (missing) | docs/stories/US-001-a.workpad.md
-entries: 9, open: 2' "deviations.sh"
+entries: 9, open: 2, unknown: 6' "deviations.sh"
 }
 
 # Shared by the filter cases: the same ID in several places, and IDs that share a prefix.
@@ -1853,7 +1857,7 @@ case_deviations_filter_status() {
   expect_eq "US-003 D1 open | Three | invariant: the file list | docs/stories/US-003-small.workpad.md
 US-007 D1 open | Root seven | invariant: a [INVARIANT] marker | docs/stories/US-007-root.workpad.md
 E07-US-007 D1 open | E07 seven | invariant: a dependency | docs/stories/epics/E07-x/US-007-a.workpad.md
-entries: 3, open: 3" "--status open"
+entries: 3, open: 3, unknown: 0" "--status open"
   dv "$d" --status ratified
   expect_rc 0 "--status ratified"
   expect_out "entries: 3, open: 0" "--status ratified"
@@ -1874,7 +1878,7 @@ case_deviations_filter_story() {
   expect_out "entries: 4, open: 2" "--story US-007 matches that ID in every epic"
   dv "$d" --story E07-US-007
   expect_eq "E07-US-007 D1 open | E07 seven | invariant: a dependency | docs/stories/epics/E07-x/US-007-a.workpad.md
-entries: 1, open: 1" "--story E07-US-007"
+entries: 1, open: 1, unknown: 0" "--story E07-US-007"
   dv "$d" --story e08-us-007
   expect_out "E08-US-007 D1 ratified" "--story e08-us-007 (case ignored)"
   expect_out "entries: 1, open: 0" "--story e08-us-007"
@@ -1903,7 +1907,7 @@ case_deviations_filter_invariant() {
   expect_out "no entry matches" "--status open --invariant public"
   dv "$d" --status ratified --invariant public --story US-007
   expect_eq "US-007 D2 ratified | Root seven again | invariant: the public API | docs/stories/US-007-root.workpad.md
-entries: 1, open: 0" "--status ratified --invariant public --story US-007"
+entries: 1, open: 0, unknown: 0" "--status ratified --invariant public --story US-007"
   dv "$d" --story US-007 --status open
   expect_out "entries: 2, open: 2" "--story US-007 --status open"
 }
@@ -1974,6 +1978,158 @@ case_deviations_read_only() {
   [ "$before" = "$after" ] || case_fail "the working tree changed"
   [ -z "$(git -C "$d" status --porcelain)" ] || case_fail "git status is not clean after a run"
   [ -z "$(find "$t" -mindepth 1)" ] || case_fail "the temp directory holds: $(find "$t" -mindepth 1 | tr '\n' ' ')"
+}
+
+# Fence shapes (CommonMark): a list item opens one, inline code does not, and
+# only a run of the same character at least as long closes it.
+case_deviations_fence_shapes() {
+  local d; d="$(new_fixture)"
+  mk_wp "$d/docs/stories/US-001-a.workpad.md" <<'X'
+- ```sh
+  echo hi
+  ```
+### D1 — after a fence opened on a list item (status: open)
+```npm test``` was run.
+### D2 — after inline code at the start of a line (status: open)
+````
+```
+````
+### D3 — after four backticks around three (status: open)
+~~~~
+~~~
+~~~~
+### D4 — after four tildes around three (status: open)
+````md
+```
+### D5 — a sample in a nested fence (status: open)
+```
+````
+### D6 — after the nested fence (status: ratified)
+~~~
+```
+### D7 — a backtick run does not close a tilde fence (status: open)
+~~~
+### D8 — the last one (status: open)
+```
+```js
+### D9 — a line with an info string does not close (status: open)
+```
+### D10 — after the fence (status: open)
+X
+  dv "$d"
+  expect_rc 0 "deviations.sh"
+  expect_eq "US-001 D1 open | after a fence opened on a list item | invariant: (missing) | docs/stories/US-001-a.workpad.md
+US-001 D2 open | after inline code at the start of a line | invariant: (missing) | docs/stories/US-001-a.workpad.md
+US-001 D3 open | after four backticks around three | invariant: (missing) | docs/stories/US-001-a.workpad.md
+US-001 D4 open | after four tildes around three | invariant: (missing) | docs/stories/US-001-a.workpad.md
+US-001 D6 ratified | after the nested fence | invariant: (missing) | docs/stories/US-001-a.workpad.md
+US-001 D8 open | the last one | invariant: (missing) | docs/stories/US-001-a.workpad.md
+US-001 D10 open | after the fence | invariant: (missing) | docs/stories/US-001-a.workpad.md
+entries: 7, open: 6, unknown: 0" "deviations.sh"
+}
+
+# A deviation that is not read is a warning on stderr, never a silent drop.
+case_deviations_warn_unread() {
+  local d s o; d="$(new_fixture)"; s="$d/docs/stories"
+  mk_wp "$s/US-001-bold.workpad.md" <<'X'
+## Deviations
+
+**D1 (status: ratified).** The old bold form.
+
+## Notes
+X
+  mk_wp "$s/US-002-none.workpad.md" <<'X'
+## Deviations
+
+None.
+
+## Notes
+D1 and status: here are outside the section.
+X
+  mk_wp "$s/US-003-none-yet.workpad.md" <<'X'
+## Deviations
+None yet.
+X
+  mk_wp "$s/US-004-paren.workpad.md" <<'X'
+## Deviations
+(none)
+<!-- ### D1 — template (status: open | ratified) -->
+X
+  mk_wp "$s/US-005-mixed.workpad.md" <<'X'
+## Deviations
+### D1 — read (status: open)
+#### D2 — one level too deep (status: open)
+### **D4** — bold id (status: open)
+### Deviation 7 — spelled out (status: open)
+X
+  mk_wp "$s/US-006-fine.workpad.md" <<'X'
+## Deviations
+### D1 — read (status: ratified)
+X
+  mk_wp "$s/US-007-number-only.workpad.md" <<'X'
+## Deviations
+D3 was agreed in chat.
+X
+  mk_wp "$s/US-008-status-only.workpad.md" <<'X'
+## Deviations
+Open, see notes. status: open
+X
+  dv "$d"
+  expect_rc 0 "deviations.sh"
+  expect_out "US-001-bold.workpad.md: ## Deviations mentions" "the bold form warns"
+  expect_out "US-007-number-only.workpad.md: ## Deviations mentions" "a D<n> alone warns"
+  expect_out "US-008-status-only.workpad.md: ## Deviations mentions" "status: alone warns"
+  expect_out "US-005-mixed.workpad.md: heading not read as an entry" "lookalike headings warn"
+  expect_out "#### D2 — one level too deep" "the heading text is shown"
+  expect_out "### **D4**" "bold id"
+  expect_out "### Deviation 7" "spelled out"
+  for o in US-002-none US-003-none-yet US-004-paren US-006-fine; do
+    ! grep -qF "warning: docs/stories/$o" <<< "$OUT" || case_fail "$o warned"
+  done
+  expect_out "entries: 2, open: 1, unknown: 0, warnings: 6" "the summary counts the warnings"
+  # Entries on stdout, warnings on stderr.
+  OUT="$(bash "$d/scripts/deviations.sh" 2>/dev/null)"
+  ! grep -qF "warning:" <<< "$OUT" || case_fail "a warning went to stdout"
+  expect_out "entries: 2, open: 1, unknown: 0, warnings: 6" "stdout still says there were warnings"
+  # Filters that match nothing still show the warnings of the workpad the story filter selects.
+  dv "$d" --story US-001
+  expect_out "no entry matches" "--story US-001"
+  expect_out "US-001-bold.workpad.md: ## Deviations mentions" "--story US-001 keeps its warning"
+  expect_out "(warnings: 1)" "--story US-001 counts its warning"
+  ! grep -qF "US-005-mixed" <<< "$OUT" || case_fail "--story US-001 showed the warning of another story"
+  dv "$d" --status ratified --story US-005
+  expect_out "no entry matches" "--status ratified --story US-005"
+  expect_out "US-005-mixed.workpad.md: heading not read" "--status ratified --story US-005 keeps the warning"
+  dv "$d" --story US-002
+  ! grep -qF "warning:" <<< "$OUT" || case_fail "--story US-002 warned"
+}
+
+# A workpad that ends inside a comment or a fence warns, and does not leak into the next one.
+case_deviations_warn_unclosed_and_reset() {
+  local d s; d="$(new_fixture)"; s="$d/docs/stories"
+  mk_wp "$s/US-001-a.workpad.md" <<'X'
+### D1 — before the comment (status: open)
+<!-- never closed
+### D2 — hidden (status: open)
+X
+  mk_wp "$s/US-002-b.workpad.md" <<'X'
+### D1 — read although the file before ended in a comment (status: open)
+```
+never closed
+### D2 — hidden (status: open)
+X
+  mk_wp "$s/US-003-c.workpad.md" <<'X'
+### D1 — read although the file before ended in a fence (status: ratified)
+X
+  dv "$d"
+  expect_rc 0 "deviations.sh"
+  expect_out "US-001 D1 open | before the comment" "US-001"
+  expect_out "US-002 D1 open | read although the file before ended in a comment" "US-002"
+  expect_out "US-003 D1 ratified | read although the file before ended in a fence" "US-003"
+  expect_out "US-001-a.workpad.md: ends inside an open HTML comment" "US-001 warns"
+  expect_out "US-002-b.workpad.md: ends inside an open code fence" "US-002 warns"
+  expect_out "entries: 3, open: 2, unknown: 0, warnings: 2" "summary"
+  ! grep -qF "D2 open" <<< "$OUT" || case_fail "a hidden entry was listed"
 }
 
 # One awk for all workpads, however many there are.
@@ -2076,6 +2232,9 @@ ALL_CASES=(
   deviations_empty
   deviations_read_only
   deviations_single_awk
+  deviations_fence_shapes
+  deviations_warn_unread
+  deviations_warn_unclosed_and_reset
 )
 
 if [ -n "${TESTS_ONLY:-}" ]; then

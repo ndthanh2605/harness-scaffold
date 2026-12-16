@@ -31,10 +31,15 @@ Usage: bash scripts/deviations.sh [--status open|ratified] [--story <ID>]
                                   [--invariant <text>]
        bash scripts/deviations.sh -h | --help
 
-Lists every plan deviation (a `### D<n>` entry under `## Deviations`) recorded
-in the workpads of the current tree: story, entry, status, title, the
-`Crosses invariant` text and the workpad path. The last line gives the number
-of entries listed and how many of them are open.
+Lists every plan deviation recorded in the workpads of the current tree:
+story, entry, status, title, the `Crosses invariant` text and the workpad path.
+The last line reads `entries: N, open: M, unknown: U`, plus `, warnings: K`
+when there are warnings.
+
+An entry is a heading `### D<n> - title  (status: open)` (or ratified): three
+hashes, then D and a number. It is read under any heading, not only under
+`## Deviations`. Its field is a line `- Crosses invariant: text` (or
+`- Invariant crossed: text`) that may wrap over the following lines.
 
   --status open|ratified  only entries with that status
   --story <ID>            only that story: US-007 matches it in every epic,
@@ -43,9 +48,18 @@ of entries listed and how many of them are open.
                           <text> (plain text, case ignored)
 
 The options combine: an entry must satisfy all of them. An entry whose status
-is not open or ratified is listed as `unknown`; a missing `Crosses invariant`
-field is shown as `(missing)`. Entries inside HTML comments and fenced code
-blocks (the workpad template) are not entries.
+is not open or ratified, or that has more than one `(status: ...)`, is listed
+as `unknown`; a missing `Crosses invariant` field is shown as `(missing)`.
+Entries inside HTML comments and fenced code blocks (the workpad template) are
+not entries.
+
+A deviation that cannot be read is never dropped silently: a warning goes to
+stderr (the entries go to stdout, so a piped list stays clean) when a
+`## Deviations` section mentions `D<n>` or `status:` but yields no entry, when a
+heading looks like an entry but is not `### D<n>` (`#### D2`, `### **D4**`,
+`### Deviation 7`), and when a workpad ends inside an open comment or code
+fence. Warnings of the workpads that `--story` selects are shown even when no
+entry matches. They do not change the exit code.
 
 The log covers only the current tree: the deviations of a story that has not
 landed are on its own branch (its worktree), not here.
@@ -149,21 +163,24 @@ function ids(path,   rest, n, name, epic) {
   sid = (epic != "") ? epic "-" name : name
 }
 # Start an entry from its heading line: number, title, status.
-function open_entry(h,   t, off, s, lastp, lastl, st, w, rest) {
+function open_entry(h,   t, off, s, firstp, firstl, ngroups, st, w, rest) {
   t = h
   sub(/^###[ \t]+/, "", t)
   match(t, /^D[0-9]+/)
   num = substr(t, 1, RLENGTH)
   t = substr(t, RLENGTH + 1)
-  # The last "(status:" of the heading carries the status; the title is before it.
-  lastp = 0; off = 0; s = t
+  # The "(status:" of the heading carries the status; the title is before it.
+  # With more than one group the status cannot be told: it stays unknown.
+  firstp = 0; ngroups = 0; off = 0; s = t
   while (match(s, /\([ \t]*[Ss][Tt][Aa][Tt][Uu][Ss][ \t]*:/)) {
-    lastp = off + RSTART; lastl = RLENGTH
+    if (ngroups == 0) { firstp = off + RSTART; firstl = RLENGTH }
+    ngroups++
     off = off + RSTART + RLENGTH - 1
     s = substr(s, RSTART + RLENGTH)
   }
   st = ""
-  if (lastp > 0) { st = substr(t, lastp + lastl); t = substr(t, 1, lastp - 1) }
+  if (firstp > 0) { st = substr(t, firstp + firstl); t = substr(t, 1, firstp - 1) }
+  if (ngroups > 1) st = ""
   sub(/^[ \t]*(—|–|-|:)?[ \t]*/, "", t)
   title = trim(t)
   if (title == "") title = "(untitled)"
@@ -177,6 +194,24 @@ function open_entry(h,   t, off, s, lastp, lastl, st, w, rest) {
   }
   inv = ""; invset = 0; infield = 0; active = 1
 }
+# A warning for the workpad being read, when the story filter selects it.
+function warn(msg) {
+  if (fpass) wn[++nw] = "deviations: warning: " path ": " msg
+}
+# The end of a `## Deviations` section: text that mentions an entry but none was read.
+function endsec() {
+  if (insec && sechit && !secparsed)
+    warn("## Deviations mentions D<n> or status: but no entry was read (an entry heading must read ### D<n> - title (status: open or ratified))")
+  insec = 0
+}
+# The end of a workpad.
+function endfile() {
+  if (path == "") return
+  finish()
+  endsec()
+  if (inc) warn("ends inside an open HTML comment; entries after it may be hidden")
+  else if (fence != "") warn("ends inside an open code fence; entries after it may be hidden")
+}
 function finish(   ok) {
   if (!active) return
   active = 0
@@ -188,6 +223,7 @@ function finish(   ok) {
   if (finv != "" && index(tolower(inv), finv) == 0) return
   total++
   if (status == "open") nopen++
+  if (status == "unknown") nunk++
   printf "%s %s %s | %s | invariant: %s | %s\n", sid, num, status, title, (inv == "" ? "(missing)" : inv), path
 }
 BEGIN {
@@ -197,31 +233,46 @@ BEGIN {
   wantepic = (fstory ~ /^e[0-9]+-/)
 }
 FNR == 1 {
-  finish()
+  endfile()
   path = FILENAME
   ids(path)
-  inc = 0; fence = ""
+  fpass = (fstory == "") || (wantepic ? tolower(sid) == fstory : tolower(gid) == fstory)
+  inc = 0; fence = ""; insec = 0; secparsed = 0; sechit = 0
 }
 {
   sub(/\r$/, "")
   if (fence != "") {
+    # Only a run of the same character, at least as long as the opener and
+    # with nothing after it, closes the fence.
     t = $0; sub(/^[ \t]+/, "", t)
-    if (substr(t, 1, 3) == fence) fence = ""
+    if ((fence == "~") ? (t ~ /^~+[ \t]*$/) : (t ~ /^`+[ \t]*$/)) {
+      sub(/[ \t]+$/, "", t)
+      if (length(t) >= flen) fence = ""
+    }
     next
   }
   if (!inc) {
+    # An opener: three or more ` or ~ after any list markers; a backtick
+    # opener has no further backtick on its line (that is inline code).
     t = $0; sub(/^[ \t]+/, "", t)
-    c = substr(t, 1, 3)
-    if (c == "```" || c == "~~~") { fence = c; infield = 0; next }
+    while (match(t, /^([-*+]|[0-9]+[.)])[ \t]+/)) t = substr(t, RLENGTH + 1)
+    if (match(t, /^(```+|~~~+)/)) {
+      c = substr(t, 1, 1)
+      if (c == "~" || index(substr(t, RLENGTH + 1), "`") == 0) { fence = c; flen = RLENGTH; infield = 0; next }
+    }
   }
   vis = strip($0)
+  if (insec && (vis ~ /(^|[^A-Za-z0-9])D[0-9]/ || vis ~ /[Ss][Tt][Aa][Tt][Uu][Ss][ \t]*:/)) sechit = 1
   if (vis ~ /^#+([ \t]|$)/) {
     finish()
-    if (vis ~ /^###[ \t]+D[0-9]+([^0-9A-Za-z]|$)/) open_entry(vis)
+    if (vis ~ /^##?([ \t]|$)/) { endsec(); insec = (vis ~ /^##[ \t]+[Dd]eviations?([^A-Za-z]|$)/); secparsed = 0; sechit = 0 }
+    if (vis ~ /^###[ \t]+D[0-9]+([^0-9A-Za-z]|$)/) { open_entry(vis); secparsed++ }
+    else if (tolower(vis) ~ /^#+[ \t]+[*_]*(d|deviation)[ \t]*[0-9]+/)
+      warn("heading not read as an entry (it must read ### D<n> - title (status: open or ratified)): " trim(vis))
   } else if (active) {
     low = tolower(vis)
     if (vis ~ /^[ \t]*$/) infield = 0
-    else if (match(low, /^[ \t]*([-*+][ \t]+)?[*_]*crosses[ \t]+invariants?[*_]*[ \t]*:(\*\*|__)?/)) {
+    else if (match(low, /^[ \t]*([-*+][ \t]+)?[*_]*(crosses[ \t]+invariants?|invariants?[ \t]+crossed)[*_]*[ \t]*:(\*\*|__)?/)) {
       if (!invset) {
         invset = 1; infield = 1
         inv = trim(substr(vis, RLENGTH + 1))
@@ -234,8 +285,19 @@ FNR == 1 {
   }
 }
 END {
-  finish()
-  if (total == 0) print "deviations: no entry matches the filters (or no entry in any workpad)"
-  else printf "entries: %d, open: %d\n", total, nopen
+  endfile()
+  # Warnings go to stderr, after the entries, so a list piped to another tool
+  # stays clean and the warnings still reach the terminal.
+  fflush()
+  for (i = 1; i <= nw; i++) print wn[i] > "/dev/stderr"
+  if (total == 0) {
+    printf "deviations: no entry matches the filters (or no entry in any workpad)"
+    if (nw > 0) printf " (warnings: %d)", nw
+    printf "\n"
+  } else {
+    printf "entries: %d, open: %d, unknown: %d", total, nopen, nunk
+    if (nw > 0) printf ", warnings: %d", nw
+    printf "\n"
+  }
 }
 ' "${files[@]}"
