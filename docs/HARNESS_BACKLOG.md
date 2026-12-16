@@ -343,6 +343,144 @@ High-risk for the last two entries (data loss is a hard gate), normal for the re
 
 proposed
 
+## Missing Harness Capability
+
+### Title
+
+Audit Does Not Ask Where Mistakes Came From or What an Agent Can Observe
+
+### Discovered While
+
+The DienChan baseline audit and driver cold start, 2026-12-16.
+
+### Current Pain
+
+`harness-gardener audit` groups past fixes by the surface they repair, not by what
+they were copied from. It times the rungs but never establishes that an agent can
+start the app and see a changed behavior, or that any check notices a regression.
+
+### Evidence
+
+Six past DienChan fixes were undone one at a time: `quick` caught 0, checks that
+are in no rung caught 5, and nothing caught `be71a2a` (markers 5 px off). The test
+server of `419380f` was copied into 8 more files. The driver cold start stopped at
+an APK that a fresh clone does not have. None of this was asked for by the audit.
+
+### Suggested Improvement
+
+US-035: origin of each mistake, start from the docs alone, undo past fixes.
+
+### Risk
+
+Normal.
+
+### Status
+
+accepted (US-035)
+
+## Missing Harness Capability
+
+### Title
+
+Nothing Says What Proof Fits Which Kind of Change
+
+### Discovered While
+
+The DienChan baseline audit, 2026-12-16.
+
+### Current Pain
+
+The story template leaves the Validation table empty, and `harness-supervise` reruns
+what the story lists without asking whether it is the right kind of proof.
+
+### Evidence
+
+DienChan E02 US-023 closed as "independently verified correct" on the tables that
+had produced the positions; two days later US-026 corrected 169 records. E04 US-003
+and US-004 were closed on web proof although the app ships as an APK.
+
+### Suggested Improvement
+
+US-036: one shared reference, a template link and a supervise step.
+
+### Risk
+
+Normal.
+
+### Status
+
+accepted (US-036)
+
+## Missing Harness Capability
+
+### Title
+
+Installer Update Does Not Say Which Replaced Files Had Local Edits
+
+### Discovered While
+
+Updating DienChan, JustMessenger and LeanGoes-Dict, 2026-12-16.
+
+### Current Pain
+
+`install-harness.sh --update` replaces managed files and keeps a backup, but reports
+a file with project edits like any other. The edits drop out of use silently. The
+backup folder is also not ignored by git, so `git add -A` stages it, and a retired
+file such as the `harness-git-land` skill stays installed without a word.
+
+### Evidence
+
+DienChan had about 140 lines of its own rules in `harness-supervise` and edits in
+three more files; JustMessenger had project notes in two managed READMEs. All three
+update agents found them only by hashing each backup against this repo's history.
+
+### Suggested Improvement
+
+Compare each file to be replaced with the version last installed (record the hashes
+at install time) and list the ones that differ, in `--dry-run` too. Ignore
+`.harness-backup/`. Name retired files that are still present. Say that a run without
+a terminal needs `--yes`, also for `--dry-run`.
+
+### Risk
+
+Normal.
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+A Story Record Error Hides All Project Checks in Quick
+
+### Discovered While
+
+Updating DienChan, 2026-12-16.
+
+### Current Pain
+
+`validate.sh quick` stops at the first `harness-check.sh` failure, so the project's
+own `.harness/quick` does not run.
+
+### Evidence
+
+One closed story without evidence (E08 US-002) stopped the DienChan gate after 2 s;
+its eight app checks ran only when started by hand.
+
+### Suggested Improvement
+
+Run both, report both, and exit 1 when either fails.
+
+### Risk
+
+Normal. The rung stays as strict.
+
+### Status
+
+proposed
+
 ## Archived
 
 Closed items (implemented, done, rejected) are kept verbatim, in their

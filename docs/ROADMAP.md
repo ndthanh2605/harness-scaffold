@@ -277,10 +277,9 @@ repo. The items below have no backlog entry yet; intake files one, with its
   the gardener and says "Do not audit your existing codebase". Add the audit
   step and limit that sentence to not writing stories for past work. Done
   2026-12-15.
-- [ ] **Update the DienChan install.** Its harness skills were last changed on
-  2026-12-03: no gardener, ledger, feature-map template or `Model/Property`
-  row. Resolve the uncommitted deletions there (`splash.png` files) first, then
-  run `--update --dry-run`, review, `--update --yes`, and commit it alone.
+- [ ] **Update the DienChan install.** Prepared on its branch
+  `chore/harness-quick-gate`, with the quick hook and the audit; waits for the
+  human's review and merge, like the branches of the next items.
 - [ ] **Configure `.harness/quick` in DienChan.** Wire in the existing
   `scripts/check-*.mjs`, each only after confirming it is fast and writes no
   files. Without the hook, `quick` is `harness-check.sh` only.
@@ -297,13 +296,13 @@ repo. The items below have no backlog entry yet; intake files one, with its
 
 **6b. Close the gaps in the overlay** (each needs evidence from 6a)
 
-- [ ] **Extend `references/audit.md`** (normal): trace a past agent mistake to
+- [ ] **US-035 Extend `references/audit.md`** (normal): trace a past agent mistake to
   the file or API it was copied from, and ask whether an agent can launch the
   app, reach the changed behavior and observe the result.
-- [ ] **Evidence by domain** (normal): one shared reference that says what
+- [ ] **US-036 Evidence by domain** (normal): one shared reference that says what
   counts as proof per kind of project (UI, pipeline or compiler, service). The
   story template points to it.
-- [ ] **Supervise checks the kind of evidence** (normal, after the item above):
+- [ ] **US-036 Supervise checks the kind of evidence** (normal, same story):
   `harness-supervise` flags proof that does not fit the domain, and requires a
   cold-start run for a new driver, script or feature map.
 - [ ] **Rule ablation** (normal): `harness-gardener/references/ablation.md`.
