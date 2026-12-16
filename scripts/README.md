@@ -40,7 +40,8 @@ toolchain — that keeps the scaffold general.
 - **`validate.sh <rung>`** — language-agnostic validation runner. Rungs:
   `quick | integration | e2e | platform | release`. Each rung dispatches to a
   project-owned hook at `.harness/<rung>` (see `.harness/README.md`). `quick`
-  always runs `harness-check.sh` first. An unconfigured rung **fails** (exits
+  always runs `harness-check.sh` first, then the hook even when that check fails;
+  either one failing fails the rung. An unconfigured rung **fails** (exits
   non-zero) — it is never falsely green, so this is the opposite of a fake
   validation command.
 - **`harness-check.sh`** — harness self-check (doc-lint). Validates the harness's

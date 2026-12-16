@@ -378,7 +378,7 @@ Each rung dispatches to a project-owned hook at `.harness/<rung>` (see
 templates; a project copies an example to the real name and fills in its commands.
 
 ```text
-quick        scripts/harness-check.sh (always) + .harness/quick
+quick        scripts/harness-check.sh + .harness/quick (both always run)
              format, lint, typecheck, unit tests, harness self-check
 integration  .harness/integration — backend / database / provider / service
 e2e          .harness/e2e — user-visible end-to-end flows

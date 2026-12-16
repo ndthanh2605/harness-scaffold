@@ -20,7 +20,8 @@ executable; the hook's exit code is the rung's result. Rungs:
 
 `quick` is special: it **always** runs `scripts/harness-check.sh` first (the
 harness self-check, which needs no product code), then your `.harness/quick` hook
-if present. A harness-only repo therefore passes `quick` with no hook at all.
+if present. Both run even when the first one fails, and either one failing fails the
+rung. A harness-only repo therefore passes `quick` with no hook at all.
 
 ## The honest-unconfigured rule
 

@@ -490,7 +490,8 @@ record, a manifest entry without a file, two matrix shape rules, the `CLAUDE.md`
 budget), `validate.sh` 5 of 7 (no rung, unknown rung, `harness-check` failed, `quick`
 hook failed, rung not configured), `new-story.sh` 6 of 6, `story-worktree.sh` 9 of 45,
 `install-harness.sh` 17 of 19, `.harness/deviation-scan.example` 4 of 10. US-038 since
-added a case for "`harness-check` failed". `secret-scan.sh`, `commit-lint.sh` and
+added a case for "`harness-check` failed". US-039 added cases for
+the other four of `validate.sh`. `secret-scan.sh`, `commit-lint.sh` and
 `deviations.sh` print their errors another way and were not counted.
 
 Limit: it finds messages, not rules inside a message. Most of the nine rules of US-030

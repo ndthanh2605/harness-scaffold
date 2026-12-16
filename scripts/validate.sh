@@ -12,7 +12,9 @@
 #
 # Rung semantics:
 #   quick        always runs scripts/harness-check.sh (the zero-product base),
-#                then `.harness/quick` if it exists. Without the hook, quick is
+#                then `.harness/quick` if it exists. Both always run, and either
+#                one failing fails the rung; the `FAIL:` lines of harness-check.sh
+#                are then repeated after the hook's output. Without the hook, quick is
 #                harness-check only and says so: a repo with code to lint or test
 #                adds `.harness/quick` (see .harness/quick.example).
 #                A `warn: evidence:` line of harness-check.sh is repeated last;
@@ -39,9 +41,11 @@ cd "$ROOT" || exit 1
 VALID_RUNGS="quick integration e2e platform release"
 
 log()  { printf '%s\n' "$*"; }
-fail() { printf 'Error: %s\n' "$*" >&2; exit 1; }
+err()  { printf 'Error: %s\n' "$*" >&2; }
+fail() { err "$@"; exit 1; }
 
 SKIPPED=""  # the `skip:` lines the last hook printed, one per line
+HOOK_ERROR=""  # why the last hook failed or could not be started
 
 passed() {  # $1 = rung; the final line, naming any skipped check
   local n
@@ -54,10 +58,12 @@ passed() {  # $1 = rung; the final line, naming any skipped check
   printf '%s\n' "$SKIPPED" | sed 's/^/skipped: /'
 }
 
-run_hook() {  # $1 = rung; returns hook exit code, or 127 if the hook is absent
+run_hook() {  # $1 = rung; returns hook exit code, or 127 if the hook is absent;
+              # any other non-zero code comes with HOOK_ERROR set
   local rung="$1" hook=".harness/$1" out rc
   [ -f "$hook" ] || return 127
-  [ -x "$hook" ] || fail "hook '$hook' exists but is not executable — run 'chmod +x $hook', then 'git update-index --chmod=+x $hook' once git tracks it and commit (on Windows git does not record chmod)"
+  [ -x "$hook" ] || HOOK_ERROR="hook '$hook' exists but is not executable — run 'chmod +x $hook', then 'git update-index --chmod=+x $hook' once git tracks it and commit (on Windows git does not record chmod)"
+  [ -z "$HOOK_ERROR" ] || return 126
   log "=== .harness/$rung ==="
   # Run once; capture so a single-line `skip` sentinel can opt out. The opt-out
   # is valid only on a clean exit: a hook that prints `skip` and still fails is
@@ -69,6 +75,7 @@ run_hook() {  # $1 = rung; returns hook exit code, or 127 if the hook is absent
   fi
   printf '%s\n' "$out"
   SKIPPED="$(printf '%s\n' "$out" | tr -d '\r' | grep '^skip:' || true)"
+  [ "$rc" -eq 0 ] || HOOK_ERROR="rung '$rung' failed (hook exit $rc)"
   return "$rc"
 }
 
@@ -79,15 +86,28 @@ grep -qx "$rung" < <(tr ' ' '\n' <<< "$VALID_RUNGS") \
 
 if [ "$rung" = "quick" ]; then
   log "=== harness-check (base) ==="
-  base="$(bash scripts/harness-check.sh)"; rc=$?
+  base="$(bash scripts/harness-check.sh 2>&1)"; base_rc=$?
   printf '%s\n' "$base"
-  [ "$rc" -eq 0 ] || fail "harness-check failed"
+  hook_rc=0; hook_note=""
   if [ -f ".harness/quick" ]; then
-    run_hook quick || fail "rung 'quick' failed"
+    run_hook quick; hook_rc=$?
+    hook_note="; .harness/quick exited 0"
   else
     log "note: no .harness/quick hook — quick = harness-check only. Add .harness/quick (see .harness/quick.example) once the repo has code to lint or test."
   fi
   log ""
+  if [ "$base_rc" -ne 0 ] || [ "$hook_rc" -ne 0 ]; then
+    if [ "$hook_rc" -ne 0 ]; then
+      err "$HOOK_ERROR"
+      hook_note=""
+    fi
+    if [ "$base_rc" -ne 0 ]; then
+      # The hook's output may have pushed these out of sight.
+      grep '^FAIL: ' <<< "$base" >&2
+      err "harness-check failed$hook_note"
+    fi
+    exit 1
+  fi
   passed quick
   # Repeated here, where output cut to its last lines still shows them.
   grep '^warn: evidence: ' <<< "$base"
@@ -104,5 +124,5 @@ else
   if [ "$rc" -eq 127 ]; then
     fail "rung '$rung' is not configured — add an executable .harness/$rung hook (see .harness/$rung.example), or it cannot be claimed as passing."
   fi
-  fail "rung '$rung' failed (hook exit $rc)"
+  fail "$HOOK_ERROR"
 fi

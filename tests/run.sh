@@ -983,6 +983,72 @@ case_validate_hook_not_executable() {
   expect_out "git update-index --chmod=+x .harness/integration" "validate.sh integration (hook not executable)"
 }
 
+# US-039: a story record error stopped quick before the project's own checks ran.
+case_validate_quick_reports_both() {
+  local d w; d="$(new_fixture)"
+  printf '# x\n' > "$d/docs/stories/US-903-bad.md"
+  w="validate.sh quick (record error, hook passes)"
+  printf '#!/bin/sh\necho "ok: app checks ran"\n' > "$d/.harness/quick"
+  chmod +x "$d/.harness/quick"
+  run bash "$d/scripts/validate.sh" quick
+  expect_rc 1 "$w"
+  expect_out "ok: app checks ran" "$w"
+  expect_no_out "validate:quick passed" "$w"
+  expect_out "Error: harness-check failed" "$w"
+  expect_out ".harness/quick exited 0" "$w"
+  expect_no_out "Error: rung 'quick' failed" "$w"
+  # After the hook's output, for a reader who only sees the end.
+  grep -q "US-903-bad.md: missing '## Status'" <<< "${OUT##*ok: app checks ran}" \
+    || case_fail "$w: the violation is not repeated after the hook's output"
+
+  w="validate.sh quick (record error, hook fails)"
+  printf '#!/bin/sh\necho "app test broke"\nexit 4\n' > "$d/.harness/quick"
+  run bash "$d/scripts/validate.sh" quick
+  expect_rc 1 "$w"
+  expect_out "app test broke" "$w"
+  expect_out "Error: harness-check failed" "$w"
+  expect_out "Error: rung 'quick' failed (hook exit 4)" "$w"
+  expect_no_out ".harness/quick exited 0" "$w"
+
+  w="validate.sh quick (record error, hook not executable)"
+  printf 'echo ok\n' > "$d/.harness/quick"
+  chmod -x "$d/.harness/quick"
+  run bash "$d/scripts/validate.sh" quick
+  expect_rc 1 "$w"
+  expect_out "exists but is not executable" "$w"
+  expect_out "Error: harness-check failed" "$w"
+
+  w="validate.sh quick (record error, no hook)"
+  rm "$d/.harness/quick"
+  run bash "$d/scripts/validate.sh" quick
+  expect_rc 1 "$w"
+  expect_out "Error: harness-check failed" "$w"
+  expect_no_out ".harness/quick exited 0" "$w"
+  expect_no_out "validate:quick passed" "$w"
+}
+
+# The hook alone fails; and the messages of validate.sh no case triggered.
+case_validate_quick_hook_fails_and_usage() {
+  local d; d="$(new_fixture)"
+  printf '#!/bin/sh\necho "app test broke"\nexit 4\n' > "$d/.harness/quick"
+  chmod +x "$d/.harness/quick"
+  run bash "$d/scripts/validate.sh" quick
+  expect_rc 1 "validate.sh quick (hook fails)"
+  expect_out "Error: rung 'quick' failed (hook exit 4)" "validate.sh quick (hook fails)"
+  expect_no_out "Error: harness-check failed" "validate.sh quick (hook fails)"
+  expect_no_out "validate:quick passed" "validate.sh quick (hook fails)"
+  run bash "$d/scripts/validate.sh"
+  expect_rc 1 "validate.sh (no rung)"
+  expect_out "usage: validate.sh <quick|integration|e2e|platform|release>" "validate.sh (no rung)"
+  run bash "$d/scripts/validate.sh" quik
+  expect_rc 1 "validate.sh quik"
+  expect_out "unknown rung 'quik'" "validate.sh quik"
+  rm -f "$d/.harness/e2e"
+  run bash "$d/scripts/validate.sh" e2e
+  expect_rc 1 "validate.sh e2e (no hook)"
+  expect_out "rung 'e2e' is not configured" "validate.sh e2e (no hook)"
+}
+
 # --- AC8: scripts/secret-scan.sh --------------------------------------------------
 
 SECRET_PATHS=(.env .env.local .envrc .env_local app.env config/.env.prod id_rsa id_rsa.pub server.key cert.pem a.p12 ca.crt x.secret secrets/token deploy/secrets/a.txt)
@@ -2718,6 +2784,8 @@ case_evidence_stale_bundle_and_quick() {
 ALL_CASES=(
   evidence_stale_warns evidence_stale_silent evidence_stale_other_story
   evidence_stale_bundle_and_quick
+  validate_quick_reports_both
+  validate_quick_hook_fails_and_usage
   validate_skip_nonzero
   validate_skip_line_counted
   validate_no_skip_line
