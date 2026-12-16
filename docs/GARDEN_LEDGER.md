@@ -4,7 +4,7 @@ Weed tallies persisted across `harness-gardener` runs. The Rule of Three
 counts recurrences from this file, so keep `id`s stable and never delete a
 row. A pulled weed stays at `tallied`, and a retired rule moves to `retired`.
 
-Last sweep: 8893fe4 (2026-12-16, diff 06fff9a..8893fe4: US-034 worktree remove data loss, from the supervise findings and the gate, no separate gardener pass; `remove-hidden-dirty-state` recurred inside the same script; two new rows tallied and pulled, one flake tallied)
+Last sweep: c701e1b (2026-12-16, diff 8893fe4..c701e1b: commit-lint race, US-035 and US-036, from the supervise findings and the blind runs, no separate gardener pass; one new row tallied)
 
 Last ledger review: 2026-12-13 (ROADMAP Phase 3, after 3 or more sweeps). Rows at count 3 or more: `status-gate-prose` (already promoted-L0) and `skipped-gate-reads-green` (recurred, count 4, set to `proposed` by human decision). Every other row is below count 3 or already promoted. Counts are per row `id`, not summed per `kind`, so the parked Phase 4 justification-comment item stays parked
 
@@ -41,6 +41,7 @@ Last ledger review: 2026-12-13 (ROADMAP Phase 3, after 3 or more sweeps). Rows a
 | delete-follows-junction | unverifiable | 1 | 2026-12-16 | 2026-12-16 | L2 (review of US-031): `git worktree remove` follows NTFS junctions, so `story-worktree.sh remove` emptied folders outside the worktree with exit 0. Linux CI cannot see it. L0-catchable: yes, `tests/run.sh` cases that run only on Windows | tallied | — (pulled in US-034: cases `story_worktree_remove_links`, `_volume_junction`, `_unreadable_junction`) |
 | fixture-needs-global-git-identity | nondeterministic | 1 | 2026-12-16 | 2026-12-16 | US-034: a `tests/run.sh` fixture used the machine's global git identity, passed on Windows and WSL, and turned CI red (`12865d7`). L0-catchable: yes, run the suite with an empty `GIT_CONFIG_GLOBAL` | tallied | — (pulled in US-034: the fixture sets its own identity) |
 | pipefail-head-sigpipe | nondeterministic | 1 | 2026-12-16 | 2026-12-16 | `scripts/commit-lint.sh` pipes `printf` into `head -n 1` under `pipefail`; `head` can exit first and the script ends with 141. Reproduced by the US-034 reviewer: 8 of 15,000 runs under load on WSL | tallied | — (pulled 2026-12-16, tiny lane: the first line is a parameter expansion) |
+| doc-command-unsafe-when-unset | unverifiable | 1 | 2026-12-16 | 2026-12-16 | L2 (supervise US-035): a command block in `harness-gardener/references/audit.md` wrote to the filesystem root when `T` was unset, and others broke on paths with spaces or on personal git settings. L0-catchable: no — the commands are in prose | tallied | — (fixed in US-035) |
 
 `count`: distinct locations (files, plus later sweeps that find it again); repeats inside one file in one sweep count once
 `kind`: workaround | justification-comment | nondeterministic | unverifiable | token-cost

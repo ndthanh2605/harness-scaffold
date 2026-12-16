@@ -118,6 +118,7 @@ empty.
 - 2026-12-16: Rebased onto `54c793a`; `README.md` added to the declared files for its
   one-line description. Approved under delegation by the main session, not by the
   user directly. in_progress → human_review → merging.
+- 2026-12-16: Pushed `54c793a..c701e1b`, Linux CI run 49746860254 green. merging → done.
 
 ## Confusions
 

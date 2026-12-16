@@ -1659,3 +1659,38 @@ Normal.
 ### Status
 
 done (US-036, pushed `b77b517..346c8ba` on 2026-12-16: `docs/EVIDENCE.md`, a line in both story templates and a step in `harness-supervise`; two fresh agents told a well proven story from a poorly proven one; Linux CI run 49743306976 green)
+
+## Missing Harness Capability
+
+### Title
+
+Audit Does Not Ask Where Mistakes Came From or What an Agent Can Observe
+
+### Discovered While
+
+The DienChan baseline audit and driver cold start, 2026-12-16.
+
+### Current Pain
+
+`harness-gardener audit` groups past fixes by the surface they repair, not by what
+they were copied from. It times the rungs but never establishes that an agent can
+start the app and see a changed behavior, or that any check notices a regression.
+
+### Evidence
+
+Six past DienChan fixes were undone one at a time: `quick` caught 0, checks that
+are in no rung caught 5, and nothing caught `be71a2a` (markers 5 px off). The test
+server of `419380f` was copied into 8 more files. The driver cold start stopped at
+an APK that a fresh clone does not have. None of this was asked for by the audit.
+
+### Suggested Improvement
+
+US-035: origin of each mistake, start from the docs alone, undo past fixes.
+
+### Risk
+
+Normal.
+
+### Status
+
+done (US-035, pushed `54c793a..c701e1b` on 2026-12-16: origin of past mistakes, a start from the docs alone, past fixes put back, proof of done stories; a fresh agent audited a DienChan copy with it; Linux CI run 49746860254 green)

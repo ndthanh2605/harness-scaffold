@@ -10,21 +10,20 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-16, after US-034 "Worktree remove data loss".
+Last updated: 2026-12-16, after US-035 and US-036.
 Phases 2, 2b, 3, 4b and 5 are complete. Phase 4 has only the parked
-justification-comment item left. Phase 5 opened on 2026-12-14, when its
-precondition held over US-026..US-030, and closed with US-031 and US-032. Phase 6
-(consumer rollout and SDLC audit gaps) is in progress: US-033 and US-034 are
-done, so the overlay is ready to install in the consumers. Next: the DienChan
-update.
+justification-comment item left. Phase 6: the overlay work of 6a and 6b is done
+(US-033 to US-036), except rule ablation, which waits for about five consumer
+stories. The consumer updates are on branches and wait for the human's review and
+merge; tick those items of 6a then. 6c stays parked.
 
 ## Resume Checklist (start of every session)
 
 1. `git pull` (via `harness-git-pull` once a story is open), then
    `bash scripts/validate.sh quick`. It must be green before new work starts.
 2. Read this file, then the newest story workpad
-   (`docs/stories/US-034-worktree-remove-data-loss/workpad.md` at the time of
-   writing)
+   (`docs/stories/US-035-audit-origin-and-observability.workpad.md` at the time
+   of writing)
    for open decisions.
 3. Pick the first unticked item below. Run `harness-intake` on it.
 4. When the story is done, run `harness-gardener diff <previous tip>` on the
@@ -296,7 +295,7 @@ repo. The items below have no backlog entry yet; intake files one, with its
 
 **6b. Close the gaps in the overlay** (each needs evidence from 6a)
 
-- [ ] **US-035 Extend `references/audit.md`** (normal): trace a past agent mistake to
+- [x] **US-035 Extend `references/audit.md`** (normal): trace a past agent mistake to
   the file or API it was copied from, and ask whether an agent can launch the
   app, reach the changed behavior and observe the result.
 - [x] **US-036 Evidence by domain** (normal): one shared reference that says what

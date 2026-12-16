@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -111,4 +111,5 @@ Execution state lives in `docs/stories/US-035-audit-origin-and-observability.wor
 
 A fresh agent ran A1 and A2 in full, part of A3 and five A4 items on DienChan and
 answered every new question; the independent review found no unsafe command. Details,
-and what changed after both, are in the workpad. Linux CI is still open.
+and what changed after both, are in the workpad. Pushed
+`54c793a..c701e1b`, Linux CI run 49746860254 green.

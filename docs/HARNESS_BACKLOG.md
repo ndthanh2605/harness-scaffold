@@ -347,41 +347,6 @@ proposed
 
 ### Title
 
-Audit Does Not Ask Where Mistakes Came From or What an Agent Can Observe
-
-### Discovered While
-
-The DienChan baseline audit and driver cold start, 2026-12-16.
-
-### Current Pain
-
-`harness-gardener audit` groups past fixes by the surface they repair, not by what
-they were copied from. It times the rungs but never establishes that an agent can
-start the app and see a changed behavior, or that any check notices a regression.
-
-### Evidence
-
-Six past DienChan fixes were undone one at a time: `quick` caught 0, checks that
-are in no rung caught 5, and nothing caught `be71a2a` (markers 5 px off). The test
-server of `419380f` was copied into 8 more files. The driver cold start stopped at
-an APK that a fresh clone does not have. None of this was asked for by the audit.
-
-### Suggested Improvement
-
-US-035: origin of each mistake, start from the docs alone, undo past fixes.
-
-### Risk
-
-Normal.
-
-### Status
-
-accepted (US-035)
-
-## Missing Harness Capability
-
-### Title
-
 Installer Update Does Not Say Which Replaced Files Had Local Edits
 
 ### Discovered While
@@ -490,3 +455,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - Queryable Deviation Log Across Stories (done)
 - Worktree Remove Can Delete Files Outside the Worktree (done)
 - Nothing Says What Proof Fits Which Kind of Change (done)
+- Audit Does Not Ask Where Mistakes Came From or What an Agent Can Observe (done)
