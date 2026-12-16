@@ -156,6 +156,13 @@ empty.
 - 2026-12-16: Mutations on `24bc4ae`, N1–N35 and N26b, each confirmed to change
   the file: 36/36 killed, 35 on Git Bash and N12 on WSL. WSL kills 30; the rest
   (N8, N9, N11, N20, N23, N31) need junctions. The OneDrive walk has no case.
+- 2026-12-16: Full gate at `ba9109e`. Git Bash with shellcheck: 64 cases,
+  `=== validate:quick passed ===`. WSL: the first run failed in
+  `commit_lint_length` with exit 141, the next six passed (63 cases, one not
+  applicable, shellcheck skipped). Not from this story: `scripts/commit-lint.sh`
+  is unchanged, and its `printf | head -n 1` under `pipefail` (lines 31 and 42)
+  can die of SIGPIPE when `head` exits first. Not seen in 3,000 direct runs each
+  of the base and of this branch. Not fixed here: the file is not declared.
 
 ## Confusions
 
