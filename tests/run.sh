@@ -2495,6 +2495,9 @@ case_story_worktree_remove_checks_first() {
   refused "git am" "patches of a stopped git am"
   [ -f "$g/rebase-apply/0001" ] || case_fail "remove: the patch queue is gone"
   git -C "$w" am --quit
+  mkdir "$g/rebase-apply"   # as git rebase --apply leaves it
+  refused "git rebase --quit" "unfinished rebase --apply"
+  rmdir "$g/rebase-apply"
   mkdir "$g/NOTES_MERGE_WORKTREE"; printf 'precious\n' > "$g/NOTES_MERGE_WORKTREE/note"
   refused "git notes merge" "unfinished notes merge"
   expect_file "$g/NOTES_MERGE_WORKTREE/note" "remove (unfinished notes merge)"
