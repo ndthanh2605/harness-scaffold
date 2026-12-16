@@ -61,6 +61,7 @@ None.
   depend on the story left the loop). Nothing is added when no story waits for review.
   That edit was covered by three more mutation runs, one of them new (21 in all).
 - 2026-12-16: in_progress → human_review.
+- 2026-12-16: The human approved in chat ("duyệt US-038"). human_review → merging.
 
 ## Confusions
 
