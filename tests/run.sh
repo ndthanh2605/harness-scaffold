@@ -2537,20 +2537,21 @@ case_story_worktree_remove_scan_fails() {
     expect_file "$d/node_modules/keep.txt" "remove ($t fails)"
   done
   rm -f "$w/node_modules"
-  # git says it deleted the folder, but the folder is there.
-  mkdir "$d.git"
-  printf '#!/bin/sh\ncase "$*" in "worktree remove"*) exit 0 ;; esac\nexec "%s" "$@"\n' "$(command -v git)" > "$d.git/git"
-  chmod +x "$d.git/git"
-  PATH="$d.git:$PATH" wt "$d" remove US-101
-  expect_rc 1 "remove (git deletes nothing but reports success)"
-  git -C "$d" rev-parse --verify -q story/US-101-alpha >/dev/null || case_fail "remove (git deletes nothing): the branch is gone"
   mv "$w" "$d.real"
   mk_link "$w" "$d.real"
   wt "$d" remove US-101
   expect_rc 1 "remove (the worktree's folder is a link)"
-  expect_out "is a link" "remove (the worktree's folder is a link)"
+  expect_out "move the worktree back" "remove (the worktree's folder is a link)"
   [ -L "$w" ] || case_fail "remove (the worktree's folder is a link): the link is gone"
   [ -f "$d.real/README.md" ] || case_fail "remove (the worktree's folder is a link): its target was emptied"
+  # git drops the worktree and reports success, but the folder is still there.
+  rm -f "$w"; mv "$d.real" "$w"; mkdir "$d.git"
+  printf '#!/bin/sh\ncase "$*" in "worktree remove"*) rm -rf "%s"; exit 0 ;; esac\nexec "%s" "$@"\n' \
+    "$(git -C "$w" rev-parse --absolute-git-dir)" "$(command -v git)" > "$d.git/git"
+  chmod +x "$d.git/git"
+  PATH="$d.git:$PATH" wt "$d" remove US-101
+  expect_rc 1 "remove (git reports success, the folder is left)"
+  git -C "$d" rev-parse --verify -q story/US-101-alpha >/dev/null || case_fail "remove (the folder is left): the branch is gone"
 }
 
 # --- Runner --------------------------------------------------------------------------
