@@ -54,7 +54,7 @@ empty.
 - Resolution: ratified by the main session on 2026-12-15, under the authority the
   user delegated that day; not ratified by the user directly.
 
-### D2 — A file that already has several complete blocks keeps them  (status: open)
+### D2 — A file that already has several complete blocks keeps them  (status: ratified)
 - Planned: AC1 says every install leaves one managed block.
 - Actual / proposed: each complete block is refreshed in place and none is
   removed. A file with no block or one block still ends with exactly one.
@@ -62,8 +62,8 @@ empty.
   two or more.
 - Why: removing a block can pair two lone markers around it, and the next run then
   deletes project lines (F1). Keeping project lines is a marked `[INVARIANT]`.
-- Resolution: the main session named this fix in its message after supervise, but
-  did not mention AC1's wording. Needs its confirmation.
+- Resolution: ratified by the main session on 2026-12-16, under the authority the
+  user delegated on 2026-12-15; not ratified by the user directly. AC1 reworded.
 
 <!-- Template for each entry — copy below "None." (and remove "None.") when one occurs:
 ### D1 — <short title>  (status: open | ratified)

@@ -42,7 +42,8 @@ Backlog: "Installed Scripts Break Across Windows and Linux".
   `--force`, `--update`) leaves the target `.gitattributes` with one managed
   block, marked like the `CLAUDE.md` block, that sets `text=auto eol=lf` for
   `.harness/` files and `text eol=lf` for each shell script the harness ships
-  (changed by D1 in the workpad).
+  (changed by D1 in the workpad). A file that already holds several complete
+  blocks keeps them, each refreshed in place (D2).
 - AC2: An existing `.gitattributes` is merged: everything outside the block
   stays byte-identical, the previous file is backed up, and a second run
   changes nothing. `--dry-run` reports the change and writes nothing. It works
