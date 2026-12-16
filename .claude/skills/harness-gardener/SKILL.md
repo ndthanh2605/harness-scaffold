@@ -9,8 +9,9 @@ description: >
   then an invariant or model, then a skill, prose last. Also prunes prose rules a check already enforces. Read-only and
   report-only. Invoke on a schedule, on a new diff/PR, or when asked to
   "garden", "weed", or "sweep" the repo. Its `audit` mode is a one-shot
-  baseline (feedback-loop timings, fix/revert history, one verdict per
-  layer): run it once after installing the harness into a repo.
+  baseline (rung timings, a start from the docs alone, where past bugs came
+  from and whether a check would notice them again, one verdict per layer):
+  run it once after installing the harness into a repo.
 ---
 
 # Harness Gardener
@@ -70,7 +71,7 @@ tree find the same weeds.
 | `workaround` | suppressed warning, marker, swallowed error | copied as "how we do it here" |
 | `justification-comment` | prose defending a shortcut ("we use setTimeout because...") | the next agent finds the excuse convincing |
 | `nondeterministic` | sleeps, timing patches, order- or clock-dependent tests | produces flaky proof |
-| `unverifiable` | code with no test, command, or artifact that proves it works | cannot be checked by a reviewer or agent |
+| `unverifiable` | code with no test, command, or artifact that proves it works, or whose proof runs in no rung | cannot be checked by a reviewer or agent |
 | `token-cost` | duplicated prose rules, over-budget skill/CLAUDE.md, prose a check already enforces | every agent run pays for it |
 
 Give each weed a stable kebab-case `id` (for example
