@@ -27,7 +27,7 @@
 
 - [x] `bash scripts/validate.sh quick` on Git Bash with shellcheck: 92 of 92 cases, no skip
 - [x] the four new cases on WSL Debian with mawk
-- [x] 20 mutations: every one is caught
+- [x] 21 mutations: every one is caught
 
 ## Deviations
 
@@ -50,12 +50,16 @@ None.
   DienChan 6 of 144 (4 stories), LeanGoes-Dict 24 of 42 (one story), JustMessenger 0 of 9.
   The LeanGoes-Dict line is true today: US-005 waits in `human_review`, and
   `GeminiSettingsStore.cs` changed in `8d93b37` without its row.
-- 2026-12-16: **Mutations.** Two of 20 survived at first. "Being presented" needed a code
+- 2026-12-16: **Mutations.** Two of the first 20 survived at first. "Being presented" needed a code
   change after the rework commit; CRLF needed a trailing blank in the fixture, because
   two places strip the CR. Both cases were strengthened and then caught them.
 - 2026-12-16: **Not covered.** No agent has worked with the warning yet, so it is not
   known whether they act on it. One renewal of the workpad counts, whatever it says.
   No independent review (`harness-supervise` by a fresh agent) was run.
+- 2026-12-16: **Run time**, LeanGoes-Dict with 3 stories in `human_review`, Git Bash:
+  about 1.3 s before and 2.9 s with the check (3.5 s before the git calls that do not
+  depend on the story left the loop). Nothing is added when no story waits for review.
+  That edit was covered by three more mutation runs, one of them new (21 in all).
 - 2026-12-16: in_progress → human_review.
 
 ## Confusions

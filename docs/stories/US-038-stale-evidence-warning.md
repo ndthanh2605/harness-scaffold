@@ -104,4 +104,4 @@ Execution state lives in `docs/stories/US-038-stale-evidence-warning.workpad.md`
 
 `bash scripts/validate.sh quick`: 92 of 92 cases, shellcheck clean, no skip. All four
 US-037 task A clones get the warning; 5 stories are warned over 312 past states of four
-repos. Every one of 20 mutations is caught. Details and limits: the workpad `## Notes`.
+repos. Every one of 21 mutations is caught. Details and limits: the workpad `## Notes`.

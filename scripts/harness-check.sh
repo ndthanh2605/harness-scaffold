@@ -461,7 +461,7 @@ ev_declared() {
   ' "${files[@]}"
 }
 ev_workpad() { case "$1" in */execplan.md) REPLY="${1%/*}/workpad.md" ;; *) REPLY="${1%.md}.workpad.md" ;; esac; }
-ev_facts=""
+ev_facts="" ev_rows=""
 for f in "${!pk_status[@]}"; do
   [ "${pk_status[$f]}" = human_review ] || continue
   presented="$(ev_git log -1 --format=%H -G "$EV_STATUS" -- "$f")"
@@ -472,18 +472,16 @@ for f in "${!pk_status[@]}"; do
     for q in "${!pk_status[@]}"; do
       ev_workpad "$q"; ev_facts+=$'\n'"S$q"$'\037'"${pk_status[$q]}"$'\037'"$REPLY"
     done
+    ev_facts+=$'\nC\n'"$({ ev_git diff --name-only --no-renames HEAD; ev_git ls-files --others --exclude-standard; } | sed 's/^/F/')"
+    ev_rows="$(ev_git diff -U0 --no-color --no-ext-diff HEAD -- docs/TEST_MATRIX.md)"
   fi
   story_id "$f"; epic=""
   if [[ "$f" =~ /epics/(E[0-9]+)- ]]; then epic="${BASH_REMATCH[1]}"; fi
   # Age of a path: 0 = uncommitted, 1 = newest commit, and so on.
   msg="$({
     printf '%s\n' "$ev_facts"
-    printf 'C\n'
-    ev_git diff --name-only --no-renames HEAD | sed 's/^/F/'
-    ev_git ls-files --others --exclude-standard | sed 's/^/F/'
     ev_git log --format='C%H' --name-only --no-renames "$presented..HEAD" | sed '/^C[0-9a-f]\{40,\}$/!s/^/F/'
-    printf 'M\n'
-    ev_git diff -U0 --no-color --no-ext-diff HEAD -- docs/TEST_MATRIX.md
+    printf 'M\n%s\n' "$ev_rows"
     ev_git log -p -U0 --no-color --no-ext-diff --format='C%H' "$presented..HEAD" -- docs/TEST_MATRIX.md
   } | awk -F '\037' -v self="$f" -v id="$SID" -v epic="$epic" -v matrix="$([ -f docs/TEST_MATRIX.md ] && echo 1)" '
     function age(p) { return (p in seen) ? seen[p] : 1e9 }
