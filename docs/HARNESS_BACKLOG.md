@@ -223,6 +223,10 @@ and without the prose); then delete the questions on validation expectations and
 the workpad. Keep the others until a run measures them. Numbers and limits: the
 US-037 workpad.
 
+US-038 (2026-12-16) adds the check for `human_review` only: on past pushes a rule
+that covered `done` too would have warned on 111 of 146. Still open, for the human:
+delete the two questions once a replay shows that agents act on the warning.
+
 ## Missing Harness Capability
 
 ### Title
@@ -458,6 +462,51 @@ Run both, report both, and exit 1 when either fails.
 ### Risk
 
 Normal. The rung stays as strict.
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+Gate Messages No Test Ever Triggers
+
+### Discovered While
+
+Review of the ledger row `gate-rule-no-case` (count 3), 2026-12-16.
+
+### Current Pain
+
+A gate rule without a case can stop working and the suite stays green. Until now only
+a mutation run found such rules.
+
+### Evidence
+
+A line trace of `tests/run.sh` (92 cases) over the gate scripts: 46 of 113 messages
+that report a problem never fire. `harness-check.sh` 5 of 26 (a missing decision
+record, a manifest entry without a file, two matrix shape rules, the `CLAUDE.md`
+budget), `validate.sh` 5 of 7 (no rung, unknown rung, `harness-check` failed, `quick`
+hook failed, rung not configured), `new-story.sh` 6 of 6, `story-worktree.sh` 9 of 45,
+`install-harness.sh` 17 of 19, `.harness/deviation-scan.example` 4 of 10. US-038 since
+added a case for "`harness-check` failed". `secret-scan.sh`, `commit-lint.sh` and
+`deviations.sh` print their errors another way and were not counted.
+
+Limit: it finds messages, not rules inside a message. Most of the nine rules of US-030
+would still need a mutation.
+
+### Suggested Improvement
+
+1. Cases for the messages that keep a rung honest: the rest of `validate.sh` and of
+   `harness-check.sh`, then `deviation-scan`.
+2. A mode of `tests/run.sh` that traces the gate scripts (`BASH_ENV` with
+   `BASH_XTRACEFD`) and fails when a message neither fires nor is on a short list of
+   accepted ones (a failed download, a folder without write access).
+
+### Risk
+
+Normal: tests only, no gate changes.
 
 ### Status
 

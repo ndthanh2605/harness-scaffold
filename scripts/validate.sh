@@ -15,6 +15,8 @@
 #                then `.harness/quick` if it exists. Without the hook, quick is
 #                harness-check only and says so: a repo with code to lint or test
 #                adds `.harness/quick` (see .harness/quick.example).
+#                A `warn: evidence:` line of harness-check.sh is repeated last;
+#                it does not change the exit code.
 #   other rungs  run `.harness/<rung>` if present and executable; its exit code is
 #                the result. If the hook is absent the rung is "not configured"
 #                and FAILS (exit non-zero) — never a false green. A hook may opt
@@ -77,7 +79,9 @@ grep -qx "$rung" < <(tr ' ' '\n' <<< "$VALID_RUNGS") \
 
 if [ "$rung" = "quick" ]; then
   log "=== harness-check (base) ==="
-  bash scripts/harness-check.sh || fail "harness-check failed"
+  base="$(bash scripts/harness-check.sh)"; rc=$?
+  printf '%s\n' "$base"
+  [ "$rc" -eq 0 ] || fail "harness-check failed"
   if [ -f ".harness/quick" ]; then
     run_hook quick || fail "rung 'quick' failed"
   else
@@ -85,6 +89,8 @@ if [ "$rung" = "quick" ]; then
   fi
   log ""
   passed quick
+  # Repeated here, where output cut to its last lines still shows them.
+  grep '^warn: evidence: ' <<< "$base"
   exit 0
 fi
 

@@ -439,6 +439,91 @@ elif [ -e .git ]; then
   warn "git could not list the .harness/ hooks, so their exec bits were not checked — run 'git ls-files -s .harness' to see why."
 fi
 
+# --- Evidence of a presented story is as new as its code (warn only) ------------
+# For each story in human_review: a declared file outside docs/ that changed after
+# the commit that set human_review, while the workpad or the docs/TEST_MATRIX.md row
+# is older than that change. Quiet for a file that another story declares and is
+# working on, or has recorded in its workpad since. `done` stories are left out:
+# later stories change their files all the time. validate.sh repeats these lines.
+EV_STATUS='^[[:space:]]*human_review[[:space:]]*$'
+ev_git() { git -c core.quotePath=false "$@" 2>/dev/null; }
+# Prints "D<packet>\037<declared file>" for every packet, bundle documents included.
+ev_declared() {
+  local f files=()
+  for f in "${normal_stories[@]:-}"; do [ -z "$f" ] || files+=("$f"); done
+  for f in "${hr_execplans[@]:-}"; do [ -z "$f" ] || files+=("${f%/*}"/*.md); done
+  awk '
+    FNR == 1 { f = 0; p = FILENAME; if (p !~ /\/US-[^\/]*\.md$/) sub(/[^\/]*$/, "execplan.md", p) }
+    { sub(/[[:space:]]+$/, "") }
+    /^```files/ { f = 1; next }
+    /^```/ { f = 0 }
+    f && NF && !/</ { printf "D%s\037%s\n", p, $0 }
+  ' "${files[@]}"
+}
+ev_workpad() { case "$1" in */execplan.md) REPLY="${1%/*}/workpad.md" ;; *) REPLY="${1%.md}.workpad.md" ;; esac; }
+ev_facts=""
+for f in "${!pk_status[@]}"; do
+  [ "${pk_status[$f]}" = human_review ] || continue
+  presented="$(ev_git log -1 --format=%H -G "$EV_STATUS" -- "$f")"
+  [ -n "$presented" ] || continue   # no git, or not committed yet
+  [ -z "$(ev_git diff --name-only -G "$EV_STATUS" HEAD -- "$f")" ] || continue   # being presented
+  if [ -z "$ev_facts" ]; then
+    ev_facts="$(ev_declared)"
+    for q in "${!pk_status[@]}"; do
+      ev_workpad "$q"; ev_facts+=$'\n'"S$q"$'\037'"${pk_status[$q]}"$'\037'"$REPLY"
+    done
+  fi
+  story_id "$f"; epic=""
+  if [[ "$f" =~ /epics/(E[0-9]+)- ]]; then epic="${BASH_REMATCH[1]}"; fi
+  # Age of a path: 0 = uncommitted, 1 = newest commit, and so on.
+  msg="$({
+    printf '%s\n' "$ev_facts"
+    printf 'C\n'
+    ev_git diff --name-only --no-renames HEAD | sed 's/^/F/'
+    ev_git ls-files --others --exclude-standard | sed 's/^/F/'
+    ev_git log --format='C%H' --name-only --no-renames "$presented..HEAD" | sed '/^C[0-9a-f]\{40,\}$/!s/^/F/'
+    printf 'M\n'
+    ev_git diff -U0 --no-color --no-ext-diff HEAD -- docs/TEST_MATRIX.md
+    ev_git log -p -U0 --no-color --no-ext-diff --format='C%H' "$presented..HEAD" -- docs/TEST_MATRIX.md
+  } | awk -F '\037' -v self="$f" -v id="$SID" -v epic="$epic" -v matrix="$([ -f docs/TEST_MATRIX.md ] && echo 1)" '
+    function age(p) { return (p in seen) ? seen[p] : 1e9 }
+    function covered(f,  q) {
+      for (q in status) {
+        if (q == self || !((q, f) in decl)) continue
+        if (status[q] ~ /^(in_progress|rework)$/ || age(pad[q]) <= age(f)) return 1
+      }
+      return 0
+    }
+    { sub(/\r$/, "") }
+    !rows && /^D/ { p = substr($1, 2); decl[p, $2] = 1; if (p == self) own[++n] = $2; next }
+    !rows && /^S/ { p = substr($1, 2); status[p] = $2; pad[p] = $3; next }
+    !rows && /^F./ { p = substr($0, 2); if (!(p in seen)) seen[p] = now; next }
+    $0 == "M" { rows = 1; now = 0; next }
+    /^C/ { if (!rows) { if ($0 != "C") order[$0] = ++now; else now = 0 } else now = order[$0]; next }
+    rows && /^[-+]\|/ && row == "" {
+      split($0, cell, "|")
+      if (cell[2] !~ ("(^|[^A-Za-z0-9])" id "([^0-9]|$)")) next
+      if (epic != "" && cell[2] ~ /E[0-9]/ && cell[2] !~ (epic "([^0-9]|$)")) next
+      row = now
+    }
+    END {
+      for (i = 1; i <= n; i++) {
+        f = own[i]
+        if (f ~ /^docs\// || !(f in seen) || done[f]++ || covered(f)) continue
+        w = (age(pad[self]) > age(f)); r = (matrix && (row == "" || row > age(f)))
+        if (!w && !r) continue
+        if (w) oldpad = 1
+        if (r) oldrow = 1
+        if (++k <= 3) list = list (k > 1 ? ", " : "") f
+      }
+      if (!k) exit
+      if (k > 3) list = list " and " (k - 3) " more"
+      print list " changed after its " (oldpad ? "workpad" : "") (oldpad && oldrow ? " and its " : "") (oldrow ? "docs/TEST_MATRIX.md row" : "")
+    }
+  ')"
+  [ -z "$msg" ] || warn "evidence: $f: in human_review, but $msg — renew what is out of date and say so to the human, whose earlier check covers the old code, or move the story to rework."
+done
+
 # --- Report --------------------------------------------------------------------
 printf '\n'
 if [ "$violations" -eq 0 ]; then

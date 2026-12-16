@@ -270,6 +270,9 @@ what it always caught, with human review remaining the backstop at the
   of this file that states the rule instead. It also fails when git tracks a
   rung hook (`.harness/quick`, `integration`, `e2e`, `platform`, `release`)
   without the exec bit, which `validate.sh` could not run in a Linux checkout.
+  It only warns (`warn: evidence:`, repeated at the end of `quick`) when a
+  declared file of a `human_review` story changed after its workpad or its
+  `TEST_MATRIX.md` row: renew them and tell the human, or go to `rework`.
   This needs no product code, so it runs even in a harness-only repo.
 - **L1 — source markers (opt-in, project-level).** `.harness/deviation-scan`
   (shipped as `.harness/deviation-scan.example`) is a language-agnostic gate

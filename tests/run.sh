@@ -2580,7 +2580,144 @@ case_story_worktree_remove_scan_fails() {
 
 # --- Runner --------------------------------------------------------------------------
 
+# US-038 (ledger presented-story-evidence-goes-stale): code of a story in
+# human_review changed and its workpad and matrix row stayed as they were.
+# mk_evidence_repo prints a repo with US-901 presented: src/a.py is declared, and
+# the code, the workpad, the row and the status are committed.
+mk_evidence_repo() {
+  local d; d="$(new_repo)"
+  mkdir -p "$d/scripts" "$d/docs/stories" "$d/src"
+  cp "$BASE/scripts/harness-check.sh" "$BASE/scripts/validate.sh" "$d/scripts/"
+  printf 'a = 1\n' > "$d/src/a.py"
+  ev_packet "$d/docs/stories/US-901-demo.md" in_progress src/a.py docs/note.md
+  printf 'start\n' > "$d/docs/stories/US-901-demo.workpad.md"
+  printf '## Matrix\n\n| Story | Contract |\n| --- | --- |\n| US-901 (demo) | old |\n| US-9012 | other |\n' > "$d/docs/TEST_MATRIX.md"
+  ev_commit "$d" work
+  ev_packet "$d/docs/stories/US-901-demo.md" human_review src/a.py docs/note.md
+  ev_commit "$d" present
+  printf '%s\n' "$d"
+}
+ev_packet() { mk_scan_packet "$@"; printf '\n## Acceptance Criteria\n\n- a\n' >> "$1"; }
+ev_commit() { git -C "$1" add -A; gcommit "$1" "$2"; }
+EV_WARN="warn: evidence: docs/stories/US-901-demo.md"
+
+case_evidence_stale_warns() {
+  local d; d="$(mk_evidence_repo)"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (just presented)"
+  expect_no_out "warn: evidence" "harness-check (just presented)"
+  printf 'a = 2\n' > "$d/src/a.py"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (uncommitted change)"
+  expect_out "$EV_WARN: in human_review, but src/a.py changed after its workpad and its docs/TEST_MATRIX.md row" "harness-check (uncommitted change)"
+  ev_commit "$d" fix
+  run bash "$d/scripts/harness-check.sh"
+  expect_out "src/a.py changed after its workpad and its docs/TEST_MATRIX.md row" "harness-check (committed change)"
+  # Renewed one by one; the row of US-9012 is not the row of US-901.
+  printf 'again\n' >> "$d/docs/stories/US-901-demo.workpad.md"
+  sed -i 's/other/changed/' "$d/docs/TEST_MATRIX.md"
+  run bash "$d/scripts/harness-check.sh"
+  expect_out "src/a.py changed after its docs/TEST_MATRIX.md row" "harness-check (workpad renewed, uncommitted)"
+  ev_commit "$d" workpad
+  run bash "$d/scripts/harness-check.sh"
+  expect_out "src/a.py changed after its docs/TEST_MATRIX.md row" "harness-check (workpad renewed)"
+  sed -i 's/old/new/' "$d/docs/TEST_MATRIX.md"
+  run bash "$d/scripts/harness-check.sh"
+  expect_no_out "warn: evidence" "harness-check (row renewed, uncommitted)"
+  ev_commit "$d" row
+  run bash "$d/scripts/harness-check.sh"
+  expect_no_out "warn: evidence" "harness-check (all renewed)"
+  # Renewed once does not cover the next change.
+  printf 'a = 3\n' > "$d/src/a.py"
+  ev_commit "$d" fix2
+  run bash "$d/scripts/harness-check.sh"
+  expect_out "src/a.py changed after its workpad and its docs/TEST_MATRIX.md row" "harness-check (changed again)"
+}
+
+case_evidence_stale_silent() {
+  local d; d="$(mk_evidence_repo)"
+  # A docs/ file, an undeclared file, and a commit that presents with code.
+  printf 'n\n' > "$d/docs/note.md"; printf 'b = 1\n' > "$d/src/b.py"
+  ev_commit "$d" other
+  run bash "$d/scripts/harness-check.sh"
+  expect_no_out "warn: evidence" "harness-check (docs/ and undeclared files)"
+  ev_packet "$d/docs/stories/US-901-demo.md" rework src/a.py
+  printf 'a = 2\n' > "$d/src/a.py"
+  ev_commit "$d" rework
+  run bash "$d/scripts/harness-check.sh"
+  expect_no_out "warn: evidence" "harness-check (rework)"
+  printf 'a = 22\n' > "$d/src/a.py"
+  ev_commit "$d" rework2
+  ev_packet "$d/docs/stories/US-901-demo.md" human_review src/a.py
+  run bash "$d/scripts/harness-check.sh"
+  expect_no_out "warn: evidence" "harness-check (being presented, uncommitted)"
+  ev_commit "$d" present2
+  run bash "$d/scripts/harness-check.sh"
+  expect_no_out "warn: evidence" "harness-check (presented again)"
+  ev_packet "$d/docs/stories/US-901-demo.md" "done" src/a.py
+  ev_commit "$d" close
+  printf 'a = 3\n' > "$d/src/a.py"
+  run bash "$d/scripts/harness-check.sh"
+  expect_no_out "warn: evidence" "harness-check (done)"
+  rm -rf "$d/.git"
+  ev_packet "$d/docs/stories/US-901-demo.md" human_review src/a.py
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (no git repository)"
+  expect_no_out "warn: evidence" "harness-check (no git repository)"
+}
+
+# Another story that declares the file answers for the change.
+case_evidence_stale_other_story() {
+  local d; d="$(mk_evidence_repo)"
+  ev_packet "$d/docs/stories/US-902-next.md" in_progress src/a.py
+  printf 'w\n' > "$d/docs/stories/US-902-next.workpad.md"
+  ev_commit "$d" next
+  printf 'a = 2\n' > "$d/src/a.py"
+  run bash "$d/scripts/harness-check.sh"
+  expect_no_out "warn: evidence" "harness-check (another story in progress)"
+  ev_packet "$d/docs/stories/US-902-next.md" "done" src/a.py
+  printf 'result\n' >> "$d/docs/stories/US-902-next.workpad.md"
+  ev_commit "$d" next-done
+  run bash "$d/scripts/harness-check.sh"
+  expect_no_out "warn: evidence" "harness-check (recorded by the other story)"
+  printf 'a = 3\n' > "$d/src/a.py"
+  ev_commit "$d" later
+  run bash "$d/scripts/harness-check.sh"
+  expect_out "$EV_WARN: in human_review, but src/a.py changed" "harness-check (changed after the other story closed)"
+}
+
+# A high-risk bundle in an epic, declared files in a sibling document, CRLF, and
+# a matrix row of the same ID in another epic. Then the end of validate.sh quick.
+case_evidence_stale_bundle_and_quick() {
+  local d b i; d="$(mk_evidence_repo)"; b="$d/docs/stories/epics/E07-x/US-901-big"
+  rm "$d"/docs/stories/US-901-demo*; mkdir -p "$b"
+  printf 'w\n' > "$b/workpad.md"
+  mk_scan_packet "$b/design.md" - src/a.py "src/b.py  " src/c.py src/d.py src/e.py
+  printf '# x\n\n## Status\n\nhuman_review\n' > "$b/execplan.md"
+  to_crlf "$b/execplan.md"; to_crlf "$b/design.md"
+  printf '| E07 US-901 | mine |\n| E08 US-901 | theirs |\n' >> "$d/docs/TEST_MATRIX.md"
+  ev_commit "$d" present
+  for i in a b c d e; do printf 'x = 9\n' > "$d/src/$i.py"; done
+  printf 'again\n' >> "$b/workpad.md"
+  sed -i 's/theirs/changed/' "$d/docs/TEST_MATRIX.md"
+  run bash "$d/scripts/validate.sh" quick
+  expect_rc 0 "validate.sh quick (stale evidence)"
+  expect_out "US-901-big/execplan.md: in human_review, but src/a.py, src/b.py, src/c.py and 2 more changed after its docs/TEST_MATRIX.md row" "validate.sh quick (bundle)"
+  grep -q '^warn: evidence: ' <<< "$(tail -n 1 <<< "$OUT")" || case_fail "validate.sh quick: the last line should repeat the warning, got: $(tail -n 1 <<< "$OUT")"
+  sed -i 's/mine/renewed/' "$d/docs/TEST_MATRIX.md"
+  run bash "$d/scripts/validate.sh" quick
+  expect_no_out "warn: evidence" "validate.sh quick (row of the epic renewed)"
+  [ "$(tail -n 1 <<< "$OUT")" = "=== validate:quick passed ===" ] || case_fail "validate.sh quick: last line changed without a warning"
+  printf '# x\n' > "$d/docs/stories/US-903-bad.md"
+  run bash "$d/scripts/validate.sh" quick
+  expect_rc 1 "validate.sh quick (harness-check fails)"
+  expect_out "US-903-bad.md: missing '## Status'" "validate.sh quick (harness-check fails)"
+  expect_out "Error: harness-check failed" "validate.sh quick (harness-check fails)"
+}
+
 ALL_CASES=(
+  evidence_stale_warns evidence_stale_silent evidence_stale_other_story
+  evidence_stale_bundle_and_quick
   validate_skip_nonzero
   validate_skip_line_counted
   validate_no_skip_line
