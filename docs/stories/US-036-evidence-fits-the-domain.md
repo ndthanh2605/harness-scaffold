@@ -116,4 +116,5 @@ Execution state lives in `docs/stories/US-036-evidence-fits-the-domain.workpad.m
 
 ## Evidence
 
-Pending.
+Commands, installer runs and the author's AC7 run are in the workpad `## Notes`.
+Still open: AC7 by a fresh agent, the independent review, and Linux CI.

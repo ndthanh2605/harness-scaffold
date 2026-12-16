@@ -3,20 +3,38 @@
 <!-- This is the live execution log for the story. Mutate freely.
      Do not store contract material here — that belongs in US-036-evidence-fits-the-domain.md. -->
 
-**Environment:** `<host>:<abs-workdir>@<short-sha>`
+**Environment:** `win32 Git Bash:F:/Projects/harness-scaffold.worktrees/US-036-evidence-fits-the-domain@b77b517`
 
 ## Plan
 
-- [ ] Step 1
-  - [ ] 1.1 Sub-step
+- [x] 1. Installer cases expect `docs/EVIDENCE.md`; seen red first.
+- [x] 2. Write `docs/EVIDENCE.md`; add it to the manifest and `docs/README.md`.
+- [x] 3. One line in the normal and the high-risk template.
+- [x] 4. Extend Steps 4, 6 and 7 of `harness-supervise`.
+- [x] 5. Apply the new step to E02 US-023 and E07 US-008 of DienChan.
+- [x] 6. Installer runs and gate on Git Bash and WSL.
+- [ ] 7. AC7 repeated by a fresh agent, arranged by the main session.
+- [ ] 8. Independent review (`harness-supervise`).
 
 ## Acceptance Criteria
 
-- [ ] Criterion 1 (mirrors story AC, checked off as verified)
+- [x] AC1 seven kinds: proof, what only looks like it, who produces it
+- [x] AC2 rules for every kind
+- [x] AC3 short, no required tool
+- [x] AC4 template lines
+- [x] AC5 supervise step and cold start
+- [x] AC6 shipped on install and `--update`
+- [ ] AC7 the author's run separates the two stories; the fresh agent's run is
+  still to come
 
 ## Validation
 
-- [ ] `<command>` — <what it proves>
+- [x] `bash scripts/validate.sh quick` on Git Bash, shellcheck on `PATH`, empty
+  `GIT_CONFIG_GLOBAL` — whole gate
+- [x] the same in a WSL Debian clone — whole suite, no shellcheck there
+- [x] scratch `inst.sh` on both systems — install into an empty folder, and
+  `--update` over an install of `96c2ae7`
+- [ ] AC7 by a fresh agent
 
 ## Deviations
 
@@ -38,8 +56,63 @@ None.
 
 ## Notes
 
-- YYYY-MM-DD: <progress note>
+- 2026-12-16: The packet was approved by the main session under authority the user
+  delegated, not by the user directly. todo → in_progress. HEAD: b77b517
+- 2026-12-16: **Red first.** `install_fresh_and_idempotent` and
+  `install_update_keeps_seeds` failed because `docs/EVIDENCE.md` was not installed.
+  Both were extended; no new case. `harness-check.sh` compares the manifest with
+  skill files only, so nothing else notices a missing `docs/` file.
+- 2026-12-16: **Design.** The reference is at `docs/EVIDENCE.md`, the declared path.
+  It has 46 lines and about 780 words. It has one rule beyond AC2, "One miss
+  counts for all", because of what E02 US-023 shows (next note). The definition of
+  a cold start is only there; the skill links to it.
+- 2026-12-16: **Correction to the packet's Design Notes.** They say the positions of
+  E02 US-023 were checked with the tables that produced them. That holds for the
+  closing script (`check-point-position-labels-data.mjs` is built from the
+  `phase2-*.md` tables), but not for the whole story. Two fresh agents also
+  measured 90 records with their own calibration and found 32 more than 20 px off. The
+  front report (`phase2-reverify-front.md`, Root causes 1) says the whole column table of band FA
+  is shifted by one column. The story closed with 5 of those FA records (379, 302,
+  124, 423, 399) unchanged and the band not measured again. US-026 then corrected 169
+  records, 63 of them among the 64 of band FA (computed from git, `421f1e8`,
+  `a6bb449^`, `2ee5c93`). The backlog item is reworded; the packet is not.
+- 2026-12-16: **AC7, E02 US-023: poor evidence.** Read-only, DienChan at `8cf9e2f`,
+  nothing rerun. Needs your decision:
+  - Data: missing a comparison with the source by a second method for all records.
+    The packet says `pos` was "independently verified correct" for the 91 flagged
+    records, but the script it cites reads the producer's tables, and "re-verified
+    against live data" compares the file with the change report.
+  - Data: the second method that was used covers 90 of 447 records and contradicts
+    the claim (rule 5). Its shifted-table finding is in the workpad only as an
+    "artifact on 210".
+  - UI: missing a comparison with the expected look. The random sample of
+    screenshots was judged "inside/near the face", not against the chart.
+  - Kept: the script is in no rung, and it exits 0 with records flagged.
+- 2026-12-16: **AC7, E07 US-008: fitting evidence**, with two smaller gaps. Same
+  conditions. Verified: the built package was installed on a named phone, with
+  versionCode 9 read back and 171 files in the package equal to the staged ones; the
+  changed screens were driven there; digests of the stored data are equal before and
+  after the update, read in a new process. The digests exposed a stray key during the
+  work, and the `lessons` step failed once. What was not exercised is named. Needs your decision:
+  - `cold start not run`: `canon.md`, `lessons.md` and `progress.md` are new feature
+    files and `drive.mjs` changed. No cold start is recorded, and one would touch
+    the owner's phone.
+  - Shown to fail: no failing run is recorded for the `canon` step.
+- 2026-12-16: **Limits of this AC7 run.** The author ran it, knew the outcome of both
+  stories, and wrote the reference with them in view. It shows that the step can be
+  applied, not that a fresh reader gets the same result. Plan step 7 is for that.
+- 2026-12-16: **Installer**, at `3bd47b3`, same numbers on Git Bash and WSL Debian.
+  Empty folder: 54 created, the reference identical to the source. `--update` over an
+  install of `96c2ae7`: 1 created (the reference), 4 updated (supervise, both
+  templates, `docs/README.md`) with backups, 49 skipped, a project line in
+  `docs/TEST_MATRIX.md` kept. `validate.sh quick` passes in every target.
+- 2026-12-16: **Gate** at `3bd47b3`. Git Bash with shellcheck: 88 cases passed,
+  `=== validate:quick passed ===`, 6 minutes. WSL Debian
+  clone: 86 cases passed, 2 not applicable, `passed with 1 skipped check(s)` (no
+  shellcheck there). Linux CI waits for the push.
+- 2026-12-16: Not changed, because not declared: the folder tree in the root
+  `README.md` does not list `docs/EVIDENCE.md`.
 
 ## Confusions
 
-<!-- only include when something was genuinely unclear during execution -->
+None.
