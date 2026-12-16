@@ -10,29 +10,21 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-15, after US-031 "Worktree per story".
-Phases 2, 2b, 3 and 4b are complete. Phase 4 has only the parked
-justification-comment item left. The Phase 5 precondition was rechecked on
-2026-12-14 over US-024..US-028 and does not hold: no reverted commit, but
-the latest sweep (`d5e09d7`) promoted `manifest-list-in-prose`. The human
-chose to work the open backlog items first, then recheck after a sweep that
-promotes nothing. Done since: "ADOPTION.md Says the Installer Overwrites
-CLAUDE.md" (tiny), "Seed List Is Copied Into Three Docs" (US-029), "Quick
-Gate Is Back Near 2m00s After the Update-Mode Cases" (US-030). The
-story-close sweep (`5fefab2`) promoted nothing. The Phase 5 precondition was
-rechecked again on 2026-12-14 over US-026..US-030 and **holds** (see the
-Phase 5 note). The human opened Phase 5 the same day: US-031 is done. Next:
-US-032, a bash list of deviations across stories (no `harness-cli`; not
-started, no packet yet).
-2026-12-15: added Phase 6 (consumer rollout and SDLC audit gaps), which starts
-after US-031 is `done`.
+Last updated: 2026-12-16, after US-034 "Worktree remove data loss".
+Phases 2, 2b, 3, 4b and 5 are complete. Phase 4 has only the parked
+justification-comment item left. Phase 5 opened on 2026-12-14, when its
+precondition held over US-026..US-030, and closed with US-031 and US-032. Phase 6
+(consumer rollout and SDLC audit gaps) is in progress: US-033 and US-034 are
+done, so the overlay is ready to install in the consumers. Next: the DienChan
+update.
 
 ## Resume Checklist (start of every session)
 
 1. `git pull` (via `harness-git-pull` once a story is open), then
    `bash scripts/validate.sh quick`. It must be green before new work starts.
 2. Read this file, then the newest story workpad
-   (`docs/stories/US-031-worktree-per-story/workpad.md` at the time of writing)
+   (`docs/stories/US-034-worktree-remove-data-loss/workpad.md` at the time of
+   writing)
    for open decisions.
 3. Pick the first unticked item below. Run `harness-intake` on it.
 4. When the story is done, run `harness-gardener diff <previous tip>` on the
