@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -93,3 +93,5 @@ Execution state lives in `docs/stories/US-039-quick-reports-both.workpad.md`.
 `bash scripts/validate.sh quick`: 94 of 94 cases, shellcheck clean, no skip. The two new
 cases were red first, and every one of 14 mutations of the change is caught. Details and
 limits: the workpad `## Notes`.
+
+Pushed: 438a17a..6396dd7 to origin/main on 2026-12-16. Linux CI run 49839063489 green.

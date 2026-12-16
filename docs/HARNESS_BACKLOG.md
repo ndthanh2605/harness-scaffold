@@ -439,38 +439,6 @@ proposed
 
 ### Title
 
-A Story Record Error Hides All Project Checks in Quick
-
-### Discovered While
-
-Updating DienChan, 2026-12-16.
-
-### Current Pain
-
-`validate.sh quick` stops at the first `harness-check.sh` failure, so the project's
-own `.harness/quick` does not run.
-
-### Evidence
-
-One closed story without evidence (E08 US-002) stopped the DienChan gate after 2 s;
-its eight app checks ran only when started by hand.
-
-### Suggested Improvement
-
-Run both, report both, and exit 1 when either fails.
-
-### Risk
-
-Normal. The rung stays as strict.
-
-### Status
-
-proposed
-
-## Missing Harness Capability
-
-### Title
-
 Gate Messages No Test Ever Triggers
 
 ### Discovered While
@@ -556,3 +524,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - Worktree Remove Can Delete Files Outside the Worktree (done)
 - Nothing Says What Proof Fits Which Kind of Change (done)
 - Audit Does Not Ask Where Mistakes Came From or What an Agent Can Observe (done)
+- A Story Record Error Hides All Project Checks in Quick (done)

@@ -1694,3 +1694,35 @@ Normal.
 ### Status
 
 done (US-035, pushed `54c793a..c701e1b` on 2026-12-16: origin of past mistakes, a start from the docs alone, past fixes put back, proof of done stories; a fresh agent audited a DienChan copy with it; Linux CI run 49746860254 green)
+
+## Missing Harness Capability
+
+### Title
+
+A Story Record Error Hides All Project Checks in Quick
+
+### Discovered While
+
+Updating DienChan, 2026-12-16.
+
+### Current Pain
+
+`validate.sh quick` stops at the first `harness-check.sh` failure, so the project's
+own `.harness/quick` does not run.
+
+### Evidence
+
+One closed story without evidence (E08 US-002) stopped the DienChan gate after 2 s;
+its eight app checks ran only when started by hand.
+
+### Suggested Improvement
+
+Run both, report both, and exit 1 when either fails.
+
+### Risk
+
+Normal. The rung stays as strict.
+
+### Status
+
+done (US-039, pushed `438a17a..6396dd7` on 2026-12-16; Linux CI run 49839063489 green)
