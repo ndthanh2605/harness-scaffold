@@ -63,6 +63,8 @@ docs/<...>
 
 ## Validation
 
+Choose proof that fits the kind of change: `docs/EVIDENCE.md`.
+
 | Layer | Expected proof |
 | --- | --- |
 | Unit | |

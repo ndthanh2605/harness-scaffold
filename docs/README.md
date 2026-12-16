@@ -7,6 +7,7 @@ future user-provided spec.
 
 - `HARNESS.md`: how humans and agents collaborate.
 - `FEATURE_INTAKE.md`: how prompts become tiny, normal, or high-risk work.
+- `EVIDENCE.md`: what counts as proof for each kind of change.
 - `ARCHITECTURE.md`: architecture discovery and boundary rules.
 - `TEST_MATRIX.md`: living map of behavior to proof.
 - `HARNESS_BACKLOG.md`: improvements discovered while working.

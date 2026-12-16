@@ -6,6 +6,8 @@ Explain what must pass before the story is done.
 
 ## Test Plan
 
+Choose proof that fits the kind of change: `docs/EVIDENCE.md`.
+
 | Layer | Cases |
 | --- | --- |
 | Unit | |

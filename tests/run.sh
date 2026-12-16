@@ -603,6 +603,7 @@ case_install_fresh_and_idempotent() {
   [ -f "$t/scripts/commit-lint.sh" ] || case_fail "fresh install: scripts/commit-lint.sh not installed"
   [ -f "$t/.claude/skills/harness-gardener/references/audit.md" ] || case_fail "fresh install: harness-gardener references/audit.md not installed"
   [ -f "$t/docs/templates/feature-map.md" ] || case_fail "fresh install: docs/templates/feature-map.md not installed"
+  [ -f "$t/docs/EVIDENCE.md" ] || case_fail "fresh install: docs/EVIDENCE.md not installed, but the story templates and harness-supervise point to it"
   [ ! -e "$t/tests" ] || case_fail "fresh install: repo-local tests/ was installed"
   [ ! -e "$t/.harness/quick" ] || case_fail "fresh install: repo-local .harness/quick was installed"
   git -C "$t" add -A
@@ -674,7 +675,8 @@ case_install_update_keeps_seeds() {
   run bash "$d/scripts/install-harness.sh" --directory "$t" --yes
   expect_rc 0 "install-harness.sh --yes (before update)"
   for f in "${seeds[@]}" docs/templates/story.md; do printf 'project line\n' >> "$t/$f"; done
-  rm "$t/docs/GARDEN_LEDGER.md"
+  # As in an install from before a seed and a managed file were added (US-036).
+  rm -f "$t/docs/GARDEN_LEDGER.md" "$t/docs/EVIDENCE.md"
   to_crlf "$t/docs/GLOSSARY.md"
   k="$(mktemp -d "$WORK/keep.XXXXXX")"
   for f in "${seeds[@]}" docs/GLOSSARY.md; do mkdir -p "$k/$(dirname "$f")"; cp "$t/$f" "$k/$f"; done
@@ -688,6 +690,7 @@ case_install_update_keeps_seeds() {
     cmp -s "$k/$f" "$t/$f" || case_fail "--update changed the seed $f"
   done
   cmp -s "$d/docs/templates/seed/GARDEN_LEDGER.md" "$t/docs/GARDEN_LEDGER.md" || case_fail "--update did not create the missing seed docs/GARDEN_LEDGER.md"
+  cmp -s "$d/docs/EVIDENCE.md" "$t/docs/EVIDENCE.md" || case_fail "--update did not create the missing managed file docs/EVIDENCE.md"
   cmp -s "$k/docs/GLOSSARY.md" "$t/docs/GLOSSARY.md" || case_fail "--update rewrote docs/GLOSSARY.md, which differs from the source only in CRLF"
   [ -z "$(find "$t/.harness-backup" -name GLOSSARY.md)" ] || case_fail "--update backed up docs/GLOSSARY.md, which differs only in CRLF"
 

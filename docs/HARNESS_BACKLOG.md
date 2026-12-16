@@ -395,8 +395,9 @@ what the story lists without asking whether it is the right kind of proof.
 
 ### Evidence
 
-DienChan E02 US-023 closed as "independently verified correct" on the tables that
-had produced the positions; two days later US-026 corrected 169 records. E04 US-003
+DienChan E02 US-023 closed as "independently verified correct". Its closing check
+read the tables that had produced the positions, and a separate check that had found
+the error was not followed up; two days later US-026 corrected 169 records. E04 US-003
 and US-004 were closed on web proof although the app ships as an APK.
 
 ### Suggested Improvement

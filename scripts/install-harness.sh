@@ -693,6 +693,7 @@ done <<'EOF'
 .claude/skills/principle-default-posture/SKILL.md
 .claude/skills/principle-enforcement-tiers/SKILL.md
 docs/templates/seed/ARCHITECTURE.md:docs/ARCHITECTURE.md
+docs/EVIDENCE.md
 docs/FEATURE_INTAKE.md
 docs/GLOSSARY.md
 docs/HARNESS.md

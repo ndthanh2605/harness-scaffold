@@ -4,7 +4,8 @@ description: >
   Independently re-verify a story at the in_progress → human_review gate:
   confirm Declared Files match what was actually touched, every workpad
   Deviation is ratified (not open), every Validation command actually passes
-  when rerun, and any Evidence field genuinely substantiates its claim.
+  when rerun, and any Evidence field genuinely substantiates its claim with
+  the right kind of proof for the change.
   Mechanizes the harness's L2 enforcement tier (evidence + independent
   rerun), and feeds each defect it finds into docs/GARDEN_LEDGER.md.
   Produces a verification report, never an approval — must escalate,
@@ -78,6 +79,23 @@ the taxonomy protects would defeat the taxonomy itself.
    that only restates the claim in different words does not substantiate it;
    flag it.
 
+   Then check that it is the right kind of proof, using `docs/EVIDENCE.md`:
+   - Name each kind from the diff and from the form in which people receive
+     the change, not from what the packet calls it.
+   - Compare the evidence with the row for that kind and with the rules for
+     every kind. Trace each check to its inputs: what does it compare with, and
+     who or what made that? Read the reports it cites, not only the summary.
+   - Proof that is missing is a mismatch even when every rerun passed, and even
+     when the packet says openly that it was left out. Report it as
+     `<kind>: missing <proof>`, and say if the packet disclosed it.
+   - A new or changed driver, setup script or feature map needs a cold start,
+     as `docs/EVIDENCE.md` defines it. If no valid one is recorded, start the
+     fresh agent yourself; your own run does not count, because you have
+     read the story. Do not run it when you cannot start an agent, or when it
+     would touch a real device, shared data, a paid service or the machine
+     outside the checkout. Then report `cold start not run: <document>`, the
+     reason, and the prompt to use.
+
 5. **L3 scan.** Before concluding, check whether anything touched in this
    change falls under the Hard Boundary above. If so, stop treating it as a
    normal finding — list it explicitly under "Needs your decision," not under
@@ -85,21 +103,24 @@ the taxonomy protects would defeat the taxonomy itself.
 
 6. **Ledger feed.** For each finding from Steps 1–4 that names a defect
    (an undeclared file, an open deviation, a failed rerun, unsubstantiated
-   evidence), ask: could an L0 check (`scripts/harness-check.sh`, a
-   `.harness/quick` gate) or an L1 hook have caught it before review? Then
+   evidence, proof missing for a kind, a failed cold start), ask: could an L0
+   check (`scripts/harness-check.sh`, a `.harness/quick` gate) or an L1 hook
+   have caught it before review? Then
    append or update a `docs/GARDEN_LEDGER.md` row. Reuse an existing `id`
    when the class matches: add the location, bump `count` per the ledger's
    counting rule, set `last seen`. Otherwise add a row at `tallied`. Start
    `impact` with `L2 (supervise <story id>):` and end it with
    `L0-catchable: yes — <which check>` or `L0-catchable: no — <why>`. Never
    change a row's `status`: promotion stays with `harness-gardener` and its
-   Rule of Three. Pure L3 items from Step 5 get no row. No defect, no write.
+   Rule of Three. Pure L3 items from Step 5 get no row, nor does
+   a cold start you could not run. No defect, no write.
 
 7. **Report.** Produce a short report with exactly two sections:
    - **Verified (L0–L2):** each check from Steps 1–4 that passed, one line
      each, with the command/output that proves it — not just "looks fine."
    - **Needs your decision:** anything from Step 2 (open deviation), Step 3
-     (failed or unverifiable rerun), Step 4 (unsubstantiated evidence), or
+     (failed or unverifiable rerun), Step 4 (unsubstantiated evidence, proof
+     missing for a kind, a cold start that failed or was not run), or
      Step 5 (L3 touch) — one line each, naming the item and why it needs a
      human, not a restatement of the whole diff. End each defect line with
      the ledger `id` Step 6 wrote.
