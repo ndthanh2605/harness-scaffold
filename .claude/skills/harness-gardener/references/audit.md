@@ -48,7 +48,8 @@ Do this first: once you have read the source, you can no longer tell what the
 docs leave out. If you may start a fresh agent, give it only the clone, this
 section and the one above.
 
-1. Pick a behavior that a recent commit changed and a user can see.
+1. Pick a behavior that a recent commit changed, a user can see, and the rules
+   above let you reach.
 2. In the clone, with only the docs (`README.md`, and what `CLAUDE.md` or
    `AGENTS.md` names), start the app, reach that behavior, and look at it: a
    screen, a response, a printed result. Without an app, use what the repo
@@ -103,7 +104,10 @@ Findings to record:
 List every test, lint or verify command that no rung runs (`package.json`
 scripts, `Makefile`, `scripts/check-*`, scripts kept with a story):
 `validate.sh` never shows their result. Run the ones the rules above allow;
-record rc and time, and repeat the `git status` comparison after each. A cheap,
+record rc and time, and repeat the `git status` comparison after each. Before
+running them, search them for absolute paths, writes and network calls. Of
+scripts that proved one finished story, run those that test the product and name
+the rest. A cheap,
 passing one is the easiest item to wire into `quick`.
 
 ## A2 — History
@@ -129,14 +133,16 @@ module, a data file). Each group of 2 or more is a candidate ledger row:
 - Reuse an existing ledger `id` when the pattern matches.
 - Fill `impact` with the SHAs and one line on what broke. A fix or revert is
   a real bug, so the row meets the Step 4 promotion clause at once.
-- Set `count` to the distinct files the fixes touched, as Step 4 defines it.
+- Set `count` to the distinct files the fixes touched, as Step 4 defines it. Put
+  the number of fixes in `impact`: many fixes to one file count as 1.
 
 A high-churn file with no matching test is an `unverifiable` candidate.
 
 ### Origin
 
-For each group, find the commit that brought the defect in and what it was
-copied from. Start with the earliest fix. This prints the commit and file that
+For the three costliest groups, find the commit that brought the defect in and
+what it was copied from; for the others write `not traced`. Start with the
+earliest fix, and split a group whose defects are unrelated. This prints the commit and file that
 last wrote each line the fix removed (skip the docs among them):
 
 ```bash
@@ -151,7 +157,8 @@ while read -r f; do
 done
 ```
 
-It prints nothing for a fix that only adds lines: something was missing, so
+For a long list, put `| sed -E 's/ +[0-9]+\) .*//' | sort | uniq -c` after the last
+`done`. It prints nothing for a fix that only adds lines: something was missing, so
 blame the code around the addition. It skips files the fix renamed or deleted:
 blame those by hand, under the old name. If the commit it names only moved or
 reformatted the line, search for the text. The search also finds the source
@@ -195,6 +202,7 @@ git -C "$T/clone" diff HEAD --stat     # read it: is the defect back?
 ```
 
 Keep the tests that came with the fix in place: they are what should notice.
+One experiment per clone at a time; make more clones to run them in parallel.
 Run the checks in the clone (`(cd "$T/clone" && bash scripts/validate.sh quick)`),
 rebuilding first if they read a build. Then clean up before the next fix:
 
@@ -240,13 +248,14 @@ path you filtered out, in A2 too, and why.
 ### Proof of done stories
 
 List the kinds of output the project has, as `docs/EVIDENCE.md` names them. For
-each kind, read the evidence of the two latest done stories that changed it,
+each kind, read the evidence of the two done stories that changed it last,
 and ask whether it is proof for that kind and independent of the method that
 made the result. Name the story and what is missing. With no done story for a
 kind, say so.
 
 ```bash
-grep -rlxE 'done[[:space:]]*' docs/stories --include='*.md'
+grep -rlxE 'done[[:space:]]*' docs/stories --include='*.md' |
+  while read -r f; do git log -1 --format="%cs $f" -- "$f"; done | sort -r | head -n 30
 ```
 
 ## A4 — Items

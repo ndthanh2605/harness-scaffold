@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+merging
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -71,6 +71,7 @@ Observe".
 ## Declared Files
 
 ```files
+README.md
 .claude/skills/harness-gardener/references/audit.md
 .claude/skills/harness-gardener/SKILL.md
 docs/stories/US-035-audit-origin-and-observability.md
@@ -108,5 +109,6 @@ Execution state lives in `docs/stories/US-035-audit-origin-and-observability.wor
 
 ## Evidence
 
-In progress. The proof so far is in the workpad; the E2E row (a fresh agent on a
-real repo) is open.
+A fresh agent ran A1 and A2 in full, part of A3 and five A4 items on DienChan and
+answered every new question; the independent review found no unsafe command. Details,
+and what changed after both, are in the workpad. Linux CI is still open.

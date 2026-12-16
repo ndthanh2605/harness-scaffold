@@ -16,7 +16,7 @@
 - [x] 4. Every command block extracted from the file and run on WSL and Git Bash.
 - [x] 5. Dry run on a clone of this repo, with six past fixes put back.
 - [x] 6. Full gate on Git Bash.
-- [ ] 7. E2E: a fresh agent follows the new steps on a real repo (arranged by the
+- [x] 7. E2E: a fresh agent follows the new steps on a real repo (arranged by the
   main session).
 
 ## Acceptance Criteria
@@ -28,17 +28,16 @@ who did not write it can follow it is what the open E2E row proves.
 - [x] AC2 start from the docs, read outside the docs, what a clone lacks, `not run`
 - [x] AC3 3 to 6 fixes put back one at a time in a clone outside the repo
 - [x] AC4 what may run, what runs in the clone, what needs a question
-- [ ] AC5 proof of done stories per kind; the link target `docs/EVIDENCE.md` comes
-  with US-036 and is checked by the main session after that lands
+- [x] AC5 proof of done stories per kind; `docs/EVIDENCE.md` is on main (US-036)
 - [x] AC6 report template and ledger guidance
-- [ ] AC7 the commands run as written; "a first-time reader can follow it" needs E2E
+- [x] AC7 the commands run as written; a first-time reader followed it (E2E)
 
 ## Validation
 
 - [x] every `bash` block of `audit.md`, extracted and run on WSL Debian and Git Bash
 - [x] dry run on a clone of this repo (Notes)
 - [x] `bash scripts/validate.sh quick` with shellcheck on `PATH`, Git Bash
-- [ ] E2E: a fresh agent given only the skill, on a real repo
+- [x] E2E: a fresh agent given only the skill, on a real repo
 
 ## Deviations
 
@@ -47,7 +46,13 @@ Every departure from the approved plan that crosses an `[INVARIANT]` (see
 its entry is still `open` (not yet `ratified`). Leave this reading "None." when
 empty.
 
-None.
+### D1 — Origin is traced for three groups, not for every one  (status: ratified)
+- Planned: AC1, "for each fix group, which commit introduced the defect".
+- Actual / proposed: the three costliest groups; the others say `not traced`.
+- Crosses invariant: AC1.
+- Why: the E2E run traced eleven groups; it took many commands and most of the
+  small groups ended in `unknown`.
+- Resolution: ratified under delegation by the main session, 2026-12-16.
 
 <!-- Template for each entry — copy below "None." (and remove "None.") when one occurs:
 ### D1 — <short title>  (status: open | ratified)
@@ -93,10 +98,29 @@ None.
   applies `with conflicts` counts as a fix that no longer applies (seven of the
   eleven fixes tried with a patch conflicted); slow rungs (382 s on Git Bash with other
   agents running) start with the closest check.
+- 2026-12-16: **Independent review** of `b77b517..f597b9b`: no command damages the
+  audited repo (unset variables, spaces, shallow clone, root and merge commits,
+  junctions). One blocking finding: the widened `unverifiable` kind also covered
+  recorded device proof. Fixed, with four smaller ones: blame skips renamed files,
+  paths with spaces, an unset `T` in the rungs block, personal git settings. The
+  main session replayed each failing case on the new text.
+- 2026-12-16: **E2E by a fresh agent** on DienChan, in a copy from before its first
+  audit, with the text of `f597b9b`. 29 minutes. It answered every new question and
+  reached the known results without having them: the app's start command is in no
+  document, `quick` notices none of six past fixes put back, checks outside the
+  ladder four, and `be71a2a` nobody. It also found what the first audit had not:
+  printed points that the shipped book protocols lose. The main session confirmed two
+  of them in the data.
+- 2026-12-16: Changed after that run, from its remarks: origin for three groups (D1);
+  a behavior the auditor may reach; what to search scripts for; the number of fixes
+  in `impact`; a shorter blame list; one experiment per clone; done stories by date.
+  The changed blocks were run on this repo; the whole was not followed again.
+- 2026-12-16: Rebased onto `54c793a`; `README.md` added to the declared files for its
+  one-line description. Approved under delegation by the main session, not by the
+  user directly. in_progress → human_review → merging.
 
 ## Confusions
 
 - The new text tells the auditor to keep the tests of a fix in place, so a
   plain `git revert` does not fit: it takes the tests out together with the fix.
-- `README.md` describes the audit mode in one line that does not name the new
-  questions. It is not a declared file, so it is unchanged.
+- None left open.
