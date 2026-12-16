@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -105,3 +105,5 @@ Execution state lives in `docs/stories/US-038-stale-evidence-warning.workpad.md`
 `bash scripts/validate.sh quick`: 92 of 92 cases, shellcheck clean, no skip. All four
 US-037 task A clones get the warning; 5 stories are warned over 312 past states of four
 repos. Every one of 21 mutations is caught. Details and limits: the workpad `## Notes`.
+
+Pushed: 5a34d72..abd41ab to origin/main on 2026-12-16. Linux CI run 49815049066 green.

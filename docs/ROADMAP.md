@@ -10,18 +10,18 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-16, after US-037.
+Last updated: 2026-12-16, after US-038.
 Phases 2, 2b, 3, 4b and 5 are complete. Phase 4 has only the parked
 justification-comment item left. Phase 6: 6a and 6b are complete. Rule
 ablation (US-037) ran on replays of closed stories, at the human's request,
-instead of waiting for five consumer stories. 6c stays parked.
+instead of waiting for five consumer stories. 6c stays parked. Next: 6d.
 
 ## Resume Checklist (start of every session)
 
 1. `git pull` (via `harness-git-pull` once a story is open), then
    `bash scripts/validate.sh quick`. It must be green before new work starts.
 2. Read this file, then the newest story workpad
-   (`docs/stories/US-035-audit-origin-and-observability.workpad.md` at the time
+   (`docs/stories/US-038-stale-evidence-warning.workpad.md` at the time
    of writing)
    for open decisions.
 3. Pick the first unticked item below. Run `harness-intake` on it.
@@ -318,6 +318,20 @@ repo. The items below have no backlog entry yet; intake files one, with its
   still holds. This is the one item that may justify its own skill, since its
   input and cadence differ from the gardener's. Relaxing human review for a
   lane changes the feature workflow, so it needs an L3 decision.
+
+**6d. Gate and installer gaps found on the consumers** (added 2026-12-16 at the
+human's request; no story opened yet for the unticked items)
+
+- [x] **US-038 Warn when presented evidence is older than its code** (normal), the
+  check that US-037 proposed. Done 2026-12-16.
+- [ ] **A story record error hides the project's checks in `quick`** (normal). Run
+  both, report both, fail when either fails. Backlog: "A Story Record Error Hides
+  All Project Checks in Quick".
+- [ ] **The installer names replaced files that had local edits** (normal). Do it
+  before the next overlay update of DienChan, JustMessenger and LeanGoes-Dict.
+  Backlog: "Installer Update Does Not Say Which Replaced Files Had Local Edits".
+- [ ] **The open-deviation gate reads entries, not text** (normal: it changes what a
+  gate accepts). Backlog: "Open-Deviation Gate Matches Text, Not Entries".
 
 ## Working Notes (gotchas hit in earlier sessions)
 
