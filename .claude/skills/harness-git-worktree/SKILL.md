@@ -59,9 +59,10 @@ Commit on the story branch. Do not push it before `merging`; then
 
    `remove` refuses when the worktree has uncommitted changes, when the
    branch has a commit that is not on the remote main branch, and when it
-   cannot tell. It also refuses when another worktree is inside this one, and
-   while a folder of the story is on another branch or left from a delete that
-   failed. Follow the fix in its message; never run `git worktree remove`
+   cannot tell. It also refuses an unfinished rebase, `git am` or merge that
+   holds work, another worktree inside this one, a git repository in a folder
+   git tracks, and a folder of the story that is on another branch or left from
+   a delete that failed. Follow the fix in its message; never run `git worktree remove`
    yourself, with or without `--force`: on Windows it follows junctions, such as
    a linked `node_modules`, and empties the folder they point to. `remove`
    unlinks them first.

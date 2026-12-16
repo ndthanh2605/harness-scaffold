@@ -335,12 +335,13 @@ Story Worktree Script Edge Cases Left After US-034
 
 ### Current Pain
 
-`scripts/story-worktree.sh` stops, guesses, or uses an old base in five states
-that US-034 left out of scope. None of them was seen to lose work.
+`scripts/story-worktree.sh` stops, guesses, uses an old base, or deletes
+something unusual in states that US-034 left out of scope. The last two below
+can lose data.
 
 ### Evidence
 
-The first four were reproduced by the review in throwaway repos:
+Reproduced by the reviews of US-031 and US-034 in throwaway repos, unless noted:
 
 - Submodules: `remove` can never succeed, because git does not remove a
   worktree with submodules. The message blamed programs using the folder; since
@@ -353,12 +354,20 @@ The first four were reproduced by the review in throwaway repos:
   unset or stale and the remote's default branch is another one.
 - Reasoned, not reproduced: a commit made between the landed check and
   `git branch -D` would lose its branch.
+- A worktree moved to a folder without the story's name and switched to another
+  branch is not recognized: `remove` prints `removed: no worktree` and deletes
+  the landed story branch. No work is lost.
+- A folder mounted inside the worktree (bind mount on Linux) is emptied by the
+  delete, which then fails with exit 1.
+- Commits that only a per-worktree ref (`refs/worktree/*`) holds are dropped
+  with the worktree, with exit 0.
 
 ### Suggested Improvement
 
 One case per item. Refuse an ambiguous ID in `remove` as `start` does, warn
 when `origin/HEAD` is unset or differs from the remote's default, and delete the
 branch only at the commit that was checked (`git update-ref -d <ref> <sha>`).
+Refuse a mount point inside the worktree and a non-empty `refs/worktree/`.
 
 ### Risk
 

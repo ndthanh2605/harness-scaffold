@@ -39,7 +39,7 @@ Every departure from the approved plan that crosses an `[INVARIANT]` (see
 its entry is still `open` (not yet `ratified`). Leave this reading "None." when
 empty.
 
-### D1 — `remove` needs powershell.exe on Windows  (status: open)
+### D1 — `remove` needs powershell.exe on Windows  (status: ratified)
 - Planned: the packet names no new dependency; its design relies on Git Bash
   `find -type l` to see junctions.
 - Actual / proposed: on Git Bash, `remove` also runs `powershell.exe` once to
@@ -50,24 +50,26 @@ empty.
   `git worktree remove` empties its target (probe in the Notes). `cmd dir /S`
   follows junctions and would not end in a cycle; `git clean -n` does not name
   them.
-- Resolution: the main session decides. The alternative is to drop
-  `refuse_unseen_junctions` and the case `story_worktree_remove_volume_junction`
-  and accept that one junction kind as a known loss.
+- Resolution: ratified by the main session on 2026-12-16, under the authority the
+  user delegated on 2026-12-15, not by the user directly.
 
-### D2 — Refusals beyond F1 to F5  (status: open)
+### D2 — Refusals beyond F1 to F5  (status: ratified)
 - Planned: the refusals listed in `design.md`.
 - Actual / proposed: `remove` also refuses an unfinished merge whose autostash
   holds uncommitted edits, a link in place of a tracked folder, a worktree
   folder that is itself a link, and a search that fails. A locked worktree, a
   worktree with submodules and an unreadable index were refused by git before;
-  they are now refused first, with their own message.
+  they are now refused first, with their own message. Added after supervise, at
+  the main session's request: an unfinished rebase, `git am` or notes merge, and
+  a git repository in a folder git does not ignore.
 - Crosses invariant: the script's interface (new refusals, exit 1).
 - Why: the first lost uncommitted work with exit 0, the second lost files
   outside the worktree; the others keep "nothing is unlinked before every check
   has passed".
-- Resolution: needs ratification.
+- Resolution: ratified by the main session on 2026-12-16, under the authority the
+  user delegated on 2026-12-15, not by the user directly.
 
-### D3 — Nested worktrees are found on disk, not in git's list  (status: open)
+### D3 — Nested worktrees are found on disk, not in git's list  (status: ratified)
 - Planned: compare the paths of the other registered worktrees (`design.md` 2).
 - Actual / proposed: search the folder for `.git` files that point into a
   `worktrees/` folder. A registered nested worktree whose folder is gone is not
@@ -75,7 +77,8 @@ empty.
 - Crosses invariant: design step 2.
 - Why: it also finds worktrees of other repositories, and needs no comparison
   of path spellings.
-- Resolution: needs ratification.
+- Resolution: ratified by the main session on 2026-12-16, under the authority the
+  user delegated on 2026-12-15, not by the user directly.
 
 <!-- Template for each entry — copy below "None." (and remove "None.") when one occurs:
 ### D1 — <short title>  (status: open | ratified)
@@ -128,6 +131,31 @@ empty.
   `=== validate:quick passed ===`, 3m25s. WSL Debian: 62 cases passed, one not
   applicable (volume junction), `=== validate:quick passed with 1 skipped
   check(s) ===`, because shellcheck is not installed there.
+- 2026-12-16: `harness-supervise` (fresh agent) on `0420966`: F1 to F5 confirmed
+  with its own runs, no weakened check, all three deviations recommended. It
+  found two losses with exit 0: edits in a rebase autostash (and the patches of
+  a stopped `git am`), and the commits of a repository inside a tracked folder.
+  Both reproduced, fixed, each with a case that failed first. Also fixed: three
+  messages whose command did not work, and an unproven check (N35).
+- 2026-12-16: State git keeps per worktree, probed behind a clean status.
+  Refused, because work can sit there: merge autostash, `rebase-merge`,
+  `rebase-apply` (rebase and am), `NOTES_MERGE_WORKTREE`. Not refused:
+  cherry-pick, revert and `sequencer` (they stash nothing; edits show in the
+  status) and bisect (a log only). Open: commits held only by `refs/worktree/*`
+  are dropped; in the backlog item.
+- 2026-12-16: OneDrive folders are reparse points without a LinkType. The old
+  walk entered none of the 233 folders of a real OneDrive, the new one all, and
+  ended (0.5 s, read only). Refusing would have blocked every repo in OneDrive.
+  A junction below such a folder was not tried.
+- 2026-12-16: Cost of naming nested repositories, 60,000 files in 4,000 packages
+  on a busy machine: `0420966` 21.4 and 28.2 s, new 22.4 and 30.4 s; with 100
+  nested repositories 22.2 s.
+- 2026-12-16: A worktree moved to a folder without the story's name and switched
+  to another branch is still not recognized (supervise 4): nothing in git ties
+  it to the story. No work is lost; in the backlog item.
+- 2026-12-16: Mutations on `24bc4ae`, N1–N35 and N26b, each confirmed to change
+  the file: 36/36 killed, 35 on Git Bash and N12 on WSL. WSL kills 30; the rest
+  (N8, N9, N11, N20, N23, N31) need junctions. The OneDrive walk has no case.
 
 ## Confusions
 
