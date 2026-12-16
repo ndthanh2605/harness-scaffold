@@ -65,8 +65,9 @@ toolchain — that keeps the scaffold general.
   skipped; a status that is not `open` or `ratified` (or given twice) shows as
   `unknown`. What it cannot read it warns about on stderr, with exit 0: a
   `## Deviations` section with `D<n>` or `status:` text but no entry, a
-  heading like `#### D2` or `### Deviation 7`, a workpad ending inside an open
-  comment or fence. The deviations of a story that has not landed are on its own
+  heading like `#### D2` or `### Deviation 7`, a line of that section that
+  starts like an entry (`**D2 (status: open).**`, `- D3 (status: open)`) but is
+  not a `###` heading, a workpad ending inside an open comment or fence. The deviations of a story that has not landed are on its own
   branch, not in this tree. A report, not a gate: `harness-check.sh` is the gate.
 - **`secret-scan.sh --staged | <base>..<head>`** — refuses secret-looking file
   paths (`.env*`, `id_rsa`, `*.key`, `*.pem`, `secrets/`, ...), in any letter

@@ -117,3 +117,21 @@ empty.
   E07-US-009; the same under mawk. New mutations: 32 applied, 32 killed
   (`\r` not stripped only under mawk). The per-file reset of the comment and the
   fence is now killed by `deviations_warn_unclosed_and_reset`.
+- 2026-12-16: Re-check N1 (tip 370bb5c): an unreadable deviation gave no warning
+  when its `## Deviations` section also held a readable entry. Fixed: in that
+  section a line that starts with indentation, a list marker, hashes and
+  emphasis, then `D<n>`, and has `(status:` later, and is not a well-formed
+  heading, warns (`**D2 (status: open).**`, `- D3 (status: open)`, ` ### D4`,
+  `###D5`, `1. D8 (status: open)`). A line warning, or a lookalike-heading warning,
+  inside the section suppresses the section-level warning, so one file does not
+  warn twice for the same thing. Case `deviations_warn_in_section` (failed
+  first). Mutations: 12 applied, 12 killed (two needed a fixed pattern or one
+  more case line: a second section after a warned one). Real data unchanged:
+  the same entries; DienChan copy still warns only for E02-US-023 and
+  E07-US-009, one each, now with the line wording; none in this repo.
+- 2026-12-16: Corrections and accepted limits. A fence indented four or more
+  spaces IS treated as a fence (the script strips indentation; CommonMark would
+  call it indented code). Accepted limit: a code span that wraps over several
+  lines before a `<!--` can hide entries if a later `-->` closes it, because the
+  backtick guard counts per line. Accepted by the re-check: only `## Deviations`
+  counts as the section (N2), and rare false warnings (N3).
