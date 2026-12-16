@@ -28,7 +28,7 @@ file="$2"
 msg="$(tr -d '\r' < "$file")"
 [ -n "$(printf '%s' "$msg" | tr -d '[:space:]')" ] || usage_fail "message file '$file' is empty — write the subject, a blank line, and a 'Why:' line"
 
-subject="$(printf '%s\n' "$msg" | head -n 1)"
+subject="${msg%%$'\n'*}"
 failures=0
 lint_fail() { printf 'FAIL: %s\n' "$*" >&2; failures=$((failures + 1)); }
 
@@ -37,9 +37,8 @@ if ! grep -qE "$TYPE_RE" <<< "$subject"; then
 fi
 
 # Count characters, not bytes: drop UTF-8 continuation bytes (0x80-0xBF), so the
-# count does not depend on the locale. Count from $msg directly: a $(...) around
-# the subject would drop a trailing CR on MSYS bash only.
-chars="$(printf '%s\n' "$msg" | head -n 1 | LC_ALL=C tr -d '\200-\277\n' | wc -c | tr -d '[:space:]')"
+# count does not depend on the locale.
+chars="$(printf '%s' "$subject" | LC_ALL=C tr -d '\200-\277' | wc -c | tr -d '[:space:]')"
 if [ "$chars" -gt "$MAX_SUBJECT" ]; then
   lint_fail "subject is $chars characters, over $MAX_SUBJECT — shorten the summary and move detail into the body"
 fi
