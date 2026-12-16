@@ -1591,3 +1591,37 @@ Normal: a new shipped script that only reads.
 ### Status
 
 done (US-032, pushed `03c60f0..f7e10c8` on 2026-12-16: `scripts/deviations.sh` lists every deviation, filtered by story, status and invariant, and warns about the ones it cannot read; 16 cases, 100/100 mutations killed, Linux CI run 49699905103 green)
+
+## Missing Harness Capability
+
+### Title
+
+Worktree Remove Can Delete Files Outside the Worktree
+
+### Discovered While
+
+2026-12-15 independent review of the final US-031 version.
+
+### Current Pain
+
+`story-worktree.sh remove` deletes through NTFS junctions and takes nested
+worktrees with it, and reports success.
+
+### Evidence
+
+Reproduced twice in throwaway repos: with `node_modules` in the worktree
+junctioned to the main tree's, `remove` printed `removed:` with exit 0 and the
+main tree's folder was empty. Four related gaps are listed in the US-034
+overview.
+
+### Suggested Improvement
+
+Refuse or unlink before deleting, with one test case per gap.
+
+### Risk
+
+High-risk: data loss is a hard gate.
+
+### Status
+
+done (US-034, pushed `06fff9a..8893fe4` on 2026-12-16: `remove` unlinks junctions before deleting, refuses nested worktrees, other repositories and work that git keeps outside `git status`, and names ignored paths; 11 new cases, Linux CI run 49704346802 green. Cases left out are in "Story Worktree Script Edge Cases Left After US-034")

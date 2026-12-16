@@ -218,40 +218,6 @@ updated throughout").
 
 ### Title
 
-Worktree Remove Can Delete Files Outside the Worktree
-
-### Discovered While
-
-2026-12-15 independent review of the final US-031 version.
-
-### Current Pain
-
-`story-worktree.sh remove` deletes through NTFS junctions and takes nested
-worktrees with it, and reports success.
-
-### Evidence
-
-Reproduced twice in throwaway repos: with `node_modules` in the worktree
-junctioned to the main tree's, `remove` printed `removed:` with exit 0 and the
-main tree's folder was empty. Four related gaps are listed in the US-034
-overview.
-
-### Suggested Improvement
-
-Refuse or unlink before deleting, with one test case per gap.
-
-### Risk
-
-High-risk: data loss is a hard gate.
-
-### Status
-
-accepted (US-034)
-
-## Missing Harness Capability
-
-### Title
-
 Hook Exec-Bit Check Misses a Symlinked Hook and a Pre-Commit Run
 
 ### Discovered While
@@ -417,3 +383,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - Git Worktree Isolation Per Story (Autonomous Multi-Agent Support) (done)
 - Installed Scripts Break Across Windows and Linux (done)
 - Queryable Deviation Log Across Stories (done)
+- Worktree Remove Can Delete Files Outside the Worktree (done)

@@ -173,6 +173,8 @@ empty.
 - 2026-12-16: **Approved under delegation** by the main session (user's message of
   2026-12-15), not by the user directly. The user did decide in chat that ignored
   files are named and then deleted. in_progress → human_review → merging.
+- 2026-12-16: Pushed `06fff9a..8893fe4`, Linux CI run 49704346802 green. merging →
+  done.
 
 ## Confusions
 
