@@ -1625,3 +1625,37 @@ High-risk: data loss is a hard gate.
 ### Status
 
 done (US-034, pushed `06fff9a..8893fe4` on 2026-12-16: `remove` unlinks junctions before deleting, refuses nested worktrees, other repositories and work that git keeps outside `git status`, and names ignored paths; 11 new cases, Linux CI run 49704346802 green. Cases left out are in "Story Worktree Script Edge Cases Left After US-034")
+
+## Missing Harness Capability
+
+### Title
+
+Nothing Says What Proof Fits Which Kind of Change
+
+### Discovered While
+
+The DienChan baseline audit, 2026-12-16.
+
+### Current Pain
+
+The story template leaves the Validation table empty, and `harness-supervise` reruns
+what the story lists without asking whether it is the right kind of proof.
+
+### Evidence
+
+DienChan E02 US-023 closed as "independently verified correct". Its closing check
+read the tables that had produced the positions, and a separate check that had found
+the error was not followed up; two days later US-026 corrected 169 records. E04 US-003
+and US-004 were closed on web proof although the app ships as an APK.
+
+### Suggested Improvement
+
+US-036: one shared reference, a template link and a supervise step.
+
+### Risk
+
+Normal.
+
+### Status
+
+done (US-036, pushed `b77b517..346c8ba` on 2026-12-16: `docs/EVIDENCE.md`, a line in both story templates and a step in `harness-supervise`; two fresh agents told a well proven story from a poorly proven one; Linux CI run 49743306976 green)

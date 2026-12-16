@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -119,4 +119,5 @@ Execution state lives in `docs/stories/US-036-evidence-fits-the-domain.workpad.m
 
 Commands, installer runs and the author's AC7 run are in the workpad `## Notes`.
 AC7 was repeated by two fresh agents that were not told the outcome; both separated
-the two stories. Independent review: ready to land. Linux CI is still open.
+the two stories. Independent review: ready to land. Pushed
+`b77b517..346c8ba`, Linux CI run 49743306976 green.

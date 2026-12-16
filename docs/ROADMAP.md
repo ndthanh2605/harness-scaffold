@@ -299,10 +299,10 @@ repo. The items below have no backlog entry yet; intake files one, with its
 - [ ] **US-035 Extend `references/audit.md`** (normal): trace a past agent mistake to
   the file or API it was copied from, and ask whether an agent can launch the
   app, reach the changed behavior and observe the result.
-- [ ] **US-036 Evidence by domain** (normal): one shared reference that says what
+- [x] **US-036 Evidence by domain** (normal): one shared reference that says what
   counts as proof per kind of project (UI, pipeline or compiler, service). The
   story template points to it.
-- [ ] **US-036 Supervise checks the kind of evidence** (normal, same story):
+- [x] **US-036 Supervise checks the kind of evidence** (normal, same story):
   `harness-supervise` flags proof that does not fit the domain, and requires a
   cold-start run for a new driver, script or feature map.
 - [ ] **Rule ablation** (normal): `harness-gardener/references/ablation.md`.

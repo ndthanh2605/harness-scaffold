@@ -382,40 +382,6 @@ accepted (US-035)
 
 ### Title
 
-Nothing Says What Proof Fits Which Kind of Change
-
-### Discovered While
-
-The DienChan baseline audit, 2026-12-16.
-
-### Current Pain
-
-The story template leaves the Validation table empty, and `harness-supervise` reruns
-what the story lists without asking whether it is the right kind of proof.
-
-### Evidence
-
-DienChan E02 US-023 closed as "independently verified correct". Its closing check
-read the tables that had produced the positions, and a separate check that had found
-the error was not followed up; two days later US-026 corrected 169 records. E04 US-003
-and US-004 were closed on web proof although the app ships as an APK.
-
-### Suggested Improvement
-
-US-036: one shared reference, a template link and a supervise step.
-
-### Risk
-
-Normal.
-
-### Status
-
-accepted (US-036)
-
-## Missing Harness Capability
-
-### Title
-
 Installer Update Does Not Say Which Replaced Files Had Local Edits
 
 ### Discovered While
@@ -523,3 +489,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - Installed Scripts Break Across Windows and Linux (done)
 - Queryable Deviation Log Across Stories (done)
 - Worktree Remove Can Delete Files Outside the Worktree (done)
+- Nothing Says What Proof Fits Which Kind of Change (done)
