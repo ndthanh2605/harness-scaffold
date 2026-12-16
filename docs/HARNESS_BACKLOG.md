@@ -371,7 +371,7 @@ Refuse a mount point inside the worktree and a non-empty `refs/worktree/`.
 
 ### Risk
 
-Normal.
+High-risk for the last two entries (data loss is a hard gate), normal for the rest.
 
 ### Status
 

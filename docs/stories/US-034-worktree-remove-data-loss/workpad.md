@@ -163,6 +163,16 @@ empty.
   is unchanged, and its `printf | head -n 1` under `pipefail` (lines 31 and 42)
   can die of SIGPIPE when `head` exits first. Not seen in 3,000 direct runs each
   of the base and of this branch. Not fixed here: the file is not declared.
+- 2026-12-16: **Second supervise**, after the rebase onto `06fff9a` (tip `cfb4104`):
+  ready to land, rebase lost nothing, one new non-blocking finding. A relative
+  folder link made in WSL stopped the PowerShell walk, and the message named no
+  link. Fixed by the main session: the walk now names a folder it cannot read.
+  Case `story_worktree_remove_unreadable_junction` failed first (rc 1), then passed;
+  two real WSL links were unlinked with rc 0 and the outside folder kept. This
+  last fix was not supervised again.
+- 2026-12-16: **Approved under delegation** by the main session (user's message of
+  2026-12-15), not by the user directly. The user did decide in chat that ignored
+  files are named and then deleted. in_progress → human_review → merging.
 
 ## Confusions
 

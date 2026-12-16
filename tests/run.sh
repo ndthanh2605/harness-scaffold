@@ -2306,6 +2306,22 @@ case_story_worktree_remove_volume_junction() {
   expect_rc 0 "remove (junction to a volume path removed)"
 }
 
+# Windows reports no link type for a junction it may not read, nor for a folder
+# link made in WSL. The walk must name it, not stop: it is unlinked like others.
+case_story_worktree_remove_unreadable_junction() {
+  local d w x; is_windows || not_applicable "junctions exist only on Windows"
+  d="$(mk_started_repo)"; w="$d.wt/US-101-alpha"; x="$d.ext"
+  mkdir -p "$x" "$w/vendor"
+  printf 'precious\n' > "$x/keep.txt"
+  mk_link "$w/vendor/shut" "$x"
+  (cd "$w/vendor" && MSYS_NO_PATHCONV=1 icacls.exe shut /deny '*S-1-1-0:(RD)' /L) >/dev/null \
+    || case_fail "fixture: icacls failed"
+  wt "$d" remove US-101
+  expect_file "$x/keep.txt" "remove (a junction that cannot be read)"
+  expect_rc 0 "remove (a junction that cannot be read)"
+  [ ! -e "$w" ] || case_fail "remove (a junction that cannot be read): the worktree is still there"
+}
+
 # F2: a worktree in an ignored folder of the story's worktree.
 case_story_worktree_remove_nested() {
   local d w n x; d="$(mk_started_repo)"; w="$d.wt/US-101-alpha"; n="$w/.claude/worktrees/help er"
@@ -2636,6 +2652,7 @@ ALL_CASES=(
   deviations_warn_in_section
   story_worktree_remove_links
   story_worktree_remove_volume_junction
+  story_worktree_remove_unreadable_junction
   story_worktree_remove_nested
   story_worktree_remove_nested_repo
   story_worktree_remove_other_branch

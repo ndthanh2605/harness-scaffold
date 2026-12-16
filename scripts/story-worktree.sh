@@ -254,7 +254,8 @@ refuse_leftover() {
 
 # Git Bash shows a junction whose target is a volume path as a plain folder, so
 # find would walk out of worktree $1 through it. Windows itself knows better. A
-# reparse point without a LinkType, as OneDrive makes, leads nowhere else.
+# reparse point without a LinkType is a folder OneDrive manages, which is searched,
+# or a link Windows cannot read, such as one made in WSL, which is named.
 refuse_unseen_junctions() {
   local p dir script long="\\\\?\\" ended=0
   case "$OSTYPE" in msys*|cygwin*) ;; *) return 0 ;; esac
@@ -268,8 +269,9 @@ $todo = New-Object Collections.Stack
 $todo.Push((New-Object IO.DirectoryInfo $env:STORY_DIR))
 while ($todo.Count) {
   foreach ($d in $todo.Pop().EnumerateDirectories()) {
-    if (($d.Attributes -band [IO.FileAttributes]::ReparsePoint) -and $d.LinkType) { $d.FullName }
-    else { $todo.Push($d) }
+    if (-not ($d.Attributes -band [IO.FileAttributes]::ReparsePoint)) { $todo.Push($d) }
+    elseif ($d.LinkType) { $d.FullName }
+    else { try { $null = $d.GetDirectories(); $todo.Push($d) } catch { $d.FullName } }
   }
 }
 "end"
