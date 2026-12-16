@@ -53,8 +53,10 @@ toolchain — that keeps the scaffold general.
   workpad) from `docs/templates/`.
 - **`story-worktree.sh start | path | remove <ID>`** — one `git worktree` per
   story on branch `story/<ID>-<slug>`, next to the repo in `<repo>.worktrees/`
-  (`STORY_WORKTREE_DIR` overrides). `remove` refuses uncommitted changes and
-  commits that are not on the main branch. Called by `harness-git-worktree`.
+  (`STORY_WORKTREE_DIR` overrides). `remove` refuses uncommitted changes,
+  commits that are not on the main branch, and a worktree nested in this one. It
+  unlinks links and junctions instead of deleting through them, and prints the
+  ignored paths it deletes. On Windows it needs `powershell.exe`. Called by `harness-git-worktree`.
 - **`deviations.sh [--status open|ratified] [--story <ID>] [--invariant <text>]`** —
   read-only list of every plan deviation in the workpads of the current tree
   (all four locations, epic stories as `E07-US-007`): story, entry, status,

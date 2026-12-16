@@ -31,7 +31,8 @@ never share a working tree, and a push never carries another story's commits.
 
    It prints `worktree: <path>` and `branch: story/<ID>-<slug>` (with the
    epic in front for an epic packet). A worktree made by another tool is
-   reused when it is on that branch.
+   reused when it is on that branch. `start` refuses when the branch is checked
+   out in the main working tree.
 
 2. Work only in that path from here on: `cd <path>`, and use absolute paths
    under it for file edits. Leave the main working tree alone.
@@ -58,9 +59,16 @@ Commit on the story branch. Do not push it before `merging`; then
 
    `remove` refuses when the worktree has uncommitted changes, when the
    branch has a commit that is not on the remote main branch, and when it
-   cannot tell. Follow the fix in its message; never bypass it with
-   `git worktree remove --force`. Ignored files in the
-   worktree are deleted with it, so copy out any you want to keep.
+   cannot tell. It also refuses when another worktree is inside this one, and
+   while a folder of the story is on another branch or left from a delete that
+   failed. Follow the fix in its message; never run `git worktree remove`
+   yourself, with or without `--force`: on Windows it follows junctions, such as
+   a linked `node_modules`, and empties the folder they point to. `remove`
+   unlinks them first.
+
+   Ignored files in the worktree are deleted with it, without a question; each
+   path is printed as `ignored: <path>`. Copy out any you want to keep (`.env`)
+   before you run it.
 
 To abandon a story with unlanded commits, ask the human first: deleting its
 branch loses them.

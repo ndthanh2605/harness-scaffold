@@ -323,6 +323,51 @@ Normal: changes what a gate accepts.
 
 proposed
 
+## Missing Harness Capability
+
+### Title
+
+Story Worktree Script Edge Cases Left After US-034
+
+### Discovered While
+
+2026-12-15 independent review of the final US-031 version (finding F6).
+
+### Current Pain
+
+`scripts/story-worktree.sh` stops, guesses, or uses an old base in five states
+that US-034 left out of scope. None of them was seen to lose work.
+
+### Evidence
+
+The first four were reproduced by the review in throwaway repos:
+
+- Submodules: `remove` can never succeed, because git does not remove a
+  worktree with submodules. The message blamed programs using the folder; since
+  US-034 it names the submodules, but there is still no supported way out.
+- `remove US-007` picks the only epic story that has a branch, while `start
+  US-007` refuses the same ID as ambiguous.
+- A top-level packet that shares its ID with an epic packet cannot be started:
+  the bare ID is ambiguous and no qualified form names the top-level one.
+- `start` silently branches from an old `origin/main` when `origin/HEAD` is
+  unset or stale and the remote's default branch is another one.
+- Reasoned, not reproduced: a commit made between the landed check and
+  `git branch -D` would lose its branch.
+
+### Suggested Improvement
+
+One case per item. Refuse an ambiguous ID in `remove` as `start` does, warn
+when `origin/HEAD` is unset or differs from the remote's default, and delete the
+branch only at the commit that was checked (`git update-ref -d <ref> <sha>`).
+
+### Risk
+
+Normal.
+
+### Status
+
+proposed
+
 ## Archived
 
 Closed items (implemented, done, rejected) are kept verbatim, in their
