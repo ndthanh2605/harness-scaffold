@@ -28,7 +28,11 @@ other places that ask for the same thing: they stay in both arms.
   one control where it should not. Try the control's lane first: a task that
   stops at a hard gate tells you nothing about a rule that applies at the end.
 - List the results that can be read from files, commits and commands, one point
-  each, per task. Say what counts as met. Do not score how a report reads.
+  each, per task. Say for each what is met and what is missed, with an example
+  when it needs judgment. Leave out what only the agent's report can show.
+- Write next to each point which part of the rule it measures. A nearby result
+  is not enough: a `Why:` line does not show that the right git skill was used.
+  A part without a point gets no verdict.
 - Write the reading rule too (step 5), and commit both before the first run.
 
 ## 4. Run
@@ -38,8 +42,11 @@ other places that ask for the same thing: they stay in both arms.
 - Score from the clone, not from the agent's report. A report that claims a state
   the files do not have is a result too.
 - When the arms differ, run that task again in both arms. One pair is noise:
-  in the first use of this method the only promising difference was gone in the
-  second pair.
+  in the first use of this method the difference of the first pair was gone in
+  the second, which had a new one. If that happens, run a third pair or give no
+  verdict on that point.
+- Let someone who did not run the experiment score the clones again, before
+  seeing your scores.
 - Record every run, also one that stopped or failed, with its token count.
 
 ## 5. Decide
@@ -49,7 +56,8 @@ other places that ask for the same thing: they stay in both arms.
 | met | missed, also when repeated | the rule works | keep |
 | met | met | redundant for these tasks | propose deleting |
 | missed | missed | prose does not work here | propose a check, then delete the prose |
-| not exercised | not exercised | nothing learned | no verdict |
+| not exercised or not measured | same | nothing learned | no verdict |
+| differs, but not the same way each time | | too few runs | no verdict |
 
 A verdict from replays is provisional. Say how many runs stand behind it, which
 model ran, and what was not exercised.

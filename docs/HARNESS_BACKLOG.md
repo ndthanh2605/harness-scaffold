@@ -214,14 +214,14 @@ is now an L0 rule in `scripts/harness-check.sh` and was deleted from
 `CLAUDE.md`. Still prose: "correct skill per git operation" and "workpad
 updated throughout").
 
-US-037 (2026-12-16) tested the whole step on replays with Sonnet. Provisional
-proposal, waiting for the human: delete the questions on product truth,
-architecture rules and git skills (met as often without them); replace the ones
-on validation expectations and the workpad with a check that warns when a commit
-changes a declared file of a story in `human_review` or `done` without touching
-its workpad and `TEST_MATRIX.md` row; keep the ones on the next agent and on
-deviations (not exercised); move the one on repeated patterns to
-`harness-supervise`. Numbers: the US-037 workpad.
+US-037 (2026-12-16) tested the whole step on 8 replays with Sonnet. No effect of
+the step repeated, but the runs are too few to delete a question on that ground.
+Provisional proposal, waiting for the human: add a check that warns when a
+commit changes a declared file of a story in `human_review` or `done` without
+touching its workpad and `TEST_MATRIX.md` row (4 of 4 runs missed the row, with
+and without the prose); then delete the questions on validation expectations and
+the workpad. Keep the others until a run measures them. Numbers and limits: the
+US-037 workpad.
 
 ## Missing Harness Capability
 
