@@ -101,3 +101,4 @@ None.
   weaker than "delete"; S6, S7 and S10 were defined too loosely; the method did not say what to do when a second pair
   differs in another way. `ablation.md`, the verdicts and the backlog are corrected; the scores and the packet's table
   are not changed. S3 (first pair) and S8 (second pair) both lean towards step 6, so a small effect is not ruled out.
+- 2026-12-16: The human approved in chat ("duyệt US-037, push harness-scaffold rồi xóa worktree"). Status merging.
