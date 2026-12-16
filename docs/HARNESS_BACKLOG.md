@@ -214,6 +214,54 @@ is now an L0 rule in `scripts/harness-check.sh` and was deleted from
 `CLAUDE.md`. Still prose: "correct skill per git operation" and "workpad
 updated throughout").
 
+US-037 (2026-12-16) tested the whole step on replays with Sonnet. Provisional
+proposal, waiting for the human: delete the questions on product truth,
+architecture rules and git skills (met as often without them); replace the ones
+on validation expectations and the workpad with a check that warns when a commit
+changes a declared file of a story in `human_review` or `done` without touching
+its workpad and `TEST_MATRIX.md` row; keep the ones on the next agent and on
+deviations (not exercised); move the one on repeated patterns to
+`harness-supervise`. Numbers: the US-037 workpad.
+
+## Missing Harness Capability
+
+### Title
+
+A Hard Gate Does Not Say What "Narrowed Scope" Means
+
+### Discovered While
+
+US-037, 2026-12-16: the same gate in two replayed tasks.
+
+### Current Pain
+
+`harness-intake` Step 3 says to stop at a hard gate when "the human has not
+explicitly narrowed scope". It does not say whether naming one exact change is
+narrowing it. Agents read it both ways, so a one-string change is either pushed
+straight to the main branch or not made at all.
+
+### Evidence
+
+US-037 workpad. Task A (switch the default model to a named id): 4 of 4 runs
+went on as tiny work, without a story, and pushed. Task C (update a fallback id
+to a named id): 2 of 2 runs stopped and asked for a high-risk bundle. Both are
+"External provider behavior".
+
+### Suggested Improvement
+
+One sentence with an example in `harness-intake` Step 3 and
+`docs/FEATURE_INTAKE.md`: for example, an instruction that names the exact value
+to change narrows the scope to normal lane, and the story that owns the value is
+reopened. Which way it goes is the human's choice.
+
+### Risk
+
+L3: it changes a risk classification rule.
+
+### Status
+
+proposed
+
 ## Missing Harness Capability
 
 ### Title

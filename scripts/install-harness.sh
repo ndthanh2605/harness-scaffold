@@ -687,6 +687,7 @@ done <<'EOF'
 .claude/skills/harness-git-worktree/SKILL.md
 .claude/skills/harness-supervise/SKILL.md
 .claude/skills/harness-gardener/SKILL.md
+.claude/skills/harness-gardener/references/ablation.md
 .claude/skills/harness-gardener/references/audit.md
 .claude/skills/principle-plan-deviation/SKILL.md
 .claude/skills/principle-invariant-markers/SKILL.md

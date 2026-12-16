@@ -125,6 +125,8 @@ Every prose rule costs tokens on every run. On each sweep:
   check already enforces. Propose deleting the prose and keeping the check.
 - List prose rules that a new check could enforce. Propose demoting them
   (prose to check) as a normal story.
+- When nobody knows whether a costly prose rule still changes what agents do,
+  propose testing it with `references/ablation.md`.
 - Report every `warn: ... over budget` line with a concrete split or cut.
 
 ## Step 7 — Report
