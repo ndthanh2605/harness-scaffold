@@ -36,7 +36,8 @@ Backlog: "Queryable Deviation Log Across Stories".
 - AC1: With no option, every real deviation entry in every workpad is listed
   once, with its story ID (with the epic in front for an epic story), entry
   number, status, title, `Crosses invariant` text and workpad path. The last
-  line gives the number of entries and how many are open. The workpad records
+  line gives the number of entries, how many are open and how many are
+  unknown, and the number of warnings when there are any. The workpad records
   an independent count on this repo that matches.
 - AC2: All four workpad locations are read: `docs/stories/*.workpad.md`,
   `docs/stories/<ID>-<slug>/workpad.md`, and the same two under
@@ -49,10 +50,17 @@ Backlog: "Queryable Deviation Log Across Stories".
   backticks, dashes and parentheses, and fields that wrap over several lines
   are all read correctly.
 - AC5: An entry whose status is missing or not `open`/`ratified` is listed as
-  `unknown`, never dropped. A missing `Crosses invariant` field is shown as
-  missing.
+  `unknown`, never dropped; so is one whose heading holds more than one
+  `(status: ...)`. A missing `Crosses invariant` field is shown as missing,
+  and `Invariant crossed:` is read like `Crosses invariant:`. A deviation the
+  script cannot read is not dropped silently: a warning naming the workpad
+  is printed when a `## Deviations` section mentions `D<n>` or `status:` but
+  yields no entry, when a heading looks like an entry but is not `### D<n>`,
+  and when a workpad ends inside an open comment or fence.
 - AC6: No match, or no workpad at all, exits 0 and says so. Wrong usage exits
-  2. The script writes nothing.
+  2. Warnings go to stderr, are shown for the workpads `--story` selects even
+  when no entry matches, and leave the exit code at 0. The script writes
+  nothing.
 - AC7: The help text says the log covers only the current tree: deviations of
   a story that has not landed are on its own branch.
 
