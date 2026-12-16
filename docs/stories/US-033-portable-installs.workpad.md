@@ -166,6 +166,8 @@ empty.
   2026-12-15), not by the user directly. Rebased onto `fdfa316`; one conflict in
   `docs/HARNESS_BACKLOG.md`, both new items kept. in_progress → human_review →
   merging.
+- 2026-12-16: Pushed `fdfa316..f8e847f`, Linux CI run 49698287630 green. merging →
+  done.
 
 ## Confusions
 

@@ -1508,3 +1508,40 @@ the latest `harness-gardener` sweep promoted no new weed.
 ### Status
 
 done (US-031, pushed `6c3df50..74c9c75` on 2026-12-15: `scripts/story-worktree.sh` and the `harness-git-worktree` skill give each story its own worktree and `story/*` branch, landed on main by fast-forward; 9 cases, 27/27 mutations killed, Linux CI run 49570071505 green. Autonomous task pickup is not part of it)
+
+## Missing Harness Capability
+
+### Title
+
+Installed Scripts Break Across Windows and Linux
+
+### Discovered While
+
+2026-12-15 platform check before the consumer rollout (ROADMAP Phase 6).
+
+### Current Pain
+
+The installer sets no line-ending rules, and nothing notices a hook committed
+without its exec bit. A repo set up on Windows passes its gate there and fails
+in a Linux or WSL checkout.
+
+### Evidence
+
+Both reproduced with a temporary install: a CRLF checkout stops Linux bash with
+`set: pipefail: invalid option name`, and a hook stored as `100644` stops
+`validate.sh` in a Linux clone with `exists but is not executable`. In
+consumers: JustMessenger tracks `.harness/quick` and `.harness/platform` as
+`100644`, and had to add its own LF rule with a comment naming this problem.
+
+### Suggested Improvement
+
+Merge a managed block of LF rules into the target's `.gitattributes`, and make
+`harness-check.sh` fail a tracked rung hook without the exec bit.
+
+### Risk
+
+Normal: touches the installer and adds one check.
+
+### Status
+
+done (US-033, pushed `fdfa316..f8e847f` on 2026-12-16: the installer keeps a managed block of LF rules in the target's `.gitattributes`, and `harness-check.sh` fails a rung hook tracked without its exec bit; 61 cases, 46/46 mutations killed, Linux CI run 49698287630 green)

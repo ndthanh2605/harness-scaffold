@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -158,4 +158,10 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-Pending: filled in when the story lands.
+- Pushed `fdfa316..f8e847f` to origin/main on 2026-12-16. Linux CI `quick` run
+  49698287630 green on `f8e847f`.
+- `validate.sh quick` on Git Bash with shellcheck: 61 cases, passed. WSL Debian: 61
+  cases, passed (shellcheck not installed there).
+- AC3 and AC4 rehearsals, mutations (46/46) and the fuzz runs are in the workpad.
+- Supervised twice by an independent agent. The first run found four defects, all
+  fixed; the second found nothing that blocks.

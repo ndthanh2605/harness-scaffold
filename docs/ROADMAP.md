@@ -271,8 +271,8 @@ repo. The items below have no backlog entry yet; intake files one, with its
 **6a. Make installs portable, then roll out to DienChan** (in this order; the
 `.harness/quick` item does not depend on the others)
 
-- [ ] **US-033 Portable installs** (normal, this repo, before any consumer
-  `--update`). Installed scripts and hooks must survive a Windows checkout
+- [x] **US-033 Portable installs** (normal, this repo, before any consumer
+  `--update`). Done 2026-12-16. Installed scripts and hooks must survive a Windows checkout
   (CRLF) and a commit made on Windows (lost exec bit). Backlog: "Installed
   Scripts Break Across Windows and Linux".
 

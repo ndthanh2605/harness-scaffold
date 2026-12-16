@@ -264,43 +264,6 @@ updated throughout").
 
 ### Title
 
-Installed Scripts Break Across Windows and Linux
-
-### Discovered While
-
-2026-12-15 platform check before the consumer rollout (ROADMAP Phase 6).
-
-### Current Pain
-
-The installer sets no line-ending rules, and nothing notices a hook committed
-without its exec bit. A repo set up on Windows passes its gate there and fails
-in a Linux or WSL checkout.
-
-### Evidence
-
-Both reproduced with a temporary install: a CRLF checkout stops Linux bash with
-`set: pipefail: invalid option name`, and a hook stored as `100644` stops
-`validate.sh` in a Linux clone with `exists but is not executable`. In
-consumers: JustMessenger tracks `.harness/quick` and `.harness/platform` as
-`100644`, and had to add its own LF rule with a comment naming this problem.
-
-### Suggested Improvement
-
-Merge a managed block of LF rules into the target's `.gitattributes`, and make
-`harness-check.sh` fail a tracked rung hook without the exec bit.
-
-### Risk
-
-Normal: touches the installer and adds one check.
-
-### Status
-
-accepted (US-033)
-
-## Missing Harness Capability
-
-### Title
-
 Worktree Remove Can Delete Files Outside the Worktree
 
 ### Discovered While
@@ -408,3 +371,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - Seed List Is Copied Into Three Docs (done)
 - Quick Gate Is Back Near 2m00s After the Update-Mode Cases (done)
 - Git Worktree Isolation Per Story (Autonomous Multi-Agent Support) (done)
+- Installed Scripts Break Across Windows and Linux (done)

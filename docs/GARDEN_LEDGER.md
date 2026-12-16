@@ -4,7 +4,7 @@ Weed tallies persisted across `harness-gardener` runs. The Rule of Three
 counts recurrences from this file, so keep `id`s stable and never delete a
 row. A pulled weed stays at `tallied`, and a retired rule moves to `retired`.
 
-Last sweep: 74c9c75 (2026-12-15, diff 12aa9fb..74c9c75: US-031 worktree per story, from the supervise findings and the gate, no separate gardener pass; promoted `stale-state-machine-copy` (structure); `gate-rule-no-case` reached count 3 and its promotion is open; three new rows tallied and pulled in the story)
+Last sweep: f8e847f (2026-12-16, diff fdfa316..f8e847f: US-033 portable installs, from the supervise findings and the gate, no separate gardener pass; two new rows tallied and pulled in the story, no promotion)
 
 Last ledger review: 2026-12-13 (ROADMAP Phase 3, after 3 or more sweeps). Rows at count 3 or more: `status-gate-prose` (already promoted-L0) and `skipped-gate-reads-green` (recurred, count 4, set to `proposed` by human decision). Every other row is below count 3 or already promoted. Counts are per row `id`, not summed per `kind`, so the parked Phase 4 justification-comment item stays parked
 
@@ -35,6 +35,8 @@ Last ledger review: 2026-12-13 (ROADMAP Phase 3, after 3 or more sweeps). Rows a
 | remove-hidden-dirty-state | unverifiable | 1 | 2026-12-15 | 2026-12-15 | L2 (supervise US-031): `story-worktree.sh remove` trusted plain `git status`, so `status.showUntrackedFiles=no` or an index flag hid uncommitted work that was then deleted. L0-catchable: yes, a `tests/run.sh` case | tallied | — (pulled in US-031: case `story_worktree_remove_hidden_work`) |
 | landed-check-local-fallback | unverifiable | 1 | 2026-12-15 | 2026-12-15 | L2 (supervise US-031): the landed check fell back to local `main` while `origin` existed. L0-catchable: yes, a case | tallied | — (pulled in US-031: case `story_worktree_landed_is_remote`) |
 | worktree-prune-global | unverifiable | 1 | 2026-12-15 | 2026-12-15 | L2 (supervise US-031): `git worktree prune` dropped the metadata of unrelated worktrees whose folder was away. L0-catchable: yes, a case | tallied | — (pulled in US-031: mutation M17) |
+| marker-merge-not-idempotent | unverifiable | 1 | 2026-12-16 | 2026-12-16 | L2 (supervise US-033): `install-harness.sh` removed duplicate managed blocks from a consumer's `.gitattributes`, which could pair two lone markers, and the next run deleted the project lines between them. Found by the reviewer's fuzz, not by the 39 mutations. L0-catchable: yes, a `tests/run.sh` case | tallied | — (pulled in US-033: case `install_gitattributes_merge`) |
+| write-through-symlink | unverifiable | 1 | 2026-12-16 | 2026-12-16 | L2 (supervise US-033): the installer wrote through a symlinked `.gitattributes`, possibly outside the repo, and logged success. L0-catchable: yes, a `tests/run.sh` case | tallied | — (pulled in US-033: case `install_gitattributes_symlink`) |
 
 `count`: distinct locations (files, plus later sweeps that find it again); repeats inside one file in one sweep count once
 `kind`: workaround | justification-comment | nondeterministic | unverifiable | token-cost
