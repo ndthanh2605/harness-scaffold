@@ -131,8 +131,8 @@ empty.
   when its `## Deviations` section also held a readable entry. Fixed: in that
   section a line that starts with indentation, a list marker, hashes and
   emphasis, then `D<n>`, and has `(status:` later, and is not a well-formed
-  heading, warns (`**D2 (status: open).**`, `- D3 (status: open)`, ` ### D4`,
-  `###D5`, `1. D8 (status: open)`). A line warning, or a lookalike-heading warning,
+  heading, warns (a bold `**D2 ...**`, a bullet `- D3 ...`, ` ### D4`,
+  `###D5`, a numbered `1. D8 ...`). A line warning, or a lookalike-heading warning,
   inside the section suppresses the section-level warning, so one file does not
   warn twice for the same thing. Case `deviations_warn_in_section` (failed
   first). Mutations: 12 applied, 12 killed (two needed a fixed pattern or one
