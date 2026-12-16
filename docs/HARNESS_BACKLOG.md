@@ -48,52 +48,6 @@ proposed | accepted | implemented | rejected
 
 ### Title
 
-Queryable Deviation Log Across Stories
-
-### Discovered While
-
-Adopting the Plan Deviation Protocol (ADR-0005) from chronicler. chronicler
-enforced it with a `scripts/validate-plan.sh` bash gate; that artifact is wrong
-for this lineage (no product code to scan here, and the mature sibling harness
-enforces through a Rust `harness-cli` + durable layer, not grep scripts).
-
-### Current Pain
-
-**Partially addressed by ADR-0006.** The structural half now runs mechanically in
-`scripts/harness-check.sh` (no `open` deviation on a done story; `## Declared Files`
-fences parse), and a language-agnostic source-marker gate ships as
-`.harness/deviation-scan.example`. What remains for this item is a **durable**
-record: bash gates are diff/branch-scoped and project-opt-in, with no queryable
-history of deviations across stories. A `harness-cli` durable surface would close
-that gap.
-
-### Evidence
-
-Deviations are spread over dozens of workpads in three kinds of location, and
-the only way to list them is an ad hoc `grep`, which also returns the template
-entry that each workpad holds inside an HTML comment.
-
-### Suggested Improvement
-
-A read-only bash script that lists every deviation from all workpads, filtered
-by story, status and invariant (human decision, 2026-12-14: no `harness-cli`,
-no new language). Retitled on 2026-12-15 from "Mechanical Plan-Deviation
-Enforcement via `harness-cli`". The gates that title asked for already exist:
-`harness-check.sh` fails an open deviation on a `done` story, and
-`deviation-scan` catches undeclared files and markers.
-
-### Risk
-
-Normal: a new shipped script that only reads.
-
-### Status
-
-accepted (US-032)
-
-## Missing Harness Capability
-
-### Title
-
 Installer Manifest Is Stale Relative to Skills
 
 ### Discovered While
@@ -372,3 +326,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - Quick Gate Is Back Near 2m00s After the Update-Mode Cases (done)
 - Git Worktree Isolation Per Story (Autonomous Multi-Agent Support) (done)
 - Installed Scripts Break Across Windows and Linux (done)
+- Queryable Deviation Log Across Stories (done)

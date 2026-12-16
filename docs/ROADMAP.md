@@ -248,8 +248,8 @@ Recheck 2026-12-14 over US-026..US-030: **holds**.
 - [x] **Git worktree isolation per story.** Backlog: "Git Worktree Isolation
   Per Story". Done 2026-12-15 in US-031: `scripts/story-worktree.sh` and
   `harness-git-worktree` (decision 0010).
-- [ ] **US-032 Deviation log across stories**: a bash script, no
-  `harness-cli` (human decision, 2026-12-14). Backlog: "Queryable Deviation
+- [x] **US-032 Deviation log across stories**: a bash script, no
+  `harness-cli` (human decision, 2026-12-14). Done 2026-12-16. Backlog: "Queryable Deviation
   Log Across Stories".
 
 ## Phase 6 — Consumer rollout and SDLC audit gaps

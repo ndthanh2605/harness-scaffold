@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -144,4 +144,11 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-Pending: filled in when the story lands.
+- Pushed `03c60f0..f7e10c8` to origin/main on 2026-12-16. Linux CI `quick` run
+  49699905103 green on `f7e10c8`.
+- `validate.sh quick` on Git Bash with shellcheck: 77 cases, passed (after the rebase
+  onto US-033).
+- The list matches an independent count entry by entry: 27 entries here, 98 in a
+  copy of DienChan, where it also warns about the two entries it cannot read.
+- Mutations 56/56, 32/32 and 12/12 killed. Supervised twice; the last fix was
+  checked by the main session.

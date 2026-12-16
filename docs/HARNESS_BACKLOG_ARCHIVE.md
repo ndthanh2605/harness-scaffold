@@ -1545,3 +1545,49 @@ Normal: touches the installer and adds one check.
 ### Status
 
 done (US-033, pushed `fdfa316..f8e847f` on 2026-12-16: the installer keeps a managed block of LF rules in the target's `.gitattributes`, and `harness-check.sh` fails a rung hook tracked without its exec bit; 61 cases, 46/46 mutations killed, Linux CI run 49698287630 green)
+
+## Missing Harness Capability
+
+### Title
+
+Queryable Deviation Log Across Stories
+
+### Discovered While
+
+Adopting the Plan Deviation Protocol (ADR-0005) from chronicler. chronicler
+enforced it with a `scripts/validate-plan.sh` bash gate; that artifact is wrong
+for this lineage (no product code to scan here, and the mature sibling harness
+enforces through a Rust `harness-cli` + durable layer, not grep scripts).
+
+### Current Pain
+
+**Partially addressed by ADR-0006.** The structural half now runs mechanically in
+`scripts/harness-check.sh` (no `open` deviation on a done story; `## Declared Files`
+fences parse), and a language-agnostic source-marker gate ships as
+`.harness/deviation-scan.example`. What remains for this item is a **durable**
+record: bash gates are diff/branch-scoped and project-opt-in, with no queryable
+history of deviations across stories. A `harness-cli` durable surface would close
+that gap.
+
+### Evidence
+
+Deviations are spread over dozens of workpads in three kinds of location, and
+the only way to list them is an ad hoc `grep`, which also returns the template
+entry that each workpad holds inside an HTML comment.
+
+### Suggested Improvement
+
+A read-only bash script that lists every deviation from all workpads, filtered
+by story, status and invariant (human decision, 2026-12-14: no `harness-cli`,
+no new language). Retitled on 2026-12-15 from "Mechanical Plan-Deviation
+Enforcement via `harness-cli`". The gates that title asked for already exist:
+`harness-check.sh` fails an open deviation on a `done` story, and
+`deviation-scan` catches undeclared files and markers.
+
+### Risk
+
+Normal: a new shipped script that only reads.
+
+### Status
+
+done (US-032, pushed `03c60f0..f7e10c8` on 2026-12-16: `scripts/deviations.sh` lists every deviation, filtered by story, status and invariant, and warns about the ones it cannot read; 16 cases, 100/100 mutations killed, Linux CI run 49699905103 green)

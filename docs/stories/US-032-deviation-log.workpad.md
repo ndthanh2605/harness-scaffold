@@ -150,3 +150,5 @@ empty.
   with its own fixtures and a DienChan copy, not by a third supervise run.
   Rebased onto `03c60f0`; the TEST_MATRIX conflict kept both rows. in_progress →
   human_review → merging.
+- 2026-12-16: Pushed `03c60f0..f7e10c8`, Linux CI run 49699905103 green. merging →
+  done.
