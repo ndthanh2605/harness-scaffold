@@ -16,9 +16,10 @@
 # remote main branch, when run from inside the worktree, and whenever it cannot
 # tell (folder missing, HEAD not on the story branch, hidden changes).
 #
-# `remove` deletes nothing outside the worktree. git worktree remove follows
-# NTFS junctions, so links git does not track are unlinked first, and another
-# worktree inside this one is refused. Ignored files are deleted, but named.
+# git worktree remove follows NTFS junctions, so `remove` unlinks the links git
+# does not track first. It refuses another worktree inside this one, and a
+# repository in a folder git tracks. Ignored files are deleted, but named. A
+# folder mounted inside the worktree is not noticed: its contents are deleted.
 #
 # Env overrides:
 #   STORY_WORKTREE_DIR=<abs dir>  parent of the worktrees
@@ -217,13 +218,23 @@ find_hidden() {
 # Refuse while a folder of this story other than WT exists: a worktree with the
 # story's name on another branch, or what a delete that failed left behind.
 refuse_leftover() {
-  local p name="${BRANCH#story/}"
-  while IFS= read -r p; do
+  local line p b name="${BRANCH#story/}"
+  while IFS= read -r line; do
+    case "$line" in
+      "worktree "*) p="${line#worktree }" b="" ;;
+      "branch "*)   b="${line#branch refs/heads/}" ;;
+    esac
+    [ -z "$line" ] || continue   # an empty line ends each entry
     if [ "$p" = "$MAIN_TREE" ] || [ "$p" = "$WT" ]; then continue; fi
+    if [ -n "$BRANCH" ] && [ "$b" = "$BRANCH" ]; then
+      # Keep the one that has the story's name.
+      if [ "${p##*/}" = "$name" ]; then b="$WT"; else b="$p"; fi
+      fail "two worktrees are on $BRANCH: $WT and $p — take one off it, then run this again; run: git -C '$b' checkout --detach"
+    fi
     if [ -n "$BRANCH" ]; then [ "${p##*/}" = "$name" ] || continue
     else names_story "${p##*/}" || continue; fi
     fail "the story's worktree $p is not on the story branch — check out story/${p##*/} there (git checkout -b if it is gone), then run this again."
-  done < <(git worktree list --porcelain | sed -n 's/^worktree //p')
+  done < <(git worktree list --porcelain)
   while IFS= read -r p; do
     if [ ! -e "$p" ] || [ "$p" -ef "$WT" ]; then continue; fi
     # A shared STORY_WORKTREE_DIR can hold another repository's worktree.
@@ -242,7 +253,8 @@ refuse_leftover() {
 }
 
 # Git Bash shows a junction whose target is a volume path as a plain folder, so
-# find would walk out of worktree $1 through it. Windows itself knows better.
+# find would walk out of worktree $1 through it. Windows itself knows better. A
+# reparse point without a LinkType, as OneDrive makes, leads nowhere else.
 refuse_unseen_junctions() {
   local p dir script long="\\\\?\\" ended=0
   case "$OSTYPE" in msys*|cygwin*) ;; *) return 0 ;; esac
@@ -256,8 +268,8 @@ $todo = New-Object Collections.Stack
 $todo.Push((New-Object IO.DirectoryInfo $env:STORY_DIR))
 while ($todo.Count) {
   foreach ($d in $todo.Pop().EnumerateDirectories()) {
-    if (-not ($d.Attributes -band [IO.FileAttributes]::ReparsePoint)) { $todo.Push($d) }
-    elseif ($d.LinkType) { $d.FullName }
+    if (($d.Attributes -band [IO.FileAttributes]::ReparsePoint) -and $d.LinkType) { $d.FullName }
+    else { $todo.Push($d) }
   }
 }
 "end"
@@ -271,24 +283,38 @@ PS
   [ "$ended" -eq 1 ] || fail "could not list the junctions in $1 with powershell.exe, so it is not safe to delete — fix the error above and run this again."
 }
 
-# The links in worktree $1 that git does not track, into LINKS. Refuses when one
-# stands in for a tracked folder, or when another worktree, of any repository,
-# is inside. Both streams end with an empty record, so a failure cannot pass for
-# a short list.
+# The links in worktree $1 that git does not track, into LINKS, and the git
+# repositories in its ignored folders, into REPOS. Refuses when a link stands in
+# for a tracked folder, when a repository is outside the ignored folders, or when
+# another worktree, of any repository, is inside. The find and ls-files streams end with an empty record, so a failure cannot pass for a short list.
 find_links() {
-  local p t i n line ended=0 magic=literal
-  LINKS=()
+  local p q t i n line ended=0 magic=literal
+  LINKS=() REPOS=()
   while IFS= read -r -d '' p; do
     if [ -z "$p" ]; then ended=1
     elif [ -L "$p" ]; then LINKS+=("${p#"$1"/}")
+    elif [ -d "$p" ]; then p="${p%/.git}"; REPOS+=("${p#"$1"/}")
     elif [ "$p" != "$1/.git" ]; then
       line="$(cat "$p")" || fail "cannot read $p."
       case "$line" in
-        'gitdir: '*/worktrees/*) fail "another worktree is inside $1: ${p%/.git} — move it out first: git worktree move '${p%/.git}' <new path>" ;;
+        'gitdir: '*/worktrees/*)
+          p="${p%/.git}"
+          # It can belong to another repository, whose git folder has to be named.
+          q="$(git -C "$p" rev-parse --git-common-dir 2>/dev/null)" \
+            || fail "another worktree is inside $1: $p — move it out first, with the git that made it."
+          fail "another worktree is inside $1: $p — move it out first: git --git-dir='$q' worktree move '$p' <new path>" ;;
       esac
     fi
-  done < <(find "$1" \( -type l -o -type f -name .git \) -print0 && printf '\0')
+  done < <(find "$1" \( -type l -o -name .git \) -print0 && printf '\0')
   [ "$ended" -eq 1 ] || fail "could not search all of $1 for links, so it is not safe to delete — fix the error above and run this again."
+  # check-ignore repeats the ignored ones in order: the first that is missing is
+  # not ignored, or check-ignore failed.
+  n="${#REPOS[@]}" i=0
+  if [ "$n" -gt 0 ]; then
+    while IFS= read -r -d '' p && [ "$p" = "${REPOS[i]:-}" ]; do i=$((i + 1)); done \
+      < <(printf '%s\0' "${REPOS[@]}" | git -C "$1" check-ignore -z --stdin)
+    [ "$i" -eq "$n" ] || fail "$1/${REPOS[i]} is a git repository of its own, in a folder git does not ignore — its commits would be lost; move its .git folder out first."
+  fi
   n="${#LINKS[@]}"
   [ "$n" -gt 0 ] || return 0
   ended=0
@@ -298,7 +324,13 @@ find_links() {
     for ((i = 0; i < n; i++)); do
       if [ "${LINKS[i]:-}" = "$t" ]; then unset 'LINKS[i]'; continue 2; fi
     done
-    fail "a link in $1 stands in for a folder git tracks ($t is behind it) — remove the link, then run: git checkout -- '$t'"
+    # The link is the outermost one on the way to $t.
+    p="$t" q="$t"
+    while :; do
+      if [ -L "$1/$q" ]; then p="$q"; fi
+      case "$q" in */*) q="${q%/*}" ;; *) break ;; esac
+    done
+    fail "$1/$p is a link, but git tracks files there — remove the link, then run: git -C '$1' checkout -- '$p'"
   done < <(printf ":($magic)%s\0" "${LINKS[@]}" | xargs -0 git -C "$1" ls-files -z -- && printf '\0')
   [ "$ended" -eq 1 ] || fail "could not compare the links in $1 with the files git tracks."
 }
@@ -326,12 +358,21 @@ cmd_remove() {
     if git -C "$WT" rev-parse --verify --quiet MERGE_AUTOSTASH >/dev/null; then
       fail "an unfinished merge in $WT holds uncommitted changes in its autostash — finish it, or run: git merge --abort"
     fi
+    # The other commands that keep work in the worktree's git folder. A
+    # cherry-pick, revert or bisect leaves uncommitted edits where status sees them.
+    gitdir="$(git -C "$WT" rev-parse --absolute-git-dir)"
+    if [ -e "$gitdir/rebase-apply/applying" ]; then
+      fail "an unfinished git am in $WT still holds patches — finish it, or drop them with: git am --quit"
+    elif [ -e "$gitdir/rebase-merge" ] || [ -e "$gitdir/rebase-apply" ]; then
+      fail "an unfinished rebase in $WT can hold uncommitted changes in its autostash — finish it, or run: git rebase --quit (it moves them to git stash)"
+    elif [ -n "$(ls -A "$gitdir/NOTES_MERGE_WORKTREE" 2>/dev/null || true)" ]; then
+      fail "an unfinished notes merge in $WT holds its conflicts — run: git notes merge --commit (or --abort)"
+    fi
   fi
   git merge-base --is-ancestor "refs/heads/$BRANCH" "$MAIN" \
     || fail "$BRANCH has commits that are not on $MAIN — land them first (harness-git-push), or delete the branch yourself to abandon them."
   if [ -n "$WT" ]; then
     # What git worktree remove refuses, refused here before anything is unlinked.
-    gitdir="$(git -C "$WT" rev-parse --absolute-git-dir)"
     [ ! -e "$gitdir/locked" ] || fail "$WT is locked — run: git worktree unlock '$WT'"
     if [ -n "$(ls -A "$gitdir/modules" 2>/dev/null || true)" ] || git -C "$WT" ls-files -s | grep '^160000 ' >/dev/null; then
       fail "$WT has submodules, and git does not remove such a worktree — ask the human how to proceed."
@@ -346,6 +387,9 @@ cmd_remove() {
     # branch drops the note), so that a delete cut short is not forgotten.
     git config "branch.$BRANCH.$LEFT_KEY" "$WT" || fail "could not write to the git config; run this again."
     [ -z "$ignored" ] || log "$ignored"
+    if [ "${#REPOS[@]}" -gt 0 ]; then
+      for p in "${REPOS[@]}"; do log "ignored: $p/ (a git repository, deleted with its commits)"; done
+    fi
     if [ "${#LINKS[@]}" -gt 0 ]; then
       log "unlinking ${#LINKS[@]} link(s); the folders they point to stay."
       for p in "${LINKS[@]}"; do printf '%s\0' "$WT/$p"; done | xargs -0 rm -f -- \

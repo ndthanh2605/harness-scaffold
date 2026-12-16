@@ -55,8 +55,8 @@ new_repo() {
   printf '%s\n' "$d"
 }
 
-gcommit() {  # $1 = repo, $2 = message; commits whatever is staged
-  git -C "$1" -c user.name=tests -c user.email=tests@example.invalid commit -q -m "$2"
+gcommit() {  # $1 = repo, $2 = message, rest = git commit options; commits whatever is staged
+  git -C "$1" -c user.name=tests -c user.email=tests@example.invalid commit -q -m "$2" "${@:3}"
 }
 
 to_crlf() {  # $1 = file, rewritten with CRLF line endings
@@ -2283,6 +2283,7 @@ case_story_worktree_remove_links() {
   wt "$d" remove US-101
   expect_file "$x/beta/.env" "remove (link in place of a tracked folder)"
   expect_rc 1 "remove (link in place of a tracked folder)"
+  if is_windows; then expect_out "checkout -- 'docs/stories/US-102-beta'" "remove (link in place of a tracked folder): the fix"; fi
   [ -L "$w/docs/stories/US-102-BETA" ] || case_fail "remove (refused): the link is gone"
 }
 
@@ -2307,7 +2308,7 @@ case_story_worktree_remove_volume_junction() {
 
 # F2: a worktree in an ignored folder of the story's worktree.
 case_story_worktree_remove_nested() {
-  local d w n; d="$(mk_started_repo)"; w="$d.wt/US-101-alpha"; n="$w/.claude/worktrees/help er"
+  local d w n x; d="$(mk_started_repo)"; w="$d.wt/US-101-alpha"; n="$w/.claude/worktrees/help er"
   git -C "$w" worktree add -q -b helper "$n"
   printf 'precious\n' > "$n/README.md"
   wt "$d" remove US-101
@@ -2321,12 +2322,33 @@ case_story_worktree_remove_nested() {
   wt "$d" remove US-101
   expect_file "$n/README.md" "remove (nested worktree of another repository)"
   expect_rc 1 "remove (nested worktree of another repository)"
-  git -C "$d.origin" worktree remove --force "$n"
+  # The printed command must work, although it is the other repository's.
+  x="$(sed -n "s/.*move it out first: \(git .*\) <new path>$/\1/p" <<< "$OUT")"
+  (cd "$d" && eval "$x '$d.out'") || case_fail "the printed command failed: $x"
+  expect_file "$d.out/README.md" "the printed git worktree move"
   # A folder that only shares the name's start is not inside.
   git -C "$d" worktree add -q -b near "$w-near"
   wt "$d" remove US-101
   expect_rc 0 "remove (a sibling worktree with a longer name)"
   [ -f "$w-near/README.md" ] || case_fail "remove: the sibling worktree is gone"
+}
+
+# A repository of its own inside the worktree: git status shows neither it nor
+# its commits when the files equal what the story branch tracks.
+case_story_worktree_remove_nested_repo() {
+  local d w n; d="$(mk_started_repo)"; w="$d.wt/US-101-alpha"; n="$w/docs/stories/US-102-beta"
+  git init -q "$n"; git -C "$n" config core.autocrlf false; git -C "$n" add -A; gcommit "$n" own
+  [ -z "$(git -C "$w" status --porcelain)" ] || case_fail "fixture: the nested repository should not show"
+  # Listed first, so that one answer too few cannot be taken for this one's.
+  git init -q "$w/vendor/a b"; gcommit "$w/vendor/a b" own --allow-empty
+  wt "$d" remove US-101
+  [ "$(git -C "$n" log -1 --format=%s 2>/dev/null)" = own ] || case_fail "remove (repository in a tracked folder): its commit is gone"
+  expect_rc 1 "remove (repository in a tracked folder)"
+  expect_out "docs/stories/US-102-beta" "remove (repository in a tracked folder) names it"
+  rm -rf "$n/.git"
+  wt "$d" remove US-101
+  expect_rc 0 "remove (repository in an ignored folder)"
+  expect_out "ignored: vendor/a b/ (a git repository" "remove names a repository in an ignored folder"
 }
 
 # F3: the worktree is on another branch.
@@ -2345,8 +2367,15 @@ case_story_worktree_remove_other_branch() {
   wt "$d" remove US-101
   expect_rc 1 "remove (story branch gone, its worktree on another branch)"
   git -C "$w" checkout -q -b story/US-101-alpha
+  # Two worktrees on the story branch: the advice must lead out of it.
+  git -C "$d" worktree add -q -f "$d.a-second" story/US-101-alpha
+  wt "$d" remove US-101
+  expect_rc 1 "remove (two worktrees on the story branch)"
+  expect_out "checkout --detach" "remove (two worktrees on the story branch)"
+  (eval "$(sed -n 's/.*run: \(git .*--detach\).*/\1/p' <<< "$OUT")") || case_fail "the printed command failed: $OUT"
   wt "$d" remove US-101
   expect_rc 0 "remove (back on the story branch)"
+  [ -f "$d.a-second/README.md" ] || case_fail "remove: the other worktree is gone"
 }
 
 # F4: the story branch is checked out in the main working tree.
@@ -2446,6 +2475,30 @@ case_story_worktree_remove_checks_first() {
   git -C "$w" merge --abort
   expect_file "$w/README.md" "merge --abort"
   git -C "$w" checkout -q -- README.md
+  # So do a rebase and a git am left unfinished on the way back to the branch,
+  # and a notes merge keeps its conflicts in the worktree's git folder.
+  git -C "$w" checkout -q -b other
+  printf 'side\n' > "$w/side.txt"; git -C "$w" add side.txt; gcommit "$w" side
+  git -C "$w" format-patch -q -1 --stdout > "$d.patch"
+  printf 'precious\n' > "$w/README.md"
+  GIT_SEQUENCE_EDITOR='sed -i.bak s/^pick/edit/' \
+    git -C "$w" -c user.name=t -c user.email=t@example.invalid rebase -q -i --autostash HEAD~1 >/dev/null 2>&1
+  git -C "$w" checkout -q story/US-101-alpha
+  [ -z "$(git -C "$w" status --porcelain)" ] || case_fail "fixture: the stopped rebase should leave a clean tree"
+  refused "git rebase --quit" "edits in a rebase autostash"
+  [ "$(git -C "$w" show "$(cat "$g/rebase-merge/autostash"):README.md")" = precious ] || case_fail "remove: the rebase autostash is gone"
+  git -C "$w" rebase --quit 2>/dev/null
+  [ "$(git -C "$w" show 'stash@{0}:README.md')" = precious ] || case_fail "rebase --quit, as the message says, did not keep the edits"
+  printf 'mine\n' > "$w/side.txt"; git -C "$w" add side.txt; gcommit "$w" mine
+  if git -C "$w" -c user.name=t -c user.email=t@example.invalid am "$d.patch" >/dev/null 2>&1; then case_fail "fixture: git am should stop"; fi
+  git -C "$w" reset -q --soft HEAD~1; git -C "$w" rm -q -f side.txt
+  refused "git am" "patches of a stopped git am"
+  [ -f "$g/rebase-apply/0001" ] || case_fail "remove: the patch queue is gone"
+  git -C "$w" am --quit
+  mkdir "$g/NOTES_MERGE_WORKTREE"; printf 'precious\n' > "$g/NOTES_MERGE_WORKTREE/note"
+  refused "git notes merge" "unfinished notes merge"
+  expect_file "$g/NOTES_MERGE_WORKTREE/note" "remove (unfinished notes merge)"
+  rm -r "$g/NOTES_MERGE_WORKTREE"
   cp "$g/index" "$d.index"; printf 'junk\n' > "$g/index"
   refused "git status failed" "unreadable index"
   cp "$d.index" "$g/index"
@@ -2481,6 +2534,13 @@ case_story_worktree_remove_scan_fails() {
     expect_file "$d/node_modules/keep.txt" "remove ($t fails)"
   done
   rm -f "$w/node_modules"
+  # git says it deleted the folder, but the folder is there.
+  mkdir "$d.git"
+  printf '#!/bin/sh\ncase "$*" in "worktree remove"*) exit 0 ;; esac\nexec "%s" "$@"\n' "$(command -v git)" > "$d.git/git"
+  chmod +x "$d.git/git"
+  PATH="$d.git:$PATH" wt "$d" remove US-101
+  expect_rc 1 "remove (git deletes nothing but reports success)"
+  git -C "$d" rev-parse --verify -q story/US-101-alpha >/dev/null || case_fail "remove (git deletes nothing): the branch is gone"
   mv "$w" "$d.real"
   mk_link "$w" "$d.real"
   wt "$d" remove US-101
@@ -2573,6 +2633,7 @@ ALL_CASES=(
   story_worktree_remove_links
   story_worktree_remove_volume_junction
   story_worktree_remove_nested
+  story_worktree_remove_nested_repo
   story_worktree_remove_other_branch
   story_worktree_start_main_tree
   story_worktree_remove_leftover
