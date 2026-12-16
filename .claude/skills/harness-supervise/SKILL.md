@@ -86,14 +86,18 @@ the taxonomy protects would defeat the taxonomy itself.
      every kind. Trace each check to its inputs: what does it compare with, and
      who or what made that? Read the reports it cites, not only the summary.
    - Proof that is missing is a mismatch even when every rerun passed, and even
-     when the packet says openly that it was left out. Report it as
+     when the packet says openly that it was left out. It counts as missing only
+     when something the story claims or could break rests on it. Report it as
      `<kind>: missing <proof>`, and say if the packet disclosed it.
-   - A new or changed driver, setup script or feature map needs a cold start,
-     as `docs/EVIDENCE.md` defines it. If no valid one is recorded, start the
+   - Evidence that shows the claim is false, or a summary that leaves out what its
+     own report found, is worse than missing proof. Report it first, as
+     `<kind>: contradicted by <file>`.
+   - A driver, setup script or feature map can need a cold start:
+     `docs/EVIDENCE.md` says when and how. If no valid one is recorded, start the
      fresh agent yourself; your own run does not count, because you have
      read the story. Do not run it when you cannot start an agent, or when it
-     would touch a real device, shared data, a paid service or the machine
-     outside the checkout. Then report `cold start not run: <document>`, the
+     would touch a real device (an emulator is not one), shared data, a paid
+     service or settings outside the checkout. Then report `cold start not run: <document>`, the
      reason, and the prompt to use.
 
 5. **L3 scan.** Before concluding, check whether anything touched in this
@@ -120,9 +124,11 @@ the taxonomy protects would defeat the taxonomy itself.
      each, with the command/output that proves it — not just "looks fine."
    - **Needs your decision:** anything from Step 2 (open deviation), Step 3
      (failed or unverifiable rerun), Step 4 (unsubstantiated evidence, proof
-     missing for a kind, a cold start that failed or was not run), or
+     missing for a kind or contradicting the claim, a cold start that failed or
+     was not run), or
      Step 5 (L3 touch) — one line each, naming the item and why it needs a
-     human, not a restatement of the whole diff. End each defect line with
+     human, not a restatement of the whole diff. Put what makes the story's main
+     claim doubtful first. End each defect line with
      the ledger `id` Step 6 wrote.
 
    If "Needs your decision" is empty, say so explicitly — do not omit the

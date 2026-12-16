@@ -13,8 +13,8 @@
 - [x] 4. Extend Steps 4, 6 and 7 of `harness-supervise`.
 - [x] 5. Apply the new step to E02 US-023 and E07 US-008 of DienChan.
 - [x] 6. Installer runs and gate on Git Bash and WSL.
-- [ ] 7. AC7 repeated by a fresh agent, arranged by the main session.
-- [ ] 8. Independent review (`harness-supervise`).
+- [x] 7. AC7 repeated by a fresh agent, arranged by the main session.
+- [x] 8. Independent review (`harness-supervise`).
 
 ## Acceptance Criteria
 
@@ -24,8 +24,7 @@
 - [x] AC4 template lines
 - [x] AC5 supervise step and cold start
 - [x] AC6 shipped on install and `--update`
-- [ ] AC7 the author's run separates the two stories; the fresh agent's run is
-  still to come
+- [x] AC7 the author's run and two fresh agents' runs separate the two stories
 
 ## Validation
 
@@ -34,7 +33,7 @@
 - [x] the same in a WSL Debian clone — whole suite, no shellcheck there
 - [x] scratch `inst.sh` on both systems — install into an empty folder, and
   `--update` over an install of `96c2ae7`
-- [ ] AC7 by a fresh agent
+- [x] AC7 by a fresh agent
 
 ## Deviations
 
@@ -112,6 +111,26 @@ None.
   shellcheck there). Linux CI waits for the push.
 - 2026-12-16: Not changed, because not declared: the folder tree in the root
   `README.md` does not list `docs/EVIDENCE.md`.
+- 2026-12-16: **AC7 by a fresh agent**, at `c391b70`. It got only the rules and each
+  repository as it was when its story closed, and was not told which story was
+  poor. E02 US-023: the evidence does not support the main claim (band FA one column
+  off, 14 known mismatches left, a summary that contradicts its report). E07 US-008: it
+  does. Every rerun of US-023 passes, so a rerun alone would have cleared it.
+- 2026-12-16: **Independent review** of `b77b517..c391b70`: ready to land, nothing
+  blocking; gate, both installers and the red tests repeated. Changed by the main
+  session from the two reports: missing proof counts only when the claim rests on it;
+  a form for evidence that contradicts the claim, reported first; rules 2 and 3
+  no longer ask for a failing run of a one-time check or for a rung the repo does
+  not have; proof must be newer than the change; a narrower cold-start trigger;
+  migrations named in the data row.
+- 2026-12-16: **AC7 and planning on the final wording**, by a second fresh agent on a
+  smaller model: same verdicts on both stories (US-023 "contradicted by" its own
+  report), and a Validation table for an invented story with a device row it would
+  not have written otherwise. After that run one phrase changed: a migration is
+  one "of data users already have", because the agent asked for a rollback of a file
+  in git. `README.md` was added to the declared files for its folder tree.
+- 2026-12-16: Approved under delegation by the main session, not by the user directly.
+  in_progress → human_review → merging.
 
 ## Confusions
 

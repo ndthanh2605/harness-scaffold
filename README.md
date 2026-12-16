@@ -227,6 +227,7 @@ harness-scaffold/
     HARNESS.md                       full operating model
     FEATURE_INTAKE.md                input types, risk flags, lanes
     ARCHITECTURE.md                  architecture discovery rules
+    EVIDENCE.md                      what counts as proof per kind of change
     GLOSSARY.md  ADOPTION.md
     TEST_MATRIX.md                   behavior-to-proof control panel
     HARNESS_BACKLOG.md               proposed harness improvements

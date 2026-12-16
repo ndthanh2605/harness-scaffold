@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+merging
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -74,6 +74,7 @@ Backlog: "Nothing Says What Proof Fits Which Kind of Change".
 ## Declared Files
 
 ```files
+README.md
 docs/EVIDENCE.md
 docs/README.md
 docs/templates/story.md
@@ -117,4 +118,5 @@ Execution state lives in `docs/stories/US-036-evidence-fits-the-domain.workpad.m
 ## Evidence
 
 Commands, installer runs and the author's AC7 run are in the workpad `## Notes`.
-Still open: AC7 by a fresh agent, the independent review, and Linux CI.
+AC7 was repeated by two fresh agents that were not told the outcome; both separated
+the two stories. Independent review: ready to land. Linux CI is still open.
