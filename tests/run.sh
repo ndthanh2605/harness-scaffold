@@ -2076,7 +2076,7 @@ Open, see notes. status: open
 X
   dv "$d"
   expect_rc 0 "deviations.sh"
-  expect_out "US-001-bold.workpad.md: ## Deviations mentions" "the bold form warns"
+  expect_out "US-001-bold.workpad.md: deviation not read as an entry" "the bold form warns"
   expect_out "US-007-number-only.workpad.md: ## Deviations mentions" "a D<n> alone warns"
   expect_out "US-008-status-only.workpad.md: ## Deviations mentions" "status: alone warns"
   expect_out "US-005-mixed.workpad.md: heading not read as an entry" "lookalike headings warn"
@@ -2094,7 +2094,7 @@ X
   # Filters that match nothing still show the warnings of the workpad the story filter selects.
   dv "$d" --story US-001
   expect_out "no entry matches" "--story US-001"
-  expect_out "US-001-bold.workpad.md: ## Deviations mentions" "--story US-001 keeps its warning"
+  expect_out "US-001-bold.workpad.md: deviation not read as an entry" "--story US-001 keeps its warning"
   expect_out "(warnings: 1)" "--story US-001 counts its warning"
   ! grep -qF "US-005-mixed" <<< "$OUT" || case_fail "--story US-001 showed the warning of another story"
   dv "$d" --status ratified --story US-005
@@ -2130,6 +2130,61 @@ X
   expect_out "US-002-b.workpad.md: ends inside an open code fence" "US-002 warns"
   expect_out "entries: 3, open: 2, unknown: 0, warnings: 2" "summary"
   ! grep -qF "D2 open" <<< "$OUT" || case_fail "a hidden entry was listed"
+}
+
+# An unreadable entry warns even when its section holds a readable one, once.
+case_deviations_warn_in_section() {
+  local d n; d="$(new_fixture)"
+  mk_wp "$d/docs/stories/US-001-a.workpad.md" <<'X'
+## Deviations
+### D1 - real (status: open)
+**D2 (status: open).** dropped?
+- D3 (status: open) dropped?
+ ### D4 - one space (status: open)
+###D5 - no space (status: open)
+D6 was only mentioned, with no status here
+1. D8 (status: open) numbered
+### D7 - read again (status: ratified)
+X
+  mk_wp "$d/docs/stories/US-002-b.workpad.md" <<'X'
+## Deviations
+**D1 (status: open).** the only one, unread
+X
+  mk_wp "$d/docs/stories/US-003-c.workpad.md" <<'X'
+## Deviations
+#### D1 (status: open) too deep, the only one
+X
+  mk_wp "$d/docs/stories/US-004-d.workpad.md" <<'X'
+## Notes
+**D1 (status: open).** outside any Deviations section
+X
+  mk_wp "$d/docs/stories/US-005-e.workpad.md" <<'X'
+## Deviations
+**D1 (status: open).** unread
+## Notes
+text
+## Deviations
+D2 was agreed, nothing else.
+X
+  dv "$d"
+  expect_rc 0 "deviations.sh"
+  n="$(grep -c 'US-005-e.workpad.md: ' <<< "$OUT" || true)"
+  [ "$n" -eq 2 ] || case_fail "US-005 gave $n warnings, expected 2 (one per section)"
+  expect_out "US-001 D1 open | real" "D1 is listed"
+  expect_out "US-001 D7 ratified | read again" "D7 is listed"
+  for n in "**D2 (status: open)" "- D3 (status: open)" "### D4 - one space" "###D5 - no space" "1. D8 (status: open)"; do
+    expect_out "US-001-a.workpad.md: deviation not read as an entry" "$n warns"
+    expect_out "$n" "$n warns with its text"
+  done
+  ! grep -qF "D6 was only" <<< "$OUT" || case_fail "a plain mention warned"
+  n="$(grep -c 'US-001-a.workpad.md: ' <<< "$OUT" || true)"
+  [ "$n" -eq 5 ] || case_fail "US-001 gave $n warnings, expected 5"
+  n="$(grep -c 'US-002-b.workpad.md: ' <<< "$OUT" || true)"
+  [ "$n" -eq 1 ] || case_fail "US-002 gave $n warnings, expected exactly 1 (no second warning for the section)"
+  n="$(grep -c 'US-003-c.workpad.md: ' <<< "$OUT" || true)"
+  [ "$n" -eq 1 ] || case_fail "US-003 gave $n warnings, expected exactly 1"
+  ! grep -qF "US-004-d" <<< "$OUT" || case_fail "a line outside the Deviations section warned"
+  expect_out "entries: 2, open: 1, unknown: 0, warnings: 9" "summary"
 }
 
 # One awk for all workpads, however many there are.
@@ -2235,6 +2290,7 @@ ALL_CASES=(
   deviations_fence_shapes
   deviations_warn_unread
   deviations_warn_unclosed_and_reset
+  deviations_warn_in_section
 )
 
 if [ -n "${TESTS_ONLY:-}" ]; then

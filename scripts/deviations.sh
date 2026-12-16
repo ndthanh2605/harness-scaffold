@@ -57,7 +57,9 @@ A deviation that cannot be read is never dropped silently: a warning goes to
 stderr (the entries go to stdout, so a piped list stays clean) when a
 `## Deviations` section mentions `D<n>` or `status:` but yields no entry, when a
 heading looks like an entry but is not `### D<n>` (`#### D2`, `### **D4**`,
-`### Deviation 7`), and when a workpad ends inside an open comment or code
+`### Deviation 7`), when a line of a `## Deviations` section starts like an entry
+(`**D2 (status: open).**`, `- D3 (status: open)`, ` ### D4`, `###D5`) but is not a
+heading, and when a workpad ends inside an open comment or code
 fence. Warnings of the workpads that `--story` selects are shown even when no
 entry matches. They do not change the exit code.
 
@@ -200,7 +202,7 @@ function warn(msg) {
 }
 # The end of a `## Deviations` section: text that mentions an entry but none was read.
 function endsec() {
-  if (insec && sechit && !secparsed)
+  if (insec && sechit && !secparsed && !linewarned)
     warn("## Deviations mentions D<n> or status: but no entry was read (an entry heading must read ### D<n> - title (status: open or ratified))")
   insec = 0
 }
@@ -237,7 +239,7 @@ FNR == 1 {
   path = FILENAME
   ids(path)
   fpass = (fstory == "") || (wantepic ? tolower(sid) == fstory : tolower(gid) == fstory)
-  inc = 0; fence = ""; insec = 0; secparsed = 0; sechit = 0
+  inc = 0; fence = ""; insec = 0; secparsed = 0; sechit = 0; linewarned = 0
 }
 {
   sub(/\r$/, "")
@@ -263,12 +265,19 @@ FNR == 1 {
   }
   vis = strip($0)
   if (insec && (vis ~ /(^|[^A-Za-z0-9])D[0-9]/ || vis ~ /[Ss][Tt][Aa][Tt][Uu][Ss][ \t]*:/)) sechit = 1
+  # In a Deviations section, a line that starts like an entry (indentation,
+  # list marker, hashes, emphasis, then D<n>) and carries a "(status:" but is
+  # not a well-formed heading is a deviation that was not read.
+  if (insec && vis !~ /^#+[ \t]/ && tolower(vis) ~ /^[ \t]*([-*+][ \t]+|[0-9]+[.)][ \t]+)?(#+[ \t]*)?[*_]*d[0-9]+.*\([ \t]*status[ \t]*:/) {
+    warn("deviation not read as an entry (it must read ### D<n> - title (status: open or ratified)): " substr(trim(vis), 1, 80))
+    linewarned = 1
+  }
   if (vis ~ /^#+([ \t]|$)/) {
     finish()
-    if (vis ~ /^##?([ \t]|$)/) { endsec(); insec = (vis ~ /^##[ \t]+[Dd]eviations?([^A-Za-z]|$)/); secparsed = 0; sechit = 0 }
+    if (vis ~ /^##?([ \t]|$)/) { endsec(); insec = (vis ~ /^##[ \t]+[Dd]eviations?([^A-Za-z]|$)/); secparsed = 0; sechit = 0; linewarned = 0 }
     if (vis ~ /^###[ \t]+D[0-9]+([^0-9A-Za-z]|$)/) { open_entry(vis); secparsed++ }
     else if (tolower(vis) ~ /^#+[ \t]+[*_]*(d|deviation)[ \t]*[0-9]+/)
-      warn("heading not read as an entry (it must read ### D<n> - title (status: open or ratified)): " trim(vis))
+      { warn("heading not read as an entry (it must read ### D<n> - title (status: open or ratified)): " trim(vis)); if (insec) linewarned = 1 }
   } else if (active) {
     low = tolower(vis)
     if (vis ~ /^[ \t]*$/) infield = 0
