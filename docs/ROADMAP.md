@@ -10,11 +10,11 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-16, after the consumer merges.
+Last updated: 2026-12-16, after US-037.
 Phases 2, 2b, 3, 4b and 5 are complete. Phase 4 has only the parked
-justification-comment item left. Phase 6: 6a is complete, and 6b except rule
-ablation, which is US-037. The human asked to run it now on replays of closed
-stories instead of waiting for five consumer stories. 6c stays parked.
+justification-comment item left. Phase 6: 6a and 6b are complete. Rule
+ablation (US-037) ran on replays of closed stories, at the human's request,
+instead of waiting for five consumer stories. 6c stays parked.
 
 ## Resume Checklist (start of every session)
 
@@ -303,11 +303,13 @@ repo. The items below have no backlog entry yet; intake files one, with its
 - [x] **US-036 Supervise checks the kind of evidence** (normal, same story):
   `harness-supervise` flags proof that does not fit the domain, and requires a
   cold-start run for a new driver, script or feature map.
-- [ ] **Rule ablation** (normal): `harness-gardener/references/ablation.md`.
+- [x] **US-037 Rule ablation** (normal): `harness-gardener/references/ablation.md`.
   Run representative tasks with and without 1–3 costly rules, then keep,
   demote or propose deleting each. Start after about 5 consumer stories, with
   the Task Loop step 6 questions (backlog: "Task Loop Step 6 Questions Are
   Prose That Checks Could Answer"). Removing a validation requirement stays L3.
+  Done 2026-12-16 on replays; the verdicts are provisional and the check it
+  proposes is in that backlog item.
 
 **6c. Outer feedback loop** (parked)
 

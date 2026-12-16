@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -136,6 +136,9 @@ proposals.
 Execution state lives in `docs/stories/US-037-rule-ablation.workpad.md`.
 
 ## Evidence
+
+Approved by the human on 2026-12-16.
+Pushed: 4958db3..62319f3 to origin/main on 2026-12-16.
 
 Scores, verdicts and limits: workpad `## Notes`. In short: 8 runs, and no
 difference between the arms repeats, though S3 and S8 each lean towards the rule
