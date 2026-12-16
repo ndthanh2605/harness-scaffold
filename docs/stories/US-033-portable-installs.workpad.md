@@ -159,6 +159,13 @@ empty.
 - 2026-12-16: **Mutations** on WSL: 46/46 killed (M19 retired, N01 to N08 new).
   Git Bash rerun of N01, N03, N04, N08: killed. `ac3.sh` and `ac4.sh` rerun with
   the new rule: same results as before.
+- 2026-12-16: **Second supervise**, on the fixes only (`172e564..3dec852`): ready to
+  land, no blocking finding. Two wording remarks applied in `docs/ADOPTION.md` and
+  the TEST_MATRIX row.
+- 2026-12-16: **Approved under delegation** by the main session (user's message of
+  2026-12-15), not by the user directly. Rebased onto `fdfa316`; one conflict in
+  `docs/HARNESS_BACKLOG.md`, both new items kept. in_progress → human_review →
+  merging.
 
 ## Confusions
 

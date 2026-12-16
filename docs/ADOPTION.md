@@ -336,7 +336,7 @@ path, and the installer changes nothing outside the markers. The previous file
 is copied to `.harness-backup/<timestamp>/`.
 
 The last matching line wins in git. To treat one of these paths differently,
-add your rule below the block. A text file under `.harness/` that must keep
+add your rule below the block; a rule for it above the block has no effect. A text file under `.harness/` that must keep
 CRLF needs this, for example:
 
 ```text
