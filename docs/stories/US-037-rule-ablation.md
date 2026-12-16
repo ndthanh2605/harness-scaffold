@@ -137,6 +137,8 @@ Execution state lives in `docs/stories/US-037-rule-ablation.workpad.md`.
 
 ## Evidence
 
-Scores, verdicts and limits: workpad `## Notes`. In short: 8 runs, no point of the score table differs between the
-arms in a way that repeats. Two points were missed with and without the rule. Task C stopped at a hard gate in both
-arms, so there was no control.
+Scores, verdicts and limits: workpad `## Notes`. In short: 8 runs, and no
+difference between the arms repeats, though S3 and S8 each lean towards the rule
+in one pair. Two points were missed with and without the rule. Task C stopped at
+a hard gate in both arms, so there was no control. No question is proposed for
+deletion before a check replaces it.
