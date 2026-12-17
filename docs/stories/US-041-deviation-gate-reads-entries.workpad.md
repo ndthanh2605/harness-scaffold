@@ -52,6 +52,7 @@ None.
   before; `deviations.sh` lists it as `unknown` (none today in the four repositories).
 - 2026-12-17: No independent review (`harness-supervise`) was run.
 - 2026-12-17: in_progress → human_review.
+- 2026-12-17: The human approved in chat ("duyet"). human_review → merging.
 
 ## Confusions
 
