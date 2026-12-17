@@ -311,42 +311,6 @@ proposed
 
 ### Title
 
-Open-Deviation Gate Matches Text, Not Entries
-
-### Discovered While
-
-Closing US-032, 2026-12-16.
-
-### Current Pain
-
-`scripts/harness-check.sh` looks for the exact text `(status: open)` anywhere in
-a workpad. It fails on an example quoted in the Notes, and passes a real open
-deviation written any other way.
-
-### Evidence
-
-`fa6998d` turned CI red because the US-032 Notes quoted that text; no deviation
-was open. In the other direction, the US-032 reviewer found the form
-`(status: open, lead decision ...)` in DienChan's history, which the gate passes.
-
-### Suggested Improvement
-
-Read deviation entries the way `scripts/deviations.sh` does, so that the gate and
-the report agree. This must not let anything through that fails today, except
-text that is not an entry.
-
-### Risk
-
-Normal: changes what a gate accepts.
-
-### Status
-
-proposed
-
-## Missing Harness Capability
-
-### Title
-
 Update Dry Run Always Lists CLAUDE.md as Merged
 
 ### Discovered While
@@ -556,3 +520,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - Audit Does Not Ask Where Mistakes Came From or What an Agent Can Observe (done)
 - A Story Record Error Hides All Project Checks in Quick (done)
 - Installer Update Does Not Say Which Replaced Files Had Local Edits (done)
+- Open-Deviation Gate Matches Text, Not Entries (done)

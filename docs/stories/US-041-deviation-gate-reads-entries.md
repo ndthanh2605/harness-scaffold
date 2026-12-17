@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -103,4 +103,4 @@ gate on all 555 committed workpad versions of the four repositories: 11 change. 
 only quote the text. With the new gate, the current stories of all three consumers pass.
 Mutations and limits: the workpad `## Notes`.
 
-Not pushed yet; Linux CI has not run.
+Pushed: cc65137..46f161d to origin/main on 2026-12-17. Linux CI run 50082314331 green.

@@ -1764,3 +1764,39 @@ Normal.
 ### Status
 
 done (US-040, pushed `aafb841..7439256` on 2026-12-17; Linux CI run 50070470850 green. It compares with the git history of the harness, not with hashes recorded at install time)
+
+## Missing Harness Capability
+
+### Title
+
+Open-Deviation Gate Matches Text, Not Entries
+
+### Discovered While
+
+Closing US-032, 2026-12-16.
+
+### Current Pain
+
+`scripts/harness-check.sh` looks for the exact text `(status: open)` anywhere in
+a workpad. It fails on an example quoted in the Notes, and passes a real open
+deviation written any other way.
+
+### Evidence
+
+`fa6998d` turned CI red because the US-032 Notes quoted that text; no deviation
+was open. In the other direction, the US-032 reviewer found the form
+`(status: open, lead decision ...)` in DienChan's history, which the gate passes.
+
+### Suggested Improvement
+
+Read deviation entries the way `scripts/deviations.sh` does, so that the gate and
+the report agree. This must not let anything through that fails today, except
+text that is not an entry.
+
+### Risk
+
+Normal: changes what a gate accepts.
+
+### Status
+
+done (US-041, pushed `cc65137..46f161d` on 2026-12-17; Linux CI run 50082314331 green)
