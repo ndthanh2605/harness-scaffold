@@ -62,6 +62,7 @@ None.
   the `.gitattributes` block are not named. A remote install only says it cannot tell.
   The real update of the consumers was not run. No independent review.
 - 2026-12-17: in_progress → human_review.
+- 2026-12-17: The human approved in chat ("duyet Us 040"). human_review → merging.
 
 ## Confusions
 
