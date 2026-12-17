@@ -1800,3 +1800,74 @@ Normal: changes what a gate accepts.
 ### Status
 
 done (US-041, pushed `cc65137..46f161d` on 2026-12-17; Linux CI run 50082314331 green)
+
+## Missing Harness Capability
+
+### Title
+
+Update Dry Run Always Lists CLAUDE.md as Merged
+
+### Discovered While
+
+The overlay update of the three consumers to `cc65137`, 2026-12-17.
+
+### Current Pain
+
+`install-harness.sh --update --dry-run` prints `merge    CLAUDE.md` and counts it as
+updated whenever the file has a managed block, without comparing the block. The real
+run compares bytes, so a block that differs only in line endings is "merged" too. The
+reader looks for a `CLAUDE.md` change that is not there.
+
+### Evidence
+
+JustMessenger: the dry run said `updated: 9`, the real run `updated: 8` and skipped
+`CLAUDE.md`. DienChan and LeanGoes-Dict: the real run merged `CLAUDE.md` and wrote a
+backup, but only CRLF became LF, and git showed no change.
+
+### Suggested Improvement
+
+Build the merged file in the dry run too, and compare with `same_ignoring_cr`, as the
+other managed files do.
+
+### Risk
+
+Tiny: output and one needless backup; no content is at stake.
+
+### Status
+
+done (tiny lane, 2026-12-17, no packet): the dry run builds the merged file and both modes
+ignore line endings; case `install_update_current_claude_block`, red first
+
+## Missing Harness Capability
+
+### Title
+
+A Test Case Missing From ALL_CASES Never Runs
+
+### Discovered While
+
+US-041, 2026-12-17.
+
+### Current Pain
+
+`tests/run.sh` runs the hand-written list `ALL_CASES`. A `case_*` function that is not
+in it is skipped without a word in the full gate, while `TESTS_ONLY` runs it.
+
+### Evidence
+
+The three US-041 cases passed with `TESTS_ONLY`, and the full gate said "all 100
+case(s) passed" without them. Only the unchanged count gave it away.
+
+### Suggested Improvement
+
+Fail the run when a `case_*` function (`declare -F`) is not in `ALL_CASES`.
+
+### Risk
+
+Tiny: repo-local test runner.
+
+### Status
+
+done (tiny lane, 2026-12-17, no packet): a full run of `tests/run.sh` stops with exit 2 and
+names each unlisted `case_*`. Proved by hand on a copy with two such functions: a case
+would run the whole suite inside itself if the check broke

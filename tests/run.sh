@@ -3143,6 +3143,13 @@ if [ -n "${TESTS_ONLY:-}" ]; then
     declare -F "case_$c" >/dev/null || { printf 'Error: unknown case %s\n' "$c" >&2; exit 2; }
   done
 else
+  # A case_* function (case_fail is the helper) that is not listed would be
+  # skipped without a word.
+  unlisted="$(declare -F | sed -n 's/^declare -f case_//p' | grep -vxF -e fail -f <(printf '%s\n' "${ALL_CASES[@]}") | tr '\n' ' ' || true)"
+  if [ -n "$unlisted" ]; then
+    printf 'Error: not in ALL_CASES, so never run: %s- add each name to ALL_CASES in tests/run.sh\n' "$unlisted" >&2
+    exit 2
+  fi
   CASES=("${ALL_CASES[@]}")
 fi
 if [ "${#CASES[@]}" -eq 0 ]; then
