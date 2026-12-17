@@ -724,6 +724,153 @@ case_install_update_needs_install() {
   [ ! -e "$t/CLAUDE.md" ] && [ ! -e "$t/scripts" ] || case_fail "--update without an install wrote files"
 }
 
+# --- US-040: --update names what the project loses ---------------------------------
+
+# A harness with two committed versions and a project that has the first one.
+# Sets D (harness) and T (project). Version 1 also ships three files that
+# version 2 does not.
+mk_update_repos() {
+  local f
+  D="$(new_fixture)"; T="$(new_repo)"; slim_manifest "$D"
+  mkdir -p "$D/.claude/skills/old"
+  for f in .claude/skills/old/SKILL.md docs/old.md docs/older.md; do printf 'old text\n' > "$D/$f"; done
+  cp "$D/scripts/install-harness.sh" "$D/install.v2"
+  sed -i 's|^docs/HARNESS.md$|&\n.claude/skills/old/SKILL.md\ndocs/old.md\ndocs/older.md|' "$D/scripts/install-harness.sh"
+  git -C "$D" add -A; gcommit "$D" v1
+  run bash "$D/scripts/install-harness.sh" --directory "$T" --yes
+  expect_rc 0 "install-harness.sh --yes (version 1)"
+  [ -f "$T/docs/older.md" ] || case_fail "the fixture did not install the version 1 files"
+  mv "$D/install.v2" "$D/scripts/install-harness.sh"
+  for f in docs/HARNESS.md scripts/README.md scripts/validate.sh; do printf '# v2\n' >> "$D/$f"; done
+  sed -i 's/^<!-- HARNESS:END -->/v2 line\n&/' "$D/CLAUDE.md"
+  git -C "$D" add -A; gcommit "$D" v2
+}
+
+case_install_update_names_local_edits() {
+  local w named args
+  mk_update_repos
+  printf 'project rule\n' >> "$T/docs/HARNESS.md"
+  to_crlf "$T/scripts/README.md"  # an older version with other line endings
+  printf 'project text\n' >> "$T/CLAUDE.md"  # outside the block
+  for w in "--update --dry-run" "--update"; do
+    read -ra args <<< "$w"
+    run bash "$D/scripts/install-harness.sh" --directory "$T" --yes "${args[@]}"
+    expect_rc 0 "$w"
+    expect_out "updated: 4," "$w"
+    named="$(sed -n 's/^edited   //p' <<< "$OUT")"
+    [ "$named" = "docs/HARNESS.md" ] || case_fail "$w: expected only docs/HARNESS.md to be named, got: $(tr '\n' ' ' <<< "$named")"
+    expect_out "1 file(s) below held edits" "$w"
+    [ "$(sed -n '/^Done\./,$p' <<< "$OUT" | grep -c '^edited')" = 1 ] || case_fail "$w: the names must come after the Done line"
+  done
+  expect_no_out "cannot tell" "--update"
+  grep -qxF 'project rule' "$T"/.harness-backup/*/docs/HARNESS.md || case_fail "--update: no backup of the edited file"
+  # The backup is out of git, and the project's own .gitignore is not touched.
+  git -C "$T" add -A
+  [ -z "$(git -C "$T" ls-files .harness-backup)" ] || case_fail "git add -A staged the backup"
+  [ ! -e "$T/.gitignore" ] || case_fail "--update wrote a .gitignore into the project"
+  run bash "$D/scripts/install-harness.sh" --directory "$T" --update --yes
+  expect_out "updated: 0," "second --update"
+  expect_no_out "edited " "second --update"
+  # Text that was shipped, but at another path.
+  cp "$D/scripts/validate.sh" "$T/scripts/README.md"
+  run bash "$D/scripts/install-harness.sh" --directory "$T" --update --yes
+  expect_out "edited   scripts/README.md" "--update (text of another file)"
+}
+
+# Without a backup nothing may be replaced.
+case_install_update_backup_fails() {
+  local s
+  mk_update_repos
+  printf 'project rule\n' >> "$T/docs/HARNESS.md"
+  printf 'a file\n' > "$T/.harness-backup"
+  run bash "$D/scripts/install-harness.sh" --directory "$T" --update --yes
+  [ "$RC" -ne 0 ] || case_fail "--update went on without a backup"
+  grep -qxF 'project rule' "$T/docs/HARNESS.md" || case_fail "--update replaced a file it could not back up"
+  expect_no_out "Done." "--update (no backup possible)"
+  if grep -qxF 'v2 line' "$T/CLAUDE.md"; then case_fail "--update replaced the CLAUDE.md block without a backup"; fi
+  # The folder can be made, but the copy fails.
+  rm "$T/.harness-backup"; s="$(mktemp -d "$WORK/stub.XXXXXX")"
+  printf '#!/bin/sh\nexit 1\n' > "$s/cp"; chmod +x "$s/cp"
+  run env PATH="$s:$PATH" bash "$D/scripts/install-harness.sh" --directory "$T" --update --yes
+  [ "$RC" -ne 0 ] || case_fail "--update went on after a failed copy"
+  if grep -qxF 'v2 line' "$T/CLAUDE.md"; then case_fail "--update replaced the CLAUDE.md block after a failed copy"; fi
+}
+
+case_install_update_names_claude_block() {
+  local w
+  mk_update_repos
+  sed -i 's/^<!-- HARNESS:END -->/project rule in the block\n&/' "$T/CLAUDE.md"
+  for w in --dry-run --yes; do
+    run bash "$D/scripts/install-harness.sh" --directory "$T" --update --yes "$w"
+    expect_rc 0 "--update $w (edited block)"
+    expect_out "edited   CLAUDE.md (inside the managed block)" "--update $w (edited block)"
+  done
+  # Current, but for the dry run, which reports the block as replaced anyway.
+  to_crlf "$T/CLAUDE.md"
+  run bash "$D/scripts/install-harness.sh" --directory "$T" --update --yes --dry-run
+  expect_no_out "edited " "--update --dry-run (current block, CRLF)"
+  # The same for a source block that is not committed yet.
+  sed -i 's/^v2 line/v3 line/' "$D/CLAUDE.md"
+  run bash "$D/scripts/install-harness.sh" --directory "$T" --update --yes
+  expect_no_out "edited " "--update (older block)"
+  run bash "$D/scripts/install-harness.sh" --directory "$T" --update --yes --dry-run
+  expect_no_out "edited " "--update --dry-run (current block, not committed)"
+}
+
+case_install_update_names_retired_files() {
+  mk_update_repos
+  printf 'mine\n' >> "$T/docs/old.md"
+  printf 'mine\n' >> "$T/.claude/skills/old/SKILL.md"
+  run bash "$D/scripts/install-harness.sh" --directory "$T" --update --yes
+  expect_rc 0 "--update (retired files)"
+  expect_out "retired  .claude/skills/old/SKILL.md (edited by the project)" "--update (retired skill, edited)"
+  expect_out "retired  docs/older.md" "--update (retired file)"
+  expect_no_out "docs/older.md (edited" "--update (retired file)"
+  expect_no_out "docs/old.md" "--update (the project's own file now)"
+  [ "$(grep -c '^retired ' <<< "$OUT")" = 2 ] || case_fail "--update: expected 2 retired files, got: $(grep '^retired ' <<< "$OUT" | tr '\n' ' ')"
+  [ -f "$T/docs/older.md" ] && [ -f "$T/.claude/skills/old/SKILL.md" ] || case_fail "--update deleted a retired file"
+  rm -r "$T/docs/older.md" "$T/.claude/skills/old"
+  run bash "$D/scripts/install-harness.sh" --directory "$T" --update --yes
+  expect_no_out "retired " "--update (retired files gone)"
+}
+
+# No history to compare with: say so, never "no edits".
+case_install_update_without_history() {
+  local s url w="cannot tell which of the replaced files held edits"
+  mk_update_repos
+  printf 'project rule\n' >> "$T/docs/HARNESS.md"
+  url="$D"
+  if command -v cygpath >/dev/null 2>&1; then url="/$(cygpath -m "$D")"; fi
+  s="$(mktemp -d "$WORK/src.XXXXXX")"; cp "$D/scripts/install-harness.sh" "$s/"
+  run env HARNESS_SOURCE_BASE_URL="file://$url" bash "$s/install-harness.sh" --directory "$T" --update --dry-run --yes
+  expect_rc 0 "--update (remote source)"; expect_out "$w" "--update (remote source)"
+  git clone -q --depth 1 "file://$url" "$s/shallow"
+  run bash "$s/shallow/scripts/install-harness.sh" --directory "$T" --update --dry-run --yes
+  expect_rc 0 "--update (shallow source)"; expect_out "$w" "--update (shallow source)"
+  # A download unpacked inside some other repository.
+  git init -q "$s/other"; cp -R "$s/shallow" "$s/other/sub"; rm -rf "$s/other/sub/.git"
+  git -C "$s/other" add -A; gcommit "$s/other" x
+  run bash "$s/other/sub/scripts/install-harness.sh" --directory "$T" --update --dry-run --yes
+  expect_rc 0 "--update (download)"; expect_out "$w" "--update (download)"
+  expect_no_out "edited " "--update (download)"
+}
+
+# /dev/tty can look readable and still fail to open.
+case_install_without_terminal() {
+  local d t drop=(env); d="$(new_fixture)"; t="$(new_repo)"; slim_manifest "$d"
+  if (: < /dev/tty) 2>/dev/null; then
+    command -v setsid >/dev/null 2>&1 || not_applicable "no setsid to drop the terminal"
+    drop=(setsid -w)
+  fi
+  run "${drop[@]}" bash "$d/scripts/install-harness.sh" --directory "$t" --dry-run
+  expect_rc 0 "--dry-run without a terminal"
+  expect_out "Done. Created:" "--dry-run without a terminal"
+  run "${drop[@]}" bash "$d/scripts/install-harness.sh" --directory "$t"
+  expect_rc 1 "install without a terminal and --yes"
+  expect_out "add --yes" "install without a terminal and --yes"
+  [ ! -e "$t/docs" ] || case_fail "install without a terminal and --yes wrote files"
+}
+
 # --- US-033: portable installs ---------------------------------------------------
 
 # Cuts the manifest of fixture $1's installer to four files, so that a case can
@@ -2812,6 +2959,12 @@ ALL_CASES=(
   install_merge_keeps_own_content
   install_update_keeps_seeds
   install_update_needs_install
+  install_update_names_local_edits
+  install_update_names_claude_block
+  install_update_backup_fails
+  install_update_names_retired_files
+  install_update_without_history
+  install_without_terminal
   install_tilde_target
   install_drive_target
   install_gitattributes_every_mode

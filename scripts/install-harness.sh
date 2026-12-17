@@ -9,7 +9,8 @@ Apply the Harness v0 files and folders to a target project directory.
 
 Options:
   -d, --directory <path>  Target directory. Defaults to the current directory.
-  -y, --yes              Accept defaults and skip prompts.
+  -y, --yes              Accept defaults and skip prompts. Needed without a
+                         terminal, except with --dry-run.
       --merge            On protected-path conflict, keep existing files and
                          install only missing Harness files.
       --override         On protected-path conflict, back up and replace
@@ -25,6 +26,8 @@ Options:
                          script's manifest; the full list is in the
                          harness docs/ADOPTION.md, "Upgrading an Existing
                          Install"). Needs docs/HARNESS.md in the target.
+                         Run from a full clone of the harness, it names the
+                         replaced files that held edits of the project.
       --dry-run          Show what would change without writing files.
   -h, --help             Show this help.
 
@@ -59,8 +62,9 @@ warn_stop() {
   exit 1
 }
 
+# Opens the terminal: without one, /dev/tty can still look readable.
 can_prompt() {
-  [ -r /dev/tty ] && [ -w /dev/tty ]
+  (: < /dev/tty > /dev/tty) 2>/dev/null
 }
 
 prompt_tty() {
@@ -118,6 +122,113 @@ make_parent() {
   [ -d "$dir" ] || mkdir -p "$dir"
 }
 
+# Copies $1 (relative to the target) into this run's backup folder and prints
+# the path of the copy. The folder ignores itself, so `git add -A` in the
+# project does not stage it and the project's .gitignore stays as it is.
+backup_file() {
+  local backup="$BACKUP_DIR/$1"
+  # Each step stops the function itself: bash turns `set -e` off inside $( ).
+  make_parent "$backup" || return 1
+  [ -e "$BACKUP_ROOT/.gitignore" ] || printf '*\n' > "$BACKUP_ROOT/.gitignore" || return 1
+  cp -p "$TARGET_DIR/$1" "$backup" || return 1
+  printf '%s\n' "${backup#"$TARGET_DIR"/}"
+}
+
+# --- What --update takes out of use -------------------------------------------
+# Every version of a managed file was committed in this repository, so a file of
+# the project that matches none of them holds edits of the project. This needs no
+# record in the project, and works for installs of any age. Without the full
+# history (remote source, download, shallow clone) the summary says so.
+
+source_git() {
+  (unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE; git -C "$SOURCE_ROOT" "$@" 2>/dev/null)
+}
+
+HISTORY=""  # "<blob> <path>" lines, one per committed version of each file
+EDITED=""   # the replaced files that held edits, one per line
+load_history() {
+  [ "$SOURCE_MODE" = "local" ] || return 0
+  # Fails outside a git repository; prints a path inside some other one.
+  [ "$(source_git rev-parse --show-prefix || echo none)" = "" ] || return 0
+  [ "$(source_git rev-parse --is-shallow-repository)" = "false" ] || return 0
+  HISTORY="$(source_git -c log.showRoot=true -c core.quotePath=false \
+    log --all -m --raw --no-abbrev --no-renames --no-color --format= \
+    | awk -F '\t' '{ split($1, m, " "); if (m[4] !~ /^0+$/) print m[4], $2 }' | LC_ALL=C sort -u)" || HISTORY=""
+}
+
+was_shipped() {  # $1 = path; true if the target's file is a committed version of it
+  local blob
+  blob="$(tr -d '\r' < "$TARGET_DIR/$1" | source_git hash-object --stdin)" || return 1
+  grep -qxF -- "$blob $1" <<< "$HISTORY"
+}
+
+history_of() {  # $1 = path; prints every committed version of it, one after the other
+  awk -v p="$1" 'substr($0, index($0, " ") + 1) == p { print $1 }' <<< "$HISTORY" | source_git cat-file --batch
+}
+
+note_edited() {  # $1 = path, $2 = note
+  EDITED="$EDITED$1${2:-}"$'\n'
+}
+
+# The managed block of the target's CLAUDE.md, against the block of the source
+# (file $1) and of every committed version.
+claude_block_was_shipped() {
+  { cat "$1"; history_of CLAUDE.md; } | awk -v target="$TARGET_DIR/CLAUDE.md" '
+    function block(l) {  # true when l ends a block, which is then in text
+      sub(/\r$/, "", l)
+      if (l ~ /<!-- HARNESS:BEGIN -->/) { inside = 1; text = "" }
+      if (!inside) return 0
+      text = text l "\n"
+      if (l !~ /<!-- HARNESS:END -->/) return 0
+      inside = 0
+      return 1
+    }
+    BEGIN { while ((getline line < target) > 0) if (block(line)) { want = text; break } }
+    block($0) && text == want { found = 1 }
+    END { exit !found }
+  '
+}
+
+# Files an older manifest named and this one does not, still in the target. A
+# file outside .claude/skills/ that differs from what was shipped is the
+# project's own now (its README.md, for example) and is not named.
+retired_files() {
+  local path
+  history_of scripts/install-harness.sh | awk -v current="$MANIFEST_TARGETS" '
+    BEGIN { n = split(current, c, "\n"); for (i = 1; i <= n; i++) seen[c[i]]; seen["CLAUDE.md"]; seen[""] }
+    { sub(/\r$/, "") }
+    /^done <<.EOF.$/ { list = 1; next }
+    $0 == "EOF" { list = 0 }
+    list { sub(/^.*:/, ""); if (!($0 in seen)) { seen[$0]; print } }
+  ' | LC_ALL=C sort | while IFS= read -r path; do
+    [ -f "$TARGET_DIR/$path" ] || continue
+    if was_shipped "$path"; then
+      printf '%s\n' "$path"
+    else
+      case "$path" in .claude/skills/*) printf '%s (edited by the project)\n' "$path" ;; esac
+    fi
+  done
+}
+
+report_update() {
+  if [ -z "$HISTORY" ]; then
+    [ "$UPDATED" -eq 0 ] || log "Note: cannot tell which of the replaced files held edits of this project, or which retired files are left: the harness source has no full git history. Compare the replaced files with their backups, or run --update from a full clone of the harness."
+    return 0
+  fi
+  local retired
+  if [ -n "$EDITED" ]; then
+    log ""
+    log "Warning: $(printf '%s' "$EDITED" | grep -c '') file(s) below held edits of this project, which the new version does not have. Move what you still need to a file the harness does not manage$([ "$DRY_RUN" -eq 1 ] || printf ', from the backup')."
+    printf '%s' "$EDITED" | sed 's/^/edited   /'
+  fi
+  retired="$(retired_files)"
+  if [ -n "$retired" ]; then
+    log ""
+    log "Note: the harness no longer ships the file(s) below. They were left in place; delete those the project does not use."
+    printf '%s\n' "$retired" | sed 's/^/retired  /'
+  fi
+}
+
 # One temporary file, reused by every remote --update download and removed at
 # exit, so an update does not create and delete one per manifest file.
 DOWNLOAD_TMP=""
@@ -157,11 +268,10 @@ copy_file() {
       if [ "$DRY_RUN" -eq 1 ]; then
         log "overwrite $tgt_relative (backup first)"
       else
-        local backup="$BACKUP_DIR/$tgt_relative"
-        make_parent "$backup"
-        cp -p "$target" "$backup"
+        local backup
+        backup="$(backup_file "$tgt_relative")"
         write_source_file "$src_relative" "$target"
-        log "updated $tgt_relative (backup: ${backup#"$TARGET_DIR"/})"
+        log "updated $tgt_relative (backup: $backup)"
       fi
       UPDATED=$((UPDATED + 1))
     else
@@ -211,13 +321,18 @@ update_file() {
   if same_ignoring_cr "$source" "$target"; then
     log "skip     $tgt_relative (already current)"
     SKIPPED=$((SKIPPED + 1))
-  elif [ "$DRY_RUN" -eq 1 ]; then
+    return
+  fi
+
+  if [ -n "$HISTORY" ] && ! was_shipped "$tgt_relative"; then
+    note_edited "$tgt_relative"
+  fi
+  if [ "$DRY_RUN" -eq 1 ]; then
     log "update   $tgt_relative (backup first)"
     UPDATED=$((UPDATED + 1))
   else
-    local backup="$BACKUP_DIR/$tgt_relative"
-    make_parent "$backup"
-    cp -p "$target" "$backup"
+    local backup
+    backup="$(backup_file "$tgt_relative")"
     if [ -n "$download" ]; then
       # Write through the existing file so it keeps its mode; mktemp's 0600
       # must not reach the target.
@@ -226,7 +341,7 @@ update_file() {
     else
       cp -p "$source" "$target"
     fi
-    log "updated $tgt_relative (backup: ${backup#"$TARGET_DIR"/})"
+    log "updated $tgt_relative (backup: $backup)"
     UPDATED=$((UPDATED + 1))
   fi
 }
@@ -303,6 +418,9 @@ merge_claude_md() {
   fi
 
   if grep -q '<!-- HARNESS:BEGIN -->' "$target" && grep -q '<!-- HARNESS:END -->' "$target"; then
+    if [ -n "$HISTORY" ] && ! claude_block_was_shipped "$block_file"; then
+      note_edited CLAUDE.md " (inside the managed block)"
+    fi
     if [ "$DRY_RUN" -eq 1 ]; then
       log "merge    CLAUDE.md (replace managed block; content outside untouched)"
     else
@@ -318,23 +436,21 @@ merge_claude_md() {
         SKIPPED=$((SKIPPED + 1))
         return
       fi
-      local backup="$BACKUP_DIR/CLAUDE.md"
-      mkdir -p "$(dirname "$backup")"
-      cp -p "$target" "$backup"
+      local backup
+      backup="$(backup_file CLAUDE.md)"
       mv "${target}.harness-tmp" "$target"
-      log "merged   CLAUDE.md (replaced managed block, backup: ${backup#"$TARGET_DIR"/})"
+      log "merged   CLAUDE.md (replaced managed block, backup: $backup)"
     fi
     UPDATED=$((UPDATED + 1))
   else
     if [ "$DRY_RUN" -eq 1 ]; then
       log "merge    CLAUDE.md (append managed block; existing content preserved)"
     else
-      local backup="$BACKUP_DIR/CLAUDE.md"
-      mkdir -p "$(dirname "$backup")"
-      cp -p "$target" "$backup"
+      local backup
+      backup="$(backup_file CLAUDE.md)"
       printf '\n' >> "$target"
       cat "$block_file" >> "$target"
-      log "merged   CLAUDE.md (appended managed block, backup: ${backup#"$TARGET_DIR"/})"
+      log "merged   CLAUDE.md (appended managed block, backup: $backup)"
     fi
     UPDATED=$((UPDATED + 1))
   fi
@@ -410,9 +526,9 @@ ${ATTR_SCRIPTS}# HARNESS:END"
     return
   fi
 
-  local backup="$BACKUP_DIR/.gitattributes"
-  make_parent "$backup"
-  cp -p "$target" "$backup"
+  local shown backup
+  shown="$(backup_file .gitattributes)"
+  backup="$TARGET_DIR/$shown"
   # Written from the backup. head and tail copy the project's bytes as they
   # are; awk on Git Bash would drop every CR.
   local line="" pos=1
@@ -435,7 +551,7 @@ ${ATTR_SCRIPTS}# HARNESS:END"
       printf '%s\n' "$block"
     fi
   } > "$target"
-  log "merged   .gitattributes ($what, backup: ${backup#"$TARGET_DIR"/})"
+  log "merged   .gitattributes ($what, backup: $shown)"
   UPDATED=$((UPDATED + 1))
 }
 
@@ -603,7 +719,9 @@ if [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/../CLAUDE.md" ] && [ -f "$SCRIPT_DI
   SOURCE_MODE="local"
 fi
 
-if [ "$YES" -eq 0 ] && can_prompt; then
+if [ "$YES" -eq 0 ] && ! can_prompt; then
+  [ "$DRY_RUN" -eq 1 ] || fail "There is no terminal to ask on — add --yes to install without prompts."
+elif [ "$YES" -eq 0 ]; then
   prompt_tty "Install Harness v0 into [$TARGET_INPUT]: "
   REPLY_TARGET="$(read_tty)"
   if [ -n "$REPLY_TARGET" ]; then
@@ -615,7 +733,8 @@ fi
 # empty path (which would resolve to the current directory).
 TARGET_EXPANDED="$(expand_path "$TARGET_INPUT")"
 TARGET_DIR="$(make_absolute_parent "$TARGET_EXPANDED")"
-BACKUP_DIR="$TARGET_DIR/.harness-backup/$(date +%Y%m%d%H%M%S)"
+BACKUP_ROOT="$TARGET_DIR/.harness-backup"
+BACKUP_DIR="$BACKUP_ROOT/$(date +%Y%m%d%H%M%S)"
 CREATED=0
 UPDATED=0
 SKIPPED=0
@@ -659,11 +778,13 @@ fi
 log "Target project: $TARGET_DIR"
 if [ "$CONFLICT_ACTION" = "update" ]; then
   log "Updating an existing install. Changed managed files will be backed up and replaced; seeds are kept."
+  load_history
 fi
 
 merge_claude_md
 
 ATTR_SCRIPTS=""
+MANIFEST_TARGETS=""
 while IFS= read -r line; do
   [ -n "$line" ] || continue
   case "$line" in
@@ -676,6 +797,7 @@ while IFS= read -r line; do
       tgt_relative="$line"
       ;;
   esac
+  MANIFEST_TARGETS="$MANIFEST_TARGETS$tgt_relative"$'\n'
   copy_file "$src_relative" "$tgt_relative"
   case "$tgt_relative" in *.sh) ATTR_SCRIPTS="$ATTR_SCRIPTS/$tgt_relative text eol=lf"$'\n' ;; esac
 done <<'EOF'
@@ -745,4 +867,8 @@ fi
 
 if { [ "$FORCE" -eq 1 ] || [ "$CONFLICT_ACTION" = "update" ]; } && [ "$UPDATED" -gt 0 ] && [ "$DRY_RUN" -eq 0 ]; then
   log "Backups were written to: $BACKUP_DIR"
+fi
+
+if [ "$CONFLICT_ACTION" = "update" ]; then
+  report_update
 fi

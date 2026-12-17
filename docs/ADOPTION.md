@@ -298,6 +298,15 @@ bash /path/to/harness-experimental/scripts/install-harness.sh \
   line endings (CRLF) is left alone. If you edited a managed file, take your
   change back from the backup, or move it to a file the harness does not
   manage.
+- **Your edits are named.** The last lines of the run, and of the dry run, name
+  each replaced file that held edits of yours (`edited`) and each file the
+  harness no longer ships that is still there (`retired`, never deleted). This
+  needs a full git clone of the harness as the source. From a download, a
+  shallow clone or `curl`, the installer says that it cannot tell.
+  Edits inside the `.gitattributes` block are replaced without a name.
+- `.harness-backup/` ignores itself in git. Delete it when you have what you
+  need from it.
+- Without a terminal, add `--yes`. `--dry-run` works without it.
 - **Seeds** are yours once installed and are never touched. A missing seed is
   created. The seeds are these files (`scripts/harness-check.sh` keeps this
   list equal to the installer's `src:dst` manifest entries):
