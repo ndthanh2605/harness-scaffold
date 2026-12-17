@@ -1726,3 +1726,41 @@ Normal. The rung stays as strict.
 ### Status
 
 done (US-039, pushed `438a17a..6396dd7` on 2026-12-16; Linux CI run 49839063489 green)
+
+## Missing Harness Capability
+
+### Title
+
+Installer Update Does Not Say Which Replaced Files Had Local Edits
+
+### Discovered While
+
+Updating DienChan, JustMessenger and LeanGoes-Dict, 2026-12-16.
+
+### Current Pain
+
+`install-harness.sh --update` replaces managed files and keeps a backup, but reports
+a file with project edits like any other. The edits drop out of use silently. The
+backup folder is also not ignored by git, so `git add -A` stages it, and a retired
+file such as the `harness-git-land` skill stays installed without a word.
+
+### Evidence
+
+DienChan had about 140 lines of its own rules in `harness-supervise` and edits in
+three more files; JustMessenger had project notes in two managed READMEs. All three
+update agents found them only by hashing each backup against this repo's history.
+
+### Suggested Improvement
+
+Compare each file to be replaced with the version last installed (record the hashes
+at install time) and list the ones that differ, in `--dry-run` too. Ignore
+`.harness-backup/`. Name retired files that are still present. Say that a run without
+a terminal needs `--yes`, also for `--dry-run`.
+
+### Risk
+
+Normal.
+
+### Status
+
+done (US-040, pushed `aafb841..7439256` on 2026-12-17; Linux CI run 50070470850 green. It compares with the git history of the harness, not with hashes recorded at install time)

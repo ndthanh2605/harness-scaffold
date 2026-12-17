@@ -401,44 +401,6 @@ proposed
 
 ### Title
 
-Installer Update Does Not Say Which Replaced Files Had Local Edits
-
-### Discovered While
-
-Updating DienChan, JustMessenger and LeanGoes-Dict, 2026-12-16.
-
-### Current Pain
-
-`install-harness.sh --update` replaces managed files and keeps a backup, but reports
-a file with project edits like any other. The edits drop out of use silently. The
-backup folder is also not ignored by git, so `git add -A` stages it, and a retired
-file such as the `harness-git-land` skill stays installed without a word.
-
-### Evidence
-
-DienChan had about 140 lines of its own rules in `harness-supervise` and edits in
-three more files; JustMessenger had project notes in two managed READMEs. All three
-update agents found them only by hashing each backup against this repo's history.
-
-### Suggested Improvement
-
-Compare each file to be replaced with the version last installed (record the hashes
-at install time) and list the ones that differ, in `--dry-run` too. Ignore
-`.harness-backup/`. Name retired files that are still present. Say that a run without
-a terminal needs `--yes`, also for `--dry-run`.
-
-### Risk
-
-Normal.
-
-### Status
-
-proposed
-
-## Missing Harness Capability
-
-### Title
-
 Gate Messages No Test Ever Triggers
 
 ### Discovered While
@@ -525,3 +487,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - Nothing Says What Proof Fits Which Kind of Change (done)
 - Audit Does Not Ask Where Mistakes Came From or What an Agent Can Observe (done)
 - A Story Record Error Hides All Project Checks in Quick (done)
+- Installer Update Does Not Say Which Replaced Files Had Local Edits (done)

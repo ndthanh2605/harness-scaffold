@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -102,3 +102,5 @@ Execution state lives in `docs/stories/US-040-update-names-local-edits.workpad.m
 three consumers as they were before their last update it names every file found by hand
 then (DienChan 4, JustMessenger 2, LeanGoes-Dict 0) and two real one-line edits in
 DienChan that were missed. Mutations, limits and a fixed defect: the workpad `## Notes`.
+
+Pushed: aafb841..7439256 to origin/main on 2026-12-17. Linux CI run 50070470850 green.
