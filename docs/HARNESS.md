@@ -258,7 +258,8 @@ what it always caught, with human review remaining the backstop at the
 
 - **L0 — structural/mechanical (always on).** `scripts/harness-check.sh` —
   the base of `validate:quick` — fails when a `done` story still carries an
-  unratified (`open`) deviation in its workpad, checks that `## Declared
+  unratified (`open`) deviation in its workpad, in any wording
+  (`(status: open, waiting for X)` too) but not in quoted text, checks that `## Declared
   Files` fences parse, and checks that the install manifest
   (`scripts/install-harness.sh`) and this repo's shipped skills agree in
   both directions: every file under a `.claude/skills/<name>/` directory

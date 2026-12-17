@@ -347,6 +347,74 @@ proposed
 
 ### Title
 
+Update Dry Run Always Lists CLAUDE.md as Merged
+
+### Discovered While
+
+The overlay update of the three consumers to `cc65137`, 2026-12-17.
+
+### Current Pain
+
+`install-harness.sh --update --dry-run` prints `merge    CLAUDE.md` and counts it as
+updated whenever the file has a managed block, without comparing the block. The real
+run compares bytes, so a block that differs only in line endings is "merged" too. The
+reader looks for a `CLAUDE.md` change that is not there.
+
+### Evidence
+
+JustMessenger: the dry run said `updated: 9`, the real run `updated: 8` and skipped
+`CLAUDE.md`. DienChan and LeanGoes-Dict: the real run merged `CLAUDE.md` and wrote a
+backup, but only CRLF became LF, and git showed no change.
+
+### Suggested Improvement
+
+Build the merged file in the dry run too, and compare with `same_ignoring_cr`, as the
+other managed files do.
+
+### Risk
+
+Tiny: output and one needless backup; no content is at stake.
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+A Test Case Missing From ALL_CASES Never Runs
+
+### Discovered While
+
+US-041, 2026-12-17.
+
+### Current Pain
+
+`tests/run.sh` runs the hand-written list `ALL_CASES`. A `case_*` function that is not
+in it is skipped without a word in the full gate, while `TESTS_ONLY` runs it.
+
+### Evidence
+
+The three US-041 cases passed with `TESTS_ONLY`, and the full gate said "all 100
+case(s) passed" without them. Only the unchanged count gave it away.
+
+### Suggested Improvement
+
+Fail the run when a `case_*` function (`declare -F`) is not in `ALL_CASES`.
+
+### Risk
+
+Tiny: repo-local test runner.
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
 Story Worktree Script Edge Cases Left After US-034
 
 ### Discovered While

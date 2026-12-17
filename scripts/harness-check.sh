@@ -60,9 +60,13 @@ story_id() {
 #   path, has '## Status', has '## Acceptance Criteria', status value
 #   (first non-empty line after '## Status', all whitespace removed), 'files'
 #   fence left open, '## Evidence' line starting "Pending" (outside fenced
-#   blocks, after any bullet and emphasis), "(status: open)" deviation entry.
-# A real deviation entry reads "(status: open)"; the template placeholder reads
-# "(status: open | ratified)", which the closing-paren anchor does not match.
+#   blocks, after any bullet and emphasis), open deviation entry (workpads only).
+# An open deviation is read as scripts/deviations.sh reads it: the status word is
+# "open", whatever follows it, except the template placeholder "open | ratified".
+# That report only warns about an entry it cannot read; this gate counts it. So an
+# open status counts on any heading, on a line that starts like an entry, below an
+# entry heading that is not ratified, and anywhere else in "## Deviations". Text in
+# a comment or a fenced block counts only when the file ends with it still open.
 # A 'files' fence is tracked on its own: other code blocks (```bash) must not
 # close it.
 declare -A pk_status_h=() pk_ac_h=() pk_status=() pk_files_open=() pk_pending=() pk_open_dev=()
@@ -83,11 +87,72 @@ if [ "${#scan_files[@]}" -gt 0 ]; then
     pk_files_open[$p]="$d"; pk_pending[$p]="$e"; pk_open_dev[$p]="$g"
   done < <(awk '
     function emit(i) {
-      printf "%s\037%d\037%d\037%s\037%d\037%d\037%d\n", ARGV[i], sh[i], ah[i], sv[i], fo[i], pe[i], od[i]
+      printf "%s\037%d\037%d\037%s\037%d\037%d\037%d\n", ARGV[i], sh[i], ah[i], sv[i], fo[i], pe[i], (od[i] || hid[i])
+    }
+    function isopen(l) {
+      return l ~ /status:[ \t]*open[ \t]*\)/ || l ~ /\([ \t]*status[ \t]*:[ \t]*open([ \t]*$|[ \t]+[^| \t]|[^-a-z0-9_| \t])/
+    }
+    # The part of a line outside <!-- -->; inc carries an open comment over lines.
+    # A <!-- after an odd number of backticks is inline code.
+    function visible(s,   out, p, q, off, pre) {
+      out = ""
+      while (s != "") {
+        if (inc) {
+          p = index(s, "-->")
+          if (!p) return out
+          s = substr(s, p + 3); inc = 0
+        } else {
+          off = 0; q = 0
+          while ((p = index(substr(s, off + 1), "<!--")) > 0) {
+            q = off + p
+            pre = substr(s, 1, q - 1)
+            if (gsub(/\140/, "", pre) % 2 == 0) break
+            off = q + 3; q = 0
+          }
+          if (!q) return out s
+          out = out substr(s, 1, q - 1)
+          s = substr(s, q + 4); inc = 1
+        }
+      }
+      return out
+    }
+    # One workpad line, for od[k] and hid[k].
+    function deviation(line,   l, t, c) {
+      l = tolower(line)
+      t = l; sub(/^[ \t]+/, "", t)
+      if (dfence != "") {
+        # The same character, at least as many, and nothing after them.
+        if ((dfence == "~") ? (t ~ /^~+[ \t]*$/) : (t ~ /^\140+[ \t]*$/)) {
+          sub(/[ \t]+$/, "", t)
+          if (length(t) >= dflen) { dfence = ""; hid[k] = 0; return }
+        }
+        if (isopen(l)) hid[k] = 1
+        return
+      }
+      if (!inc) {
+        while (match(t, /^([-*+]|[0-9]+[.)])[ \t]+/)) t = substr(t, RLENGTH + 1)
+        if (match(t, /^(\140\140\140+|~~~+)/)) {
+          c = substr(t, 1, 1)
+          if (c == "~" || index(substr(t, RLENGTH + 1), "\140") == 0) { dfence = c; dflen = RLENGTH; return }
+        }
+      }
+      t = visible(l)
+      if (!inc) hid[k] = 0
+      else if (isopen(l)) hid[k] = 1
+      if (t ~ /^#+([ \t]|$)/) {
+        if (t ~ /^##?([ \t]|$)/) { insec = (t ~ /^##[ \t]+deviations?([^a-z]|$)/); entry = "" }
+        else if (t ~ /^#+[ \t]+[*_]*(d|deviation)[ \t]*[0-9]/) entry = (t ~ /\([ \t]*status[ \t]*:[ \t]*ratified/) ? "ratified" : "unsettled"
+        else if (t ~ /^###[ \t]/) entry = ""
+        if (isopen(t)) od[k] = 1
+      } else if (isopen(t)) {
+        if (t ~ /^[ \t]*([-*+][ \t]+|[0-9]+[.)][ \t]+)?(#+[ \t]*)?[*_]*d(eviation[ \t]*)?[0-9]/) od[k] = 1
+        else if (entry == "unsettled" || (insec && entry == "")) od[k] = 1
+      }
     }
     FNR == 1 {
       while (ARGV[k] != FILENAME) k++
       sf = 0; sdone = 0; infiles = 0; fence = 0; ev = 0
+      wp = (FILENAME ~ /workpad\.md$/); inc = 0; dfence = ""; insec = 0; entry = ""
     }
     {
       sub(/\r$/, "")
@@ -100,7 +165,7 @@ if [ "${#scan_files[@]}" -gt 0 ]; then
       if ($0 ~ /^```files/) infiles = 1
       else if (infiles && $0 ~ /^```/) infiles = 0
       fo[k] = infiles
-      if (tolower($0) ~ /status:[[:space:]]*open[[:space:]]*\)/) od[k] = 1
+      if (wp) deviation($0)
       if ($0 ~ /^[[:space:]]*(\140\140\140|~~~)/) fence = !fence
       else if (!fence) {
         if ($0 ~ /^## /) ev = ($0 ~ /^## Evidence/)

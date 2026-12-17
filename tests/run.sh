@@ -1550,6 +1550,83 @@ EOF
     || case_fail "harness-check (HARNESS_BUDGET_SKILL=1): expected one warn per SKILL.md ($n)"
 }
 
+# --- US-041: the open-deviation gate reads entries ---------------------------------
+
+# A done story US-<n>-dev in the fixture $1, with its workpad on stdin.
+dev_story() {
+  printf '# x\n\n## Status\n\ndone\n\n## Acceptance Criteria\n\n## Evidence\n\n- ok\n' > "$1/docs/stories/US-$2-dev.md"
+  cat > "$1/docs/stories/US-$2-dev.workpad.md"
+}
+
+# Runs harness-check in $1 and compares the workpads it fails for an open
+# deviation with the story numbers in $2 (ascending, space separated).
+expect_open_devs() {
+  local got
+  run bash "$1/scripts/harness-check.sh"
+  got="$(printf '%s\n' "$OUT" | sed -n 's/^FAIL: docs\/stories\/US-\([0-9]*\)-dev\.workpad\.md: .*still open.*/\1/p' | tr '\n' ' ')"
+  [ "$got" = "$2 " ] || case_fail "$3: expected open deviations in '$2 ', got '$got'"
+}
+
+# Every entry that deviations.sh lists as open fails the gate, in any wording.
+case_open_deviation_entries_fail() {
+  local d; d="$(new_fixture)"
+  cp "$BASE/scripts/deviations.sh" "$d/scripts/"
+  printf '## Deviations\n\n### D1 — a  (status: open, lead decision pending)\n' | dev_story "$d" 921
+  printf '## Deviations\n\n### D1 — a  (status: open — waiting on review)\n' | dev_story "$d" 922
+  printf '## Notes\n\n### D1 - a ( Status : OPEN; asked )\n' | dev_story "$d" 923
+  printf '## Deviations\n\n### D1 — a  (status: ratified)\n\n### D2 — b  (status: open)\n' | dev_story "$d" 924
+  printf '## Deviations\r\n\r\n### D1 — a  (status: open, x)\r\n' | dev_story "$d" 925
+  printf '## Deviations\n\n<!-- note -->\n\140\140\140\nx\n\140\140\140\n### D1 — shows \140<!--\140 (status: open, x)\n' | dev_story "$d" 926
+  printf '## Deviations\n\n### D1 — a  (status: ratified, was open)\n' | dev_story "$d" 927
+  printf '## Deviations\n\n### D1 — a  (status: open-ended)\n' | dev_story "$d" 928
+  printf '## Deviations\n\n### D1 — shows \140<!--\140 (status: ratified)\n\n### D2 — b (status: open, x)\n\n<!-- a -->\n' | dev_story "$d" 929
+  expect_open_devs "$d" "921 922 923 924 925 926 929" "open entries"
+  run bash "$d/scripts/deviations.sh" --status open
+  [ "$(printf '%s\n' "$OUT" | grep -oE '^US-9[0-9]+' | tr '\n' ' ')" = "US-921 US-922 US-923 US-924 US-925 US-926 US-929 " ] \
+    || case_fail "deviations.sh and the gate disagree on the open entries: $OUT"
+}
+
+# Text about an open deviation is not an open deviation.
+case_open_deviation_text_passes() {
+  local d; d="$(new_fixture)"
+  printf '## Deviations\n\nNone.\n\n## Notes\n\n- The gate looked for \140(status: open)\140 anywhere.\n- \140### D1 — x (status: open)\140 is an example.\n\nThe entry D1 was (status: open) then.\n' | dev_story "$d" 931
+  printf '## Deviations\n\n<!-- ### D1 — a (status: open) -->\n<!--\n### D2 — b (status: open)\n-->\nNone.\n' | dev_story "$d" 932
+  printf '## Deviations\n\n\140\140\140\n### D1 — a (status: open)\n\140\140\140\n~~~~md\n\140\140\140\n### D2 — b (status: open)\n~~~\n### D3 — c (status: open)\n~~~~\n' | dev_story "$d" 933
+  printf '## Deviations\n\n### D1 — a  (status: ratified)\n\nIt was (status: open) until the review.\n' | dev_story "$d" 934
+  printf '## Deviations\n\n### D1 — <t>  (status: open | ratified)\n' | dev_story "$d" 935
+  printf '## Deviations\n\n### D1 — a  (status: open)\n' | dev_story "$d" 936
+  # Nothing of the workpad before (an open entry in ## Deviations) carries over.
+  printf 'A quote of (status: open) at the top.\n' | dev_story "$d" 937
+  expect_open_devs "$d" "936" "text that is not an entry"
+}
+
+# What failed before US-041 and may be an entry still fails.
+case_open_deviation_in_doubt_fails() {
+  local d; d="$(new_fixture)"
+  printf '## Notes\n\n- D3 (status: open) a list item\n' | dev_story "$d" 941
+  printf '## Notes\n\n**D1 (status: open).** bold\n' | dev_story "$d" 942
+  printf '## Notes\n\n#### D2 — too deep (status: open)\n' | dev_story "$d" 943
+  printf '## Notes\n\n### Deviation 7 — spelled out (status: open)\n' | dev_story "$d" 944
+  printf '## Notes\n\n ###D4 — spaces (status: open)\n' | dev_story "$d" 945
+  printf '## Deviations\n\n### D1 — (status: open) then (status: ratified)\n' | dev_story "$d" 946
+  printf '## Deviations\n\n### D1 — (status: ratified) then (status: open)\n' | dev_story "$d" 947
+  printf '## Notes\n\n### D1 — a title\n\n- What: x (status: open)\n' | dev_story "$d" 948
+  printf '## Deviations\n\n| the API changed | (status: open) |\n' | dev_story "$d" 949
+  printf '## Deviations\n\n### D1 — a (lead, status: open)\n' | dev_story "$d" 950
+  printf '## Notes\n\n\140\140\140\nnever closed\n\n### D1 — a (status: open)\n' | dev_story "$d" 951
+  printf '## Notes\n\n<!-- never closed\n\n### D1 — a (status: open)\n' | dev_story "$d" 952
+  printf '## Deviations\n\n### D1 — a  (status: ratified)\n\n## Deviations, round 2\n\nThe API (status: open)\n' | dev_story "$d" 953
+  printf '## Notes\n\n\140\140\140\nthe previous workpad leaves nothing behind\n\140\140\140\n' | dev_story "$d" 954
+  printf '## Notes\n\nD1 (status: open) no marker\n' | dev_story "$d" 955
+  printf '## Deviations\n\n### D1 — a  (status: ratified)\n\n### Also\n\nThe API (status: open)\n' | dev_story "$d" 960
+  # An open fence or comment ends with its workpad: the next entry is read.
+  printf '## Notes\n\n\140\140\140\nnever closed\n' | dev_story "$d" 939
+  printf '### D1 — a (status: open)\n\n\140\140\140\nx\n\140\140\140\n' | dev_story "$d" 940
+  printf '## Notes\n\n<!-- never closed\n' | dev_story "$d" 958
+  printf '### D1 — a (status: open)\n\n<!-- x -->\n' | dev_story "$d" 959
+  expect_open_devs "$d" "940 941 942 943 944 945 946 947 948 949 950 951 952 953 955 959 960" "entries in doubt"
+}
+
 # --- US-031: one worktree per story ----------------------------------------------
 
 # A scan repo plus story-worktree.sh and a bare origin holding main; local main
@@ -2991,6 +3068,9 @@ ALL_CASES=(
   skills_call_scripts
   new_story_paths
   harness_check_packet_rules
+  open_deviation_entries_fail
+  open_deviation_text_passes
+  open_deviation_in_doubt_fails
   story_worktree_start
   story_worktree_start_epic
   story_worktree_start_errors
