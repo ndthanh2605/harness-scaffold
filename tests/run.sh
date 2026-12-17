@@ -724,6 +724,33 @@ case_install_update_needs_install() {
   [ ! -e "$t/CLAUDE.md" ] && [ ! -e "$t/scripts" ] || case_fail "--update without an install wrote files"
 }
 
+# A managed CLAUDE.md block that is already current is not listed as merged, in
+# the dry run as in the real run; line endings do not count as a change.
+case_install_update_current_claude_block() {
+  local d t k mode; d="$(new_fixture)"; t="$(new_repo)"; k="$(mktemp "$WORK/claude.XXXXXX")"
+  run bash "$d/scripts/install-harness.sh" --directory "$t" --yes
+  expect_rc 0 "install-harness.sh --yes (before update)"
+  run bash "$d/scripts/install-harness.sh" --directory "$t" --update --dry-run
+  expect_out "skip     CLAUDE.md (managed block already current)" "--update --dry-run (current block)"
+  expect_out "Created: 0, updated: 0," "--update --dry-run (nothing to update)"
+  to_crlf "$t/CLAUDE.md"; cp "$t/CLAUDE.md" "$k"
+  for mode in --dry-run --yes; do
+    run bash "$d/scripts/install-harness.sh" --directory "$t" --update "$mode"
+    expect_rc 0 "--update $mode (CRLF CLAUDE.md)"
+    expect_out "skip     CLAUDE.md (managed block already current)" "--update $mode (CRLF CLAUDE.md)"
+    cmp -s "$k" "$t/CLAUDE.md" || case_fail "--update $mode rewrote a CLAUDE.md that differs only in CRLF"
+  done
+  [ ! -e "$t/.harness-backup" ] || case_fail "--update backed up a CLAUDE.md that differs only in CRLF"
+  printf '<!-- HARNESS:BEGIN -->\nold\n<!-- HARNESS:END -->\nown line\n' > "$t/CLAUDE.md"; cp "$t/CLAUDE.md" "$k"
+  run bash "$d/scripts/install-harness.sh" --directory "$t" --update --dry-run
+  expect_out "merge    CLAUDE.md (replace managed block" "--update --dry-run (old block)"
+  cmp -s "$k" "$t/CLAUDE.md" || case_fail "--update --dry-run wrote CLAUDE.md"
+  [ ! -e "$t/CLAUDE.md.harness-tmp" ] || case_fail "--update --dry-run left CLAUDE.md.harness-tmp"
+  run bash "$d/scripts/install-harness.sh" --directory "$t" --update --yes
+  expect_out "merged   CLAUDE.md (replaced managed block" "--update (old block)"
+  [ "$(tail -n 1 "$t/CLAUDE.md")" = "own line" ] || case_fail "--update lost the project line after the block"
+}
+
 # --- US-040: --update names what the project loses ---------------------------------
 
 # A harness with two committed versions and a project that has the first one.
@@ -3036,6 +3063,7 @@ ALL_CASES=(
   install_merge_keeps_own_content
   install_update_keeps_seeds
   install_update_needs_install
+  install_update_current_claude_block
   install_update_names_local_edits
   install_update_names_claude_block
   install_update_backup_fails

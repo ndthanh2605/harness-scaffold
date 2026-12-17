@@ -421,24 +421,28 @@ merge_claude_md() {
     if [ -n "$HISTORY" ] && ! claude_block_was_shipped "$block_file"; then
       note_edited CLAUDE.md " (inside the managed block)"
     fi
+    # The dry run builds the merged file too, outside the project.
+    local merged="${target}.harness-tmp"
+    [ "$DRY_RUN" -eq 0 ] || merged="$(mktemp)"
+    awk -v blockfile="$block_file" '
+      BEGIN { n = 0; while ((getline line < blockfile) > 0) block[++n] = line; close(blockfile) }
+      /<!-- HARNESS:BEGIN -->/ { inblock = 1; for (i = 1; i <= n; i++) print block[i]; next }
+      /<!-- HARNESS:END -->/   { inblock = 0; next }
+      !inblock { print }
+    ' "$target" > "$merged"
+    if same_ignoring_cr "$merged" "$target"; then
+      rm -f "$merged" "$block_file"
+      log "skip     CLAUDE.md (managed block already current)"
+      SKIPPED=$((SKIPPED + 1))
+      return
+    fi
     if [ "$DRY_RUN" -eq 1 ]; then
+      rm -f "$merged"
       log "merge    CLAUDE.md (replace managed block; content outside untouched)"
     else
-      awk -v blockfile="$block_file" '
-        BEGIN { n = 0; while ((getline line < blockfile) > 0) block[++n] = line; close(blockfile) }
-        /<!-- HARNESS:BEGIN -->/ { inblock = 1; for (i = 1; i <= n; i++) print block[i]; next }
-        /<!-- HARNESS:END -->/   { inblock = 0; next }
-        !inblock { print }
-      ' "$target" > "${target}.harness-tmp"
-      if cmp -s "${target}.harness-tmp" "$target"; then
-        rm -f "${target}.harness-tmp" "$block_file"
-        log "skip     CLAUDE.md (managed block already current)"
-        SKIPPED=$((SKIPPED + 1))
-        return
-      fi
       local backup
       backup="$(backup_file CLAUDE.md)"
-      mv "${target}.harness-tmp" "$target"
+      mv "$merged" "$target"
       log "merged   CLAUDE.md (replaced managed block, backup: $backup)"
     fi
     UPDATED=$((UPDATED + 1))
