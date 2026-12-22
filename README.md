@@ -310,5 +310,34 @@ was written. Sources marked internal are named without a public URL.
 | [Symphony SPEC](https://github.com/openai/symphony/blob/be10a1b79df723d6d7612b5651c8522704dafb2e/SPEC.md) | `be10a1b` | The workspace/story execution shape behind the state machine and workpad sibling |
 | chronicler ADR 0006 (internal precedent) | internal record | The plan-deviation and invariant-marker conventions |
 
-Nothing in this table is a dependency. No link here is fetched at install time,
+### Tracked Versions
+
+The table above records what was taken and from which revision. This one records
+how far each repository has been followed, so a later check only has to read what
+is new. After reading a repository's changes, update its row.
+
+| Repo | Version | Last checked commit | Checked | Notes |
+| --- | --- | --- | --- | --- |
+| hoangnb24/repository-harness | `harness-v0.1.10` + 3 | `485fd4062be1c71b27c1c9e5585ac4cd2faa7e06` | 2026-12-22 | |
+| google-research/harness2 | `0.1.0` (no tags) | `6868817518876de8fd170c6a8354daca273b6191` | 2026-12-22 | |
+| cursor/plugins | pstack `0.15.51` | `559923e0c8236ab1ca43d0ccf56a634248053548` | 2026-12-22 | Only `pstack/` is followed (last changed in `aa9d1df`); the rest of the repo moves often |
+| openai/symphony | `v0.0.3` + 1 | `be10a1b79df723d6d7612b5651c8522704dafb2e` | 2026-12-22 | |
+| mattpocock/skills | `v1.3.2` + 70 | `6634aff3416b6cd9cc6ac825ab68349096ff35eb` | 2026-12-22 | Nothing taken yet |
+| THU-WingTecher/swelsp | `0.1.0` (no tags) | `7248816ac053cc0fb774b542f06b0954fd16cae0` | 2026-12-22 | Source of the US-042 port, which has not landed |
+
+`+ N` means N commits after that tag. To see which repositories have moved, run
+this from the repository root (Bash, needs network):
+
+```bash
+grep -E '^\| [^ ]+/[^ ]+ \|.*`[0-9a-f]{40}`' README.md | tr -d '`' |
+while IFS='|' read -r _ repo _ seen _; do
+  repo=${repo// /} seen=${seen// /}
+  now=$(git ls-remote "https://github.com/$repo" HEAD | cut -f1)
+  if [ -z "$now" ]; then echo "ERROR    $repo"
+  elif [ "$now" = "$seen" ]; then echo "same     $repo"
+  else echo "CHANGED  https://github.com/$repo/compare/$seen...$now"; fi
+done
+```
+
+Nothing in these tables is a dependency. No link here is fetched at install time,
 and the harness works with none of these repositories present.
