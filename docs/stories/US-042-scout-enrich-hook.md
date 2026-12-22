@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+human_review
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -109,7 +109,20 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-Add commands, reports, screenshots, or links after validation exists.
+Manual test suite (all passing, 2026-12-22):
+
+```
+AC3: no tree-sitter → {}              PASS (tested before pip install)
+AC4: SCOUT_ENRICH=off → {}            PASS
+AC2: Python grep enrichment            PASS (Parser/parse_token, Parser/_classify)
+AC2: C++ grep enrichment               PASS (scanner/Lexer/next_token)
+AC5: Kotlin grep enrichment            PASS (UserRepository/findById, UserRepository/findByEmail)
+AC2: Grep tool path                    PASS (Parser/parse_token)
+AC2: Single-file grep detection        PASS (reconstructs path from argv)
+     Non-search command → noop         PASS ({})
+```
+
+Pre-existing failure in `install_update_names_local_edits` (same on `main`), unrelated.
 
 Optional: when text cannot carry the proof (a visual or device check), keep the
 files in a `US-042-artifacts/` folder next to this story and link them by
