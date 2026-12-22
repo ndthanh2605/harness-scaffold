@@ -3,20 +3,41 @@
 <!-- This is the live execution log for the story. Mutate freely.
      Do not store contract material here — that belongs in US-042-scout-enrich-hook.md. -->
 
-**Environment:** `<host>:<abs-workdir>@<short-sha>`
+**Environment:** `DESKTOP-16SL53V:C:/ndthanh/Codes/harness-scaffold.worktrees/US-042-scout-enrich-hook@0a8c09d`
 
 ## Plan
 
-- [ ] Step 1
-  - [ ] 1.1 Sub-step
+- [x] Port SWELSP structural parser (tree-sitter walker + StructuralSymbol)
+- [x] Port Annotator + LINE_RE + budget from hooks/grep.py
+- [x] Port symbol_context summary from hooks/symbols.py
+- [x] Add Kotlin support (`.kt`/`.kts` extensions + walker table)
+- [x] Add hook protocol (stdin JSON → stdout JSON)
+- [x] Add runtime dep guard + env kill-switch
+- [x] Add single-file detection (grep on one file omits filename)
+- [x] Test: no tree-sitter → `{}`
+- [x] Test: with tree-sitter → correct summary output
+- [x] Test: SCOUT_ENRICH=off → `{}`
 
 ## Acceptance Criteria
 
-- [ ] Criterion 1 (mirrors story AC, checked off as verified)
+- [x] AC1: `scripts/scout-enrich.py` exists as a single self-contained file
+- [x] AC2: Returns `hookSpecificOutput.additionalContext` with enclosing defs
+- [x] AC3: Without tree-sitter-language-pack → `{}` exit 0
+- [x] AC4: SCOUT_ENRICH=off → `{}` exit 0
+- [x] AC5: Kotlin `.kt`/`.kts` files supported (fixed: `simple_identifier` node type)
+- [x] AC6: Budget MAX_NEW_FILES=10, MAX_SYMBOLS=30 (code review: constants set)
+- [x] AC7: All 12 languages covered (walker tables + extension map verified)
 
 ## Validation
 
-- [ ] `<command>` — <what it proves>
+- [x] Python grep → `Parser/parse_token`, `Parser/_classify` (correct)
+- [x] C++ grep → `scanner/Lexer/next_token`, `scanner/Lexer` (correct)
+- [x] Kotlin grep → `UserRepository/findById`, `UserRepository/findByEmail` (correct)
+- [x] Grep tool path → `Parser/parse_token` (correct)
+- [x] Single-file grep (no filename prefix) → correctly reconstructs path from argv
+- [x] Non-search Bash command → `{}` (correct noop)
+- [x] No tree-sitter installed → `{}` exit 0
+- [x] SCOUT_ENRICH=off → `{}` exit 0
 
 ## Deviations
 
@@ -38,7 +59,8 @@ None.
 
 ## Notes
 
-- YYYY-MM-DD: <progress note>
+- 2026-12-22: Story created, worktree started. Porting from SWELSP repo (THU-WingTecher/swelsp). Key source files already downloaded and analyzed: structural_fallback.py, hooks/grep.py, hooks/symbols.py, claude_hook.py.
+- 2026-12-22: Implementation complete. Fixed tree-sitter-language-pack API (v2.2.0 uses `get_language()` + `tree_sitter.Parser(lang)`, not `get_parser()`). Fixed Kotlin name resolution (added `simple_identifier` to identifier node types). All ACs verified with manual test fixtures (Python, C++, Kotlin).
 
 ## Confusions
 
