@@ -2,7 +2,7 @@
 
 ## Status
 
-human_review
+rework
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -69,6 +69,7 @@ does nothing. When `SCOUT_ENRICH=off` is set, the hook is disabled.
 scripts/scout-enrich.py
 docs/stories/US-042-scout-enrich-hook.md
 docs/stories/US-042-scout-enrich-hook.workpad.md
+docs/GARDEN_LEDGER.md
 ```
 
 ## Validation

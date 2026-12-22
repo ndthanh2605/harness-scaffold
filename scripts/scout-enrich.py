@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import sys
 from dataclasses import dataclass
 from functools import lru_cache
@@ -27,7 +28,8 @@ if os.environ.get("SCOUT_ENRICH") == "off":
     _noop()
 
 try:
-    import tree_sitter_language_pack as _tslp  # noqa: F401
+    import tree_sitter as _tree_sitter
+    import tree_sitter_language_pack as _tslp
 except ImportError:
     _noop()
 
@@ -174,11 +176,9 @@ _RUBY_FUNCTION_KINDS = {
 @lru_cache(maxsize=8)
 def _get_parser(language: str) -> Any | None:
     try:
-        import tree_sitter
-        import tree_sitter_language_pack as tslp
-        lang = tslp.get_language(language)
-        return tree_sitter.Parser(lang)
-    except (LookupError, ValueError, ImportError, Exception):
+        lang = _tslp.get_language(language)
+        return _tree_sitter.Parser(lang)
+    except Exception:
         return None
 
 
@@ -336,7 +336,7 @@ def structural_symbols_for_file(relative_path: str, file_path: Path) -> list[Str
 
 # ── annotator (from SWELSP hooks/grep.py) ─────────────────────────────────
 
-MAX_NEW_FILES = int(os.environ.get("SCOUT_ENRICH_MAX_FILES", "10"))
+MAX_NEW_FILES = 10
 MAX_SYMBOLS = 30
 
 LINE_RE = re.compile(r"^(\S[^:\n]*?)(:)(\d+)(:)", re.M)
@@ -387,8 +387,6 @@ class Annotator:
 
 
 # ── symbol context summary (from SWELSP hooks/symbols.py) ─────────────────
-
-import shlex  # noqa: E402
 
 _SEARCH_PROGRAMS = {"rg", "grep", "egrep", "fgrep"}
 _SEPARATORS = {"|", "||", "&&", ";"}

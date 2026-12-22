@@ -46,7 +46,25 @@ Every departure from the approved plan that crosses an `[INVARIANT]` (see
 its entry is still `open` (not yet `ratified`). Leave this reading "None." when
 empty.
 
-None.
+### D1 — tree-sitter API differs from plan; a second import is now direct  (status: open)
+
+- Planned: Design Notes declared the dependency surface as "stdlib +
+  tree-sitter-language-pack", using `tslp.get_parser(language)` as SWELSP does.
+- Actual: `tree_sitter_language_pack` 2.2.0 has no `get_parser`. The parser is
+  built as `tree_sitter.Parser(tslp.get_language(language))`, so
+  `scripts/scout-enrich.py` now imports `tree_sitter` directly as a second
+  named module. It is a transitive dependency of the pack (`pip install
+  tree-sitter-language-pack` pulled `tree-sitter-0.27.0`), so in practice it is
+  always present when the pack is — but the declared dependency surface changed.
+- Crosses invariant: Stop Condition "a planned interface, signature, dependency,
+  or data model does not work as specified and must change." Dependency changes
+  are an L3 category, so this needs human ratification, not agent resolution.
+- Why: the upstream library's public API changed between the version SWELSP
+  pinned and the current release.
+- Resolution: needs the human to ratify the two-module dependency surface, or to
+  direct a different approach (e.g. pin the pack version that has `get_parser`).
+  The top-of-file dependency gate now guards both imports, so a missing
+  `tree_sitter` still degrades to `{}` / exit 0 rather than a traceback.
 
 <!-- Template for each entry — copy below "None." (and remove "None.") when one occurs:
 ### D1 — <short title>  (status: open | ratified)
