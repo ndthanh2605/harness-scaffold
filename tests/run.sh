@@ -3278,6 +3278,204 @@ case_install_remote_source() {
   expect_rc 1 "remote install, CLAUDE.md missing from the source"
   expect_out "Error: Could not download $u/CLAUDE.md" "remote install, CLAUDE.md missing"
 }
+# --- US-042: scripts/scout-enrich.py ----------------------------------------------
+# The payload fixtures under tests/fixtures/scout-enrich were captured from real
+# `claude -p` sessions with the hook registered (see the story's ## Evidence);
+# only the absolute project root is templated as __ROOT__.
+
+# The interpreter scout-enrich.py runs under, or nothing when none is usable.
+# What is on PATH is not it: on Windows these names are Microsoft Store
+# app-execution aliases. `python3`/`python` are install stubs that print "Python
+# was not found" and run nothing, and `py` is the real launcher but the alias
+# itself fails intermittently with exit 126 ("Permission denied") — passing a
+# version probe and then failing the very next call. So a candidate is resolved
+# to `sys.executable` and that path is what the cases run. There is deliberately
+# no env override: one would let a bad value turn every case `n/a`.
+scout_py() {
+  local b exe
+  for b in python3 py python; do
+    command -v "$b" >/dev/null 2>&1 || continue
+    exe="$(scout_py_exe "$b")" || continue
+    printf '%s\n' "$exe"; return 0
+  done
+  return 1
+}
+
+# $1 = a name on PATH; prints the real Python 3.9+ interpreter behind it. A
+# failure to launch is retried, since the alias is flaky rather than absent; a
+# too-old interpreter answers once and is rejected outright.
+scout_py_exe() {
+  local out i
+  for i in 1 2 3; do
+    out="$("$1" -c 'import sys
+print(sys.executable if sys.version_info >= (3, 9) else "OLD")' 2>/dev/null)" || continue
+    [ -n "$out" ] || continue
+    [ "$out" != "OLD" ] || return 1
+    if is_windows; then cygpath -u "$out"; else printf '%s\n' "$out"; fi
+    return 0
+  done
+  return 1
+}
+
+# Ends the case unless this machine can run the enrichment path at all.
+scout_needs_deps() {  # $1 = interpreter
+  "$1" -c 'import tree_sitter, tree_sitter_language_pack' >/dev/null 2>&1 \
+    || not_applicable "tree-sitter-language-pack not installed"
+}
+
+# $1 = directory; prints it as the body of a JSON string. On Windows that is the
+# `C:/...` mixed form: Python accepts it as readily as `C:\...`, and it needs no
+# backslash escaping, in JSON or in the sed replacement that substitutes it.
+scout_json_root() {
+  if is_windows; then cygpath -m "$1"; else printf '%s\n' "$1"; fi
+}
+
+# Fixture payload $2 of repo $1, with __ROOT__ resolved. Hit paths are stored as
+# captured on Windows; elsewhere grep and the Grep tool emit `/`, so the
+# separator is normalised to what this platform would really have produced.
+scout_payload() {
+  local fx="$1/tests/fixtures/scout-enrich"
+  if is_windows; then
+    sed "s|__ROOT__|$(scout_json_root "$fx")|g" "$fx/$2"
+  else
+    sed -e "s|__ROOT__|$(scout_json_root "$fx")|g" -e 's|src\\\\|src/|g' "$fx/$2"
+  fi
+}
+
+# The hook's two streams are kept apart: stdout is the contract Claude Code
+# reads, stderr only a diagnostic. scout_run* set OUT (stdout), ERR and RC.
+# scout_run <interpreter> <repo> <payload-file> [VAR=value...]
+scout_run() {
+  local p="$1" d="$2" f="$3" e; shift 3
+  e="$(mktemp "$WORK/scout.err.XXXXXX")"
+  if OUT="$(scout_payload "$d" "$f" | env "$@" "$p" "$d/scripts/scout-enrich.py" 2>"$e")"; then RC=0; else RC=$?; fi
+  OUT="$(tr -d '\r' <<< "$OUT")"; ERR="$(tr -d '\r' < "$e")"
+}
+
+# scout_run_json <interpreter> <repo> <json>: same, for a hand-built payload.
+scout_run_json() {
+  local e; e="$(mktemp "$WORK/scout.err.XXXXXX")"
+  if OUT="$(printf '%s' "$3" | "$1" "$2/scripts/scout-enrich.py" 2>"$e")"; then RC=0; else RC=$?; fi
+  OUT="$(tr -d '\r' <<< "$OUT")"; ERR="$(tr -d '\r' < "$e")"
+}
+
+expect_noop() {  # $1 = what was run; OUT, ERR and RC already set
+  expect_rc 0 "$1"
+  [ "$(tr -d ' \n' <<< "$OUT")" = "{}" ] || case_fail "$1: expected {} on stdout, got: $OUT"
+  expect_no_traceback "$1"
+}
+
+expect_no_traceback() {  # $1 = what was run; ERR already set
+  if grep -qF 'Traceback' <<< "$ERR"; then case_fail "$1: traceback on stderr: $ERR"; fi
+}
+
+# AC2/AC5: the captured payloads produce the enclosing definitions. The Grep tool
+# carries the hit text under `content`, Bash under `stdout`.
+case_scout_enrich_real_payloads() {
+  local d p; d="$(new_fixture)"
+  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  scout_needs_deps "$p"
+
+  scout_run "$p" "$d" payload-grep-tool.json
+  expect_rc 0 "scout-enrich (captured Grep tool payload)"
+  expect_out '"hookEventName": "PostToolUse"' "scout-enrich (captured Grep tool payload)"
+  # The `src` prefix is left off: the Grep tool emits the platform's separator,
+  # which is not what this case is about.
+  expect_out "example.py:5-9 Parser/parse_token <- 5" "scout-enrich (captured Grep tool payload)"
+
+  scout_run "$p" "$d" payload-bash-grep.json
+  expect_rc 0 "scout-enrich (captured Bash grep payload)"
+  expect_out "src/lexer.cpp:9-19 scanner/Lexer/next_token <- 9" "scout-enrich (captured Bash grep payload)"
+}
+
+# AC7: every declared language resolves the definition enclosing a hit. These are
+# what a run produces: C and Go leave `target` at the top level (neither a
+# receiver nor a C file has an enclosing type), C++ qualifies it with the
+# namespace. A language whose grammar or node table regresses stops matching.
+case_scout_enrich_languages() {
+  local d p root want file got
+  d="$(new_fixture)"
+  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  scout_needs_deps "$p"
+  root="$(scout_json_root "$d/tests/fixtures/scout-enrich")"
+
+  while IFS= read -r want; do
+    file="${want%%:*}"
+    got="$(grep -n 'target' "$d/tests/fixtures/scout-enrich/langs/$file" | head -1)"
+    scout_run_json "$p" "$d" "$(printf '{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"grep -rn target langs"},"tool_response":{"stdout":"langs/%s"},"cwd":"%s"}' \
+      "$file:$got" "$root")"
+    expect_rc 0 "scout-enrich (language $file)"
+    expect_out "langs/$want <- ${got%%:*}" "scout-enrich (language $file)"
+  done <<'EOF'
+Holder.cs:5-8 Holder/target
+Holder.java:2-4 Holder/target
+Holder.kt:4-6 Holder/target
+holder.c:3-5 target
+holder.cpp:4-4 app/Holder/target
+holder.go:5-7 target
+holder.js:2-4 Holder/target
+holder.php:3-5 Holder/target
+holder.py:2-3 Holder/target
+holder.rb:2-4 Holder/target
+holder.rs:6-8 Holder/target
+holder.ts:2-4 Holder/target
+EOF
+}
+
+# AC6: MAX_NEW_FILES caps the files one invocation parses. The 12 language
+# fixtures are two past the budget, so at most 10 reach the summary.
+case_scout_enrich_budget() {
+  local d p root hits n; d="$(new_fixture)"
+  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  scout_needs_deps "$p"
+  root="$(scout_json_root "$d/tests/fixtures/scout-enrich")"
+  hits="$(cd "$d/tests/fixtures/scout-enrich" && grep -rn 'target' langs | sed 's/$/\\n/' | tr -d '\n')"
+  n="$(grep -c 'target' <<< "$(cd "$d/tests/fixtures/scout-enrich" && grep -rn 'target' langs)")"
+  [ "$n" -ge 12 ] || case_fail "fixture: expected hits in 12+ files, got $n"
+
+  scout_run_json "$p" "$d" "$(printf '{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"grep -rn target langs"},"tool_response":{"stdout":"%s"},"cwd":"%s"}' \
+    "$hits" "$root")"
+  expect_rc 0 "MAX_NEW_FILES=10 (12 files in one hit list)"
+  n="$(grep -oE 'langs/[A-Za-z_.]+:[0-9]+-[0-9]+' <<< "$OUT" | sort -u | wc -l)"
+  [ "$n" -gt 0 ] || case_fail "MAX_NEW_FILES=10: nothing was enriched at all; output: $OUT"
+  [ "$n" -le 10 ] || case_fail "MAX_NEW_FILES=10: $n files reached the summary; output: $OUT"
+}
+
+# AC3/AC4 and the US-042 rework: every degraded path prints {} and exits 0,
+# including the hostile value that used to raise ValueError at import time.
+case_scout_enrich_degrades() {
+  local d p stub; d="$(new_fixture)"
+  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  mkdir -p "$d/stub"
+  printf 'raise ImportError("no language pack here")\n' > "$d/stub/tree_sitter_language_pack.py"
+  stub="$d/stub"
+  if is_windows; then stub="$(cygpath -w "$stub")"; fi
+
+  scout_run "$p" "$d" payload-bash-grep.json SCOUT_ENRICH=off
+  expect_noop "SCOUT_ENRICH=off"
+
+  scout_run "$p" "$d" payload-bash-grep.json "PYTHONPATH=$stub"
+  expect_noop "tree-sitter-language-pack raising ImportError"
+
+  # The budget is a literal now, so this name is read nowhere and must not crash.
+  scout_run "$p" "$d" payload-bash-grep.json SCOUT_ENRICH_MAX_FILES=abc
+  expect_rc 0 "SCOUT_ENRICH_MAX_FILES=abc (the removed knob)"
+  expect_no_traceback "SCOUT_ENRICH_MAX_FILES=abc (the removed knob)"
+  if "$p" -c 'import tree_sitter, tree_sitter_language_pack' >/dev/null 2>&1; then
+    expect_out 'scanner/Lexer/next_token' "SCOUT_ENRICH_MAX_FILES=abc (the removed knob)"
+  fi
+
+  scout_run_json "$p" "$d" "$(printf '{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"ls -la"},"tool_response":{"stdout":"total 0"},"cwd":"%s"}' \
+    "$(scout_json_root "$d")")"
+  expect_noop "a Bash command that is not a search"
+
+  scout_run_json "$p" "$d" 'not json at all'
+  expect_noop "stdin that is not JSON"
+
+  scout_run_json "$p" "$d" "$(printf '{"hook_event_name":"PreToolUse","tool_name":"Grep","tool_input":{"pattern":"x"},"tool_response":{"content":"src/example.py:5:x"},"cwd":"%s"}' \
+    "$(scout_json_root "$d/tests/fixtures/scout-enrich")")"
+  expect_noop "a hook event other than PostToolUse"
+}
 
 # The message trace of this file fails a run, in a copy that runs one case
 # traced: a message no case prints, a listed message a case prints, and an
@@ -3304,6 +3502,8 @@ case_trace_check_fails() {
 }
 
 ALL_CASES=(
+  scout_enrich_real_payloads scout_enrich_languages
+  scout_enrich_budget scout_enrich_degrades
   evidence_stale_warns evidence_stale_silent evidence_stale_other_story
   evidence_stale_bundle_and_quick
   validate_quick_reports_both

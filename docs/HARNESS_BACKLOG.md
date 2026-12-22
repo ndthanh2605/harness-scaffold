@@ -613,6 +613,61 @@ Normal: a new L0 rule; a consumer that already holds a duplicate goes red.
 
 proposed
 
+## Missing Harness Capability
+
+### Title
+
+Scout Enrichment Reaches No Consumer Repository
+
+### Discovered While
+
+US-042, which ported SWELSP's grep-enrichment hook to `scripts/scout-enrich.py`,
+2026-12-22.
+
+### Current Pain
+
+The script works and is proven (`tests/run.sh` `scout_enrich_*`), but it is in no
+install manifest, listed in no `scripts/README.md`, and registered in no
+`.claude/settings.json`. A consumer repository that installs the harness does not
+get it, and nothing tells anyone it exists. US-042's Product Contract was narrowed
+to say so rather than imply otherwise.
+
+### Evidence
+
+`docs/GARDEN_LEDGER.md` → `manifest-list-in-prose` (count 4): the existing manifest
+drift check only covers shipped skill directories, so a new file under `scripts/`
+is caught by nothing. `scripts/scout-enrich.py` is the case that found it.
+
+### Suggested Improvement
+
+Three stories, in order:
+
+1. `.claude/skills/harness-scout/SKILL.md` — the Explore-subagent dispatch
+   contract, with a preamble that tells the subagent the enrichment exists so it
+   can rely on enclosing-symbol context instead of re-reading whole files.
+2. Installer integration: probe for `tree_sitter_language_pack` at install time,
+   register the PostToolUse hook, add the script to the manifest and to
+   `scripts/README.md`, and print a status line saying whether enrichment is
+   active. The hook must register whether or not the dependency is present —
+   the point of the runtime guard is that installing the pack later activates it
+   with no reinstall.
+3. `docs/ADOPTION.md` → "Optional: Scout Enrichment", including `SCOUT_ENRICH=off`.
+
+Also worth doing with (2): extend the manifest drift check so every file in
+`scripts/` must be in the manifest or on an explicit exclusion list, so the next
+script cannot go unshipped unnoticed.
+
+### Risk
+
+Normal for (1) and (3). For (2), installer changes touch every consumer repository,
+and registering a hook writes to a target's `.claude/settings.json` — that file may
+hold the human's own hooks, so the merge must be as careful as the `CLAUDE.md`
+managed-block merge already is.
+
+### Status
+
+proposed
+
 ## Archived
 
 Closed items (implemented, done, rejected) are kept verbatim, in their

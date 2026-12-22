@@ -1,0 +1,18 @@
+{
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Grep",
+  "tool_input": {
+    "pattern": "parse_token",
+    "path": "__ROOT__",
+    "output_mode": "content"
+  },
+  "tool_response": {
+    "mode": "content",
+    "numFiles": 0,
+    "filenames": [],
+    "content": "src\\example.py:5:    def parse_token(self, raw):",
+    "numLines": 1,
+    "totalLines": 1
+  },
+  "cwd": "__ROOT__"
+}

@@ -30,14 +30,21 @@
 
 ## Validation
 
-- [x] Python grep → `Parser/parse_token`, `Parser/_classify` (correct)
-- [x] C++ grep → `scanner/Lexer/next_token`, `scanner/Lexer` (correct)
-- [x] Kotlin grep → `UserRepository/findById`, `UserRepository/findByEmail` (correct)
-- [x] Grep tool path → `Parser/parse_token` (correct)
-- [x] Single-file grep (no filename prefix) → correctly reconstructs path from argv
-- [x] Non-search Bash command → `{}` (correct noop)
-- [x] No tree-sitter installed → `{}` exit 0
-- [x] SCOUT_ENRICH=off → `{}` exit 0
+Hand-run checks (superseded — the payloads were hand-written, so these proved
+only that the script agreed with the implementer's reading of the protocol):
+
+- [x] Python / C++ / Kotlin grep, Grep tool path, single-file grep, non-search
+      command, no tree-sitter, `SCOUT_ENRICH=off`
+
+Committed proof (replaces the above; see the packet `## Evidence`):
+
+- [x] Two payloads captured from real `claude -p` sessions, committed as fixtures
+- [x] `tests/run.sh` `scout_enrich_real_payloads` — captured Grep + Bash payloads
+- [x] `tests/run.sh` `scout_enrich_languages` — all 12 declared languages
+- [x] `tests/run.sh` `scout_enrich_budget` — 12 files in, at most 10 enriched
+- [x] `tests/run.sh` `scout_enrich_degrades` — 6 degraded paths, `{}` / exit 0
+- [x] Differential: 4 mutations, 4 cases red, script restored (`git diff` empty)
+- [x] `validate.sh quick` 108 cases (was 104); the one failure is `main`'s
 
 ## Deviations
 
@@ -46,7 +53,7 @@ Every departure from the approved plan that crosses an `[INVARIANT]` (see
 its entry is still `open` (not yet `ratified`). Leave this reading "None." when
 empty.
 
-### D1 — tree-sitter API differs from plan; a second import is now direct  (status: open)
+### D1 — tree-sitter API differs from plan; a second import is now direct  (status: ratified)
 
 - Planned: Design Notes declared the dependency surface as "stdlib +
   tree-sitter-language-pack", using `tslp.get_parser(language)` as SWELSP does.
@@ -61,10 +68,29 @@ empty.
   are an L3 category, so this needs human ratification, not agent resolution.
 - Why: the upstream library's public API changed between the version SWELSP
   pinned and the current release.
-- Resolution: needs the human to ratify the two-module dependency surface, or to
-  direct a different approach (e.g. pin the pack version that has `get_parser`).
-  The top-of-file dependency gate now guards both imports, so a missing
-  `tree_sitter` still degrades to `{}` / exit 0 rather than a traceback.
+- Resolution: **ratified by the human on 2026-12-22**, in preference to pinning
+  an older pack release. `## Design Notes` now states the two-module surface
+  instead of the old "stdlib + tree-sitter-language-pack" line, and the
+  `[INVARIANT]` dep guard reads "either tree-sitter module". The top-of-file
+  gate guards both imports, so a missing `tree_sitter` degrades to `{}` / exit 0
+  rather than a traceback; `tests/run.sh` `scout_enrich_degrades` stubs the pack
+  with a module that raises `ImportError` and asserts exactly that.
+
+### D2 — tests/run.sh and its fixtures were not in Declared Files  (status: ratified)
+
+- Planned: `## Declared Files` listed only the script and the two story files.
+- Actual: the human chose option (a) at the rework gate — prove the hook for
+  real now rather than deferring integration to the installer story — which
+  needs `tests/run.sh`, 17 fixture files, a `docs/TEST_MATRIX.md` row, and the
+  `docs/HARNESS_BACKLOG.md` entry for the rest of the group. All are now
+  declared.
+- Crosses invariant: Stop Condition "the implementation needs a file not in
+  `## Declared Files`."
+- Why: the story's whole proof was circular (see `## Evidence`); the fix is a
+  committed test, which cannot live in the three files originally declared.
+- Resolution: ratified by the human on 2026-12-22 as part of approving option
+  (a). `docs/GARDEN_LEDGER.md` was already declared during the first rework
+  commit for the same reason.
 
 <!-- Template for each entry — copy below "None." (and remove "None.") when one occurs:
 ### D1 — <short title>  (status: open | ratified)
@@ -78,6 +104,14 @@ empty.
 ## Notes
 
 - 2026-12-22: Story created, worktree started. Porting from SWELSP repo (THU-WingTecher/swelsp). Key source files already downloaded and analyzed: structural_fallback.py, hooks/grep.py, hooks/symbols.py, claude_hook.py.
+- 2026-12-22: `harness-supervise` rejected the story at the `human_review` gate.
+  Accepted in full. Two defects fixed without a human decision (the
+  `SCOUT_ENRICH_MAX_FILES` knob that both defeated the budget `[INVARIANT]` and
+  raised `ValueError` at import, outside `main()`'s `try`; and
+  `except (LookupError, ValueError, ImportError, Exception)` with its inert
+  `# noqa`). Three questions went to the human, who ratified D1, chose option
+  (a) — real integration proof now, not deferred — and approved narrowing the
+  Product Contract to exclude shipping.
 - 2026-12-22: Implementation complete. Fixed tree-sitter-language-pack API (v2.2.0 uses `get_language()` + `tree_sitter.Parser(lang)`, not `get_parser()`). Fixed Kotlin name resolution (added `simple_identifier` to identifier node types). All ACs verified with manual test fixtures (Python, C++, Kotlin).
 
 ## Confusions

@@ -1,0 +1,15 @@
+{
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "grep -rn next_token src"
+  },
+  "tool_response": {
+    "stdout": "src/lexer.cpp:9:    Token next_token() {",
+    "stderr": "",
+    "interrupted": false,
+    "isImage": false,
+    "noOutputExpected": false
+  },
+  "cwd": "__ROOT__"
+}
