@@ -272,6 +272,223 @@ agent has replayed tasks A and C with the new text yet)
 
 ### Title
 
+Supervise Does Not Compare the Diff With the Acceptance Criteria
+
+### Discovered While
+
+2026-12-22 review of the reference repositories (`README.md` → "Tracked
+Versions"): `code-review` in mattpocock/skills at `6634aff`.
+
+### Current Pain
+
+`harness-supervise` checks declared files, deviations, reruns and evidence. No
+step asks whether the diff does what the story asked. A criterion that is
+missing, implemented wrongly, or joined by behavior nobody asked for is found
+only if the reviewer happens to notice it.
+
+### Evidence
+
+Read from `.claude/skills/harness-supervise/SKILL.md` on 2026-12-22: the words
+"acceptance criteria" do not occur in it. No shipped defect has been traced to
+this gap yet.
+
+### Suggested Improvement
+
+`.claude/skills/harness-supervise/SKILL.md`: add a step that reads the diff
+against the Product Contract and each criterion and reports three lists: missing
+or partial, wrong, and not asked for. Quote the criterion for each finding.
+
+### Risk
+
+Normal: it adds a check and removes none.
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+Intake Does Not Settle Open Decisions Before the Story Is Written
+
+### Discovered While
+
+The same review: `grilling` in mattpocock/skills at `6634aff`.
+
+### Current Pain
+
+`docs/FEATURE_INTAKE.md` asks for confirmation of an ambiguous direction only in
+the high-risk lane. In the normal lane an agent can write a packet on a silent
+assumption, and the human first sees it at review.
+
+### Evidence
+
+Read from `docs/FEATURE_INTAKE.md` and `harness-intake` on 2026-12-22. No rework
+has been traced to it yet; before starting, look for one in the workpads.
+
+### Suggested Improvement
+
+`.claude/skills/harness-intake/SKILL.md` Step 4: before proposing a packet, list
+the decisions still open. Look up facts instead of asking for them. Ask the human
+only the decisions whose prerequisites are settled, in one numbered round, each
+with a recommended answer; repeat until none is open. Skip it when none is.
+
+### Risk
+
+Normal. It becomes L3 if it changes a lane or a gate instead of adding questions.
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+Skill Frontmatter Is Not Checked
+
+### Discovered While
+
+The same review: `scripts/check-frontmatter.mjs` in mattpocock/skills at `6634aff`.
+
+### Current Pain
+
+A `SKILL.md` with broken frontmatter, or without `name` or `description`, may not
+load, and no gate says so here or in a consumer repository.
+
+### Evidence
+
+`scripts/harness-check.sh` contains no frontmatter rule (searched 2026-12-22).
+Not observed here: all 12 skills open with a frontmatter block today.
+
+### Suggested Improvement
+
+`scripts/harness-check.sh`: fail when a `SKILL.md` has no closed frontmatter block,
+or its `name` or `description` is missing or empty, or `name` differs from the
+folder. Add a `tests/run.sh` case. Full YAML parsing would need a dependency, so
+leave it out and say so.
+
+### Risk
+
+Tiny to normal: one check, no new file.
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+A Story Cannot Say Which Stories Block It
+
+### Discovered While
+
+The same review: `to-tickets` in mattpocock/skills at `6634aff`.
+
+### Current Pain
+
+Each story has its own worktree, so several can run at once, but no packet field
+says which must land first. The order lives in `docs/ROADMAP.md` prose or in the
+chat.
+
+### Evidence
+
+`docs/templates/story.md` has no such field (read 2026-12-22). The backlog item for
+the rest of the Scout group, on the US-042 branch, orders its three stories in
+prose. No conflict caused by a wrong order has been recorded yet.
+
+### Suggested Improvement
+
+`docs/templates/story.md` and the high-risk `execplan.md`: an optional
+`## Blocked By` section with story IDs. Optionally, `scripts/story-worktree.sh start`
+refuses a story whose blockers are not `done`. Old packets without the section
+stay valid.
+
+### Risk
+
+Normal.
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+Evidence Rules Do Not Say Where Faked Data May Come From
+
+### Discovered While
+
+The same review: "Mock drift" in `tdd`, mattpocock/skills at `6634aff`.
+
+### Current Pain
+
+`docs/EVIDENCE.md` rejects tests with every dependency faked, but does not say
+what a justified fake must be based on. A fake written from the author's own
+reading passes against behavior that the real dependency may not have.
+
+### Evidence
+
+US-042, 2026-12-22: supervise rejected the story because its hook payloads were
+hand-written and proved only that the script agreed with its author. Payloads from
+real sessions replaced them. Recorded on that story's branch.
+
+### Suggested Improvement
+
+`docs/EVIDENCE.md`, rule 1: a faked response comes from a recorded real one, the
+dependency's documentation or types, or a contract test. List every edit made to a
+recorded one next to it.
+
+### Risk
+
+Tiny: one rule in one document.
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+Rule Ablation Does Not Check That the Rule Was Read
+
+### Discovered While
+
+The same review: `/no-prose` and the Eval playbook in pstack `0.15.51`.
+
+### Current Pain
+
+`harness-gardener/references/ablation.md` scores the clones only. If an agent in the
+`with` arm never opened the rule, or one in the `without` arm found it elsewhere,
+the result says nothing about the rule, and nothing shows that this happened.
+
+### Evidence
+
+Read from `ablation.md` on 2026-12-22: it does not mention transcripts. Whether the
+US-037 runs were affected is unknown.
+
+### Suggested Improvement
+
+`.claude/skills/harness-gardener/references/ablation.md` step 4: read from each
+transcript which files were opened, and flag a rule that was not read or was read
+in the wrong arm. Report the totals over all runs before leaving any out.
+
+### Risk
+
+Tiny: one reference file.
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
 Hook Exec-Bit Check Misses a Symlinked Hook and a Pre-Commit Run
 
 ### Discovered While
