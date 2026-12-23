@@ -61,3 +61,8 @@ None.
   because it sits between human_review and done, where the rule already held.
 - 2026-12-23: the template's placeholder Evidence line ("Add commands, reports…")
   is not flagged; only a "Pending" line is, as the [INVARIANT] on the detector says.
+- 2026-12-23: harness-supervise (fresh agent): claim holds; one finding, the
+  Platform row (Linux CI) has no Evidence line because the branch is not pushed;
+  recorded at merging as for US-044, not a ledger recurrence. Wording note fixed
+  in `173b5fc`.
+- 2026-12-23: the human approved the merge in chat ("duyet"); status → merging.
