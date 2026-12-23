@@ -12,7 +12,9 @@
 #
 # Each case works in its own temp copy of the working tree (uncommitted changes
 # included) and never writes to the repository. Prints one `ok:` or `FAIL:` line
-# per case. Exit 1 if any case fails, 0 otherwise.
+# per case. A full run (no TESTS_ONLY) also traces the gate scripts and prints a
+# `FAIL: message trace:` line per message no case printed (see GATE_MESSAGES).
+# Exit 1 if any case or the trace check fails, 0 otherwise.
 #
 set -euo pipefail
 trap 'printf "tests/run.sh: error on line %s: %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
@@ -3032,6 +3034,248 @@ case_evidence_stale_bundle_and_quick() {
   expect_out "Error: harness-check failed" "validate.sh quick (harness-check fails)"
 }
 
+
+# --- US-043: every message a gate prints has a case -----------------------------
+# A trace of the suite (TESTS_TRACE=1) found these messages never printed.
+
+case_harness_check_rare_messages() {
+  local d; d="$(new_fixture)"
+  cp "$d/docs/HARNESS.md" "$d/harness.orig"
+  printf '\nSee docs/decisions/0099-gone.md.\n' >> "$d/docs/HARNESS.md"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (HARNESS.md names a missing decision record)"
+  expect_out "docs/HARNESS.md references missing decision record 'docs/decisions/0099-gone.md'" "harness-check (missing decision record)"
+  cp "$d/harness.orig" "$d/docs/HARNESS.md"
+  cp "$d/scripts/install-harness.sh" "$d/install.orig"
+  awk '{print} /^done <<.EOF.$/ {print ".claude/skills/harness-gone/SKILL.md"}' "$d/install.orig" > "$d/scripts/install-harness.sh"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (manifest entry without a file)"
+  expect_out "manifest entry '.claude/skills/harness-gone/SKILL.md' does not exist in this repo" "harness-check (manifest entry without a file)"
+  cp "$d/install.orig" "$d/scripts/install-harness.sh"
+  cp "$d/docs/TEST_MATRIX.md" "$d/matrix.orig"
+  sed -e 's/^## Matrix/## Table/' "$d/matrix.orig" > "$d/docs/TEST_MATRIX.md"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (TEST_MATRIX.md without ## Matrix)"
+  expect_out "docs/TEST_MATRIX.md: missing '## Matrix' section" "harness-check (TEST_MATRIX.md without ## Matrix)"
+  expect_no_out "matrix header row not found" "harness-check (TEST_MATRIX.md without ## Matrix)"
+  sed -e 's/^| Story | Contract |/| Item | Contract |/' "$d/matrix.orig" > "$d/docs/TEST_MATRIX.md"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (TEST_MATRIX.md without its header row)"
+  expect_out "docs/TEST_MATRIX.md: matrix header row not found" "harness-check (TEST_MATRIX.md without its header row)"
+  expect_no_out "missing '## Matrix' section" "harness-check (TEST_MATRIX.md without its header row)"
+  cp "$d/matrix.orig" "$d/docs/TEST_MATRIX.md"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (restored fixture)"
+  expect_no_out "warn: CLAUDE.md managed block" "harness-check (default CLAUDE.md budget)"
+  run env HARNESS_BUDGET_CLAUDE_MD=5 bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (HARNESS_BUDGET_CLAUDE_MD=5)"
+  expect_out "warn: CLAUDE.md managed block:" "harness-check (HARNESS_BUDGET_CLAUDE_MD=5)"
+  expect_out "over budget (5)" "harness-check (HARNESS_BUDGET_CLAUDE_MD=5)"
+}
+
+case_deviation_scan_rare_messages() {
+  local d; d="$(mk_scan_repo)"
+  run env -C "$d" STORY_DIR=nope bash .harness/deviation-scan
+  expect_rc 1 "deviation-scan (STORY_DIR=nope)"
+  expect_out "deviation-scan: STORY_DIR 'nope' is not a directory." "deviation-scan (STORY_DIR=nope)"
+  run env -C "$d" bash .harness/deviation-scan
+  expect_rc 0 "deviation-scan (main, no story in progress)"
+  expect_out "deviation-scan: no in_progress story — skip." "deviation-scan (main, no story in progress)"
+  git -C "$d" checkout -q -b story/no-id
+  run env -C "$d" bash .harness/deviation-scan
+  expect_rc 0 "deviation-scan (branch story/no-id)"
+  expect_out "deviation-scan: branch 'story/no-id' has no story id — skip." "deviation-scan (branch story/no-id)"
+  git -C "$d" checkout -q -b story/US-950-ghost
+  run env -C "$d" bash .harness/deviation-scan
+  expect_rc 1 "deviation-scan (branch without a packet)"
+  expect_out "deviation-scan: no packet for US-950 (branch story/US-950-ghost)" "deviation-scan (branch without a packet)"
+  # Neither a story branch nor a main branch, and no workpad SHA: no base.
+  git -C "$d" checkout -q -b trunk
+  git -C "$d" branch -q -D main story/no-id story/US-950-ghost
+  mk_scan_packet "$d/docs/stories/US-951-demo.md" in_progress src/a.js
+  run env -C "$d" bash .harness/deviation-scan
+  expect_rc 1 "deviation-scan (no main branch, no workpad SHA)"
+  expect_out "deviation-scan: no diff base" "deviation-scan (no main branch, no workpad SHA)"
+  rm -rf "$d/docs/stories"
+  run env -C "$d" bash .harness/deviation-scan
+  expect_rc 0 "deviation-scan (no docs/stories)"
+  expect_out "deviation-scan: no docs/stories directory — skip." "deviation-scan (no docs/stories)"
+}
+
+case_new_story_refusals() {
+  local d; d="$(new_fixture)"
+  run bash "$d/scripts/new-story.sh" US-960 demo --fast
+  expect_rc 1 "new-story.sh --fast"
+  expect_out "Error: unknown option '--fast'" "new-story.sh --fast"
+  run bash "$d/scripts/new-story.sh" US-960 demo extra
+  expect_rc 1 "new-story.sh with a third argument"
+  expect_out "Error: unexpected argument 'extra'" "new-story.sh with a third argument"
+  run bash "$d/scripts/new-story.sh" US-960
+  expect_rc 1 "new-story.sh without a slug"
+  expect_out "Error: usage: new-story.sh <US-ID> <slug>" "new-story.sh without a slug"
+  run bash "$d/scripts/new-story.sh" US960 demo
+  expect_rc 1 "new-story.sh US960"
+  expect_out "Error: ID 'US960' should look like US-001" "new-story.sh US960"
+  run bash "$d/scripts/new-story.sh" US-960 Demo_Slug
+  expect_rc 1 "new-story.sh with slug Demo_Slug"
+  expect_out "Error: slug 'Demo_Slug' should be kebab-case" "new-story.sh with slug Demo_Slug"
+  run bash "$d/scripts/new-story.sh" US-960 demo
+  expect_rc 0 "new-story.sh US-960 demo"
+  run bash "$d/scripts/new-story.sh" US-960 demo
+  expect_rc 1 "new-story.sh US-960 demo, again"
+  expect_out "Error: refusing to overwrite existing 'docs/stories/US-960-demo.md'" "new-story.sh US-960 demo, again"
+  run bash "$d/scripts/new-story.sh" US-961 demo --high-risk
+  expect_rc 0 "new-story.sh US-961 demo --high-risk"
+  run bash "$d/scripts/new-story.sh" US-961 demo --high-risk
+  expect_rc 1 "new-story.sh US-961 demo --high-risk, again"
+  expect_out "Error: refusing to overwrite existing 'docs/stories/US-961-demo'" "new-story.sh US-961 demo --high-risk, again"
+  rm "$d/docs/templates/story.md"
+  run bash "$d/scripts/new-story.sh" US-962 demo
+  expect_rc 1 "new-story.sh without docs/templates/story.md"
+  expect_out "Error: template 'docs/templates/story.md' not found" "new-story.sh without docs/templates/story.md"
+}
+
+# A git on PATH that fails when its arguments match the glob in GIT_FAIL_ON.
+mk_git_shim() {  # $1 = folder to create
+  mkdir -p "$1"
+  {
+    printf "#!/bin/sh\nreal='%s'\n" "$(command -v git)"
+    cat <<'EOF'
+case " $* " in $GIT_FAIL_ON) echo "shim: git $*: failed" >&2; exit 1 ;; esac
+exec "$real" "$@"
+EOF
+  } > "$1/git"
+  chmod +x "$1/git"
+}
+
+case_story_worktree_rare_messages() {
+  local d w s; d="$(mk_started_repo)"; w="$d.wt/US-101-alpha"; s="$d.shim"
+  mk_git_shim "$s"
+  wt "$d" begin US-101
+  expect_rc 2 "story-worktree.sh begin"
+  expect_out "usage: story-worktree.sh start|path|remove <ID>" "story-worktree.sh begin"
+  wt "$d" start US101
+  expect_rc 1 "start US101"
+  expect_out "Error: ID 'US101' should look like US-007 or E07-US-007" "start US101"
+  run env -C "$d" STORY_WORKTREE_DIR="$d.wt" DEVIATION_MAIN=nope bash scripts/story-worktree.sh start US-102
+  expect_rc 1 "start US-102 with DEVIATION_MAIN=nope"
+  expect_out "Error: DEVIATION_MAIN 'nope' is not a commit" "start US-102 with DEVIATION_MAIN=nope"
+  run env -C "$d" STORY_WORKTREE_DIR="$d.wt" PATH="$s:$PATH" GIT_FAIL_ON='* worktree add *' bash scripts/story-worktree.sh start US-102
+  expect_rc 1 "start US-102 (git worktree add fails, new branch)"
+  expect_out "Error: git worktree add failed for story/US-102-beta" "start US-102 (new branch)"
+  git -C "$d" branch -q story/US-102-beta origin/main
+  run env -C "$d" STORY_WORKTREE_DIR="$d.wt" PATH="$s:$PATH" GIT_FAIL_ON='* worktree add *' bash scripts/story-worktree.sh start US-102
+  expect_rc 1 "start US-102 (git worktree add fails, branch exists)"
+  expect_out "Error: git worktree add failed for story/US-102-beta" "start US-102 (branch exists)"
+  # A .git file under an ignored folder that names a git folder that is gone.
+  mkdir -p "$w/node_modules/dep"
+  printf 'gitdir: %s/gone/worktrees/dep\n' "$d" > "$w/node_modules/dep/.git"
+  wt "$d" remove US-101
+  expect_rc 1 "remove US-101 (a worktree of a lost repository inside)"
+  expect_out "/node_modules/dep — move it out first, with the git that made it." "remove US-101 (lost repository)"
+  rm -rf "$w/node_modules"
+  run env -C "$d" STORY_WORKTREE_DIR="$d.wt" PATH="$s:$PATH" GIT_FAIL_ON='* --ignored *' bash scripts/story-worktree.sh remove US-101
+  expect_rc 1 "remove US-101 (git status fails)"
+  expect_out "Error: git status failed in " "remove US-101 (git status fails)"
+  run env -C "$d" STORY_WORKTREE_DIR="$d.wt" PATH="$s:$PATH" GIT_FAIL_ON='* config branch.*.storyWorktreeLeft *' bash scripts/story-worktree.sh remove US-101
+  expect_rc 1 "remove US-101 (git config cannot be written)"
+  expect_out "Error: could not write to the git config" "remove US-101 (git config cannot be written)"
+  [ -d "$w" ] || case_fail "remove US-101 (git config cannot be written): the worktree is gone"
+  run env -C "$d" STORY_WORKTREE_DIR="$d.wt" PATH="$s:$PATH" GIT_FAIL_ON='* branch -q -D *' bash scripts/story-worktree.sh remove US-101
+  expect_rc 1 "remove US-101 (the branch cannot be deleted)"
+  expect_out "Error: could not delete story/US-101-alpha." "remove US-101 (the branch cannot be deleted)"
+  wt "$d" remove US-101
+  expect_rc 0 "remove US-101 after the failed branch delete"
+  expect_out "removed:" "remove US-101 after the failed branch delete"
+}
+
+# A file:// URL for folder $1, the form curl takes on Git Bash and on Linux.
+file_url() {
+  if (cd "$1" && pwd -W) >/dev/null 2>&1; then printf 'file:///%s\n' "$(cd "$1" && pwd -W)"
+  else printf 'file://%s\n' "$1"; fi
+}
+
+case_install_arguments() {
+  local d i t; d="$(new_fixture)"; i="$d/scripts/install-harness.sh"; t="$WORK/arg-target"
+  run bash "$i" -y -d
+  expect_rc 1 "install -d without a path"
+  expect_out "Error: -d requires a path" "install -d without a path"
+  run bash "$i" -y --quiet "$t"
+  expect_rc 1 "install --quiet"
+  expect_out "Error: Unknown option: --quiet" "install --quiet"
+  run bash "$i" -y "$t" "$t.2"
+  expect_rc 1 "install with two targets"
+  expect_out "Error: Only one target path is supported" "install with two targets"
+  run bash "$i" -y "$t" -- "$t.2"
+  expect_rc 1 "install with a target before and after --"
+  expect_out "Error: Only one target path is supported" "install with a target before and after --"
+  run bash "$i" -y -- "$t" "$t.2"
+  expect_rc 1 "install with two targets after --"
+  expect_out "Error: Unexpected extra arguments" "install with two targets after --"
+  run bash "$i" -y "$WORK/no/such/target"
+  expect_rc 1 "install into a folder whose parent does not exist"
+  expect_out "Error: Parent directory does not exist: $WORK/no/such" "install, missing parent"
+  printf 'x\n' > "$t.file"
+  run bash "$i" -y "$t.file"
+  expect_rc 1 "install into a path that is a file"
+  expect_out "Error: Target directory could not be created: " "install into a path that is a file"
+  [ ! -e "$t" ] && [ ! -e "$t.2" ] || case_fail "install: a refused run created a target"
+  mkdir -p "$t/docs"
+  run bash "$i" -y "$t"
+  expect_rc 1 "install -y into a target with docs/"
+  expect_out "Warning: target already contains protected Harness paths: docs/" "install -y into a target with docs/"
+  expect_out "Use an empty target directory" "install -y into a target with docs/"
+  run bash "$i" -y --stop "$t"
+  expect_rc 1 "install --stop into a target with docs/"
+  expect_out "Warning: target already contains protected Harness paths: docs/" "install --stop into a target with docs/"
+  expect_no_out "Use an empty target directory" "install --stop into a target with docs/"
+  [ -z "$(ls -A "$t/docs")" ] || case_fail "install: a refused run wrote into docs/"
+}
+
+case_install_source_problems() {
+  local d i t; d="$(new_fixture)"; i="$d/scripts/install-harness.sh"; t="$WORK/src-target"
+  cp "$d/CLAUDE.md" "$d/claude.orig"
+  grep -v 'HARNESS:' "$d/claude.orig" > "$d/CLAUDE.md"
+  run bash "$i" -y "$t"
+  expect_rc 1 "install from a CLAUDE.md without the managed block"
+  expect_out "Error: Source CLAUDE.md has no HARNESS:BEGIN/END block" "install, CLAUDE.md without block"
+  cp "$d/claude.orig" "$d/CLAUDE.md"
+  rm -rf "$t"
+  run bash "$i" -y "$t"
+  expect_rc 0 "install (full source)"
+  mv "$d/docs/GLOSSARY.md" "$d/glossary.orig"
+  run bash "$i" -y --update "$t"
+  expect_rc 1 "install --update, a managed file missing from the source"
+  expect_out "Error: Source file missing: " "install --update, source file missing"; expect_out "/docs/GLOSSARY.md" "install --update, source file missing"
+  run bash "$i" -y "$t.fresh"
+  expect_rc 1 "install, a managed file missing from the source"
+  expect_out "Error: Source file missing: " "install, source file missing"; expect_out "/docs/GLOSSARY.md" "install, source file missing"
+}
+
+# Without ../CLAUDE.md next to it, the installer fetches its files with curl.
+case_install_remote_source() {
+  local d r t u; d="$(new_fixture)"; r="$WORK/remote"; t="$WORK/remote-target"
+  mkdir -p "$r"
+  cp "$d/scripts/install-harness.sh" "$r/"
+  u="$(file_url "$d")"
+  run env HARNESS_SOURCE_BASE_URL="$u" bash "$r/install-harness.sh" -y "$t"
+  expect_rc 0 "remote install"
+  expect_out "Harness source: $u" "remote install"
+  [ -f "$t/docs/HARNESS.md" ] || case_fail "remote install: docs/HARNESS.md is missing"
+  grep -q 'HARNESS:BEGIN' "$t/CLAUDE.md" || case_fail "remote install: CLAUDE.md has no managed block"
+  mv "$d/docs/GLOSSARY.md" "$d/glossary.orig"
+  run env HARNESS_SOURCE_BASE_URL="$u" bash "$r/install-harness.sh" -y --update "$t"
+  expect_rc 1 "remote install --update, a file missing from the source"
+  expect_out "Error: Could not download $u/docs/GLOSSARY.md" "remote install --update, file missing"
+  run env HARNESS_SOURCE_BASE_URL="$u" bash "$r/install-harness.sh" -y "$t.fresh"
+  expect_rc 1 "remote install, a file missing from the source"
+  expect_out "Error: Could not download $u/docs/GLOSSARY.md" "remote install, file missing"
+  mv "$d/CLAUDE.md" "$d/claude.orig"
+  run env HARNESS_SOURCE_BASE_URL="$u" bash "$r/install-harness.sh" -y "$t.fresh2"
+  expect_rc 1 "remote install, CLAUDE.md missing from the source"
+  expect_out "Error: Could not download $u/CLAUDE.md" "remote install, CLAUDE.md missing"
+}
+
 ALL_CASES=(
   evidence_stale_warns evidence_stale_silent evidence_stale_other_story
   evidence_stale_bundle_and_quick
@@ -3135,6 +3379,13 @@ ALL_CASES=(
   story_worktree_remove_lists_ignored
   story_worktree_remove_checks_first
   story_worktree_remove_scan_fails
+  harness_check_rare_messages
+  deviation_scan_rare_messages
+  new_story_refusals
+  story_worktree_rare_messages
+  install_arguments
+  install_source_problems
+  install_remote_source
 )
 
 if [ -n "${TESTS_ONLY:-}" ]; then
@@ -3156,6 +3407,95 @@ if [ "${#CASES[@]}" -eq 0 ]; then
   printf 'Error: TESTS_ONLY selects no case, so nothing would be checked\n' >&2
   exit 2
 fi
+# --- Message trace (full runs only) ----------------------------------------------
+# Each bash that runs a gate script traces its own lines to a file. After the
+# cases, every message a gate script can print must have been printed by some
+# case, or be in UNTESTED_MESSAGES with the reason no case can print it.
+# Files and the functions that print their messages:
+GATE_MESSAGES=(
+  "scripts/validate.sh:fail|err"
+  "scripts/harness-check.sh:viol|warn"
+  "scripts/new-story.sh:fail"
+  "scripts/story-worktree.sh:fail|usage"
+  "scripts/install-harness.sh:fail|warn_stop"
+  ".harness/deviation-scan.example:note"
+)
+# <file name>|<text on the message's line>: messages no case prints, and why.
+UNTESTED_MESSAGES=(
+  "story-worktree.sh|cannot read \$p."                       # a file without read access: Windows cannot make one
+  "install-harness.sh|Target directory is not writable"       # a folder without write access: as above
+  "install-harness.sh|Target parent directory is not writable" # as above
+  "install-harness.sh|installation stopped by user."         # needs a terminal
+  "install-harness.sh|unknown choice:"                       # needs a terminal
+  "install-harness.sh|curl is required"                      # needs a PATH without curl, which also holds git and bash
+)
+# Messages only a run on Windows prints (its junction cases are n/a elsewhere).
+# On Windows each must be printed like any other.
+WINDOWS_ONLY_MESSAGES=(
+  "story-worktree.sh|is a junction this script cannot unlink"
+  "story-worktree.sh|could not list the junctions in"
+  "story-worktree.sh|is a link, but git tracks files there"  # on Linux the other letter case is another, untracked name
+)
+TRACE=""
+if [ -z "${TESTS_ONLY:-}" ]; then
+  TRACE="$WORK/trace"
+  mkdir -p "$TRACE"
+  # Sourced by every non-interactive bash; the installed copy of deviation-scan
+  # has no .example suffix.
+  cat > "$WORK/trace-env.sh" <<'EOF'
+case "${0##*/}" in
+  validate.sh|harness-check.sh|new-story.sh|story-worktree.sh|install-harness.sh|deviation-scan)
+    exec {__trace_fd}>>"$TESTS_TRACE_DIR/$$.$RANDOM"
+    BASH_XTRACEFD=$__trace_fd
+    PS4='+${BASH_SOURCE##*/}:${LINENO}: '
+    set -x ;;
+esac
+EOF
+  export BASH_ENV="$WORK/trace-env.sh" TESTS_TRACE_DIR="$TRACE"
+fi
+
+# Prints one line per message no case printed and per stale UNTESTED_MESSAGES
+# entry; reads the traces of this run.
+check_messages() {
+  local spec f fns base n text fn entry hit win re fired
+  fired="$(cat "$TRACE"/* 2>/dev/null | grep -aoE '^\++[A-Za-z0-9._-]+:[0-9]+: [a-z_]+' \
+    | sed -E 's/^\++//; s/^deviation-scan:/deviation-scan.example:/' | sort -u || true)"
+  declare -A accepted=() named=()
+  for spec in "${GATE_MESSAGES[@]}"; do
+    f="${spec%%:*}" fns="${spec#*:}" base="${f##*/}"
+    re="(^[[:space:]]*|[;&|{(] *|then +|else +|do +|\) *)($fns) "
+    while IFS=: read -r n text; do
+      [[ "$text" =~ ^[[:space:]]*# ]] && continue
+      [[ "$text" =~ $re ]] || continue
+      fn="${BASH_REMATCH[2]}"
+      hit=""
+      for entry in "${UNTESTED_MESSAGES[@]}"; do
+        if [ "${entry%%|*}" = "$base" ] && [[ "$text" == *"${entry#*|}"* ]]; then hit="$entry"; fi
+      done
+      win=""
+      for entry in "${WINDOWS_ONLY_MESSAGES[@]}"; do
+        if [ "${entry%%|*}" = "$base" ] && [[ "$text" == *"${entry#*|}"* ]]; then win="$entry"; named[$entry]=1; fi
+      done
+      if grep -qxF "$base:$n: $fn" <<< "$fired"; then
+        if [ -n "$hit" ]; then accepted[$hit]=1; printf 'FAIL: message trace: %s:%s is printed by a case now; remove it from UNTESTED_MESSAGES\n' "$f" "$n"; fi
+      elif [ -n "$hit" ]; then
+        accepted[$hit]=1
+      elif [ -n "$win" ] && ! is_windows; then
+        :
+      else
+        printf 'FAIL: message trace: %s:%s: no case prints this message; add a case, or add it to UNTESTED_MESSAGES with the reason:\n    %s\n' \
+          "$f" "$n" "$(sed -E 's/^[[:space:]]+//' <<< "$text" | cut -c1-140)"
+      fi
+    done < <(grep -nE "$re" "$ROOT/$f" | grep -vE "^[0-9]+:($fns)\(\)")
+  done
+  for entry in "${UNTESTED_MESSAGES[@]}"; do
+    [ -n "${accepted[$entry]:-}" ] || printf 'FAIL: message trace: UNTESTED_MESSAGES entry "%s" names no untested message; remove it\n' "$entry"
+  done
+  for entry in "${WINDOWS_ONLY_MESSAGES[@]}"; do
+    [ -n "${named[$entry]:-}" ] || printf 'FAIL: message trace: WINDOWS_ONLY_MESSAGES entry "%s" names no message; remove it\n' "$entry"
+  done
+}
+
 JOBS="${TESTS_JOBS:-8}"
 case "$JOBS" in ''|*[!0-9]*|0) printf 'Error: TESTS_JOBS must be a positive whole number\n' >&2; exit 2 ;; esac
 
@@ -3202,9 +3542,20 @@ for c in "${CASES[@]}"; do
   fi
 done
 
+untested=""
+if [ -n "$TRACE" ]; then
+  untested="$(check_messages)"
+  [ -z "$untested" ] || printf '%s\n' "$untested"
+fi
+
 printf '\n'
 if [ "$failed" -gt 0 ]; then
   printf 'tests/run.sh: %d of %d case(s) failed.\n' "$failed" "${#CASES[@]}"
+  exit 1
+fi
+if [ -n "$untested" ]; then
+  printf 'tests/run.sh: %d case(s) passed, %d not applicable here, but the message trace found %d problem(s).\n' \
+    "$((${#CASES[@]} - na))" "$na" "$(grep -c '^FAIL: message trace: ' <<< "$untested")"
   exit 1
 fi
 if [ "$na" -gt 0 ]; then

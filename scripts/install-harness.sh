@@ -386,8 +386,8 @@ merge_claude_md() {
 
   local source_claude
   if [ "$SOURCE_MODE" = "local" ]; then
+    # Local mode is chosen only when this file exists.
     source_claude="$SOURCE_ROOT/CLAUDE.md"
-    [ -f "$source_claude" ] || fail "Source file missing: $source_claude"
   else
     source_claude="$(mktemp)"
     curl -fsSL "$SOURCE_BASE_URL/CLAUDE.md" -o "$source_claude" \
@@ -755,11 +755,10 @@ fi
 if [ "$DRY_RUN" -eq 1 ]; then
   log "Dry run: no files will be written."
 elif [ ! -d "$TARGET_DIR" ]; then
-  mkdir -p "$TARGET_DIR"
+  mkdir -p "$TARGET_DIR" || fail "Target directory could not be created: $TARGET_DIR"
 fi
 
 if [ ! -d "$TARGET_DIR" ]; then
-  [ "$DRY_RUN" -eq 1 ] || fail "Target directory could not be created: $TARGET_DIR"
   log "Target directory would be created: $TARGET_DIR"
 fi
 

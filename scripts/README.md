@@ -87,6 +87,10 @@ toolchain — that keeps the scaffold general.
 This repository also has `tests/run.sh`, a regression suite for these scripts,
 run by its repo-local `.harness/quick`. Neither is installed downstream.
 
+A full run of `tests/run.sh` also traces the gate scripts and fails when a message
+they can print was printed by no case and is not in its `UNTESTED_MESSAGES` list,
+which gives the reason for each entry (US-043).
+
 A project adapts validation by editing `.harness/` hooks, never these scripts.
 
 ```text
