@@ -2,7 +2,7 @@
 
 ## Status
 
-todo
+in_progress
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
