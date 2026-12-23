@@ -229,6 +229,23 @@ for f in "${hr_execplans[@]:-}"; do
   check_packet "$f" "${f%/*}/workpad.md" 0
 done
 
+# --- One packet per story ID (L0) ------------------------------------------------
+# Branches, workpads, matrix rows and commits name a story by its ID. An ID may
+# repeat across epics, and between the top level and an epic, not within one.
+declare -A id_owner=()
+for f in "${normal_stories[@]:-}" "${hr_execplans[@]:-}"; do
+  [ -n "$f" ] || continue
+  story_id "$f"
+  [ -n "$SID" ] || continue
+  scope=""
+  if [[ "$f" =~ /epics/(E[0-9]+)- ]]; then scope="${BASH_REMATCH[1]}"; fi
+  if [ -n "${id_owner[$scope/$SID]:-}" ]; then
+    viol "$f: story ID $SID is also used by ${id_owner[$scope/$SID]} — give this story the next free ID: rename its packet, workpad and branch"
+  else
+    id_owner[$scope/$SID]="$f"
+  fi
+done
+
 # --- Closure claims must not run ahead of the story they name (L0) ------------
 # $1 = where the claim is, $2 = claim text. A story ID with no packet is skipped.
 # IDs are taken in byte order, each once, with bash builtins (no subprocess).

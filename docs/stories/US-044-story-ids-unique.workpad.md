@@ -3,20 +3,30 @@
 <!-- This is the live execution log for the story. Mutate freely.
      Do not store contract material here — that belongs in US-044-story-ids-unique.md. -->
 
-**Environment:** `<host>:<abs-workdir>@<short-sha>`
+**Environment:** `windows-git-bash:F:/Projects/harness-scaffold.worktrees/US-044-story-ids-unique@f3b236b`
 
 ## Plan
 
-- [ ] Step 1
-  - [ ] 1.1 Sub-step
+- [x] 1. Cases first: `harness_check_duplicate_ids`, `new_story_id_in_use`; both red on the base
+- [x] 2. `harness-check.sh`: one packet per ID per scope (top level, or one epic), after the packet loops
+- [x] 3. `new-story.sh`: refuse an ID a packet or bundle (folder with `execplan.md`) already uses; the same slug is left to the overwrite refusal
+- [x] 4. Mutations of the new rules on copies
+- [x] 5. `validate.sh quick` with shellcheck, message trace clean
 
 ## Acceptance Criteria
 
-- [ ] Criterion 1 (mirrors story AC, checked off as verified)
+- [x] AC1: three US-900 at the top level → rc 1, one FAIL for `US-900-beta.md` and one for `US-900-gamma/execplan.md`, each naming `US-900-alpha.md`; the first is not flagged
+- [x] AC2: US-900 at the top level, in E01 and in E02 → rc 0; a second US-900 in E01 → rc 1 naming the E01 packet; `US-9001` is another ID
+- [x] AC3: `new-story.sh US-970 beta` after `US-970 alpha` → rc 1 naming the packet, no file written; a bundle `US-971-alpha` blocks `US-971 beta`; `US-970 gamma --high-risk` makes no bundle; `US-97` is free next to `US-970`; a `US-972-artifacts/` folder blocks nothing
+- [x] AC4: the two new messages print in the new cases; this repo's 44 packets pass
 
 ## Validation
 
-- [ ] `<command>` — <what it proves>
+- [x] Red first: `TESTS_ONLY="harness_check_duplicate_ids new_story_id_in_use" bash tests/run.sh` on the base → both FAIL (harness-check rc 0 with 6 packets, three of them US-900; new-story created `US-970-beta`)
+- [x] Green: the same two plus `new_story_refusals new_story_paths epic_packet_missing_status` → 5/5
+- [x] Mutations (copies, each checked applied with `cmp`): M1 viol removed, M2 scope always top level, M3 owner never recorded → `harness_check_duplicate_ids`; M4 refusal removed, M6 execplan test removed → `new_story_id_in_use`; M5 same-slug skip removed, M7 workpad skip removed → `new_story_refusals`. M8 (`[ -f ]` on the `*.md` branch removed) survived: the guard was redundant (an unmatched glob does not end in `.md`), so it was deleted
+- [x] `bash scripts/validate.sh quick` with shellcheck 0.12.0 on Git Bash: harness-check 44 packets clean, `shellcheck: shell gates clean`, 114/114 cases, message trace clean
+- [ ] Linux CI on the pushed range
 
 ## Deviations
 
@@ -27,19 +37,8 @@ empty.
 
 None.
 
-<!-- Template for each entry — copy below "None." (and remove "None.") when one occurs:
-### D1 — <short title>  (status: open | ratified)
-- Planned: <what the plan said>
-- Actual / proposed: <what was done or is proposed instead>
-- Crosses invariant: <which [INVARIANT]>
-- Why: <what forced it>
-- Resolution: <ratified by whom / on what date, or what is needed to ratify>
--->
-
 ## Notes
 
-- YYYY-MM-DD: <progress note>
-
-## Confusions
-
-<!-- only include when something was genuinely unclear during execution -->
+- 2026-12-23: the human asked in chat to finish the three follow-ups of the US-043 supervise and garden sweep and push to main ("làm nốt 3 việc b đề xuất, và push lên main"). That message is the approval to merge this story once validation is green; recorded here as the `human_review → merging` approval.
+- 2026-12-23: packet pushed on main (`f3b236b`), worktree from `story-worktree.sh start US-044`; synced with origin/main at start.
+- 2026-12-23: the existing `refusing to overwrite` message of `new-story.sh` is kept (invariant): a packet with the same ID and the same slug is left to it.

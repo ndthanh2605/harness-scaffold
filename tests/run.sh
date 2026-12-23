@@ -255,6 +255,54 @@ mk_packet() {
   printf '# Demo\n\n## Status\n\n%s\n\n## Acceptance Criteria\n\n- AC1: x\n\n## Evidence\n\n%s\n' "$2" "$3" > "$1"
 }
 
+# US-044 (ledger duplicate-story-id): two sessions each opened a US-042 and
+# harness-check passed. IDs repeat only across epics.
+case_harness_check_duplicate_ids() {
+  local d; d="$(new_fixture)"
+  mk_packet "$d/docs/stories/US-900-alpha.md" todo 'x'
+  mk_packet "$d/docs/stories/US-900-beta.md" todo 'x'
+  mk_packet "$d/docs/stories/US-900-gamma/execplan.md" todo 'x'
+  mk_packet "$d/docs/stories/epics/E01-one/US-900-delta.md" todo 'x'
+  mk_packet "$d/docs/stories/epics/E02-two/US-900-eps.md" todo 'x'
+  mk_packet "$d/docs/stories/epics/E02-two/US-9001-wide.md" todo 'x'
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (US-900 three times at the top level)"
+  expect_out "FAIL: docs/stories/US-900-beta.md: story ID US-900 is also used by docs/stories/US-900-alpha.md" "harness-check (two normal packets)"
+  expect_out "FAIL: docs/stories/US-900-gamma/execplan.md: story ID US-900 is also used by docs/stories/US-900-alpha.md" "harness-check (normal packet and bundle)"
+  expect_no_out "US-900-alpha.md: story ID" "harness-check (the first packet is not flagged)"
+  expect_no_out "epics/" "harness-check (one ID per epic, and the same ID at the top level)"
+  rm "$d/docs/stories/US-900-beta.md"; rm -r "$d/docs/stories/US-900-gamma"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (US-900 once at the top level and once in each of two epics)"
+  mk_packet "$d/docs/stories/epics/E01-one/US-900-zeta.md" todo 'x'
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (US-900 twice in epic E01)"
+  expect_out "FAIL: docs/stories/epics/E01-one/US-900-zeta.md: story ID US-900 is also used by docs/stories/epics/E01-one/US-900-delta.md" "harness-check (two packets in one epic)"
+}
+
+case_new_story_id_in_use() {
+  local d; d="$(new_fixture)"
+  run bash "$d/scripts/new-story.sh" US-970 alpha
+  expect_rc 0 "new-story.sh US-970 alpha"
+  run bash "$d/scripts/new-story.sh" US-970 beta
+  expect_rc 1 "new-story.sh US-970 beta"
+  expect_out "Error: ID 'US-970' is already used by 'docs/stories/US-970-alpha.md'" "new-story.sh US-970 beta"
+  if [ -e "$d/docs/stories/US-970-beta.md" ] || [ -e "$d/docs/stories/US-970-beta.workpad.md" ]; then case_fail "new-story.sh US-970 beta wrote a file"; fi
+  run bash "$d/scripts/new-story.sh" US-971 alpha --high-risk
+  expect_rc 0 "new-story.sh US-971 alpha --high-risk"
+  run bash "$d/scripts/new-story.sh" US-971 beta
+  expect_rc 1 "new-story.sh US-971 beta"
+  expect_out "Error: ID 'US-971' is already used by 'docs/stories/US-971-alpha'" "new-story.sh US-971 beta"
+  run bash "$d/scripts/new-story.sh" US-970 gamma --high-risk
+  expect_rc 1 "new-story.sh US-970 gamma --high-risk"
+  [ ! -e "$d/docs/stories/US-970-gamma" ] || case_fail "new-story.sh US-970 gamma --high-risk made the bundle"
+  run bash "$d/scripts/new-story.sh" US-97 alpha
+  expect_rc 0 "new-story.sh US-97 alpha (US-970 is another ID)"
+  mkdir -p "$d/docs/stories/US-972-artifacts"
+  run bash "$d/scripts/new-story.sh" US-972 alpha
+  expect_rc 0 "new-story.sh US-972 alpha (an artifacts folder is no packet)"
+}
+
 # US-019 (ledger status-gate-prose): a done packet still read "Pending".
 case_status_gate_pending_evidence() {
   local d; d="$(new_fixture)"
@@ -3733,6 +3781,8 @@ ALL_CASES=(
   install_source_problems
   install_remote_source
   trace_check_fails
+  harness_check_duplicate_ids
+  new_story_id_in_use
 )
 
 if [ -n "${TESTS_ONLY:-}" ]; then
