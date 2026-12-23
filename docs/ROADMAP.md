@@ -10,7 +10,7 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-23, after US-044.
+Last updated: 2026-12-23, after US-045.
 Phases 2, 2b, 3, 4b and 5 are complete. Phase 4 has only the parked
 justification-comment item left. Phase 6: 6a and 6b are complete. Rule
 ablation (US-037) ran on replays of closed stories, at the human's request,
@@ -22,7 +22,7 @@ complete.
 1. `git pull` (via `harness-git-pull` once a story is open), then
    `bash scripts/validate.sh quick`. It must be green before new work starts.
 2. Read this file, then the newest story workpad
-   (`docs/stories/US-044-story-ids-unique.workpad.md` at the time
+   (`docs/stories/US-045-evidence-before-review.workpad.md` at the time
    of writing)
    for open decisions.
 3. Pick the first unticked item below. Run `harness-intake` on it.
@@ -337,6 +337,9 @@ human's request; no story opened yet for the unticked items)
 - [x] **US-044 Two packets never share a story ID** (normal). Done 2026-12-23.
   `harness-check.sh` fails on a second packet with one ID in one scope, and
   `new-story.sh` refuses a used ID.
+- [x] **US-045 Evidence is written before review** (normal). Done 2026-12-23.
+  `harness-check.sh` fails a packet in `human_review` or `merging` whose
+  `## Evidence` still has a line starting "Pending".
 
 ## Working Notes (gotchas hit in earlier sessions)
 

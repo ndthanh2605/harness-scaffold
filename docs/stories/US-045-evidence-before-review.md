@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -112,3 +112,5 @@ embed execution state in this packet — keep the packet a stable contract.
 - `docs/TEST_MATRIX.md` row US-045 added (implemented).
 - `bash scripts/validate.sh quick` with shellcheck 0.12.0 on Git Bash: 117 passed, 9 n/a (`scout_enrich_*` need tree-sitter-language-pack), shellcheck clean, message trace clean.
 - This repository: `harness-check.sh` passes 45 packets.
+- harness-supervise (fresh agent): claim holds; the only finding was the missing Linux CI line, recorded here at merging as for US-044; the gate wording fix is `c888bc1`.
+- Pushed `b45326d..1315c7f` on main (rebased over the US-046 packet; `harness-check.sh` passes 46 packets); Linux CI run 51319670806 green (shellcheck clean, 115 passed, 11 n/a).
