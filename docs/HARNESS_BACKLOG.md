@@ -627,8 +627,7 @@ US-042, which ported SWELSP's grep-enrichment hook to `scripts/scout-enrich.py`,
 ### Current Pain
 
 The script works and is proven (`tests/run.sh` `scout_enrich_*`), but it is in no
-install manifest, listed in no `scripts/README.md`, and registered in no
-`.claude/settings.json`. A consumer repository that installs the harness does not
+install manifest and registered in no `.claude/settings.json`. A consumer repository that installs the harness does not
 get it, and nothing tells anyone it exists. US-042's Product Contract was narrowed
 to say so rather than imply otherwise.
 
@@ -646,8 +645,7 @@ Three stories, in order:
    contract, with a preamble that tells the subagent the enrichment exists so it
    can rely on enclosing-symbol context instead of re-reading whole files.
 2. Installer integration: probe for `tree_sitter_language_pack` at install time,
-   register the PostToolUse hook, add the script to the manifest and to
-   `scripts/README.md`, and print a status line saying whether enrichment is
+   register the PostToolUse hook, add the script to the manifest, and print a status line saying whether enrichment is
    active. The hook must register whether or not the dependency is present —
    the point of the runtime guard is that installing the pack later activates it
    with no reinstall.
@@ -672,45 +670,29 @@ proposed
 
 ### Title
 
-Scout Enrichment On Linux Is Unconfirmed
+CI Does Not Run The Scout Enrichment Cases
 
 ### Discovered While
 
-US-042's second `harness-supervise` pass, 2026-12-23.
+US-042, 2026-12-23.
 
 ### Current Pain
 
-`scripts/scout-enrich.py` is proven on Windows (Git Bash) only. The harness is
-meant to work on Linux too, and `.github/workflows/quick.yml` runs the quick rung
-on `ubuntu-latest`, but nothing there installs `tree-sitter-language-pack`, so
-four of the five `scout_enrich_*` cases report `n/a` on the repo's only second
-platform (`scout_enrich_degrades` needs Python but not the pack). The
-human ruled on 2026-12-23 that the Linux proof is **deferred, not waived**: it is
-confirmed when the harness is next installed on a Linux machine (US-042 workpad
-D3).
+`.github/workflows/quick.yml` runs the quick rung on `ubuntu-latest` without
+`tree-sitter-language-pack`, so four of the five `scout_enrich_*` cases report `n/a`
+there. A change that breaks enrichment is caught only on a machine that has the
+pack.
 
 ### Evidence
 
-`docs/GARDEN_LEDGER.md` → `skipped-gate-reads-green` (count 5). The deferral is
-only safe because of the counter shipped with it: `scripts/validate.sh` now folds
-`n/a:` lines into "passed with N skipped check(s)" (case
-`validate_na_line_counted`), so a Linux run states out loud that the enrichment
-cases did not run instead of reading green.
+US-042: without the pack four cases report `n/a` on Linux, and the rung ends "passed
+with N skipped check(s)". With the pack all five pass on Windows and in WSL Debian,
+so CI could run them.
 
 ### Suggested Improvement
 
-On the next Linux install: run `scripts/validate.sh quick`, confirm the
-dependency-guarded cases report `n/a` and that the rung says so, then `pip
-install tree-sitter-language-pack`, rerun, and confirm all five go `ok` with the
-same pinned expectations (the per-language symbol paths are the part most likely
-to differ, since they come from the grammars). Record the result in
-`docs/TEST_MATRIX.md`, flipping the US-042 Platform column from `partial`. If a
-grammar resolves differently on Linux, that is a finding about the pinned
-expectations, not about the hook.
-
-Decide then whether CI should install the pack. Doing so turns the four
-dependency-guarded cases into real coverage on every push; not doing so leaves
-`n/a` as the permanent CI state for them, which is honest but thin.
+`.github/workflows/quick.yml`: install a pinned `tree-sitter-language-pack` before
+the rung. The price is one download from PyPI per run.
 
 ### Risk
 

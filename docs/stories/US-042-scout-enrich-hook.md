@@ -49,7 +49,8 @@ session did.
 
 ## Design Notes
 
-- Ported from SWELSP (THU-WingTecher/swelsp), specifically:
+- Ported from SWELSP (THU-WingTecher/swelsp, commit `7248816`, MIT License; the
+  notice is in the script header), specifically:
   - `structural_fallback.py` → tree-sitter parser, StructuralSymbol, generic walker
   - `hooks/grep.py` → Annotator, LINE_RE, budget, single-file detection
   - `hooks/symbols.py` → symbol_context summary format
@@ -114,7 +115,7 @@ docs/stories/US-042-scout-enrich-hook.workpad.md
 | Unit | `tests/run.sh` `scout_enrich_*`, run by `.harness/quick`: the captured payloads, all 12 languages, both halves of the budget, the four Kotlin declaration kinds, and every degraded path |
 | Integration | A real `claude -p` session with the hook registered, whose Grep and Bash grep payloads are captured and then committed as the unit fixtures |
 | E2E | — |
-| Platform | Windows (Git Bash) and Linux (bash). Windows is proven here. **Linux is required but deferred, not waived** — it is confirmed when the harness is next installed on Linux (D3, ratified 2026-12-23; `docs/HARNESS_BACKLOG.md` → "Scout Enrichment On Linux Is Unconfirmed"). Until then a Linux run reports `n/a` for the enrichment cases, which `scripts/validate.sh` now counts into "passed with N skipped check(s)" rather than letting the rung read green |
+| Platform | Windows (Git Bash) and Linux (bash), both proven: see `## Evidence`. A machine without the language pack reports `n/a` for the enrichment cases, which `scripts/validate.sh` counts into "passed with N skipped check(s)" |
 | Release | — |
 | Model/Property | Differential: each case must go red against a mutation of the behaviour it covers |
 
@@ -186,8 +187,8 @@ to the keys the hook reads while this section still called them verbatim;
 ```
 scout_enrich_real_payloads       the two captured payloads → the expected summary lines
 scout_enrich_languages           all 12 declared languages resolve their enclosing def
-scout_enrich_kotlin_declarations all four declared Kotlin node types: interface, class,
-                                 object, function (AC5, src/models.kt)
+scout_enrich_kotlin_declarations a hit inside an interface, a class, an object and a
+                                 function each resolves (AC5, src/models.kt)
 scout_enrich_budget              12 files in one hit list → at most 10 reach the summary,
                                  and 40 symbols in one file → at most 30 (both AC6 halves)
 scout_enrich_degrades            SCOUT_ENRICH=off, ImportError (stubbed via PYTHONPATH),
@@ -200,60 +201,46 @@ language and each is asserted individually. C and Go resolve `target` at the
 top level (neither a receiver nor a C file has an enclosing type) and C++
 qualifies it `app/Holder/target`; those are the pinned expectations.
 
-**Model/Property — each case kills its mutant.** All seven re-run together
-after the fixes below, one mutation at a time, each asserted to have actually
-changed the file before its result was read (`docs/GARDEN_LEDGER.md` →
-`mutation-not-applied`). Restored afterwards: `scripts/scout-enrich.py` back to
-a 0-byte diff, `scripts/validate.sh` back to exactly the intended 8+/5− fix and
-nothing else.
+**Model/Property — one change per mutant**, run on Linux on 2026-12-23, each
+checked to have changed the file:
 
 ```
-MAX_NEW_FILES = 10 → 999                      scout_enrich_budget              FAIL
-MAX_SYMBOLS = 30 → 9999                       scout_enrich_budget              FAIL
-"simple_identifier" removed from identifiers  scout_enrich_languages           FAIL
-object_declaration + interface_declaration
-  removed from the kotlin walker table        scout_enrich_kotlin_declarations FAIL
-SCOUT_ENRICH=off gate disabled                scout_enrich_degrades            FAIL
-("content","stdout") reader broken            scout_enrich_real_payloads       FAIL
-validate.sh collector back to '^skip:'        validate_na_line_counted         FAIL
+MAX_NEW_FILES = 10 → 999                 scout_enrich_budget
+MAX_SYMBOLS = 30 → 9999                  scout_enrich_budget
+"simple_identifier" removed              scout_enrich_languages, _kotlin_declarations
+kotlin class_declaration removed         scout_enrich_languages, _kotlin_declarations
+kotlin function_declaration removed      scout_enrich_languages, _kotlin_declarations
+kotlin object_declaration removed        scout_enrich_kotlin_declarations
+kotlin interface_declaration removed     SURVIVES (see below)
+SCOUT_ENRICH=off gate disabled           scout_enrich_degrades
+ImportError guard disabled               scout_enrich_degrades
+"content" key not read                   scout_enrich_real_payloads
+"stdout" key not read                    all five scout_enrich_* cases
+validate.sh collector back to '^skip:'   validate_na_line_counted
 ```
 
-Rows 2, 4 and 7 are the ones added after the second `harness-supervise` pass
-found the original four-mutant set circular: it mutated only behaviour the
-cases already covered, so `MAX_SYMBOLS=30` and two of the four Kotlin node
-types — both halves of a declared `[INVARIANT]` — had **surviving** mutants
-while this section claimed "4 of 4 killed" (`docs/GARDEN_LEDGER.md` →
-`gate-rule-no-case`). Each now dies with a symptom that names the mechanism,
-not just a red case: dropping `simple_identifier` degrades Kotlin to
-`Holder.kt:3-7 Holder` (the container resolves, the function name is lost), and
-dropping `object_declaration` degrades the object hit to a bare
-`models.kt:26-26 get` with no `UserCache/` qualifier.
-The cases were extended until those mutants died.
+The survivor is a table entry that does nothing: the Kotlin grammar of language
+pack 2.2.0 has no `interface_declaration` node and parses an interface as
+`class_declaration`. Interfaces do resolve (`Repository/findById`), through that
+entry. The `[INVARIANT]` names the node type, so the entry stays, with a comment
+that says so. An earlier version of this table removed two entries in one mutant
+and hid this (`docs/GARDEN_LEDGER.md` → `gate-rule-no-case`).
 
-**Gate.** `scripts/validate.sh quick`: 104 cases before this story, 110 after,
-with `ok: shellcheck: shell gates clean` — the lint was re-run with shellcheck
-0.12.0 prepended to `PATH` so it actually ran, since a rung that prints
-`skip: shellcheck not installed` and `passed` is this story's own subject
-matter (`docs/GARDEN_LEDGER.md` → `skipped-gate-reads-green`).
-`install_update_names_local_edits` is the single failure and is not this
-story's: it fails on clean `main` with a byte-identical message (`expected only
-docs/HARNESS.md to be named, got: docs/HARNESS.md scripts/README.md`), checked
-there again at `1add8ab` after this story edited `scripts/README.md`, since that
-file is in the install manifest and the coincidence was worth ruling out by run.
+**Integration, repeated 2026-12-23** by another session with Claude Code 2.1.357
+and the current script: two new `claude -p` runs (Grep tool; Bash `grep -rn`) gave
+the same two summary lines. Against the new captures both fixtures have the same
+top-level keys and an equal `tool_response`. One difference: a live `tool_input`
+can carry a key the fixture lacks (`-n` for Grep, `description` for Bash). The
+captures are not committed, so a reviewer who wants this proof repeats the runs.
 
-**Not proven here: Linux.** The enrichment path is exercised on Windows Git
-Bash only. Linux is **required and deferred, not waived** (D3, ratified
-2026-12-23) — it is confirmed when the harness is next installed on Linux, and
-`docs/HARNESS_BACKLOG.md` → "Scout Enrichment On Linux Is Unconfirmed" carries
-the steps so the debt cannot be lost. Deferring it is safe only because the
-rung now says out loud that the proof did not run. Without Python 3.9+ all five
-cases report `n/a:`; without `tree-sitter-language-pack` four do, and
-`scout_enrich_degrades` still runs (it proves the degraded paths, and guards its
-one enrichment assertion behind a probe). `scripts/validate.sh` collects that
-prefix into "passed with N skipped check(s)" instead of printing a plain
-`passed`. Before this story it collected only `^skip:`, so those cases would
-have vanished and a Linux CI would have read green with zero coverage of
-AC2/AC5/AC6/AC7.
+**Platform — Linux, 2026-12-23** (WSL Debian, Python 3.13.5, `tree-sitter` 0.27.0,
+`tree-sitter-language-pack` 2.2.0 in a throwaway folder): with the pack all five
+`scout_enrich_*` cases pass with the same expected symbols as on Windows (Python
+3.14.3, same package versions); without it four report `n/a` and
+`scout_enrich_degrades` passes. CI has no pack, so it runs only that one
+(`docs/HARNESS_BACKLOG.md` → "CI Does Not Run The Scout Enrichment Cases").
+
+**Gate**, after the rebase onto `6172c3c`: GATE_RESULT
 
 Optional: when text cannot carry the proof (a visual or device check), keep the
 files in a `US-042-artifacts/` folder next to this story and link them by

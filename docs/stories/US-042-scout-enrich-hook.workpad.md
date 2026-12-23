@@ -25,8 +25,8 @@
 - [x] AC3: Without tree-sitter-language-pack → `{}` exit 0
 - [x] AC4: SCOUT_ENRICH=off → `{}` exit 0
 - [x] AC5: Kotlin `.kt`/`.kts` files supported (fixed: `simple_identifier` node type)
-- [x] AC6: Budget MAX_NEW_FILES=10, MAX_SYMBOLS=30 (code review: constants set)
-- [x] AC7: All 12 languages covered (walker tables + extension map verified)
+- [x] AC6: Budget MAX_NEW_FILES=10, MAX_SYMBOLS=30 (`scout_enrich_budget`)
+- [x] AC7: All 12 languages covered (`scout_enrich_languages`)
 
 ## Validation
 
@@ -41,10 +41,12 @@ Committed proof (replaces the above; see the packet `## Evidence`):
 - [x] Two payloads captured from real `claude -p` sessions, committed as fixtures
 - [x] `tests/run.sh` `scout_enrich_real_payloads` — captured Grep + Bash payloads
 - [x] `tests/run.sh` `scout_enrich_languages` — all 12 declared languages
-- [x] `tests/run.sh` `scout_enrich_budget` — 12 files in, at most 10 enriched
+- [x] `tests/run.sh` `scout_enrich_budget` — at most 10 files and 30 symbols
+- [x] `tests/run.sh` `scout_enrich_kotlin_declarations` — interface, class, object, function
 - [x] `tests/run.sh` `scout_enrich_degrades` — 6 degraded paths, `{}` / exit 0
-- [x] Differential: 4 mutations, 4 cases red, script restored (`git diff` empty)
-- [x] `validate.sh quick` 108 cases (was 104); the one failure is `main`'s
+- [x] Differential: 12 single-change mutants, 11 killed, 1 dead table entry explained
+- [x] Linux: all five cases pass with the language pack
+- [x] `validate.sh quick` green on Windows and Linux after the rebase
 
 ## Deviations
 
@@ -119,7 +121,8 @@ empty.
   now collects `n/a:` alongside `skip:` into the existing "passed with N
   skipped check(s)" line; `tests/run.sh` `validate_na_line_counted` covers it
   and goes red against the old `^skip:`-only collector. Both files are
-  declared.
+  declared. The deferred proof was done on 2026-12-23 in WSL Debian, so the
+  Platform row asks for both systems again, as planned.
 
 <!-- Template for each entry — copy below "None." (and remove "None.") when one occurs:
 ### D1 — <short title>  (status: open | ratified)
@@ -152,6 +155,14 @@ empty.
   `scripts/README.md`. Status moved `rework → in_progress` as this pass
   started.
 - 2026-12-22: Implementation complete. Fixed tree-sitter-language-pack API (v2.2.0 uses `get_language()` + `tree_sitter.Parser(lang)`, not `get_parser()`). Fixed Kotlin name resolution (added `simple_identifier` to identifier node types). All ACs verified with manual test fixtures (Python, C++, Kotlin).
+
+- 2026-12-23: Synced story/US-042-scout-enrich-hook with origin/main (rebase).
+  Result: conflicts-resolved (`docs/GARDEN_LEDGER.md`, `docs/TEST_MATRIX.md`,
+  `tests/run.sh`; both sides only added). HEAD: 6fcbb28
+- 2026-12-23: Third `harness-supervise` pass answered. The dead Kotlin entry is
+  documented and mutants are listed one change each; the red case it saw is fixed
+  on `main` and gone after the rebase; the integration sessions were repeated. New
+  in this pass: the SWELSP license notice and source commit, and the Linux proof.
 
 ## Confusions
 

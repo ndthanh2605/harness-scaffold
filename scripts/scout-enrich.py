@@ -4,7 +4,29 @@
 Reads Claude Code hook JSON on stdin, writes hook response JSON on stdout.
 When tree-sitter-language-pack is not installed the hook outputs {} and exits.
 
-Ported from SWELSP (THU-WingTecher/swelsp), consolidated into one file.
+Ported from SWELSP (https://github.com/THU-WingTecher/swelsp) as of commit
+7248816, consolidated into one file and changed. SWELSP is under the MIT License,
+which asks that this notice stay with the code:
+
+Copyright (c) 2025-2026 swelsp contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 """
 from __future__ import annotations
 
@@ -140,6 +162,8 @@ _GENERIC_NODE_TABLES: dict[str, dict[str, str]] = {
     "kotlin": {
         "class_declaration": "Class",
         "object_declaration": "Class",
+        # Never matches in language pack 2.2.0: its grammar has no such node and
+        # parses an interface as class_declaration.
         "interface_declaration": "Interface",
         "function_declaration": "Function",
     },
