@@ -240,7 +240,10 @@ captures are not committed, so a reviewer who wants this proof repeats the runs.
 `scout_enrich_degrades` passes. CI has no pack, so it runs only that one
 (`docs/HARNESS_BACKLOG.md` → "CI Does Not Run The Scout Enrichment Cases").
 
-**Gate**, after the rebase onto `6172c3c`: GATE_RESULT
+**Gate**, after the rebase onto `6172c3c`: `scripts/validate.sh quick`
+at `c617a9e` is green on both systems. Windows: all 117 cases pass, shellcheck not
+installed (1 skipped check). WSL Debian with the language pack and shellcheck
+0.12.0: lint clean, 115 cases pass, 2 are Windows-only.
 
 Optional: when text cannot carry the proof (a visual or device check), keep the
 files in a `US-042-artifacts/` folder next to this story and link them by
