@@ -605,7 +605,8 @@ is caught by nothing. `scripts/scout-enrich.py` was the case that found it.
 
 1. `.claude/skills/harness-scout/SKILL.md` — the Explore-subagent dispatch
    contract, with a preamble that tells the subagent the enrichment exists so it
-   can rely on enclosing-symbol context instead of re-reading whole files.
+   can rely on enclosing-symbol context instead of re-reading whole files. Measure
+   first whether the text helps: the steps are in `docs/ROADMAP.md`, 6e.
 2. `docs/ADOPTION.md` → "Optional: Scout Enrichment", including `SCOUT_ENRICH=off`.
 
 Known gap in the script: a JavaScript or TypeScript function held in a variable

@@ -13,7 +13,7 @@
 - [x] Installer option, update rule, status, and their cases
 - [x] Real session, timing, mutants, both platforms
 - [x] Documents and the decision record
-- [ ] `harness-supervise`, then the human's review
+- [x] `harness-supervise`; the human approved in advance and left the review to the agent
 
 ## Acceptance Criteria
 
@@ -29,7 +29,7 @@
 ## Validation
 
 - [x] `scripts/validate.sh quick` on Windows and Linux
-- [x] 24 mutants, two real sessions, timing: see `validation.md`
+- [x] 35 mutants, two real sessions, timing: see `validation.md`
 
 ## Deviations
 
@@ -72,6 +72,9 @@ empty.
   too late, a Python in a non-ASCII folder was not recognised, a project's `json.py`
   could run, a linked `.claude` was written through, the exact entry was not checked,
   and the pip advice did not work on Debian. D1 is ratified.
+- 2026-12-23: Synced with origin/main (rebase onto US-045). Result:
+  conflicts-resolved (`docs/TEST_MATRIX.md`, both rows kept). The branch also carries
+  a one-line edit of the US-042 packet, committed at the human's request.
 - 2026-12-23: On this machine `python3` and `python` are empty Store aliases that
   cost about 0.17 s each. Trying `py` first on Windows took 0.4 s off a search.
 

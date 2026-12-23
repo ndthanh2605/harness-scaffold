@@ -10,12 +10,12 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-23, after US-045.
+Last updated: 2026-12-23, after US-046.
 Phases 2, 2b, 3, 4b and 5 are complete. Phase 4 has only the parked
 justification-comment item left. Phase 6: 6a and 6b are complete. Rule
 ablation (US-037) ran on replays of closed stories, at the human's request,
 instead of waiting for five consumer stories. 6c stays parked. 6d is
-complete.
+complete. 6e (Scout) is open.
 
 ## Resume Checklist (start of every session)
 
@@ -340,6 +340,36 @@ human's request; no story opened yet for the unticked items)
 - [x] **US-045 Evidence is written before review** (normal). Done 2026-12-23.
   `harness-check.sh` fails a packet in `human_review` or `merging` whose
   `## Evidence` still has a line starting "Pending".
+
+**6e. Scout: agents find code with less reading** (added 2026-12-23; the full
+proposals are in the backlog, "Scout Enrichment Has No Skill Or Adoption Section" and
+"CI Does Not Run The Scout Enrichment Cases")
+
+- [x] **US-042 The search hook** (normal): each search hit comes with the function or
+  class around it. Done 2026-12-23.
+- [ ] **US-046 `install-harness.sh --with-scout`** (high-risk): the opt-in install, and
+  the entry in the project's `.claude/settings.json`.
+- [ ] **`harness-scout` skill** (normal; no story yet). In this order:
+  1. Measure first. Give the same few "where is X, what calls it" questions to an
+     Explore subagent in a repository with the hook, with and without the skill's
+     text, and compare right answers, files read and tokens. The hook may already be
+     enough: a skill is prose, which the Growth Rule puts last.
+  2. If the text helps, write `.claude/skills/harness-scout/SKILL.md`: when to send a
+     subagent to search instead of searching in the main session; the prompt to give
+     it (the question, where to look, and that hits already name their enclosing
+     definition, so it reads only that line range and not the whole file); and what
+     it returns (`file:start-end`, the symbol, one line on why it matters, and what it
+     did not check).
+  3. It must also work where the hook is not installed or a grammar is missing: the
+     skill then says to read around the hit. It goes into the main manifest only if
+     that holds; otherwise it is installed with `--with-scout`.
+  4. If the text does not help, record the numbers and close the item without a skill.
+- [ ] **`docs/ADOPTION.md` → "Optional: Scout Enrichment"** (tiny): what it costs, how
+  to install, check, turn off and remove it. Does not wait for the skill.
+- [ ] **CI runs the enrichment cases** (normal): the language pack and its grammars in
+  `.github/workflows/quick.yml`. It adds a download to every run, so ask first.
+- [ ] **Name JavaScript and TypeScript functions held in a variable** (tiny):
+  `const f = () => {...}` is the common form there, and hits inside it have no name.
 
 ## Working Notes (gotchas hit in earlier sessions)
 
