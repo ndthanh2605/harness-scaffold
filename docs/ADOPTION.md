@@ -453,6 +453,42 @@ recommendation as a hypothesis to test, not a benchmark or a project rule.
 
 ---
 
+## Optional: Scout Enrichment
+
+An agent that searches for a name gets lines, and then often reads whole files to
+learn where those lines are. With this hook each search result also says which
+function or class holds the hit and its line range (`src/a.py:5-9 Parser/parse`), so
+the agent can read that range only. It works on `grep -n`, `rg -n` and the Grep tool,
+for Python, JavaScript, TypeScript, Go, Rust, Java, Ruby, PHP, C, C++, C# and Kotlin.
+
+**What it costs.** An entry in the `.claude/settings.json` that everyone in the
+repository shares; Python 3.9+; a Python package and about 25 MB of grammars per
+machine; and time on each Bash or Grep call. On one Windows machine a search took about
+0.5 s longer and any other Bash call about 0.1 s; on Linux it is less. A person who
+lacks the Python parts loses nothing: the hook then adds nothing.
+
+1. Install it. Add `--dry-run` first to see what would change:
+
+   ```bash
+   bash scripts/install-harness.sh --directory <project> --merge --with-scout
+   ```
+
+   For a project that already has the harness, use `--update` in place of `--merge`.
+2. Do what the last lines of the output say. If they name a missing package or missing
+   grammars, run the commands they give; nothing is downloaded by itself.
+3. Check with `python scripts/scout-enrich.py --status`, which prints `active`,
+   `no-pack` or `no-grammars`. Then start a new Claude Code session, since a session
+   that is open keeps its old hooks.
+4. Commit `.claude/settings.json`, `.gitattributes` and the two files,
+   `scripts/scout-hook.sh` and `scripts/scout-enrich.py`. Each teammate does step 2 on
+   their own machine.
+
+**Turn it off** for one person with `SCOUT_ENRICH=off` in their environment. **Remove
+it** for everyone by deleting the entry with `scout-hook.sh` from
+`.claude/settings.json`, and then the two files.
+
+---
+
 ## Shared Checkpoints
 
 Regardless of greenfield or brownfield, the harness is working when:

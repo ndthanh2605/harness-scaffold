@@ -342,7 +342,7 @@ human's request; no story opened yet for the unticked items)
   `## Evidence` still has a line starting "Pending".
 
 **6e. Scout: agents find code with less reading** (added 2026-12-23; the full
-proposals are in the backlog, "Scout Enrichment Has No Skill Or Adoption Section" and
+proposals are in the backlog, "Scout Enrichment Has No Skill" and
 "CI Does Not Run The Scout Enrichment Cases")
 
 - [x] **US-042 The search hook** (normal): each search hit comes with the function or
@@ -364,12 +364,13 @@ proposals are in the backlog, "Scout Enrichment Has No Skill Or Adoption Section
      skill then says to read around the hit. It goes into the main manifest only if
      that holds; otherwise it is installed with `--with-scout`.
   4. If the text does not help, record the numbers and close the item without a skill.
-- [ ] **`docs/ADOPTION.md` → "Optional: Scout Enrichment"** (tiny): what it costs, how
-  to install, check, turn off and remove it. Does not wait for the skill.
+- [x] **`docs/ADOPTION.md` → "Optional: Scout Enrichment"** (tiny): what it costs, how
+  to install, check, turn off and remove it. Done 2026-12-23.
 - [ ] **CI runs the enrichment cases** (normal): the language pack and its grammars in
   `.github/workflows/quick.yml`. It adds a download to every run, so ask first.
-- [ ] **Name JavaScript and TypeScript functions held in a variable** (tiny):
-  `const f = () => {...}` is the common form there, and hits inside it have no name.
+- [x] **Name JavaScript and TypeScript functions held in a variable** or a class field
+  (tiny): `const f = () => {...}` is the common form there. Done 2026-12-23. A function
+  passed to a call, as in `const f = useCallback(() => {...})`, still has no name.
 
 ## Working Notes (gotchas hit in earlier sessions)
 

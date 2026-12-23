@@ -582,7 +582,7 @@ proposed
 
 ### Title
 
-Scout Enrichment Has No Skill Or Adoption Section
+Scout Enrichment Has No Skill
 
 ### Discovered While
 
@@ -592,8 +592,7 @@ US-042, which ported SWELSP's grep-enrichment hook to `scripts/scout-enrich.py`,
 ### Current Pain
 
 US-046 ships the hook with `install-harness.sh --with-scout`. No skill tells an agent
-or a subagent that the enrichment exists, so they may still read whole files, and
-`docs/ADOPTION.md` mentions the option only under upgrades.
+or a subagent that the enrichment exists, so they may still read whole files.
 
 ### Evidence
 
@@ -603,15 +602,10 @@ is caught by nothing. `scripts/scout-enrich.py` was the case that found it.
 
 ### Suggested Improvement
 
-1. `.claude/skills/harness-scout/SKILL.md` — the Explore-subagent dispatch
-   contract, with a preamble that tells the subagent the enrichment exists so it
-   can rely on enclosing-symbol context instead of re-reading whole files. Measure
-   first whether the text helps: the steps are in `docs/ROADMAP.md`, 6e.
-2. `docs/ADOPTION.md` → "Optional: Scout Enrichment", including `SCOUT_ENRICH=off`.
-
-Known gap in the script: a JavaScript or TypeScript function held in a variable
-(`const f = () => {...}`) is not named, so a hit inside it shows the enclosing
-definition or nothing.
+`.claude/skills/harness-scout/SKILL.md` — the Explore-subagent dispatch
+contract, with a preamble that tells the subagent the enrichment exists so it
+can rely on enclosing-symbol context instead of re-reading whole files. Measure
+first whether the text helps: the steps are in `docs/ROADMAP.md`, 6e.
 
 Also worth doing: extend the manifest drift check so every file in
 `scripts/` must be in the manifest or on an explicit exclusion list, so the next
