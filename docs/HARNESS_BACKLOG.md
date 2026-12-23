@@ -582,41 +582,6 @@ proposed
 
 ### Title
 
-Two Story Packets Can Carry the Same ID
-
-### Discovered While
-
-US-043, 2026-12-23. Another session pushed `US-042-scout-enrich-hook` while this story,
-then numbered US-042, was in `human_review`. It was renumbered before the merge.
-
-### Current Pain
-
-Branches, workpads, matrix rows, archive lines and commit subjects name a story by its
-ID. Two packets with one ID mix those records, and nothing says so.
-
-### Evidence
-
-`scripts/harness-check.sh` at `0a8c09d` with both `US-042-*` packets in
-`docs/stories/`: "43 story packet(s) validated, no violations".
-
-### Suggested Improvement
-
-`harness-check.sh` fails when two packets share an ID within the same scope (top level,
-or one epic; "Story IDs Are Unique Only Within an Epic" set the scope), and
-`new-story.sh` refuses an ID that a packet already uses.
-
-### Risk
-
-Normal: a new L0 rule; a consumer that already holds a duplicate goes red.
-
-### Status
-
-proposed
-
-## Missing Harness Capability
-
-### Title
-
 Scout Enrichment Reaches No Consumer Repository
 
 ### Discovered While
@@ -759,3 +724,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - Update Dry Run Always Lists CLAUDE.md as Merged (done)
 - A Test Case Missing From ALL_CASES Never Runs (done)
 - Gate Messages No Test Ever Triggers (done)
+- Two Story Packets Can Carry the Same ID (done)

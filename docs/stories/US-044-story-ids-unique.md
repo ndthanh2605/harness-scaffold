@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -110,4 +110,5 @@ embed execution state in this packet — keep the packet a stable contract.
 - Mutations on copies, each checked applied: M1–M7 caught (workpad Validation); M8 showed a redundant guard, deleted.
 - harness-supervise (fresh agent) found that the same slug in the other lane passed `new-story.sh`; fixed (only the path of this run's lane is skipped) with asserts in `new_story_id_in_use`.
 - `bash scripts/validate.sh quick` with shellcheck 0.12.0 on Git Bash: 114/114 cases, message trace clean.
-- Linux: CI on the pushed range (recorded at `done`).
+- After the rebase onto US-042 (`8a24ca5`): `validate.sh quick` on Git Bash, 116 passed, 7 n/a (the `scout_enrich_*` cases need tree-sitter-language-pack), shellcheck clean.
+- Pushed `8a24ca5..d973e7d` on main; Linux CI run 51283945925 green (shellcheck clean, 114 passed, 9 n/a).

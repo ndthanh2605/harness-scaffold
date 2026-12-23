@@ -26,7 +26,7 @@
 - [x] Green: the same two plus `new_story_refusals new_story_paths epic_packet_missing_status` → 5/5
 - [x] Mutations (copies, each checked applied with `cmp`): M1 viol removed, M2 scope always top level, M3 owner never recorded → `harness_check_duplicate_ids`; M4 refusal removed, M6 execplan test removed → `new_story_id_in_use`; M5 same-slug skip removed, M7 workpad skip removed → `new_story_refusals`. M8 (`[ -f ]` on the `*.md` branch removed) survived: the guard was redundant (an unmatched glob does not end in `.md`), so it was deleted
 - [x] `bash scripts/validate.sh quick` with shellcheck 0.12.0 on Git Bash: harness-check 44 packets clean, `shellcheck: shell gates clean`, 114/114 cases, message trace clean (rerun after the supervise fix, below)
-- [ ] Linux CI on the pushed range
+- [x] Linux CI on the pushed range: run 51283945925 green on `d973e7d` (114 passed, 9 n/a)
 
 ## Deviations
 

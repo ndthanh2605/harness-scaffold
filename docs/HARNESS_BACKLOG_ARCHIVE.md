@@ -1917,3 +1917,38 @@ Normal: tests only, no gate changes.
 ### Status
 
 done (US-043, pushed `0a8c09d..bc25a83` on 2026-12-23; Linux CI run 51248456999 green; 43 messages got a case, 6 are listed with their reason, and every full run of `tests/run.sh` checks it)
+
+## Missing Harness Capability
+
+### Title
+
+Two Story Packets Can Carry the Same ID
+
+### Discovered While
+
+US-043, 2026-12-23. Another session pushed `US-042-scout-enrich-hook` while this story,
+then numbered US-042, was in `human_review`. It was renumbered before the merge.
+
+### Current Pain
+
+Branches, workpads, matrix rows, archive lines and commit subjects name a story by its
+ID. Two packets with one ID mix those records, and nothing says so.
+
+### Evidence
+
+`scripts/harness-check.sh` at `0a8c09d` with both `US-042-*` packets in
+`docs/stories/`: "43 story packet(s) validated, no violations".
+
+### Suggested Improvement
+
+`harness-check.sh` fails when two packets share an ID within the same scope (top level,
+or one epic; "Story IDs Are Unique Only Within an Epic" set the scope), and
+`new-story.sh` refuses an ID that a packet already uses.
+
+### Risk
+
+Normal: a new L0 rule; a consumer that already holds a duplicate goes red.
+
+### Status
+
+done (US-044, pushed `8a24ca5..d973e7d` on 2026-12-23; Linux CI run 51283945925 green; `harness-check.sh` fails on a second packet with one ID in one scope, and `new-story.sh` refuses a used ID in either lane)
