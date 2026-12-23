@@ -391,6 +391,34 @@ case_status_gate_pending_spellings() {
   expect_no_out "US-916-demo.md" "harness-check (done, Evidence word starting Pending)"
 }
 
+# US-045 (ledger status-gate-prose, supervise US-044): a packet reached
+# human_review while its Evidence still read "Pending.".
+case_status_gate_pending_in_review() {
+  local d st; d="$(new_fixture)"
+  mk_packet "$d/docs/stories/US-930-demo.md" human_review 'Pending.'
+  mk_packet "$d/docs/stories/US-931-demo.md" merging '**Pending**: CI run'
+  mk_packet "$d/docs/stories/US-932-hr/execplan.md" human_review '- pending'
+  mk_packet "$d/docs/stories/US-933-demo.md" human_review "$(printf 'quick: 12/12.\n\n~~~text\nPending\n~~~')"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (in-review packets with Pending Evidence)"
+  expect_out "US-930-demo.md: status is human_review but '## Evidence' still reads Pending — record the proof (validation commands and results) before review, or move the story back to in_progress" "harness-check (human_review packet, Pending Evidence)"
+  expect_out "US-931-demo.md: status is merging but '## Evidence' still reads Pending" "harness-check (merging packet, Pending Evidence)"
+  expect_out "US-932-hr/execplan.md: status is human_review but '## Evidence' still reads Pending" "harness-check (human_review execplan, Pending Evidence)"
+  expect_no_out "US-933-demo.md" "harness-check (human_review, Pending only inside a fence)"
+  expect_no_out "still reads Pending — record the proof (commands, pushed range, CI run)" "harness-check (in-review packets get the review message)"
+  rm -f "$d/docs/stories/US-931-demo.md" "$d/docs/stories/US-933-demo.md"
+  rm -f "$d/docs/stories/US-932-hr/execplan.md"
+  for st in todo in_progress rework blocked; do
+    mk_packet "$d/docs/stories/US-930-demo.md" "$st" 'Pending.'
+    printf '# Workpad\n' > "$d/docs/stories/US-930-demo.workpad.md"
+    run bash "$d/scripts/harness-check.sh"
+    expect_rc 0 "harness-check ($st packet with Pending Evidence)"
+  done
+  mk_packet "$d/docs/stories/US-930-demo.md" human_review 'quick: 12/12. Pushed range: pending until merging.'
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (human_review with real Evidence)"
+}
+
 # Same backlog item: Implemented / **implemented** / _implemented_ slipped past.
 case_status_gate_backlog_spellings() {
   local d id; d="$(new_fixture)"
@@ -3737,6 +3765,7 @@ ALL_CASES=(
   status_gate_backlog_claim
   status_gate_roadmap_claim
   status_gate_pending_spellings
+  status_gate_pending_in_review
   status_gate_backlog_spellings
   status_gate_roadmap_spellings
   backlog_budget_and_archive

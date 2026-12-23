@@ -214,9 +214,13 @@ check_packet() {
     viol "$workpad: a '## Deviations' entry is still open on a done story — get it ratified and set '(status: ratified)', or move the story out of done"
   fi
 
-  # A done story must not have an '## Evidence' line that starts "Pending".
-  if [ "$st" = "done" ] && [ "${pk_pending[$f]:-0}" -eq 1 ]; then
-    viol "$f: status is done but '## Evidence' still reads Pending — record the proof (commands, pushed range, CI run), or move the story out of done"
+  # From human_review on, no '## Evidence' line may start "Pending": the human
+  # reviews the proof in the packet (US-045), and done needs all of it (US-019).
+  if [ "${pk_pending[$f]:-0}" -eq 1 ]; then
+    case "$st" in
+      done) viol "$f: status is done but '## Evidence' still reads Pending — record the proof (commands, pushed range, CI run), or move the story out of done" ;;
+      human_review|merging) viol "$f: status is $st but '## Evidence' still reads Pending — record the proof (validation commands and results) before review, or move the story back to in_progress" ;;
+    esac
   fi
 }
 

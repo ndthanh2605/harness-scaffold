@@ -2,7 +2,7 @@
 
 ## Status
 
-todo
+in_progress
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -106,9 +106,9 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-Add commands, reports, screenshots, or links after validation exists.
-
-Optional: when text cannot carry the proof (a visual or device check), keep the
-files in a `US-045-artifacts/` folder next to this story and link them by
-relative path. For a repo with a UI, copy `docs/templates/feature-map.md` to
-`docs/product/features/` to record how to drive each feature.
+- Red on the base: `TESTS_ONLY=status_gate_pending_in_review bash tests/run.sh` → 1 of 1 failed (harness-check passed the 4 in-review packets).
+- Green: the new case plus `status_gate_pending_evidence` and `status_gate_pending_spellings` (the done message is unchanged).
+- Mutations on copies, each checked applied: M1–M7 caught (workpad Validation).
+- `docs/TEST_MATRIX.md` row US-045 added (implemented).
+- `bash scripts/validate.sh quick` with shellcheck 0.12.0 on Git Bash: 117 passed, 9 n/a (`scout_enrich_*` need tree-sitter-language-pack), shellcheck clean, message trace clean.
+- This repository: `harness-check.sh` passes 45 packets.
