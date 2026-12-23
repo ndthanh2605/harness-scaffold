@@ -39,6 +39,9 @@ found", rebased onto US-045.
 133 cases pass, shellcheck not installed (1 skipped check). WSL Debian with
 shellcheck 0.12.0: lint clean, 131 cases pass, 2 are Windows-only.
 
+Pushed: 035c6af..9638c5c to origin/main on 2026-12-23, with one commit for the
+US-042 packet.
+
 **Cases** (`tests/run.sh`):
 
 | Case | Proves |

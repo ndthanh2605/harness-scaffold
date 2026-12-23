@@ -22,7 +22,7 @@ complete. 6e (Scout) is open.
 1. `git pull` (via `harness-git-pull` once a story is open), then
    `bash scripts/validate.sh quick`. It must be green before new work starts.
 2. Read this file, then the newest story workpad
-   (`docs/stories/US-045-evidence-before-review.workpad.md` at the time
+   (`docs/stories/US-046-scout-install/workpad.md` at the time
    of writing)
    for open decisions.
 3. Pick the first unticked item below. Run `harness-intake` on it.
@@ -347,8 +347,8 @@ proposals are in the backlog, "Scout Enrichment Has No Skill Or Adoption Section
 
 - [x] **US-042 The search hook** (normal): each search hit comes with the function or
   class around it. Done 2026-12-23.
-- [ ] **US-046 `install-harness.sh --with-scout`** (high-risk): the opt-in install, and
-  the entry in the project's `.claude/settings.json`.
+- [x] **US-046 `install-harness.sh --with-scout`** (high-risk): the opt-in install, and
+  the entry in the project's `.claude/settings.json`. Done 2026-12-23.
 - [ ] **`harness-scout` skill** (normal; no story yet). In this order:
   1. Measure first. Give the same few "where is X, what calls it" questions to an
      Explore subagent in a repository with the hook, with and without the skill's
