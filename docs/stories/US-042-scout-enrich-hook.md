@@ -119,7 +119,7 @@ docs/stories/US-042-scout-enrich-hook.workpad.md
 
 | Layer | Expected proof |
 | --- | --- |
-| Unit | `tests/run.sh` `scout_enrich_*`, run by `.harness/quick`: the captured payloads, all 12 languages, both halves of the budget, the four Kotlin declaration kinds, and every degraded path |
+| Unit | `tests/run.sh` `scout_enrich_*`, run by `.harness/quick`: the captured payloads, all 12 languages, both halves of the budget, all four declared Kotlin declaration kinds (`interface_declaration` among them, though the grammar never emits it — see `## Evidence`), and every degraded path |
 | Integration | A real `claude -p` session with the hook registered, whose Grep and Bash grep payloads are captured and then committed as the unit fixtures |
 | E2E | — |
 | Platform | Windows (Git Bash) and Linux (bash), both proven: see `## Evidence`. A machine without the language pack or its grammars reports `n/a` for the enrichment cases, which `scripts/validate.sh` counts into "passed with N skipped check(s)" |
