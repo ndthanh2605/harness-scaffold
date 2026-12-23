@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -270,6 +270,8 @@ path was not enriched.
 the language pack and its grammars in a temporary cache. Windows: all 121 cases
 pass, shellcheck not installed (1 skipped check). WSL Debian with shellcheck
 0.12.0: lint clean, 119 cases pass, 2 are Windows-only.
+
+Pushed: f3b236b..b702092 to origin/main on 2026-12-23.
 
 Optional: when text cannot carry the proof (a visual or device check), keep the
 files in a `US-042-artifacts/` folder next to this story and link them by
