@@ -84,15 +84,18 @@ toolchain — that keeps the scaffold general.
   `git commit -F <f>`: conventional type, subject of 72 characters or fewer, and
   a `Why:` line. Called by `harness-git-commit`; never run over a push range.
 
-- **`scout-enrich.py`** — a PostToolUse hook that annotates `grep -n` / `rg -n` /
-  Grep-tool output with the function or class enclosing each hit, parsed with
-  tree-sitter. **Not shipped yet**: it is in no install manifest and registered in
-  no `.claude/settings.json`, so the only way to run it is to point a hook at it
-  by hand (see `docs/HARNESS_BACKLOG.md` → "Scout Enrichment Reaches No Consumer
-  Repository"). Needs `tree-sitter-language-pack` 2.x and its
-  grammars, which the hook never downloads itself (the one-time command is at the
-  top of the script); without them, or with `SCOUT_ENRICH=off`, it prints `{}` and exits 0, so a missing dependency never
-  breaks a tool call. The only Python in this repository.
+- **`scout-hook.sh`** and **`scout-enrich.py`** — optional, only where the harness was
+  installed with `--with-scout`. A PostToolUse hook in `.claude/settings.json` runs
+  them after a search (`grep -n`, `rg -n`, the Grep tool) and tells the agent which
+  function or class encloses each hit. The hook needs Python 3.9+,
+  `tree-sitter-language-pack` 2.x and its grammars, and downloads none of them.
+  Where one is missing it does nothing, so it never breaks a tool call.
+  - What is missing: `python scripts/scout-enrich.py --status`
+  - The grammars, once per machine (about 25 MB from GitHub):
+    `python scripts/scout-enrich.py --download-grammars`
+  - Off for one person: set `SCOUT_ENRICH=off`.
+  - Remove it: delete the entry with `scout-hook.sh` from `.claude/settings.json`,
+    then both files.
 
 This repository also has `tests/run.sh`, a regression suite for these scripts,
 run by its repo-local `.harness/quick`. Neither is installed downstream.

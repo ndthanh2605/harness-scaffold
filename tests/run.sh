@@ -3429,9 +3429,7 @@ scout_needs_deps() {  # $1 = interpreter
 }
 
 scout_has_grammars() {  # $1 = interpreter; never downloads
-  "$1" -c 'from tree_sitter_language_pack import Pack
-for n in "python javascript typescript tsx go rust java ruby php c cpp csharp kotlin".split():
-    Pack.default().language_cache_only(n)' >/dev/null 2>&1
+  [ "$("$1" "$ROOT/scripts/scout-enrich.py" --status 2>/dev/null | tr -d '\r')" = "active" ]
 }
 
 # $1 = directory; prints it as the body of a JSON string. On Windows that is the
@@ -3742,7 +3740,258 @@ case_scout_enrich_never_downloads() {
   [ -z "$(find "$c" -type f -size +100k)" ] || case_fail "no grammars: the hook downloaded $(find "$c" -type f -size +100k | head -1)"
 }
 
+# --- US-046: install-harness.sh --with-scout ------------------------------------
+
+# scout_stub <folder> <name> <exit code> <output>: a python stand-in that logs its call.
+scout_stub() {
+  printf '#!/usr/bin/env bash\ncat >/dev/null\nprintf "%%s\\n" "%s" >> "%s/calls"\nprintf "%%s\\n" %q\necho noise >&2\nexit %s\n' "$2" "$1" "$4" "$3" > "$1/$2"
+  chmod +x "$1/$2"
+}
+
+case_scout_hook_wrapper() {
+  local d s cmd; d="$(new_fixture)"; s="$(mktemp -d "$WORK/stub.XXXXXX")"
+  hook() {  # $1 = tool, $2 = its command as JSON text, rest = environment
+    printf '{"tool_name":"%s","tool_input":{"command":"%s"},"tool_response":{"stdout":"target organ"}}' "$1" "$2" > "$s/in"
+    rm -f "$s/calls"
+    run env PATH="$s:$PATH" "${@:3}" bash -c 'bash "$1" < "$2"' _ "$d/scripts/scout-hook.sh" "$s/in"
+    expect_rc 0 "scout-hook.sh ($1: $2)"
+  }
+  for cmd in python3 python py; do scout_stub "$s" "$cmd" 0 '{"a": 1}'; done
+  for cmd in 'grep -n x y' 'cat f | rg x' 'cd a\nrg x' 'cd a\n\tegrep x' '/usr/bin/fgrep x' 'git grep x'; do
+    hook Bash "$cmd"
+    [ "$OUT" = '{"a": 1}' ] || case_fail "scout-hook.sh ($cmd): expected the script's JSON, got: $OUT"
+    [ "$(wc -l < "$s/calls")" -eq 1 ] || case_fail "scout-hook.sh ($cmd): more than one interpreter ran"
+  done
+  hook Grep ''
+  [ "$OUT" = '{"a": 1}' ] || case_fail "scout-hook.sh (Grep tool): expected the script's JSON, got: $OUT"
+  for cmd in 'ls -la' 'cargo test' 'echo pgrep_x'; do
+    hook Bash "$cmd"
+    [ -z "$OUT" ] && [ ! -e "$s/calls" ] || case_fail "scout-hook.sh ($cmd): not a search, but Python ran or it printed: $OUT"
+  done
+  hook Bash 'grep x' SCOUT_ENRICH=off
+  [ -z "$OUT" ] && [ ! -e "$s/calls" ] || case_fail "scout-hook.sh with SCOUT_ENRICH=off started Python or printed: $OUT"
+  # Only the last name works, as with the Windows Store aliases.
+  scout_stub "$s" python3 49 'Python was not found'; scout_stub "$s" py 0 'Python 2 text'
+  hook Bash 'grep x'
+  [ "$OUT" = '{"a": 1}' ] || case_fail "scout-hook.sh did not go on to a working interpreter, got: $OUT"
+  for cmd in python3 python py; do scout_stub "$s" "$cmd" 1 '{"a": 1}'; done
+  hook Bash 'grep x'
+  [ -z "$OUT" ] || case_fail "scout-hook.sh without a working Python printed: $OUT"
+  for cmd in python3 python py; do scout_stub "$s" "$cmd" 0 '{}'; done
+  hook Bash 'grep x'
+  [ -z "$OUT" ] || case_fail "scout-hook.sh with nothing to add printed: $OUT"
+}
+
+# scout_install <fixture> <target> [option...]
+scout_install() {
+  run bash "$1/scripts/install-harness.sh" --directory "$2" --yes "${@:3}"
+}
+
+# Every other byte of settings.json stays, and the entry is there once.
+case_scout_install_merge() {
+  local d t p i f; d="$(new_fixture)"; slim_manifest "$d"
+  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  mkdir -p "$WORK/set"
+  printf '{}' > "$WORK/set/empty"
+  printf '{"model": "x", "n": 1.50, "u": "\\u0111 đ"}' > "$WORK/set/one-line"
+  printf '{\n    "permissions": {"allow": ["Bash(ls:*)",   "Read"]},\n    "hooks": {\n        "PostToolUse": [\n            {"matcher": "Edit", "hooks": [{"type": "command", "command": "echo ]}"}]}\n        ],\n        "Stop": []\n    }\n}\n' > "$WORK/set/others"
+  printf '{\r\n\t"hooks": {\r\n\t\t"Stop": []\r\n\t},\r\n\t"z": 1\r\n}\r\n' > "$WORK/set/crlf-tabs"
+  printf '{\n  "hooks": {},\n  "a": 1\n}\n' > "$WORK/set/empty-hooks"
+  printf '{\n  "hooks": {\n    "PostToolUse": []\n  }\n}' > "$WORK/set/empty-list"
+  printf '\xef\xbb\xbf{\n  "a": [1, 2]\n}\n' > "$WORK/set/bom"
+  for i in "$WORK"/set/*; do
+    t="$(new_repo)"; f="$t/.claude/settings.json"; mkdir -p "$t/.claude"; cp "$i" "$f"
+    scout_install "$d" "$t" --with-scout
+    expect_rc 0 "--with-scout (settings: ${i##*/})"
+    expect_out "merged   .claude/settings.json (added the scout hook, backup: .harness-backup/" "--with-scout (settings: ${i##*/})"
+    cmp -s "$i" "$(find "$t/.harness-backup" -name settings.json)" || case_fail "--with-scout (settings: ${i##*/}): no backup of the old file"
+    run "$p" - "$i" "$f" <<'PY'
+import json, sys
+old, new = (open(p, "rb").read() for p in sys.argv[1:])
+if not any(new.startswith(old[:k]) and new.endswith(old[k:]) for k in range(len(old) + 1)):
+    sys.exit("existing text changed")
+if b"\r\n" in old and b"\n" in new.replace(b"\r\n", b""):
+    sys.exit("line endings mixed")
+a, b = (json.loads(x.decode("utf-8-sig")) for x in (old, new))
+entry = b["hooks"]["PostToolUse"].pop()
+a.setdefault("hooks", {}).setdefault("PostToolUse", [])
+if a != b:
+    sys.exit("other content changed")
+layout = {"others": b'\n            {\n                "matcher"', "crlf-tabs": b'\r\n\t\t"PostToolUse": [\r\n\t\t\t{'}
+if layout.get(sys.argv[1].rsplit("/", 1)[-1], b"") not in new:
+    sys.exit("the entry does not follow the file's indentation")
+if entry["matcher"] != "Grep|Bash" or "scripts/scout-hook.sh" not in entry["hooks"][0]["command"]:
+    sys.exit("wrong entry: %s" % entry)
+PY
+    expect_rc 0 "the merged file (settings: ${i##*/})"
+    cp "$f" "$WORK/merged"
+    scout_install "$d" "$t" --merge --with-scout
+    expect_rc 0 "--with-scout, second run (settings: ${i##*/})"
+    expect_out "skip     .claude/settings.json (scout hook already registered)" "--with-scout, second run (settings: ${i##*/})"
+    cmp -s "$f" "$WORK/merged" || case_fail "--with-scout, second run changed settings.json (settings: ${i##*/})"
+  done
+}
+
+# A refusal comes before the first write.
+case_scout_install_refusals() {
+  local d t s f name text want; d="$(new_fixture)"; slim_manifest "$d"
+  scout_py >/dev/null || not_applicable "no Python 3.9+ on PATH"
+  refused() {  # $1 = what, $2 = message, rest = environment
+    rm -rf "$t.before"; cp -R "$t" "$t.before"
+    run env "${@:3}" bash "$d/scripts/install-harness.sh" --directory "$t" --yes --with-scout
+    expect_rc 1 "--with-scout ($1)"
+    expect_out "$2" "--with-scout ($1)"
+    expect_out "Nothing was written." "--with-scout ($1)"
+    diff -r "$t.before" "$t" >/dev/null || case_fail "--with-scout ($1): the refused run changed the target"
+  }
+  while IFS='|' read -r name text want; do
+    t="$(new_repo)"; mkdir -p "$t/.claude"
+    printf '%b' "$text" > "$t/.claude/settings.json"
+    refused "$name" "cannot add its entry to .claude/settings.json: $want"
+  done <<'EOF_CASES'
+empty file||it is not valid JSON
+comment|{\n  // mine\n  "a": 1\n}|it is not valid JSON
+not UTF-8|{"a": "\0351"}|it is not valid JSON
+repeated key|{"hooks": {}, "hooks": {"Stop": []}}|the key "hooks" is there twice
+a list|[]|it does not hold a JSON object
+hooks is a list|{"hooks": []}|"hooks" is not an object
+PostToolUse is an object|{"hooks": {"PostToolUse": {}}}|"hooks.PostToolUse" is not a list
+EOF_CASES
+  s="$(mktemp -d "$WORK/stub.XXXXXX")"
+  for f in python3 python py; do scout_stub "$s" "$f" 49 'Python was not found'; done
+  t="$(new_repo)"
+  refused "no working Python" "needs Python 3.9 or newer" "PATH=$s:$PATH"
+  for f in python3 python py; do scout_stub "$s" "$f" 0 old; done
+  refused "an old Python" "needs Python 3.9 or newer" "PATH=$s:$PATH"
+  run env PATH="$s:$PATH" bash "$d/scripts/install-harness.sh" --directory "$t.new" --yes --with-scout
+  expect_rc 1 "--with-scout (an old Python, new folder)"
+  [ ! -e "$t.new" ] || case_fail "--with-scout: the refused run created the target folder"
+  mkdir -p "$t/.claude"; printf '{}\n' > "$WORK/linked.json"
+  MSYS=winsymlinks:sys ln -s "$WORK/linked.json" "$t/.claude/settings.json"
+  run bash "$d/scripts/install-harness.sh" --directory "$t" --yes --with-scout
+  expect_rc 1 "--with-scout (settings.json is a link)"
+  expect_out ".claude/settings.json is a symbolic link" "--with-scout (settings.json is a link)"
+  [ ! -e "$t/docs" ] && [ "$(cat "$WORK/linked.json")" = "{}" ] || case_fail "--with-scout wrote through or next to a linked settings.json"
+}
+
+case_scout_install_modes() {
+  local d t r mode args f; d="$(new_fixture)"; slim_manifest "$d"
+  scout_py >/dev/null || not_applicable "no Python 3.9+ on PATH"
+  # Without the option: no file, no word.
+  t="$(new_repo)"
+  for mode in "" --merge --update; do
+    read -r -a args <<< "$mode"
+    scout_install "$d" "$t" "${args[@]}"
+    expect_rc 0 "install ${mode:-(new)} without --with-scout"
+    expect_no_out "scout" "install ${mode:-(new)} without --with-scout"
+    expect_no_out "Scout" "install ${mode:-(new)} without --with-scout"
+    if [ -e "$t/.claude/settings.json" ] || [ -e "$t/scripts/scout-hook.sh" ] || [ -e "$t/scripts/scout-enrich.py" ] || grep -q scout "$t/.gitattributes"; then
+      case_fail "install ${mode:-(new)} without --with-scout left something of the scout hook"
+    fi
+  done
+  # With it, in every mode; the dry run of each first.
+  for mode in "" --merge --override --force --update; do
+    t="$(new_repo)"
+    case "$mode" in ""|--force) ;; *) scout_install "$d" "$t" ;; esac  # --force alone refuses a target with docs/
+    git -C "$t" add -A; gcommit "$t" before --allow-empty
+    read -r -a args <<< "$mode"
+    scout_install "$d" "$t" "${args[@]}" --with-scout --dry-run
+    expect_rc 0 "install $mode --with-scout --dry-run"
+    expect_out "create   scripts/scout-hook.sh" "install $mode --with-scout --dry-run"
+    expect_out "create   .claude/settings.json" "install $mode --with-scout --dry-run"
+    expect_no_out "Scout hook:" "install $mode --with-scout --dry-run"
+    [ -z "$(git -C "$t" status --porcelain)" ] || case_fail "install $mode --with-scout --dry-run wrote files"
+    scout_install "$d" "$t" "${args[@]}" --with-scout
+    expect_rc 0 "install $mode --with-scout"
+    expect_out "Scout hook: " "install $mode --with-scout"
+    for f in scripts/scout-enrich.py scripts/scout-hook.sh; do
+      cmp -s "$d/$f" "$t/$f" || case_fail "install $mode --with-scout did not install $f"
+    done
+    [ "$(grep -c 'scripts/scout-hook.sh' "$t/.claude/settings.json")" = 1 ] || case_fail "install $mode --with-scout: the hook is not registered once"
+    grep -qx '/scripts/scout-hook.sh text eol=lf' "$t/.gitattributes" || case_fail "install $mode --with-scout: no LF rule for scout-hook.sh"
+  done
+  # An existing registration is only reported in a dry run of a merge.
+  printf '{"a": 1}' > "$t/.claude/settings.json"
+  scout_install "$d" "$t" --update --with-scout --dry-run
+  expect_out "merge    .claude/settings.json (add the scout hook" "--update --with-scout --dry-run, own settings"
+  [ "$(cat "$t/.claude/settings.json")" = '{"a": 1}' ] || case_fail "--with-scout --dry-run changed settings.json"
+  # --update alone: refreshes the files, leaves settings.json, keeps the LF rule.
+  printf '# old\n' >> "$t/scripts/scout-hook.sh"; printf '# old\n' >> "$t/scripts/scout-enrich.py"
+  scout_install "$d" "$t" --merge
+  expect_rc 0 "--merge where scout is installed"
+  grep -qx '# old' "$t/scripts/scout-hook.sh" || case_fail "--merge replaced an installed scout file"
+  grep -q 'scout-hook.sh' "$t/.gitattributes" || case_fail "--merge dropped the LF rule of an installed scout hook"
+  scout_install "$d" "$t" --update
+  expect_rc 0 "--update where scout is installed"
+  for f in scripts/scout-enrich.py scripts/scout-hook.sh; do
+    cmp -s "$d/$f" "$t/$f" || case_fail "--update did not refresh $f"
+  done
+  [ "$(cat "$t/.claude/settings.json")" = '{"a": 1}' ] || case_fail "--update registered the hook again without --with-scout"
+  # From a download.
+  r="$(mktemp -d "$WORK/remote.XXXXXX")"; cp "$d/scripts/install-harness.sh" "$r/"; t="$(new_repo)"
+  run env HARNESS_SOURCE_BASE_URL="$(file_url "$d")" bash "$r/install-harness.sh" --directory "$t" --yes --with-scout
+  expect_rc 0 "remote install --with-scout"
+  cmp -s "$d/scripts/scout-enrich.py" "$t/scripts/scout-enrich.py" || case_fail "remote install --with-scout did not install scout-enrich.py"
+  [ -x "$t/scripts/scout-hook.sh" ] || case_fail "remote install --with-scout: scout-hook.sh is missing or not executable"
+  grep -q scout-hook "$t/.claude/settings.json" || case_fail "remote install --with-scout did not register the hook"
+}
+
+# The command as registered, in a folder with a space in its name.
+case_scout_registered_command() {
+  local d t p s c; d="$(new_fixture)"; slim_manifest "$d"
+  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  t="$WORK/my project"; mkdir -p "$t"
+  scout_install "$d" "$t" --with-scout
+  expect_rc 0 "--with-scout (folder with a space)"
+  c="$("$p" -c 'import json, sys
+print(json.load(open(sys.argv[1]))["hooks"]["PostToolUse"][0]["hooks"][0]["command"])' "$t/.claude/settings.json" | tr -d '\r')"
+  s="$(mktemp -d "$WORK/stub.XXXXXX")"
+  for p in python3 python py; do scout_stub "$s" "$p" 0 '{"a": 1}'; done
+  printf '{"tool_name":"Grep"}' > "$s/in"
+  registered() { run env PATH="$s:$PATH" CLAUDE_PROJECT_DIR="$t" sh -c "$c < \"\$0\"" "$s/in"; }
+  registered
+  expect_rc 0 "the registered command"
+  [ "$OUT" = '{"a": 1}' ] || case_fail "the registered command did not run the hook, got: $OUT"
+  rm "$t/scripts/scout-hook.sh"
+  registered
+  expect_rc 0 "the registered command without the script"
+  [ -z "$OUT" ] || case_fail "the registered command without the script printed: $OUT"
+}
+
+# What the installer says about this machine.
+case_scout_install_status() {
+  local d t p s; d="$(new_fixture)"; slim_manifest "$d"; t="$(new_repo)"
+  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  s="$(mktemp -d "$WORK/stub.XXXXXX")"
+  printf 'raise ImportError("stub")\n' > "$s/tree_sitter_language_pack.py"
+  local w="$s"; if is_windows; then w="$(cygpath -w "$s")"; fi
+  run env PYTHONPATH="$w" bash "$d/scripts/install-harness.sh" --directory "$t" --yes --with-scout
+  expect_rc 0 "--with-scout (no pack)"
+  expect_out 'pip install "tree-sitter-language-pack' "--with-scout (no pack)"
+  expect_out "--download-grammars" "--with-scout (no pack)"
+  run env PYTHONPATH="$w" "$p" "$t/scripts/scout-enrich.py" --download-grammars
+  expect_rc 1 "--download-grammars (no pack)"
+  expect_out "install the pack first" "--download-grammars (no pack)"
+  printf '' > "$s/tree_sitter_language_pack.py"; printf '' > "$s/tree_sitter.py"
+  run env PYTHONPATH="$w" "$p" "$t/scripts/scout-enrich.py" --status
+  [ "$OUT" = "no-pack" ] || case_fail "--status with a pack older than 2.0: expected no-pack, got: $OUT"
+  printf 'class Pack:\n    @staticmethod\n    def default(): return Pack()\n    def language_cache_only(self, name):\n        if name == "tsx": raise ValueError(name)\n' > "$s/tree_sitter_language_pack.py"
+  run env PYTHONPATH="$w" bash "$d/scripts/install-harness.sh" --directory "$t" --yes --merge --with-scout
+  expect_out "not complete on this machine" "--with-scout (a grammar is missing)"
+  expect_out "--download-grammars" "--with-scout (a grammar is missing)"
+  expect_no_out "pip install" "--with-scout (a grammar is missing)"
+  sed -i '/raise/d; s/name):$/name): pass/' "$s/tree_sitter_language_pack.py"
+  run env PYTHONPATH="$w" bash "$d/scripts/install-harness.sh" --directory "$t" --yes --merge --with-scout
+  expect_out "Scout hook: active." "--with-scout (all there)"
+  printf 'import sys\nsys.exit(3)\n' > "$t/scripts/scout-enrich.py"
+  run env PYTHONPATH="$w" bash "$d/scripts/install-harness.sh" --directory "$t" --yes --merge --with-scout
+  expect_rc 0 "--with-scout (no status)"
+  expect_out "its state could not be read" "--with-scout (no status)"
+}
+
 ALL_CASES=(
+  scout_hook_wrapper scout_install_merge scout_install_refusals scout_install_modes
+  scout_registered_command scout_install_status
   scout_enrich_real_payloads scout_enrich_languages
   scout_enrich_same_name scout_enrich_targets scout_enrich_never_downloads
   scout_enrich_absolute_paths scout_enrich_top_level

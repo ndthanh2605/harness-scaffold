@@ -73,6 +73,9 @@ harness-scaffold (this repo)                consumer repo
   `# HARNESS:END`, it keeps the shipped scripts and `.harness/` at LF in every
   checkout, so an install committed on Windows also runs on Linux. See
   `docs/ADOPTION.md` → "Line Endings and the Exec Bit".
+- **Optional scout hook.** `--with-scout` also installs a search hook and adds one
+  entry to the project's `.claude/settings.json`; nothing else in that file changes.
+  Its two files are listed in the installer apart from the manifest.
 - **Seeds, not copies.** A seed is a `src:dst` manifest entry: it installs
   from `docs/templates/seed/` as a starting point the project then owns, and
   `--update` never touches it again. This repository's own filled-in versions
@@ -211,6 +214,7 @@ installing the overlay from any project directory.
 | `scripts/story-worktree.sh` | Create, find and safely remove a story's worktree |
 | `scripts/deviations.sh` | List the plan deviations recorded in every workpad, filterable (read-only) |
 | `scripts/install-harness.sh` | Install or update the overlay in a target repo (not shipped) |
+| `scripts/scout-hook.sh`, `scripts/scout-enrich.py` | Optional search hook (`--with-scout`): name the definition around each hit |
 | `tests/run.sh` | Fixture-based tests for the scripts above (local-only) |
 
 ## Repository Structure

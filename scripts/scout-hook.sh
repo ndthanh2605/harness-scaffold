@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+#
+# scout-hook.sh — the command a PostToolUse hook runs for scout-enrich.py.
+#
+# Reads the hook payload on stdin and prints the JSON of scout-enrich.py, or
+# nothing. It runs after every Grep and Bash call of everyone who works in the
+# repository, so it never fails and never prints an error: without Python, the
+# language pack or its grammars it does nothing. To see what is missing, run
+# `python scripts/scout-enrich.py --status`.
+#
+[ "${SCOUT_ENRICH:-}" != "off" ] || exit 0
+
+payload="$(cat)"
+# Most Bash calls are not searches. The payload also holds the output, so this
+# lets some of them through, which scout-enrich.py then ignores. In JSON a
+# newline or tab before the name is the two characters \n or \t.
+search='(^|[^[:alnum:]_]|\\[nt])(rg|[ef]?grep)[^[:alnum:]_]'
+[[ "$payload" == *'"Grep"'* || "$payload" =~ $search ]] || exit 0
+
+script="${BASH_SOURCE[0]%/*}/scout-enrich.py"
+# A name on PATH may be a Windows Store alias that starts nothing, or a Python
+# that is too old: the first one that answers with JSON is used. On Windows `py`
+# is the likeliest, and each alias costs about 0.2 s.
+names="python3 python py"
+case "${OSTYPE:-}" in msys*|cygwin*) names="py python3 python" ;; esac
+for python in $names; do
+  out="$(printf '%s' "$payload" | "$python" "$script" 2>/dev/null)" || continue
+  case "$out" in
+    '{}'*) exit 0 ;;
+    '{'*)  printf '%s\n' "$out"; exit 0 ;;
+  esac
+done
+exit 0

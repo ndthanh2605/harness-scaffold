@@ -325,6 +325,11 @@ bash /path/to/harness-experimental/scripts/install-harness.sh \
   `# HARNESS:END`. After the first `--update` that adds the block, refresh
   the files you already have checked out (next section).
 - `--update` refuses a target without `docs/HARNESS.md`. Install it first.
+- **The scout hook** (search results that name the enclosing function or class) is
+  off unless you add `--with-scout` to an install or an update. It adds one entry to
+  `.claude/settings.json`, after a backup, and stops before writing anything if it
+  cannot do that safely. Later runs of `--update` refresh its files without the
+  option. How to check, complete or remove it: `scripts/README.md`.
 
 ---
 

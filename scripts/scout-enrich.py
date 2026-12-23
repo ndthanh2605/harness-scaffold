@@ -8,7 +8,9 @@ The pack (2.x) comes without grammars. The hook never downloads them: it uses th
 ones already on this machine and outputs {} for a language that is missing. To
 get them, once (about 25 MB of native libraries from the pack's GitHub releases):
 
-    python -c "from tree_sitter_language_pack import Pack; Pack.default().download('python javascript typescript tsx go rust java ruby php c cpp csharp kotlin'.split())"
+    python scripts/scout-enrich.py --download-grammars
+
+`--status` prints what this Python has: active, no-pack or no-grammars.
 
 Ported from SWELSP (https://github.com/THU-WingTecher/swelsp) as of commit
 7248816, consolidated into one file and changed. SWELSP is under the MIT License,
@@ -59,6 +61,11 @@ try:
     import tree_sitter as _tree_sitter
     import tree_sitter_language_pack as _tslp
 except ImportError:
+    if sys.argv[1:] == ["--status"]:
+        print("no-pack")
+        sys.exit(0)
+    if sys.argv[1:] == ["--download-grammars"]:
+        sys.exit('scout-enrich: install the pack first: python -m pip install "tree-sitter-language-pack>=2.2,<3"')
     _noop()
 
 # ── structural parser (from SWELSP structural_fallback.py) ────────────────
@@ -582,5 +589,22 @@ def main() -> int:
     return 0
 
 
+def status() -> str:
+    if not hasattr(_tslp, "Pack"):  # older than 2.0
+        return "no-pack"
+    try:
+        for language in set(_EXTENSION_TO_LANGUAGE.values()):
+            _tslp.Pack.default().language_cache_only(language)
+    except Exception:
+        return "no-grammars"
+    return "active"
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    if sys.argv[1:] == ["--status"]:
+        print(status())
+    elif sys.argv[1:] == ["--download-grammars"]:
+        _tslp.Pack.default().download(sorted(set(_EXTENSION_TO_LANGUAGE.values())))
+        print(status())
+    else:
+        sys.exit(main())

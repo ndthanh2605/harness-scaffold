@@ -28,6 +28,12 @@ Options:
                          Install"). Needs docs/HARNESS.md in the target.
                          Run from a full clone of the harness, it names the
                          replaced files that held edits of the project.
+      --with-scout       Also install the scout hook: search results in Claude
+                         Code then name the function or class around each hit.
+                         Adds one entry to .claude/settings.json and keeps the
+                         rest of that file. Needs Python 3.9+; downloads
+                         nothing. --update refreshes the hook where it is
+                         installed, without this option.
       --dry-run          Show what would change without writing files.
   -h, --help             Show this help.
 
@@ -559,6 +565,208 @@ ${ATTR_SCRIPTS}# HARNESS:END"
   UPDATED=$((UPDATED + 1))
 }
 
+# --- The scout hook (--with-scout) ----------------------------------------------
+# Optional, so its files are not in the manifest below.
+SCOUT_FILES=(scripts/scout-enrich.py scripts/scout-hook.sh)
+SCOUT_PYTHON=""
+
+# Prints the real interpreter behind the first name that works, in the order
+# scripts/scout-hook.sh tries them. The Windows aliases fail now and then, so
+# each name gets three tries.
+find_python() {
+  local name exe names="python3 python py"
+  case "${OSTYPE:-}" in msys*|cygwin*) names="py python3 python" ;; esac
+  for name in $names; do
+    command -v "$name" >/dev/null 2>&1 || continue
+    for _ in 1 2 3; do
+      exe="$("$name" -c 'import sys
+sys.stdout.write(sys.executable if sys.version_info >= (3, 9) else "old")' 2>/dev/null)" || exe=""
+      [ -z "$exe" ] || break
+    done
+    case "$exe" in ""|old) continue ;; esac
+    printf '%s\n' "$exe"
+    return 0
+  done
+  return 1
+}
+
+# scout_settings check|write <settings.json>: prints "present" or "add"; with
+# write, also adds the entry. The entry is put into the text, so every other byte
+# of the file stays as it is, and the result is parsed and compared before it
+# counts. Exit 3: the file cannot be merged; the reason is printed.
+scout_settings() {
+  "$SCOUT_PYTHON" - "$1" "$2" <<'PY'
+import json, os, re, sys
+
+mode, path = sys.argv[1:]
+HOOK = "scripts/scout-hook.sh"
+ENTRY = {
+    "matcher": "Grep|Bash",
+    "hooks": [{
+        "type": "command",
+        "shell": "bash",
+        "command": 'f="${CLAUDE_PROJECT_DIR}/%s"; [ ! -f "$f" ] || bash "$f"' % HOOK,
+        "timeout": 10,
+    }],
+}
+
+
+def refuse(reason):
+    sys.stdout.write(reason)
+    sys.exit(3)
+
+
+def no_repeats(pairs):
+    keys = [k for k, _ in pairs]
+    for k in keys:
+        if keys.count(k) > 1:
+            refuse('the key "%s" is there twice' % ascii(k)[1:-1])
+    return dict(pairs)
+
+
+def parse(text):
+    return json.loads(text, object_pairs_hook=no_repeats)
+
+
+def skip(text, i):
+    while text[i] in " \t\r\n":
+        i += 1
+    return i
+
+
+def children(text, i):
+    """Of the object or array that opens at i: {key or index: start}, the end of
+    its last child (None if empty) and the place of its closing bracket."""
+    decode = json.JSONDecoder().raw_decode
+    starts, last, is_object = {}, None, text[i] == "{"
+    i = skip(text, i + 1)
+    while text[i] not in "}]":
+        key = len(starts)
+        if is_object:
+            key, i = decode(text, i)
+            i = skip(text, skip(text, i) + 1)
+        starts[key] = i
+        _, last = decode(text, i)
+        i = skip(text, last)
+        if text[i] == ",":
+            i = skip(text, i + 1)
+    return starts, last, i
+
+
+raw = b"{}\n"
+if os.path.exists(path):
+    with open(path, "rb") as f:
+        raw = f.read()
+bom = b"\xef\xbb\xbf" if raw.startswith(b"\xef\xbb\xbf") else b""
+try:
+    text = raw[len(bom):].decode("utf-8")
+    data = parse(text)
+except ValueError as e:
+    refuse("it is not valid JSON (%s)" % ascii(str(e))[1:-1])
+if not isinstance(data, dict):
+    refuse("it does not hold a JSON object")
+hooks = data.get("hooks", {})
+if not isinstance(hooks, dict):
+    refuse('"hooks" is not an object')
+groups = hooks.get("PostToolUse", [])
+if not isinstance(groups, list):
+    refuse('"hooks.PostToolUse" is not a list')
+for group in groups:
+    handlers = group.get("hooks") if isinstance(group, dict) else None
+    for handler in handlers if isinstance(handlers, list) else []:
+        if isinstance(handler, dict) and HOOK in str(handler.get("command", "")):
+            sys.stdout.write("present")
+            sys.exit(0)
+
+nl = "\r\n" if "\r\n" in text else "\n"
+unit = re.search(r"^([ \t]+)\S", text, re.M)
+unit = unit.group(1) if unit else "  "
+
+at, depth = skip(text, 0), 1
+starts, last, close = children(text, at)
+name, value = "hooks", {"PostToolUse": [ENTRY]}
+if "hooks" in data:
+    at, depth = starts["hooks"], 2
+    starts, last, close = children(text, at)
+    name, value = "PostToolUse", [ENTRY]
+    if "PostToolUse" in hooks:
+        at, depth = starts["PostToolUse"], 3
+        _, last, close = children(text, at)
+        name, value = None, ENTRY
+new = json.dumps(value, indent=unit)
+if name:
+    new = '"%s": %s' % (name, new)
+new = nl + unit * depth + new.replace("\n", nl + unit * depth)
+if last is None:
+    result = text[:at + 1] + new + nl + unit * (depth - 1) + text[close:]
+else:
+    result = text[:last] + "," + new + text[last:]
+
+expected = parse(text)
+expected.setdefault("hooks", {}).setdefault("PostToolUse", []).append(ENTRY)
+if parse(result) != expected:
+    refuse("the entry could not be added without changing something else")
+if mode == "write":
+    with open(path, "wb") as f:
+        f.write(bom + result.encode("utf-8"))
+sys.stdout.write("add")
+PY
+}
+
+# Runs before the first write, so a refusal leaves the target as it was.
+check_scout() {
+  local settings="$TARGET_DIR/.claude/settings.json" reason
+  SCOUT_PYTHON="$(find_python)" \
+    || fail "--with-scout needs Python 3.9 or newer, and none of python3, python and py starts one. Install Python, or run again without --with-scout. Nothing was written."
+  [ ! -L "$settings" ] \
+    || fail ".claude/settings.json is a symbolic link, so --with-scout does not change it. Replace the link with a regular file, or run again without --with-scout. Nothing was written."
+  reason="$(scout_settings check "$settings")" \
+    || fail "--with-scout cannot add its entry to .claude/settings.json: ${reason:-Python failed}. Fix the file, or run again without --with-scout. Nothing was written."
+}
+
+register_scout() {
+  local settings="$TARGET_DIR/.claude/settings.json" shown
+  if [ "$(scout_settings check "$settings")" = "present" ]; then
+    log "skip     .claude/settings.json (scout hook already registered)"
+    SKIPPED=$((SKIPPED + 1))
+  elif [ -e "$settings" ]; then
+    if [ "$DRY_RUN" -eq 1 ]; then
+      log "merge    .claude/settings.json (add the scout hook; existing content preserved)"
+    else
+      shown="$(backup_file .claude/settings.json)"
+      scout_settings write "$settings" >/dev/null
+      log "merged   .claude/settings.json (added the scout hook, backup: $shown)"
+    fi
+    UPDATED=$((UPDATED + 1))
+  else
+    if [ "$DRY_RUN" -eq 1 ]; then
+      log "create   .claude/settings.json"
+    else
+      make_parent "$settings"
+      scout_settings write "$settings" >/dev/null
+      log "created  .claude/settings.json (with the scout hook)"
+    fi
+    CREATED=$((CREATED + 1))
+  fi
+}
+
+# What the hook still needs on this machine. Nothing is downloaded here.
+report_scout() {
+  local state
+  log ""
+  state="$("$SCOUT_PYTHON" "$TARGET_DIR/scripts/scout-enrich.py" --status 2>/dev/null | tr -d '\r')" || state=""
+  case "$state" in
+    active)
+      log "Scout hook: active. New Claude Code sessions in this project use it." ;;
+    no-pack|no-grammars)
+      log "Scout hook: installed, but not complete on this machine: files whose grammar is missing get no names. Run in the project folder:"
+      [ "$state" = "no-grammars" ] || log "  \"$SCOUT_PYTHON\" -m pip install \"tree-sitter-language-pack>=2.2,<3\""
+      log "  \"$SCOUT_PYTHON\" scripts/scout-enrich.py --download-grammars   (about 25 MB from GitHub)" ;;
+    *)
+      log "Scout hook: installed, but its state could not be read. Run: \"$SCOUT_PYTHON\" scripts/scout-enrich.py --status" ;;
+  esac
+}
+
 # Note: .claude/ is not protected here because target projects may already
 # use it for their own settings; new files under .claude/skills/ install
 # only into matching subdirectories and never overwrite without --force.
@@ -642,6 +850,7 @@ TARGET_INPUT="${HARNESS_TARGET_DIR:-$PWD}"
 YES=0
 FORCE=0
 DRY_RUN=0
+WITH_SCOUT=0
 REQUESTED_CONFLICT_ACTION=""
 POSITIONAL_TARGET=""
 
@@ -674,6 +883,10 @@ while [ "$#" -gt 0 ]; do
       ;;
     --update)
       REQUESTED_CONFLICT_ACTION="update"
+      shift
+      ;;
+    --with-scout)
+      WITH_SCOUT=1
       shift
       ;;
     --dry-run)
@@ -751,6 +964,8 @@ if [ "$REQUESTED_CONFLICT_ACTION" = "update" ]; then
     || fail "--update needs an existing Harness install, and $TARGET_DIR has no docs/HARNESS.md. Install first: run without --update (add --merge if docs/ or scripts/ already exist)."
   CONFLICT_ACTION="update"
 fi
+
+[ "$WITH_SCOUT" -eq 0 ] || check_scout
 
 if [ "$DRY_RUN" -eq 1 ]; then
   log "Dry run: no files will be written."
@@ -859,6 +1074,15 @@ scripts/commit-lint.sh
 .harness/deviation-scan.example
 EOF
 
+# Before the files are copied: --update refreshes the hook only where it was.
+if [ "$WITH_SCOUT" -eq 1 ] || [ -e "$TARGET_DIR/scripts/scout-hook.sh" ]; then
+  ATTR_SCRIPTS="$ATTR_SCRIPTS/scripts/scout-hook.sh text eol=lf"$'\n'
+  if [ "$WITH_SCOUT" -eq 1 ] || [ "$CONFLICT_ACTION" = "update" ]; then
+    for scout_file in "${SCOUT_FILES[@]}"; do copy_file "$scout_file" "$scout_file"; done
+  fi
+fi
+[ "$WITH_SCOUT" -eq 0 ] || register_scout
+
 merge_gitattributes
 
 log ""
@@ -874,4 +1098,8 @@ fi
 
 if [ "$CONFLICT_ACTION" = "update" ]; then
   report_update
+fi
+
+if [ "$WITH_SCOUT" -eq 1 ] && [ "$DRY_RUN" -eq 0 ]; then
+  report_scout
 fi

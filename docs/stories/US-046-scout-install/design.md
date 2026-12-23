@@ -50,15 +50,16 @@ The wrapper `scripts/scout-hook.sh`:
 
 - reads the payload from stdin; for a Bash call whose payload has no `grep` or `rg`
   it exits 0 at once, without starting Python;
-- finds an interpreter (`python3`, `python`, `py`) that really runs, since the
-  Windows Store alias is on `PATH` and does not;
+- finds an interpreter (`python3`, `python`, `py`; on Windows `py` first) that really
+  runs, since a Windows Store alias is on `PATH` and does not;
 - always exits 0, and prints nothing or the JSON of `scout-enrich.py`.
 
 The merge of `settings.json`:
 
 - adds the entry at the end of `hooks.PostToolUse`, creating the missing levels;
-- keeps every other key, value and their order, and the file's indentation, line
-  ending and final newline;
+- inserts the entry as text, so every other byte of the file stays as it is, in the
+  indentation and line ending of the file; then parses the result and compares it
+  with the original plus the entry;
 - backs up the file first, like every other replaced file;
 - running it again changes nothing;
 - refuses, before anything is written, a file that is not valid JSON, has a repeated
@@ -67,6 +68,8 @@ The merge of `settings.json`:
 
 The status at the end is one of: active; the language pack is missing; its grammars
 are missing. The last two print the command that fixes it. Nothing is downloaded.
+The state comes from `scout-enrich.py --status`; `--download-grammars`, which only a
+person runs, fetches the grammars.
 
 ## Data Model
 
@@ -87,8 +90,8 @@ Each step is logged like the installer's other steps (`created`, `merged`, `skip
    Python and about 25 MB of grammars, which not every project wants.
 2. `.claude/settings.local.json`. Rejected: it is ignored by git, so each member of a
    team and each new worktree would have to install again.
-3. Insert the entry as text and leave the rest byte for byte. Rejected: finding the
-   place safely needs a JSON parser that keeps positions. Parsing, writing with the
-   same layout and comparing the result with the original is easier to prove.
+3. Parse, add the entry and write the whole file again. Rejected while implementing:
+   it would reformat the project's file (compact lists, spacing), which breaks "keep
+   everything else".
 4. `jq` for the merge. Rejected: often not installed, while the hook needs Python
    anyway.

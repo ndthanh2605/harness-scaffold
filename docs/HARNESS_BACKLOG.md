@@ -582,7 +582,7 @@ proposed
 
 ### Title
 
-Scout Enrichment Reaches No Consumer Repository
+Scout Enrichment Has No Skill Or Adoption Section
 
 ### Discovered While
 
@@ -591,47 +591,34 @@ US-042, which ported SWELSP's grep-enrichment hook to `scripts/scout-enrich.py`,
 
 ### Current Pain
 
-The script works and is proven (`tests/run.sh` `scout_enrich_*`), but it is in no
-install manifest and registered in no `.claude/settings.json`. A consumer
-repository that installs the harness does not get it, and nothing tells anyone it exists. US-042's Product Contract was narrowed
-to say so rather than imply otherwise.
+US-046 ships the hook with `install-harness.sh --with-scout`. No skill tells an agent
+or a subagent that the enrichment exists, so they may still read whole files, and
+`docs/ADOPTION.md` mentions the option only under upgrades.
 
 ### Evidence
 
 `docs/GARDEN_LEDGER.md` → `manifest-list-in-prose` (count 4): the existing manifest
 drift check only covers shipped skill directories, so a new file under `scripts/`
-is caught by nothing. `scripts/scout-enrich.py` is the case that found it.
+is caught by nothing. `scripts/scout-enrich.py` was the case that found it.
 
 ### Suggested Improvement
-
-Three stories, in order:
 
 1. `.claude/skills/harness-scout/SKILL.md` — the Explore-subagent dispatch
    contract, with a preamble that tells the subagent the enrichment exists so it
    can rely on enclosing-symbol context instead of re-reading whole files.
-2. Installer integration: probe for `tree_sitter_language_pack` at install time,
-   register the PostToolUse hook, add the script to the manifest, and print a
-   status line saying whether enrichment is active. The pack 2.x also needs its
-   grammars (about 25 MB from GitHub): ask before downloading them, because the
-   hook itself never does. The hook must register whether or not the dependency is present —
-   the point of the runtime guard is that installing the pack later activates it
-   with no reinstall.
-3. `docs/ADOPTION.md` → "Optional: Scout Enrichment", including `SCOUT_ENRICH=off`.
+2. `docs/ADOPTION.md` → "Optional: Scout Enrichment", including `SCOUT_ENRICH=off`.
 
 Known gap in the script: a JavaScript or TypeScript function held in a variable
 (`const f = () => {...}`) is not named, so a hit inside it shows the enclosing
 definition or nothing.
 
-Also worth doing with (2): extend the manifest drift check so every file in
+Also worth doing: extend the manifest drift check so every file in
 `scripts/` must be in the manifest or on an explicit exclusion list, so the next
 script cannot go unshipped unnoticed.
 
 ### Risk
 
-Normal for (1) and (3). For (2), installer changes touch every consumer repository,
-and registering a hook writes to a target's `.claude/settings.json` — that file may
-hold the human's own hooks, so the merge must be as careful as the `CLAUDE.md`
-managed-block merge already is.
+Normal.
 
 ### Status
 
@@ -663,13 +650,12 @@ so CI could run them.
 ### Suggested Improvement
 
 `.github/workflows/quick.yml`: install a pinned `tree-sitter-language-pack` and
-download its grammars (command at the top of `scripts/scout-enrich.py`) before the
+download its grammars (`scripts/scout-enrich.py --download-grammars`) before the
 rung. The price per run is a PyPI package and about 25 MB from GitHub, or a cache.
 
 ### Risk
 
-Normal. No consumer repository is affected — the hook ships in none of them yet
-(see "Scout Enrichment Reaches No Consumer Repository").
+Normal. Consumers that use `--with-scout` depend on the enrichment.
 
 ### Status
 
