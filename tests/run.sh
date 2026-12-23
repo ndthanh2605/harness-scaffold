@@ -732,19 +732,19 @@ case_install_update_current_claude_block() {
   local d t k mode; d="$(new_fixture)"; t="$(new_repo)"; k="$(mktemp "$WORK/claude.XXXXXX")"
   run bash "$d/scripts/install-harness.sh" --directory "$t" --yes
   expect_rc 0 "install-harness.sh --yes (before update)"
-  run bash "$d/scripts/install-harness.sh" --directory "$t" --update --dry-run
+  run bash "$d/scripts/install-harness.sh" --directory "$t" --update --dry-run --yes
   expect_out "skip     CLAUDE.md (managed block already current)" "--update --dry-run (current block)"
   expect_out "Created: 0, updated: 0," "--update --dry-run (nothing to update)"
   to_crlf "$t/CLAUDE.md"; cp "$t/CLAUDE.md" "$k"
   for mode in --dry-run --yes; do
-    run bash "$d/scripts/install-harness.sh" --directory "$t" --update "$mode"
+    run bash "$d/scripts/install-harness.sh" --directory "$t" --update --yes "$mode"
     expect_rc 0 "--update $mode (CRLF CLAUDE.md)"
     expect_out "skip     CLAUDE.md (managed block already current)" "--update $mode (CRLF CLAUDE.md)"
     cmp -s "$k" "$t/CLAUDE.md" || case_fail "--update $mode rewrote a CLAUDE.md that differs only in CRLF"
   done
   [ ! -e "$t/.harness-backup" ] || case_fail "--update backed up a CLAUDE.md that differs only in CRLF"
   printf '<!-- HARNESS:BEGIN -->\nold\n<!-- HARNESS:END -->\nown line\n' > "$t/CLAUDE.md"; cp "$t/CLAUDE.md" "$k"
-  run bash "$d/scripts/install-harness.sh" --directory "$t" --update --dry-run
+  run bash "$d/scripts/install-harness.sh" --directory "$t" --update --dry-run --yes
   expect_out "merge    CLAUDE.md (replace managed block" "--update --dry-run (old block)"
   cmp -s "$k" "$t/CLAUDE.md" || case_fail "--update --dry-run wrote CLAUDE.md"
   [ ! -e "$t/CLAUDE.md.harness-tmp" ] || case_fail "--update --dry-run left CLAUDE.md.harness-tmp"
@@ -761,6 +761,8 @@ case_install_update_current_claude_block() {
 mk_update_repos() {
   local f
   D="$(new_fixture)"; T="$(new_repo)"; slim_manifest "$D"
+  # As in a real clone: LF in the history, also when this checkout has CRLF files.
+  git -C "$D" config core.autocrlf input
   mkdir -p "$D/.claude/skills/old"
   for f in .claude/skills/old/SKILL.md docs/old.md docs/older.md; do printf 'old text\n' > "$D/$f"; done
   cp "$D/scripts/install-harness.sh" "$D/install.v2"
