@@ -80,3 +80,5 @@ None.
 - 2026-12-23: Renumbered from US-042: another session had pushed `US-042-scout-enrich-hook`
   (0a8c09d) while this story was in review. `harness-check.sh` passed with both packets.
 - 2026-12-23: The human approved the merge and push in chat. Status `human_review` -> `merging`.
+- 2026-12-23: Pushed 0a8c09d..bc25a83; Linux CI run 51248456999 green. Status `merging` ->
+  `done`. New backlog item: "Two Story Packets Can Carry the Same ID".

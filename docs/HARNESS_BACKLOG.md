@@ -365,43 +365,32 @@ proposed
 
 ### Title
 
-Gate Messages No Test Ever Triggers
+Two Story Packets Can Carry the Same ID
 
 ### Discovered While
 
-Review of the ledger row `gate-rule-no-case` (count 3), 2026-12-16.
+US-043, 2026-12-23. Another session pushed `US-042-scout-enrich-hook` while this story,
+then numbered US-042, was in `human_review`. It was renumbered before the merge.
 
 ### Current Pain
 
-A gate rule without a case can stop working and the suite stays green. Until now only
-a mutation run found such rules.
+Branches, workpads, matrix rows, archive lines and commit subjects name a story by its
+ID. Two packets with one ID mix those records, and nothing says so.
 
 ### Evidence
 
-A line trace of `tests/run.sh` (92 cases) over the gate scripts: 46 of 113 messages
-that report a problem never fire. `harness-check.sh` 5 of 26 (a missing decision
-record, a manifest entry without a file, two matrix shape rules, the `CLAUDE.md`
-budget), `validate.sh` 5 of 7 (no rung, unknown rung, `harness-check` failed, `quick`
-hook failed, rung not configured), `new-story.sh` 6 of 6, `story-worktree.sh` 9 of 45,
-`install-harness.sh` 17 of 19, `.harness/deviation-scan.example` 4 of 10. US-038 since
-added a case for "`harness-check` failed". US-039 added cases for
-the other four of `validate.sh`. `secret-scan.sh`, `commit-lint.sh` and
-`deviations.sh` print their errors another way and were not counted.
-
-Limit: it finds messages, not rules inside a message. Most of the nine rules of US-030
-would still need a mutation.
+`scripts/harness-check.sh` at `0a8c09d` with both `US-042-*` packets in
+`docs/stories/`: "43 story packet(s) validated, no violations".
 
 ### Suggested Improvement
 
-1. Cases for the messages that keep a rung honest: the rest of `validate.sh` and of
-   `harness-check.sh`, then `deviation-scan`.
-2. A mode of `tests/run.sh` that traces the gate scripts (`BASH_ENV` with
-   `BASH_XTRACEFD`) and fails when a message neither fires nor is on a short list of
-   accepted ones (a failed download, a folder without write access).
+`harness-check.sh` fails when two packets share an ID within the same scope (top level,
+or one epic; "Story IDs Are Unique Only Within an Epic" set the scope), and
+`new-story.sh` refuses an ID that a packet already uses.
 
 ### Risk
 
-Normal: tests only, no gate changes.
+Normal: a new L0 rule; a consumer that already holds a duplicate goes red.
 
 ### Status
 
@@ -455,3 +444,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - Open-Deviation Gate Matches Text, Not Entries (done)
 - Update Dry Run Always Lists CLAUDE.md as Merged (done)
 - A Test Case Missing From ALL_CASES Never Runs (done)
+- Gate Messages No Test Ever Triggers (done)

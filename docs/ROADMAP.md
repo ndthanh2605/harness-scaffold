@@ -10,7 +10,7 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-17, after US-041.
+Last updated: 2026-12-23, after US-043.
 Phases 2, 2b, 3, 4b and 5 are complete. Phase 4 has only the parked
 justification-comment item left. Phase 6: 6a and 6b are complete. Rule
 ablation (US-037) ran on replays of closed stories, at the human's request,
@@ -22,7 +22,7 @@ complete.
 1. `git pull` (via `harness-git-pull` once a story is open), then
    `bash scripts/validate.sh quick`. It must be green before new work starts.
 2. Read this file, then the newest story workpad
-   (`docs/stories/US-041-deviation-gate-reads-entries.workpad.md` at the time
+   (`docs/stories/US-043-gate-messages-have-cases.workpad.md` at the time
    of writing)
    for open decisions.
 3. Pick the first unticked item below. Run `harness-intake` on it.
@@ -332,6 +332,8 @@ human's request; no story opened yet for the unticked items)
   JustMessenger and LeanGoes-Dict can now run.
 - [x] **US-041 The open-deviation gate reads entries, not text** (normal). Done
   2026-12-17. The consumers get it with their next overlay update.
+- [x] **US-043 Every gate message has a case** (normal). Done 2026-12-23. A full run of
+  `tests/run.sh` fails when a gate message is printed by no case and not listed.
 
 ## Working Notes (gotchas hit in earlier sessions)
 

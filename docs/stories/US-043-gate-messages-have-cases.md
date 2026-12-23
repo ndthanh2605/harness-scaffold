@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -111,3 +111,5 @@ trace clean (5m50s). WSL Debian: 109 passed, 2 not applicable, trace clean. Reco
 by a mutation that removes it), is on the accepted list (6), or was removed as unreachable
 (1). The check fails on an unlisted message and on a stale entry, proven on copies.
 Details: the workpad `## Notes`.
+
+Pushed: 0a8c09d..bc25a83 to origin/main on 2026-12-23. Linux CI run 51248456999 green.
