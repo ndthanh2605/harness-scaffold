@@ -10,7 +10,7 @@
 - [x] Workflow step for the pack and its grammars
 - [x] Fail on a skipped scout case
 - [x] Run the blocks in WSL, good and bad
-- [ ] `harness-supervise`
+- [x] `harness-supervise`
 - [ ] Push, watch CI, close the backlog item
 
 ## Acceptance Criteria
@@ -45,6 +45,8 @@ None.
 ## Notes
 
 - 2026-12-23: Started from origin/main `5603409` (new worktree, nothing to sync).
+- 2026-12-23: `harness-supervise` found no blocking defect. Taken over: `tree-sitter` is
+  pinned too. Its findings on `docs/ADOPTION.md` are fixed in a separate tiny commit.
 - 2026-12-23: The human asked to finish this and close the session, after being told
   that it adds a download to every CI run. WSL Debian has no `ensurepip`, so the local
   run used `virtualenv` for the `-m venv` call; `ubuntu-latest` has it.

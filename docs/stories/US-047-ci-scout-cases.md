@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+merging
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -46,7 +46,8 @@ The human approved the download that this adds to each run on 2026-12-23.
 
 ## Invariants & Flex
 
-- `[INVARIANT]` The pack is pinned to an exact version.
+- `[INVARIANT]` The pack is pinned to an exact version, and so is `tree-sitter`, which
+  it depends on.
 - `[INVARIANT]` The workflow keeps `permissions: contents: read` and uses no new action.
 - `[INVARIANT]` No file under `scripts/`, `tests/` or `.harness/` changes.
 - `[FLEX]` Step names, the number of tries, where the environment lives.

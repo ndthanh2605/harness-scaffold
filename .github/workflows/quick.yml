@@ -30,7 +30,7 @@ jobs:
           PATH="$RUNNER_TEMP/scout/bin:$PATH"
           export TREE_SITTER_LANGUAGE_PACK_CACHE_DIR="$RUNNER_TEMP/grammars"
           mkdir -p "$TREE_SITTER_LANGUAGE_PACK_CACHE_DIR"
-          python3 -m pip install --quiet "tree-sitter-language-pack==2.2.0"
+          python3 -m pip install --quiet "tree-sitter-language-pack==2.2.0" "tree-sitter==0.27.0"
           for _ in 1 2 3; do
             state="$(python3 scripts/scout-enrich.py --download-grammars)" || true
             [ "$state" != active ] || break
