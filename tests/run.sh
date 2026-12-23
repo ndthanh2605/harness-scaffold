@@ -9,6 +9,7 @@
 # Usage: bash tests/run.sh                    run every case
 #        TESTS_ONLY="case1 case2" bash tests/run.sh   run the named cases
 #        TESTS_JOBS=<n> bash tests/run.sh     cases run in parallel (default 8)
+#        TESTS_TRACE=1 TESTS_ONLY=... bash tests/run.sh   trace those cases too
 #
 # Each case works in its own temp copy of the working tree (uncommitted changes
 # included) and never writes to the repository. Prints one `ok:` or `FAIL:` line
@@ -2241,12 +2242,12 @@ entries: 1, open: 0, unknown: 0" "--status ratified --invariant public --story U
 }
 
 case_deviations_usage_and_help() {
-  local d a; d="$(mk_dv_filters)"
+  local d a args; d="$(mk_dv_filters)"
   for a in "--bogus" "--status" "--status closed" "--story" "--story bad" "--story E07" \
            "--invariant" "stray" "--status open --status ratified" \
            "--story US-007 --story US-008" "--invariant a --invariant b"; do
-    # shellcheck disable=SC2086  # split on purpose: each word is one argument
-    dv "$d" $a
+    read -r -a args <<< "$a"
+    dv "$d" "${args[@]}"
     expect_rc 2 "deviations.sh $a"
     expect_out "Usage:" "deviations.sh $a"
   done
@@ -3278,6 +3279,30 @@ case_install_remote_source() {
   expect_out "Error: Could not download $u/CLAUDE.md" "remote install, CLAUDE.md missing"
 }
 
+# The message trace of this file fails a run, in a copy that runs one case
+# traced: a message no case prints, a listed message a case prints, and an
+# entry of either list that names nothing.
+case_trace_check_fails() {
+  local d n
+  d="$(new_fixture)"
+  sed -i '1a if false; then fail "zz never printed"; fi' "$d/scripts/new-story.sh"
+  sed -i -e '/^UNTESTED_MESSAGES=($/a "new-story.sh|should look like US-001"\n"new-story.sh|no such message text qq"' \
+    -e '/^WINDOWS_ONLY_MESSAGES=($/a "new-story.sh|no such windows text qq"' "$d/tests/run.sh"
+  n="$(grep -n 'should look like US-001' "$d/scripts/new-story.sh" | cut -d: -f1)"
+  run env -u BASH_ENV -u TESTS_TRACE_DIR TESTS_TRACE=1 TESTS_ONLY=new_story_refusals bash "$d/tests/run.sh"
+  expect_rc 1 "traced run with broken message lists"
+  expect_out "ok: new_story_refusals" "traced run"
+  expect_out "FAIL: message trace: scripts/new-story.sh:2: no case prints this message" "traced run, unlisted message"
+  expect_out "zz never printed" "traced run, unlisted message text"
+  expect_out "FAIL: message trace: scripts/new-story.sh:$n is printed by a case now" "traced run, listed message printed"
+  expect_out 'UNTESTED_MESSAGES entry "new-story.sh|no such message text qq" names no untested message' "traced run, stale entry"
+  expect_out 'WINDOWS_ONLY_MESSAGES entry "new-story.sh|no such windows text qq" names no message' "traced run, stale Windows entry"
+  expect_out "but the message trace found" "traced run, summary"
+  run env -u BASH_ENV -u TESTS_TRACE_DIR TESTS_ONLY=new_story_refusals bash "$d/tests/run.sh"
+  expect_rc 0 "untraced run of one case"
+  expect_no_out "message trace" "untraced run of one case"
+}
+
 ALL_CASES=(
   evidence_stale_warns evidence_stale_silent evidence_stale_other_story
   evidence_stale_bundle_and_quick
@@ -3388,6 +3413,7 @@ ALL_CASES=(
   install_arguments
   install_source_problems
   install_remote_source
+  trace_check_fails
 )
 
 if [ -n "${TESTS_ONLY:-}" ]; then
@@ -3439,7 +3465,7 @@ WINDOWS_ONLY_MESSAGES=(
   "story-worktree.sh|is a link, but git tracks files there"  # on Linux the other letter case is another, untracked name
 )
 TRACE=""
-if [ -z "${TESTS_ONLY:-}" ]; then
+if [ -z "${TESTS_ONLY:-}" ] || [ -n "${TESTS_TRACE:-}" ]; then
   TRACE="$WORK/trace"
   mkdir -p "$TRACE"
   # Sourced by every non-interactive bash; the installed copy of deviation-scan
