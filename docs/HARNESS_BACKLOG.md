@@ -618,9 +618,9 @@ Three stories, in order:
    with no reinstall.
 3. `docs/ADOPTION.md` → "Optional: Scout Enrichment", including `SCOUT_ENRICH=off`.
 
-Known gaps in the script to fix before it ships: hits given as absolute Windows
-paths are not enriched (the drive colon does not match `LINE_RE`), top-level Ruby
-methods are not named, and the TypeScript `module_declaration` entry never matches.
+Known gap in the script: a JavaScript or TypeScript function held in a variable
+(`const f = () => {...}`) is not named, so a hit inside it shows the enclosing
+definition or nothing.
 
 Also worth doing with (2): extend the manifest drift check so every file in
 `scripts/` must be in the manifest or on an explicit exclusion list, so the next
@@ -650,14 +650,14 @@ US-042, 2026-12-23.
 ### Current Pain
 
 `.github/workflows/quick.yml` runs the quick rung on `ubuntu-latest` without
-`tree-sitter-language-pack`, so seven of the eight `scout_enrich_*` cases report
+`tree-sitter-language-pack`, so nine of the ten `scout_enrich_*` cases report
 `n/a` there. A change that breaks enrichment is caught only on a machine that has the
 pack.
 
 ### Evidence
 
-US-042: without the pack seven cases report `n/a` on Linux, and the rung ends "passed
-with N skipped check(s)". With the pack and its grammars all eight pass on Windows and in WSL Debian,
+US-042: without the pack nine cases report `n/a` on Linux, and the rung ends "passed
+with N skipped check(s)". With the pack and its grammars all ten pass on Windows and in WSL Debian,
 so CI could run them.
 
 ### Suggested Improvement

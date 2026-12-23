@@ -113,11 +113,15 @@ _GENERIC_NODE_TABLES: dict[str, dict[str, str]] = {
         "enum_declaration": "Enum",
         "function_declaration": "Function",
         "method_definition": "Method",
-        "module_declaration": "Module",
+        "internal_module": "Module",  # namespace X {}
+        "module": "Module",  # module X {}
         "function_expression": "Function",
     },
     "tsx": {
         "class_declaration": "Class",
+        "abstract_class_declaration": "Class",
+        "internal_module": "Module",
+        "module": "Module",
         "interface_declaration": "Interface",
         "enum_declaration": "Enum",
         "function_declaration": "Function",
@@ -328,7 +332,7 @@ def _walk_ruby(node: Any, symbols: list[StructuralSymbol], parent: str | None = 
         for child in node.children:
             _walk_ruby(child, symbols, sym.name_path)
         return
-    if node.type in _RUBY_FUNCTION_KINDS and parent:
+    if node.type in _RUBY_FUNCTION_KINDS:
         name = _ruby_node_name(node)
         if name:
             symbols.append(StructuralSymbol(
@@ -371,7 +375,15 @@ def structural_symbols_for_file(relative_path: str, file_path: Path) -> list[Str
 MAX_NEW_FILES = 10
 MAX_SYMBOLS = 30
 
-LINE_RE = re.compile(r"^(\S[^:\n]*?)(:)(\d+)(:)", re.M)
+# The path may start with a Windows drive, whose colon is not the separator.
+LINE_RE = re.compile(r"^((?:[A-Za-z]:(?=[\\/]))?\S[^:\n]*?)(:)(\d+)(:)", re.M)
+
+
+def _native(path: str) -> str:
+    """Git Bash writes C:/x as /c/x, which Windows Python cannot open."""
+    if os.name == "nt" and re.match(r"/[A-Za-z]/", path):
+        return f"{path[1]}:{path[2:]}"
+    return path
 
 
 class Annotator:
@@ -383,14 +395,16 @@ class Annotator:
         self._budget = MAX_NEW_FILES
 
     def rel_for(self, raw_path: str) -> str | None:
-        p = raw_path.strip()
+        p = _native(raw_path.strip())
         if p.startswith("./"):
             p = p[2:]
-        root_str = str(self.root)
-        if p.startswith(root_str):
-            p = p[len(root_str):].lstrip("/").lstrip("\\")
-        elif os.path.isabs(p):
-            return None
+        if os.path.isabs(p):
+            try:
+                p = os.path.relpath(p, self.root)
+            except ValueError:  # another drive
+                return None
+            if p.startswith(".."):
+                return None
         if not p.endswith(SRC_EXTS):
             return None
         return p if (self.root / p).is_file() else None
@@ -461,7 +475,7 @@ def _single_file_target(args: list[str], root: Path) -> str | None:
     paths = cand[1:] if len(cand) > 1 else []
     if len(paths) != 1:
         return None
-    p = paths[0]
+    p = _native(paths[0])
     full = p if os.path.isabs(p) else os.path.join(str(root), p)
     return p if os.path.isfile(full) else None
 

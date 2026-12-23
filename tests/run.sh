@@ -3659,6 +3659,47 @@ case_scout_enrich_targets() {
   expect_out "langs/holder.py:2-3 Holder/target <- 2" "scout-enrich (search in one file)"
 }
 
+# Hits given as absolute paths, in every form the system writes them; a path
+# outside the project is left out.
+case_scout_enrich_absolute_paths() {
+  local d p r fx; d="$(new_fixture)"; fx="$d/tests/fixtures/scout-enrich"
+  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  scout_needs_deps "$p"
+  r="$(scout_json_root "$fx")"
+  cp -R "$fx/langs" "$fx-other"
+  scout_hits "$p" "$d" "grep -rn target ." "$r/langs/holder.py:2:x\\n$r-other/holder.rb:2:x"
+  expect_rc 0 "scout-enrich (absolute path)"
+  expect_out "holder.py:2-3 Holder/target <- 2" "scout-enrich (absolute path)"
+  expect_no_out "holder.rb" "scout-enrich (path outside the project)"
+  is_windows || return 0
+  r="$(cygpath -w "$fx")"
+  scout_hits "$p" "$d" "grep -rn target ." "${r//\\/\\\\}\\\\langs\\\\holder.py:2:x"
+  expect_out "holder.py:2-3 Holder/target <- 2" "scout-enrich (absolute path with backslashes)"
+  r="$(cygpath -m "$fx")"; r="/${r%%:*}/${r#*:/}"
+  scout_hits "$p" "$d" "grep -rn target ." "$r/langs/holder.py:2:x"
+  expect_out "holder.py:2-3 Holder/target <- 2" "scout-enrich (Git Bash absolute path)"
+  scout_hits "$p" "$d" "grep -n target $r/langs/holder.py" "2:x"
+  expect_out "holder.py:2-3 Holder/target <- 2" "scout-enrich (one file, Git Bash absolute path)"
+}
+
+# TypeScript namespaces and Ruby methods outside a class.
+case_scout_enrich_top_level() {
+  local d p fx ext; d="$(new_fixture)"; fx="$d/tests/fixtures/scout-enrich"
+  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  scout_needs_deps "$p"
+  printf 'def top(x)\n  x + 1\nend\n' > "$fx/top.rb"
+  for ext in ts tsx; do
+    printf 'namespace Outer {\n  export function f() {\n    g();\n  }\n}\nmodule Old {\n  export function h() {\n    g();\n  }\n}\nabstract class Base {\n  run() {\n    g();\n  }\n}\n' > "$fx/ns.$ext"
+    scout_hits "$p" "$d" "grep -rn g ." "ns.$ext:3:x\\nns.$ext:8:x\\nns.$ext:13:x"
+    expect_rc 0 "scout-enrich (.$ext namespaces)"
+    expect_out "ns.$ext:2-4 Outer/f <- 3" "scout-enrich (.$ext namespace)"
+    expect_out "ns.$ext:7-9 Old/h <- 8" "scout-enrich (.$ext module)"
+    expect_out "ns.$ext:12-14 Base/run <- 13" "scout-enrich (.$ext abstract class)"
+  done
+  scout_hits "$p" "$d" "grep -rn x ." "top.rb:2:x"
+  expect_out "top.rb:1-3 top <- 2" "scout-enrich (top-level Ruby method)"
+}
+
 # A machine with the pack but without grammars: {} and nothing is downloaded.
 case_scout_enrich_never_downloads() {
   local d p c w; d="$(new_fixture)"
@@ -3676,6 +3717,7 @@ case_scout_enrich_never_downloads() {
 ALL_CASES=(
   scout_enrich_real_payloads scout_enrich_languages
   scout_enrich_same_name scout_enrich_targets scout_enrich_never_downloads
+  scout_enrich_absolute_paths scout_enrich_top_level
   scout_enrich_kotlin_declarations
   scout_enrich_budget scout_enrich_degrades
   evidence_stale_warns evidence_stale_silent evidence_stale_other_story
