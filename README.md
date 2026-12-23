@@ -308,6 +308,7 @@ was written. Sources marked internal are named without a public URL.
 | [Harness² `has_experience`](https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/harness2/core/library.py#L43-L47) | `6868817` | Experience records require non-empty `cue`, `lesson`, `evidence` — the evidence field is not optional |
 | [pstack `poteto-mode`](https://github.com/cursor/plugins/blob/9e278fe4d4ecd8bfe98b1b79bf4be662efb338cc/pstack/skills/poteto-mode/SKILL.md) | `9e278fe` | A thin optional router over external skills, with a fallback for every touchpoint; its autonomy default is explicitly rejected |
 | [Symphony SPEC](https://github.com/openai/symphony/blob/be10a1b79df723d6d7612b5651c8522704dafb2e/SPEC.md) | `be10a1b` | The workspace/story execution shape behind the state machine and workpad sibling |
+| [SWELSP](https://github.com/THU-WingTecher/swelsp/tree/7248816ac053cc0fb774b542f06b0954fd16cae0) | `7248816` | The code of `scripts/scout-enrich.py` (search hits annotated with their enclosing definition), under the MIT License |
 | chronicler ADR 0006 (internal precedent) | internal record | The plan-deviation and invariant-marker conventions |
 
 ### Tracked Versions
@@ -323,7 +324,7 @@ is new. After reading a repository's changes, update its row.
 | cursor/plugins | pstack `0.15.51` | `559923e0c8236ab1ca43d0ccf56a634248053548` | 2026-12-22 | Only `pstack/` is followed (last changed in `aa9d1df`); the rest of the repo moves often |
 | openai/symphony | `v0.0.3` + 1 | `be10a1b79df723d6d7612b5651c8522704dafb2e` | 2026-12-22 | |
 | mattpocock/skills | `v1.3.2` + 70 | `6634aff3416b6cd9cc6ac825ab68349096ff35eb` | 2026-12-22 | Nothing taken yet |
-| THU-WingTecher/swelsp | `0.1.0` (no tags) | `7248816ac053cc0fb774b542f06b0954fd16cae0` | 2026-12-22 | Source of the US-042 port, which has not landed |
+| THU-WingTecher/swelsp | `0.1.0` (no tags) | `7248816ac053cc0fb774b542f06b0954fd16cae0` | 2026-12-22 | `scripts/scout-enrich.py` is a port of this commit |
 
 `+ N` means N commits after that tag. To see which repositories have moved, run
 this from the repository root (Bash, needs network):

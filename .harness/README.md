@@ -31,7 +31,8 @@ before it exists. To deliberately opt a rung out (genuinely not applicable to th
 project), make its hook print `skip` as its only output and exit 0.
 
 To skip one check inside a rung (a lint tool that is not installed), print a line
-that starts with `skip:` and the reason, then go on with the other checks. The rung
+that starts with `skip:` (or `n/a:` when the check cannot apply on this machine) and
+the reason, then go on with the other checks. The rung
 keeps its exit code, but a passing rung then ends with
 `=== validate:<rung> passed with N skipped check(s) ===` and names each skipped
 check. Read that line as "not fully checked", never as a full pass.

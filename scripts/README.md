@@ -89,8 +89,9 @@ toolchain — that keeps the scaffold general.
   tree-sitter. **Not shipped yet**: it is in no install manifest and registered in
   no `.claude/settings.json`, so the only way to run it is to point a hook at it
   by hand (see `docs/HARNESS_BACKLOG.md` → "Scout Enrichment Reaches No Consumer
-  Repository"). Needs `tree-sitter-language-pack`; without it, or with
-  `SCOUT_ENRICH=off`, it prints `{}` and exits 0, so a missing dependency never
+  Repository"). Needs `tree-sitter-language-pack` 2.x and its
+  grammars, which the hook never downloads itself (the one-time command is at the
+  top of the script); without them, or with `SCOUT_ENRICH=off`, it prints `{}` and exits 0, so a missing dependency never
   breaks a tool call. The only Python in this repository.
 
 This repository also has `tests/run.sh`, a regression suite for these scripts,

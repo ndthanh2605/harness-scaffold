@@ -60,6 +60,10 @@ session did.
   pack's `get_parser()` is gone as of 2.2.0, so the parser is built as
   `tree_sitter.Parser(tslp.get_language(lang))`. `tree_sitter` is a dependency
   of the pack, so installing the pack brings it. Ratified 2026-12-22 (D1).
+- The pack 2.x has no grammars in its wheel; it can download them. The hook never
+  does: it reads the pack's cache only, and a language that is not there gives
+  `{}` and one line on stderr. The command that fills the cache is at the top of
+  the script. Decided 2026-12-23 (D4).
 - Output format: summary block (not inline annotation).
 
 ## Invariants & Flex
@@ -84,6 +88,9 @@ scripts/scout-enrich.py
 scripts/validate.sh
 scripts/README.md
 tests/run.sh
+docs/HARNESS.md
+.harness/README.md
+README.md
 tests/fixtures/scout-enrich/payload-grep-tool.json
 tests/fixtures/scout-enrich/payload-bash-grep.json
 tests/fixtures/scout-enrich/src/example.py
@@ -115,7 +122,7 @@ docs/stories/US-042-scout-enrich-hook.workpad.md
 | Unit | `tests/run.sh` `scout_enrich_*`, run by `.harness/quick`: the captured payloads, all 12 languages, both halves of the budget, the four Kotlin declaration kinds, and every degraded path |
 | Integration | A real `claude -p` session with the hook registered, whose Grep and Bash grep payloads are captured and then committed as the unit fixtures |
 | E2E | — |
-| Platform | Windows (Git Bash) and Linux (bash), both proven: see `## Evidence`. A machine without the language pack reports `n/a` for the enrichment cases, which `scripts/validate.sh` counts into "passed with N skipped check(s)" |
+| Platform | Windows (Git Bash) and Linux (bash), both proven: see `## Evidence`. A machine without the language pack or its grammars reports `n/a` for the enrichment cases, which `scripts/validate.sh` counts into "passed with N skipped check(s)" |
 | Release | — |
 | Model/Property | Differential: each case must go red against a mutation of the behaviour it covers |
 
@@ -134,7 +141,10 @@ workpad `## Deviations`, do not silently work around — when any of these occur
 
 ## Harness Delta
 
-Document any harness updates made or proposed because of this story.
+- `scripts/validate.sh` counts `n/a:` lines as skipped checks, and `docs/HARNESS.md`
+  and `.harness/README.md` say so.
+- `docs/HARNESS_BACKLOG.md`: "Scout Enrichment Reaches No Consumer Repository" and
+  "CI Does Not Run The Scout Enrichment Cases".
 
 ## Workpad
 
@@ -182,7 +192,7 @@ to the keys the hook reads while this section still called them verbatim;
 `harness-supervise` caught that (`docs/GARDEN_LEDGER.md` →
 `fixture-presented-as-verbatim`).
 
-**Unit — `tests/run.sh` `scout_enrich_*`, 5 cases, run by `.harness/quick`:**
+**Unit — `tests/run.sh` `scout_enrich_*`, 8 cases, run by `.harness/quick`:**
 
 ```
 scout_enrich_real_payloads       the two captured payloads → the expected summary lines
@@ -194,6 +204,10 @@ scout_enrich_budget              12 files in one hit list → at most 10 reach t
 scout_enrich_degrades            SCOUT_ENRICH=off, ImportError (stubbed via PYTHONPATH),
                                  a non-search command, non-JSON stdin, a non-PostToolUse
                                  event → `{}` on stdout, exit 0, no traceback on stderr
+scout_enrich_same_name           two Java overloads keep their own line ranges
+scout_enrich_targets             a non-ASCII path, .kts, .tsx, and a search in one file
+scout_enrich_never_downloads     an empty grammar cache → `{}`, the reason on stderr,
+                                 and nothing written to the cache
 ```
 
 AC7 is no longer a code reading: `langs/` holds one fixture per declared
@@ -215,8 +229,14 @@ kotlin interface_declaration removed     SURVIVES (see below)
 SCOUT_ENRICH=off gate disabled           scout_enrich_degrades
 ImportError guard disabled               scout_enrich_degrades
 "content" key not read                   scout_enrich_real_payloads
-"stdout" key not read                    all five scout_enrich_* cases
+"stdout" key not read                    every scout_enrich_* case that uses Bash output
 validate.sh collector back to '^skip:'   validate_na_line_counted
+definition key without its start line     scout_enrich_same_name
+stdin decoded as cp1252                  scout_enrich_targets
+".kts" / ".tsx" not mapped (2 mutants)   scout_enrich_targets
+single-file detection off                scout_enrich_targets
+get_language() (downloads) used again    scout_enrich_never_downloads
+no reason on stderr                      scout_enrich_never_downloads
 ```
 
 The survivor is a table entry that does nothing: the Kotlin grammar of language
@@ -240,10 +260,13 @@ captures are not committed, so a reviewer who wants this proof repeats the runs.
 `scout_enrich_degrades` passes. CI has no pack, so it runs only that one
 (`docs/HARNESS_BACKLOG.md` → "CI Does Not Run The Scout Enrichment Cases").
 
-**Gate**, after the rebase onto `6172c3c`: `scripts/validate.sh quick`
-at `c617a9e` is green on both systems. Windows: all 117 cases pass, shellcheck not
-installed (1 skipped check). WSL Debian with the language pack and shellcheck
-0.12.0: lint clean, 115 cases pass, 2 are Windows-only.
+**Fourth `harness-supervise` pass, 2026-12-23.** It repeated the gate, the mutants
+and both sessions with the same results, and found defects that are now fixed: the
+hook downloaded 24.7 MB of native libraries in the middle of a search (D4), two
+definitions with one name shared the first one's range, and on Windows a non-ASCII
+path was not enriched.
+
+**Gate**: being rerun on the final code.
 
 Optional: when text cannot carry the proof (a visual or device check), keep the
 files in a `US-042-artifacts/` folder next to this story and link them by

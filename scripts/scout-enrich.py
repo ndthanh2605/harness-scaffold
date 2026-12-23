@@ -4,6 +4,12 @@
 Reads Claude Code hook JSON on stdin, writes hook response JSON on stdout.
 When tree-sitter-language-pack is not installed the hook outputs {} and exits.
 
+The pack (2.x) comes without grammars. The hook never downloads them: it uses the
+ones already on this machine and outputs {} for a language that is missing. To
+get them, once (about 25 MB of native libraries from the pack's GitHub releases):
+
+    python -c "from tree_sitter_language_pack import Pack; Pack.default().download('python javascript typescript tsx go rust java ruby php c cpp csharp kotlin'.split())"
+
 Ported from SWELSP (https://github.com/THU-WingTecher/swelsp) as of commit
 7248816, consolidated into one file and changed. SWELSP is under the MIT License,
 which asks that this notice stay with the code:
@@ -199,10 +205,12 @@ _RUBY_FUNCTION_KINDS = {
 
 @lru_cache(maxsize=8)
 def _get_parser(language: str) -> Any | None:
+    # get_language() would download a missing grammar in the middle of a search.
     try:
-        lang = _tslp.get_language(language)
+        lang = _tslp.Pack.default().language_cache_only(language)
         return _tree_sitter.Parser(lang)
-    except Exception:
+    except Exception as exc:
+        print(f"scout-enrich: no {language} grammar on this machine ({exc}); see the top of scout-enrich.py", file=sys.stderr)
         return None
 
 
@@ -470,7 +478,8 @@ def symbol_context(output: str, root: Path, single_file: str | None = None) -> t
         hits = [(single_file, int(n)) for n in re.findall(r"^(\d+):", output, re.M)]
 
     annotator = Annotator(root)
-    found: dict[tuple[str, str], tuple[int, int, list[int]]] = {}
+    # The start line is part of the key: overloads share a name but not a range.
+    found: dict[tuple[str, str, int], tuple[int, int, list[int]]] = {}
 
     for raw_path, line_no in hits:
         rel = annotator.rel_for(raw_path)
@@ -480,7 +489,7 @@ def symbol_context(output: str, root: Path, single_file: str | None = None) -> t
         sym = annotator.innermost(syms, line_no)
         if sym is None:
             continue
-        key = (rel, sym.name_path)
+        key = (rel, sym.name_path, sym.start_line)
         if key not in found:
             if len(found) == MAX_SYMBOLS:
                 continue
@@ -491,7 +500,7 @@ def symbol_context(output: str, root: Path, single_file: str | None = None) -> t
         return "", 0
 
     lines = ["scout-enrich: definitions enclosing the search hits (file:start-end symbol <- hit lines)"]
-    for (rel, name_path), (start, end, hit_lines) in found.items():
+    for (rel, name_path, _), (start, end, hit_lines) in found.items():
         lines.append(f"  {rel}:{start}-{end} {name_path} <- {', '.join(map(str, hit_lines))}")
     return "\n".join(lines), len(found)
 
@@ -550,7 +559,8 @@ def handle(data: dict) -> dict:
 
 def main() -> int:
     try:
-        data = json.load(sys.stdin)
+        # Bytes, not text: Windows would decode the UTF-8 payload in its code page.
+        data = json.loads(sys.stdin.buffer.read())
         print(json.dumps(handle(data)))
     except Exception as exc:
         print(f"scout-enrich hook error (native tools unaffected): {exc}", file=sys.stderr)

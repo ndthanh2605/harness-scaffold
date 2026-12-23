@@ -45,8 +45,9 @@ Committed proof (replaces the above; see the packet `## Evidence`):
 - [x] `tests/run.sh` `scout_enrich_kotlin_declarations` — interface, class, object, function
 - [x] `tests/run.sh` `scout_enrich_degrades` — 6 degraded paths, `{}` / exit 0
 - [x] Differential: 12 single-change mutants, 11 killed, 1 dead table entry explained
-- [x] Linux: all five cases pass with the language pack
-- [x] `validate.sh quick` green on Windows and Linux after the rebase
+- [x] `tests/run.sh` `scout_enrich_same_name`, `_targets`, `_never_downloads`
+- [x] Linux: all eight cases pass with the language pack and its grammars
+- [x] `validate.sh quick` green on Windows and Linux after the last rebase
 
 ## Deviations
 
@@ -124,6 +125,33 @@ empty.
   declared. The deferred proof was done on 2026-12-23 in WSL Debian, so the
   Platform row asks for both systems again, as planned.
 
+### D4 — the pack downloads its grammars; the hook must not  (status: ratified)
+
+- Planned: D1 accepted pack 2.2.0. Its text did not say that the pack has no
+  grammars in its wheel and that `get_language()` downloads them.
+- Actual: `scripts/scout-enrich.py` calls `Pack.default().language_cache_only()`,
+  which never uses the network. The user fills the cache once with the command at
+  the top of the script. Without a grammar the hook gives `{}` and says why on
+  stderr. `scout_enrich_never_downloads` covers it.
+- Crosses invariant: Stop Condition "dependency", and "a file not in `## Declared
+  Files`": `docs/HARNESS.md` and `.harness/README.md` (they described the skip
+  contract without `n/a:`) and `README.md` (the tracked version of SWELSP).
+- Why: a search hook that fetches and loads native code by surprise is not
+  acceptable, and an offline machine got no explanation.
+- Resolution: ratified under the human's instruction of 2026-12-23 to review and
+  handle the rest of this story with their approval given in advance. The
+  alternative, pinning the pack to `<1`, was already turned down in D1.
+
+### D5 — shipping left the Product Contract  (status: ratified)
+
+- Planned: the Product Contract covered getting the hook to consumers.
+- Actual: the story delivers and proves the script only; shipping is in
+  `docs/HARNESS_BACKLOG.md`.
+- Crosses invariant: the Product Contract.
+- Why: the installer work needs its own stories.
+- Resolution: approved by the human on 2026-12-22, until now recorded only in
+  `## Notes`; entered here on 2026-12-23.
+
 <!-- Template for each entry — copy below "None." (and remove "None.") when one occurs:
 ### D1 — <short title>  (status: open | ratified)
 - Planned: <what the plan said>
@@ -163,6 +191,14 @@ empty.
   documented and mutants are listed one change each; the red case it saw is fixed
   on `main` and gone after the rebase; the integration sessions were repeated. New
   in this pass: the SWELSP license notice and source commit, and the Linux proof.
+
+- 2026-12-23: The human approved the story in advance ("review and handle it
+  yourself, I approve automatically, finish it through the push").
+- 2026-12-23: Synced story/US-042-scout-enrich-hook with origin/main (rebase onto
+  `f3b236b`). Result: conflicts-resolved (`docs/GARDEN_LEDGER.md`, both sides kept).
+- 2026-12-23: Fourth `harness-supervise` pass answered: D4 and D5 added, both range
+  and code page defects fixed with a case each, missing cases added, story rows in
+  the ledger no longer cite commits that a rebase removed.
 
 ## Confusions
 

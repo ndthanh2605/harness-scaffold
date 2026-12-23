@@ -3341,6 +3341,13 @@ print(sys.executable if sys.version_info >= (3, 9) else "OLD")' 2>/dev/null)" ||
 scout_needs_deps() {  # $1 = interpreter
   "$1" -c 'import tree_sitter, tree_sitter_language_pack' >/dev/null 2>&1 \
     || not_applicable "tree-sitter-language-pack not installed"
+  scout_has_grammars "$1" || not_applicable "tree-sitter grammars not downloaded (the command is at the top of scripts/scout-enrich.py)"
+}
+
+scout_has_grammars() {  # $1 = interpreter; never downloads
+  "$1" -c 'from tree_sitter_language_pack import Pack
+for n in "python javascript typescript tsx go rust java ruby php c cpp csharp kotlin".split():
+    Pack.default().language_cache_only(n)' >/dev/null 2>&1
 }
 
 # $1 = directory; prints it as the body of a JSON string. On Windows that is the
@@ -3517,7 +3524,7 @@ case_scout_enrich_degrades() {
   scout_run "$p" "$d" payload-bash-grep.json SCOUT_ENRICH_MAX_FILES=abc
   expect_rc 0 "SCOUT_ENRICH_MAX_FILES=abc (the removed knob)"
   expect_no_traceback "SCOUT_ENRICH_MAX_FILES=abc (the removed knob)"
-  if "$p" -c 'import tree_sitter, tree_sitter_language_pack' >/dev/null 2>&1; then
+  if scout_has_grammars "$p"; then
     expect_out 'scanner/Lexer/next_token' "SCOUT_ENRICH_MAX_FILES=abc (the removed knob)"
   fi
 
@@ -3557,8 +3564,62 @@ case_trace_check_fails() {
   expect_no_out "message trace" "untraced run of one case"
 }
 
+# scout_hits <interpreter> <repo> <command> <stdout as JSON text>: a Bash search
+# run in the fixture folder.
+scout_hits() {
+  scout_run_json "$1" "$2" "$(printf '{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"%s"},"tool_response":{"stdout":"%s"},"cwd":"%s"}' \
+    "$3" "$4" "$(scout_json_root "$2/tests/fixtures/scout-enrich")")"
+}
+
+# Two definitions with one name keep their own ranges, so every hit line lies
+# inside the range it is printed with.
+case_scout_enrich_same_name() {
+  local d p; d="$(new_fixture)"
+  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  scout_needs_deps "$p"
+  printf 'class O {\n  void f(int a) {\n    a++;\n  }\n  void f(String s) {\n    s.trim();\n  }\n}\n' > "$d/tests/fixtures/scout-enrich/O.java"
+  scout_hits "$p" "$d" "grep -rn x ." 'O.java:3:    a++;\nO.java:6:    s.trim();'
+  expect_rc 0 "scout-enrich (Java overloads)"
+  expect_out "O.java:2-4 O/f <- 3" "scout-enrich (Java overloads)"
+  expect_out "O.java:5-7 O/f <- 6" "scout-enrich (Java overloads)"
+}
+
+# A non-ASCII path (the payload is UTF-8 whatever the system's code page is), a
+# .kts and a .tsx file, and a search in one file, whose output carries no path.
+case_scout_enrich_targets() {
+  local d p fx; d="$(new_fixture)"; fx="$d/tests/fixtures/scout-enrich"
+  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  scout_needs_deps "$p"
+  cp "$fx/langs/holder.py" "$fx/đọc.py"; cp "$fx/langs/Holder.kt" "$fx/build.kts"
+  cp "$fx/langs/holder.ts" "$fx/view.tsx"
+  scout_hits "$p" "$d" "grep -rn target ." 'đọc.py:2:x\nbuild.kts:4:x\nview.tsx:2:x'
+  expect_rc 0 "scout-enrich (non-ASCII path, .kts)"
+  # json.dumps escapes the two letters.
+  expect_out '\u0111\u1ecdc.py:2-3 Holder/target <- 2' "scout-enrich (non-ASCII path)"
+  expect_out "build.kts:4-6 Holder/target <- 4" "scout-enrich (.kts)"
+  expect_out "view.tsx:2-4 Holder/target <- 2" "scout-enrich (.tsx)"
+  scout_hits "$p" "$d" "grep -n target langs/holder.py" '2:x'
+  expect_rc 0 "scout-enrich (search in one file)"
+  expect_out "langs/holder.py:2-3 Holder/target <- 2" "scout-enrich (search in one file)"
+}
+
+# A machine with the pack but without grammars: {} and nothing is downloaded.
+case_scout_enrich_never_downloads() {
+  local d p c w; d="$(new_fixture)"
+  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  "$p" -c 'import tree_sitter, tree_sitter_language_pack' >/dev/null 2>&1 \
+    || not_applicable "tree-sitter-language-pack not installed"
+  c="$(mktemp -d "$WORK/cache.XXXXXX")"; w="$c"
+  if is_windows; then w="$(cygpath -w "$c")"; fi
+  scout_run "$p" "$d" payload-bash-grep.json "TREE_SITTER_LANGUAGE_PACK_CACHE_DIR=$w"
+  expect_noop "scout-enrich (no grammars on this machine)"
+  grep -qF 'no cpp grammar on this machine' <<< "$ERR" || case_fail "no grammars: expected the reason on stderr, got: $ERR"
+  [ -z "$(find "$c" -type f -size +100k)" ] || case_fail "no grammars: the hook downloaded $(find "$c" -type f -size +100k | head -1)"
+}
+
 ALL_CASES=(
   scout_enrich_real_payloads scout_enrich_languages
+  scout_enrich_same_name scout_enrich_targets scout_enrich_never_downloads
   scout_enrich_kotlin_declarations
   scout_enrich_budget scout_enrich_degrades
   evidence_stale_warns evidence_stale_silent evidence_stale_other_story
