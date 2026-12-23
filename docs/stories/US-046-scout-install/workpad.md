@@ -4,20 +4,32 @@
      Do not store contract material here — that belongs in
      overview.md, design.md, execplan.md and validation.md. -->
 
-**Environment:** `<host>:<abs-workdir>@<short-sha>`
+**Environment:** `DESKTOP-16SL53V:C:/ndthanh/Codes/harness-scaffold.worktrees/US-046-scout-install@b45326d`
 
 ## Plan
 
-- [ ] Step 1
-  - [ ] 1.1 Sub-step
+- [x] Wrapper script and its cases
+- [x] Merge of `settings.json` and its cases
+- [x] Installer option, update rule, status, and their cases
+- [x] Real session, timing, mutants, both platforms
+- [x] Documents and the decision record
+- [ ] `harness-supervise`, then the human's review
 
 ## Acceptance Criteria
 
-- [ ] Criterion 1 (mirrors story AC, checked off as verified)
+- [x] AC1: no trace without the option (`scout_install_modes`)
+- [x] AC2: installed and registered once in every mode (`scout_install_modes`)
+- [x] AC3: the rest of `settings.json` kept, backup, idempotent (`scout_install_merge`)
+- [x] AC4: refusals before the first write (`scout_install_refusals`)
+- [x] AC5: `--update` (`scout_install_modes`)
+- [x] AC6: nothing downloaded, state reported (`scout_install_status`)
+- [x] AC7: the hook never fails (`scout_hook_wrapper`, `scout_registered_command`)
+- [x] AC8: dry run (`scout_install_modes`)
 
 ## Validation
 
-- [ ] `<command>` — <what it proves>
+- [x] `scripts/validate.sh quick` on Windows and Linux
+- [x] 24 mutants, two real sessions, timing: see `validation.md`
 
 ## Deviations
 
@@ -26,7 +38,18 @@ Every departure from the approved plan that crosses an `[INVARIANT]` (see
 its entry is still `open` (not yet `ratified`). Leave this reading "None." when
 empty.
 
-None.
+### D1 — changes to the approved design  (status: open)
+
+- Planned: `settings.json` is parsed and written again with the same layout; the
+  installer reads what is missing by itself.
+- Actual: the entry is inserted as text, so no other byte changes. `scout-enrich.py`
+  got `--status` and `--download-grammars`, so that the list of languages stands in
+  one place and the grammars command is short enough to type.
+- Crosses invariant: the interface contract in `design.md` (unmarked, so
+  `[INVARIANT]` by default). The marked ones hold: only a person runs
+  `--download-grammars`.
+- Why: writing the file again would have reformatted the project's own content.
+- Resolution: for the human at review.
 
 <!-- Template for each entry — copy below "None." (and remove "None.") when one occurs:
 ### D1 — <short title>  (status: open | ratified)
@@ -39,7 +62,12 @@ None.
 
 ## Notes
 
-- YYYY-MM-DD: <progress note>
+- 2026-12-23: The human approved the design (opt-in, merge rules, nothing
+  downloaded, `--update` rule) and asked for a separate worktree.
+- 2026-12-23: The packet was first numbered US-045; another session pushed a story
+  with that number first, so it became US-046 before it was pushed.
+- 2026-12-23: On this machine `python3` and `python` are empty Store aliases that
+  cost about 0.17 s each. Trying `py` first on Windows took 0.4 s off a search.
 
 ## Confusions
 
