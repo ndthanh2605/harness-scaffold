@@ -3753,7 +3753,7 @@ case_scout_hook_wrapper() {
   hook() {  # $1 = tool, $2 = its command as JSON text, rest = environment
     printf '{"tool_name":"%s","tool_input":{"command":"%s"},"tool_response":{"stdout":"target organ"}}' "$1" "$2" > "$s/in"
     rm -f "$s/calls"
-    run env PATH="$s:$PATH" "${@:3}" bash -c 'bash "$1" < "$2"' _ "$d/scripts/scout-hook.sh" "$s/in"
+    run env PATH="$s:$PATH" "${@:3}" bash "$d/scripts/scout-hook.sh" < "$s/in"
     expect_rc 0 "scout-hook.sh ($1: $2)"
   }
   for cmd in python3 python py; do scout_stub "$s" "$cmd" 0 '{"a": 1}'; done
@@ -3794,7 +3794,9 @@ EOF
   # A Python that stops before it has read a long payload, with SIGPIPE ignored.
   for cmd in python3 python py; do printf '#!/usr/bin/env bash\nexit 1\n' > "$s/$cmd"; done
   { printf '{"tool_name":"Grep","x":"'; head -c 400000 /dev/zero | tr '\0' x; printf '"}'; } > "$s/in"
-  run env PATH="$s:$PATH" bash -c 'trap "" PIPE; bash "$1" < "$2"' _ "$d/scripts/scout-hook.sh" "$s/in"
+  trap '' PIPE
+  run env PATH="$s:$PATH" bash "$d/scripts/scout-hook.sh" < "$s/in"
+  trap - PIPE
   expect_rc 0 "scout-hook.sh (long payload, Python stops early)"
   [ -z "$OUT" ] || case_fail "scout-hook.sh (long payload, Python stops early) printed: $OUT"
 }
@@ -4015,7 +4017,7 @@ case_scout_python_isolated() {
   expect_out "Thạnh" "--with-scout (Python in a non-ASCII folder)"
   expect_out "make a virtual environment" "--with-scout (no pack)"
   printf '{"tool_name":"Grep"}' > "$s/in"
-  run env PATH="$s:$PATH" bash -c 'bash scripts/scout-hook.sh < "$1"' _ "$s/in"
+  run env PATH="$s:$PATH" bash scripts/scout-hook.sh < "$s/in"
   expect_rc 0 "scout-hook.sh (planted modules)"
   [ ! -e "$WORK/planted" ] || case_fail "a file of the project ran in place of a standard module"
 }

@@ -373,6 +373,9 @@ proposals are in the backlog, "Scout Enrichment Has No Skill Or Adoption Section
 
 ## Working Notes (gotchas hit in earlier sessions)
 
+- shellcheck versions disagree. On 2026-12-23 CI failed on three SC2016 findings that
+  0.11 reports and 0.12 does not. Before a push, lint with the version that the "Tool
+  versions" step of the last CI run shows.
 - Prove `.harness/deviation-scan.example` changes in a temp clone, never in
   this repo: `git clone` into `mktemp -d`, `git config core.autocrlf false`
   (otherwise every commit prints CRLF warnings), copy the hook to
