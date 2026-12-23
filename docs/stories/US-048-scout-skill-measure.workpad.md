@@ -12,12 +12,12 @@
   - [x] 1.2 Clone DienChan into the session scratchpad (`core.autocrlf=false`), remove its `origin`, install with `--update --with-scout --yes`
   - [x] 1.3 Pilot: a real `claude -p` grep in the clone gets "scout-enrich automatically added 5 symbol definitions"
 - [x] 2. Key and rule: `US-048-artifacts/questions.md`, derived with `ast`, checked with `git grep -w`
-- [x] 3. Runner and tally: `run.sh`, `tally.py`; tally checked on a hand-made stream (pilot 2)
+- [x] 3. Runner and tally: `run.sh`, `tally.py`; tally checked on a real pilot stream counted by hand (pilot 2)
 - [x] 4. Commit 2 and 3 before the first run (`0631b6e`)
 - [x] 5. 16 runs: Q1-A-1 alone, then 15 interleaved A/B
 - [x] 6. Grade, table in `results.md`, verdict by the committed rule: B helps (lines 20 → 0)
 - [x] 7. ROADMAP, backlog, TEST_MATRIX; quick rung
-- [ ] 8. Supervise, then human_review
+- [x] 8. Supervise (fresh subagent, no defects), then human_review
 
 ## Acceptance Criteria
 
@@ -70,3 +70,11 @@ None.
   paths were already public in the backlog and an older workpad. Raised to the human
   before push.
 - 2026-12-23: Cost of the whole measurement with pilots: about 0.68 USD.
+- 2026-12-23: Supervise (fresh subagent): no defect. It re-ran `tally.py` on all 16
+  streams (every field matches), re-derived the key with its own `ast` walk, regraded
+  all 16 answers (all right), captured a real hook payload in the clone, reran the quick
+  rung (133 passed). Corrections taken: pilot 2 is a real stream counted by hand, not a
+  hand-made one; and the isolation note above is only partly true, since the user-level
+  `CLAUDE.md` still loaded (Vietnamese answers, one GitNexus `ls` in Q3-A-1), equally in
+  both conditions. Raised to the human: the verdict rests on one 20-line Read; B also
+  differs from A by "search with -n" and the answer form; DienChan names in a public repo.

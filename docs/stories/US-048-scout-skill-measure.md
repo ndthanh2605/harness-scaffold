@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+human_review
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -143,6 +143,6 @@ embed execution state in this packet — keep the packet a stable contract.
   reading a file, so the absolute gain is small.
 - AC6: `docs/ROADMAP.md` 6e step 1 and the backlog item "Scout Enrichment Has No
   Skill" carry the numbers; `docs/TEST_MATRIX.md` row US-048.
-- `tally.py` on a hand-made stream (one Read with `offset 289 limit 11`): 1 read,
+- `tally.py` on a real pilot stream checked by hand (one Read with `offset 289 limit 11`): 1 read,
   11 lines, 1 search, 1 enrichment notice.
 - `bash scripts/validate.sh quick`: passed, all 133 cases, on the story branch.
