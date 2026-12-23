@@ -11,7 +11,7 @@
 - [x] Fail on a skipped scout case
 - [x] Run the blocks in WSL, good and bad
 - [x] `harness-supervise`
-- [ ] Push, watch CI, close the backlog item
+- [x] Push, watch CI, close the backlog item
 
 ## Acceptance Criteria
 

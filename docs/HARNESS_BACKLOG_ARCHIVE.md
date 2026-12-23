@@ -1952,3 +1952,40 @@ Normal: a new L0 rule; a consumer that already holds a duplicate goes red.
 ### Status
 
 done (US-044, pushed `8a24ca5..d973e7d` on 2026-12-23; Linux CI run 51283945925 green; `harness-check.sh` fails on a second packet with one ID in one scope, and `new-story.sh` refuses a used ID in either lane)
+
+## Missing Harness Capability
+
+### Title
+
+CI Does Not Run The Scout Enrichment Cases
+
+### Discovered While
+
+US-042, 2026-12-23.
+
+### Current Pain
+
+`.github/workflows/quick.yml` runs the quick rung on `ubuntu-latest` without
+`tree-sitter-language-pack`, so nine of the ten `scout_enrich_*` cases report
+`n/a` there. A change that breaks enrichment is caught only on a machine that has the
+pack.
+
+### Evidence
+
+US-042: without the pack nine cases report `n/a` on Linux, and the rung ends "passed
+with N skipped check(s)". With the pack and its grammars all ten pass on Windows and in WSL Debian,
+so CI could run them.
+
+### Suggested Improvement
+
+`.github/workflows/quick.yml`: install a pinned `tree-sitter-language-pack` and
+download its grammars (`scripts/scout-enrich.py --download-grammars`) before the
+rung. The price per run is a PyPI package and about 25 MB from GitHub, or a cache.
+
+### Risk
+
+Normal. Consumers that use `--with-scout` depend on the enrichment.
+
+### Status
+
+done (US-047, pushed `5603409..61aecbc` on 2026-12-23; Linux CI run 51359838015 green with every scout case run; CI is red when one is skipped)

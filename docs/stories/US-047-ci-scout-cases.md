@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -117,3 +117,9 @@ Debian leaves out.
 
 The rung without the pack still passes with the cases named: `validate.sh quick` and the
 files under `scripts/`, `tests/` and `.harness/` are unchanged.
+
+CI run 51359838015 on `ubuntu-latest` is green. The language pack step took 4 s, the
+whole job 27 s.
+
+Pushed: 5603409..61aecbc to origin/main on 2026-12-23, with one tiny commit for
+`docs/ADOPTION.md`.
