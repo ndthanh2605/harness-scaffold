@@ -462,8 +462,8 @@ the agent can read that range only. It works on `grep -n`, `rg -n` and the Grep 
 for Python, JavaScript, TypeScript, Go, Rust, Java, Ruby, PHP, C, C++, C# and Kotlin.
 
 **What it costs.** An entry in the `.claude/settings.json` that everyone in the
-repository shares; Python 3.9+; a Python package and about 25 MB of grammars per
-machine; and time on each Bash or Grep call. On one Windows machine a search took about
+repository shares; Python 3.9+; a Python package and its grammars on each
+machine (about 25 MB to download, 55 MB on disk); and time on each Bash or Grep call. On one Windows machine a search took about
 0.5 s longer and any other Bash call about 0.1 s; on Linux it is less. A person who
 lacks the Python parts loses nothing: the hook then adds nothing.
 
@@ -474,14 +474,22 @@ lacks the Python parts loses nothing: the hook then adds nothing.
    ```
 
    For a project that already has the harness, use `--update` in place of `--merge`.
-2. Do what the last lines of the output say. If they name a missing package or missing
-   grammars, run the commands they give; nothing is downloaded by itself.
-3. Check with `python scripts/scout-enrich.py --status`, which prints `active`,
-   `no-pack` or `no-grammars`. Then start a new Claude Code session, since a session
-   that is open keeps its old hooks.
+2. Get the Python parts, once per machine; nothing is downloaded by itself. Write
+   `python3` for `<python>`, or `py` on Windows. The last lines of the installer's
+   output give the same commands for the Python that it found.
+
+   ```bash
+   <python> -m pip install "tree-sitter-language-pack>=2.2,<3"
+   <python> scripts/scout-enrich.py --download-grammars
+   ```
+
+   If pip says that the system manages this Python, make a virtual environment, use
+   its Python in both commands, and activate it before you start Claude Code.
+3. Check with `<python> scripts/scout-enrich.py --status`, which prints `active`,
+   `no-pack` or `no-grammars`. Then start a new Claude Code session.
 4. Commit `.claude/settings.json`, `.gitattributes` and the two files,
-   `scripts/scout-hook.sh` and `scripts/scout-enrich.py`. Each teammate does step 2 on
-   their own machine.
+   `scripts/scout-hook.sh` and `scripts/scout-enrich.py`. Each teammate does steps 2 and
+   3 on their own machine.
 
 **Turn it off** for one person with `SCOUT_ENRICH=off` in their environment. **Remove
 it** for everyone by deleting the entry with `scout-hook.sh` from
