@@ -10,7 +10,7 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-23, after US-047.
+Last updated: 2026-12-23, after US-048.
 Phases 2, 2b, 3, 4b and 5 are complete. Phase 4 has only the parked
 justification-comment item left. Phase 6: 6a and 6b are complete. Rule
 ablation (US-037) ran on replays of closed stories, at the human's request,
@@ -22,7 +22,7 @@ complete. 6e (Scout) is open.
 1. `git pull` (via `harness-git-pull` once a story is open), then
    `bash scripts/validate.sh quick`. It must be green before new work starts.
 2. Read this file, then the newest story workpad
-   (`docs/stories/US-047-ci-scout-cases.workpad.md` at the time
+   (`docs/stories/US-048-scout-skill-measure.workpad.md` at the time
    of writing)
    for open decisions.
 3. Pick the first unticked item below. Run `harness-intake` on it.
@@ -348,8 +348,11 @@ proposal for the open item is in the backlog, "Scout Enrichment Has No Skill")
   class around it. Done 2026-12-23.
 - [x] **US-046 `install-harness.sh --with-scout`** (high-risk): the opt-in install, and
   the entry in the project's `.claude/settings.json`. Done 2026-12-23.
-- [ ] **`harness-scout` skill** (normal; no story yet). In this order:
-  1. Measure first. Give the same few "where is X, what calls it" questions to an
+- [ ] **`harness-scout` skill** (normal; step 1 is US-048, steps 2–3 have no story
+  yet). In this order:
+  1. Measure first. Done in US-048 (2026-12-23): by its rule the text helps (8/8 right
+     in both conditions, 20 → 0 lines read, cost −24%), but the hook alone already
+     answered every question; see `docs/stories/US-048-artifacts/results.md`. Give the same few "where is X, what calls it" questions to an
      Explore subagent in a repository with the hook, with and without the skill's
      text, and compare right answers, files read and tokens. The hook may already be
      enough: a skill is prose, which the Growth Rule puts last.

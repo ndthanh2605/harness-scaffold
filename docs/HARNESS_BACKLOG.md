@@ -600,6 +600,13 @@ or a subagent that the enrichment exists, so they may still read whole files.
 drift check only covers shipped skill directories, so a new file under `scripts/`
 is caught by nothing. `scripts/scout-enrich.py` was the case that found it.
 
+US-048 measured the skill text first (2026-12-23, 16 Sonnet runs in a `--with-scout`
+clone of DienChan, `docs/stories/US-048-artifacts/results.md`). With the hook alone the
+agent was right 8 of 8 times and read 20 lines in all; with the text, 8 of 8 and 0
+lines, 24% lower cost, fewer searches and turns. By the rule committed before the runs
+the text helps; in absolute terms the gain is small, because the hook already does
+most of the work.
+
 ### Suggested Improvement
 
 `.claude/skills/harness-scout/SKILL.md` — the Explore-subagent dispatch

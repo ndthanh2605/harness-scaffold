@@ -1,0 +1,21 @@
+{
+ "run": "Q3-A-1",
+ "reads": 0,
+ "read_lines": 0,
+ "searches": 1,
+ "globs": 0,
+ "enriched": 1,
+ "other_tools": [
+  "Bash"
+ ],
+ "tokens_in": 29976,
+ "tokens_out": 847,
+ "cost_usd": 0.0508,
+ "turns": 3,
+ "grade": {
+  "definition": "right",
+  "callers_found": "4/4",
+  "extra_callers": 0,
+  "result": "right"
+ }
+}

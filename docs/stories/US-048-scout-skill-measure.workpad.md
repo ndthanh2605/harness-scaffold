@@ -13,24 +13,26 @@
   - [x] 1.3 Pilot: a real `claude -p` grep in the clone gets "scout-enrich automatically added 5 symbol definitions"
 - [x] 2. Key and rule: `US-048-artifacts/questions.md`, derived with `ast`, checked with `git grep -w`
 - [x] 3. Runner and tally: `run.sh`, `tally.py`; tally checked on a hand-made stream (pilot 2)
-- [ ] 4. Commit 2 and 3 before the first run
-- [ ] 5. 16 runs, interleaved A/B
-- [ ] 6. Grade, table in `results.md`, verdict by the committed rule
-- [ ] 7. ROADMAP, backlog, TEST_MATRIX; quick rung; supervise
+- [x] 4. Commit 2 and 3 before the first run (`0631b6e`)
+- [x] 5. 16 runs: Q1-A-1 alone, then 15 interleaved A/B
+- [x] 6. Grade, table in `results.md`, verdict by the committed rule: B helps (lines 20 → 0)
+- [x] 7. ROADMAP, backlog, TEST_MATRIX; quick rung
+- [ ] 8. Supervise, then human_review
 
 ## Acceptance Criteria
 
-- [ ] AC1 throwaway clone with the hook active, real DienChan untouched
-- [ ] AC2 four questions with a key committed before any run
-- [ ] AC3 16 runs, same model and tools
-- [ ] AC4 per-run numbers and summaries committed
-- [ ] AC5 verdict by the rule written before the runs
-- [ ] AC6 ROADMAP and backlog record verdict and numbers
+- [x] AC1 throwaway clone with the hook active, real DienChan untouched
+- [x] AC2 four questions with a key committed before any run
+- [x] AC3 16 runs, same model and tools
+- [x] AC4 per-run numbers and summaries committed
+- [x] AC5 verdict by the rule written before the runs
+- [x] AC6 ROADMAP and backlog record verdict and numbers
 
 ## Validation
 
 - [x] `python tally.py pilot2.jsonl` — 1 Read of `offset 289 limit 11` counted as 11 lines, 1 grep, 1 enrichment notice
-- [ ] `bash scripts/validate.sh quick`
+- [x] `bash scripts/validate.sh quick` — passed, all 133 cases (the `scout_enrich_*` cases run now that the pack is installed); 544 s on a loaded machine
+- [x] `shellcheck docs/stories/US-048-artifacts/run.sh` (0.12.0) — clean
 
 ## Deviations
 
@@ -56,3 +58,15 @@ None.
   part of what the skill would say, so it is measured, not controlled away.
 - 2026-12-23: `validate.sh quick` on `main` `fec2e8b` before the pack install: passed
   with 9 skipped checks (the `scout_enrich_*` cases, pack missing).
+- 2026-12-23: First run printed a `UnicodeEncodeError` in `tally.py` (Windows stdout is
+  cp1252); the run's stream was complete. Fixed with `sys.stdout.reconfigure`, re-tallied,
+  no rerun.
+- 2026-12-23: Grading. A regex check flagged Q4-B as 4/5 callers; reading the answers
+  showed `Registration.\_\_init\_\_` escaped in Markdown, so both are right. Every
+  other non-key name in an answer was a variable or a note, not a claimed caller
+  (Q3-A named `placements_from_records` and others only to say they are not callers).
+- 2026-12-23: The answers are not committed: `harness-scaffold` is PUBLIC and DienChan
+  is PRIVATE. `questions.md` does name four DienChan functions and files; scripts/face3d
+  paths were already public in the backlog and an older workpad. Raised to the human
+  before push.
+- 2026-12-23: Cost of the whole measurement with pilots: about 0.68 USD.

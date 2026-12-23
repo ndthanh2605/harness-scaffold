@@ -76,5 +76,6 @@ def tally(path):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
     for p in sys.argv[1:]:
         print(json.dumps(tally(p), ensure_ascii=False))

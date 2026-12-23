@@ -128,4 +128,21 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-Pending: added after the runs.
+2026-12-23, Windows (Git Bash), Claude Code 2.1.357, `claude-sonnet-5-6`.
+
+- AC1: clone of DienChan `master` in the session scratchpad (`core.autocrlf=false`,
+  `origin` removed), `install-harness.sh --update --with-scout --yes` ended "Scout hook:
+  active"; a real `claude -p` grep there got "scout-enrich automatically added 5 symbol
+  definitions". The real repository was only cloned from.
+- AC2: `US-048-artifacts/questions.md`, committed in `0631b6e` before the first run.
+- AC3: 16 runs by `US-048-artifacts/run.sh`, same flags for A and B.
+- AC4: `US-048-artifacts/runs/*.json` and the table in `US-048-artifacts/results.md`.
+  The answer text is left out: DienChan is private, this repository is public.
+- AC5: all 16 right; lines read A 20, B 0; cost A 0.2698, B 0.2059 USD (−24%). By the
+  rule, B helps. The hook alone already answered all 8 A runs, 7 of them without
+  reading a file, so the absolute gain is small.
+- AC6: `docs/ROADMAP.md` 6e step 1 and the backlog item "Scout Enrichment Has No
+  Skill" carry the numbers; `docs/TEST_MATRIX.md` row US-048.
+- `tally.py` on a hand-made stream (one Read with `offset 289 limit 11`): 1 read,
+  11 lines, 1 search, 1 enrichment notice.
+- `bash scripts/validate.sh quick`: passed, all 133 cases, on the story branch.

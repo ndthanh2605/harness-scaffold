@@ -1,0 +1,19 @@
+{
+ "run": "Q2-A-1",
+ "reads": 0,
+ "read_lines": 0,
+ "searches": 1,
+ "globs": 0,
+ "enriched": 1,
+ "other_tools": [],
+ "tokens_in": 26069,
+ "tokens_out": 858,
+ "cost_usd": 0.0352,
+ "turns": 2,
+ "grade": {
+  "definition": "right",
+  "callers_found": "7/7",
+  "extra_callers": 0,
+  "result": "right"
+ }
+}
