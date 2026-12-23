@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+merging
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -266,7 +266,10 @@ hook downloaded 24.7 MB of native libraries in the middle of a search (D4), two
 definitions with one name shared the first one's range, and on Windows a non-ASCII
 path was not enriched.
 
-**Gate**: being rerun on the final code.
+**Gate**: `scripts/validate.sh quick` at `f167521` is green on both systems, with
+the language pack and its grammars in a temporary cache. Windows: all 121 cases
+pass, shellcheck not installed (1 skipped check). WSL Debian with shellcheck
+0.12.0: lint clean, 119 cases pass, 2 are Windows-only.
 
 Optional: when text cannot carry the proof (a visual or device check), keep the
 files in a `US-042-artifacts/` folder next to this story and link them by

@@ -200,6 +200,9 @@ empty.
   and code page defects fixed with a case each, missing cases added, story rows in
   the ledger no longer cite commits that a rebase removed.
 
+- 2026-12-23: Status `in_progress → human_review → merging` on that approval, after
+  the gate was green on Windows and Linux.
+
 ## Confusions
 
 <!-- only include when something was genuinely unclear during execution -->
