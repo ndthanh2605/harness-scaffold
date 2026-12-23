@@ -3722,6 +3722,15 @@ case_scout_enrich_top_level() {
     expect_out "ns.$ext:7-9 Old/h <- 8" "scout-enrich (.$ext module)"
     expect_out "ns.$ext:12-14 Base/run <- 13" "scout-enrich (.$ext abstract class)"
   done
+  for ext in js ts tsx; do
+    printf 'const f = async () => {\n  g();\n};\nlet h = function () {\n  g();\n};\nclass A {\n  k = () => {\n    g();\n  };\n}\nconst v = [\n  g(),\n];\nfunction outer() {\n  const w = g(\n    1);\n}\n' > "$fx/var.$ext"
+    scout_hits "$p" "$d" "grep -rn g ." "var.$ext:2:x\nvar.$ext:5:x\nvar.$ext:9:x\nvar.$ext:13:x\nvar.$ext:17:x"
+    expect_out "var.$ext:1-3 f <- 2" "scout-enrich (.$ext arrow function in a variable)"
+    expect_out "var.$ext:4-6 h <- 5" "scout-enrich (.$ext function in a variable)"
+    expect_out "var.$ext:8-10 A/k <- 9" "scout-enrich (.$ext arrow function in a class field)"
+    expect_out "var.$ext:15-18 outer <- 17" "scout-enrich (.$ext variable that holds no function)"
+    case "$OUT" in *"<- 13"*) case_fail "scout-enrich named a variable that holds no function: $OUT" ;; esac
+  done
   scout_hits "$p" "$d" "grep -rn x ." "top.rb:2:x"
   expect_out "top.rb:1-3 top <- 2" "scout-enrich (top-level Ruby method)"
 }

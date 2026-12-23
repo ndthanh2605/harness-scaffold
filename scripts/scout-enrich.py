@@ -192,6 +192,13 @@ _GENERIC_NODE_TABLES: dict[str, dict[str, str]] = {
     },
 }
 
+# JavaScript and TypeScript: a function held in a variable or a class field takes the
+# name of what holds it, as in `const f = () => {}`.
+_FUNCTION_HOLDERS = {"variable_declarator", "field_definition", "public_field_definition"}
+_FUNCTION_VALUES = {"arrow_function", "function_expression", "generator_function"}
+for _language in ("javascript", "typescript", "tsx"):
+    _GENERIC_NODE_TABLES[_language].update(dict.fromkeys(_FUNCTION_HOLDERS, "Function"))
+
 _CONTAINER_KINDS = {"Class", "Struct", "Interface", "Enum", "Module"}
 
 _IDENTIFIER_NODE_TYPES = {"identifier", "type_identifier", "simple_identifier"}
@@ -242,6 +249,13 @@ def _node_name(node: Any) -> str | None:
 
 
 def _generic_node_name(node: Any, language: str) -> str | None:
+    if node.type in _FUNCTION_HOLDERS:
+        value = node.child_by_field_name("value")
+        if value is None or value.type not in _FUNCTION_VALUES:
+            return None
+        # The JavaScript grammar calls the name of a class field "property".
+        holder = node.child_by_field_name("name") or node.child_by_field_name("property")
+        return holder.text.decode("utf-8", errors="replace") if holder else None
     name_node = node.child_by_field_name("name")
     if name_node is not None:
         return name_node.text.decode("utf-8", errors="replace")
