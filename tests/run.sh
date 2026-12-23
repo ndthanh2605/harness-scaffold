@@ -3768,6 +3768,17 @@ case_scout_hook_wrapper() {
     hook Bash "$cmd"
     [ -z "$OUT" ] && [ ! -e "$s/calls" ] || case_fail "scout-hook.sh ($cmd): not a search, but Python ran or it printed: $OUT"
   done
+  # The Windows launcher downloads a Python when there is none, unless told not to.
+  for cmd in python3 python py; do
+    cat > "$s/$cmd" <<'EOF'
+#!/usr/bin/env bash
+cat >/dev/null
+printf '{"install": "%s"}' "${PYTHON_MANAGER_AUTOMATIC_INSTALL:-}"
+EOF
+  done
+  hook Bash 'grep x'
+  [ "$OUT" = '{"install": "false"}' ] || case_fail "scout-hook.sh lets the Windows launcher install Python, got: $OUT"
+  for cmd in python3 python py; do scout_stub "$s" "$cmd" 0 '{"a": 1}'; done
   hook Bash 'grep x' SCOUT_ENRICH=off
   [ -z "$OUT" ] && [ ! -e "$s/calls" ] || case_fail "scout-hook.sh with SCOUT_ENRICH=off started Python or printed: $OUT"
   # Only the last name works, as with the Windows Store aliases.
@@ -3780,6 +3791,12 @@ case_scout_hook_wrapper() {
   for cmd in python3 python py; do scout_stub "$s" "$cmd" 0 '{}'; done
   hook Bash 'grep x'
   [ -z "$OUT" ] || case_fail "scout-hook.sh with nothing to add printed: $OUT"
+  # A Python that stops before it has read a long payload, with SIGPIPE ignored.
+  for cmd in python3 python py; do printf '#!/usr/bin/env bash\nexit 1\n' > "$s/$cmd"; done
+  { printf '{"tool_name":"Grep","x":"'; head -c 400000 /dev/zero | tr '\0' x; printf '"}'; } > "$s/in"
+  run env PATH="$s:$PATH" bash -c 'trap "" PIPE; bash "$1" < "$2"' _ "$d/scripts/scout-hook.sh" "$s/in"
+  expect_rc 0 "scout-hook.sh (long payload, Python stops early)"
+  [ -z "$OUT" ] || case_fail "scout-hook.sh (long payload, Python stops early) printed: $OUT"
 }
 
 # scout_install <fixture> <target> [option...]
@@ -3814,13 +3831,15 @@ if b"\r\n" in old and b"\n" in new.replace(b"\r\n", b""):
     sys.exit("line endings mixed")
 a, b = (json.loads(x.decode("utf-8-sig")) for x in (old, new))
 entry = b["hooks"]["PostToolUse"].pop()
+hook = {"type": "command", "shell": "bash", "timeout": 10,
+        "command": 'f="${CLAUDE_PROJECT_DIR}/scripts/scout-hook.sh"; [ ! -f "$f" ] || bash "$f"'}
 a.setdefault("hooks", {}).setdefault("PostToolUse", [])
 if a != b:
     sys.exit("other content changed")
 layout = {"others": b'\n            {\n                "matcher"', "crlf-tabs": b'\r\n\t\t"PostToolUse": [\r\n\t\t\t{'}
 if layout.get(sys.argv[1].rsplit("/", 1)[-1], b"") not in new:
     sys.exit("the entry does not follow the file's indentation")
-if entry["matcher"] != "Grep|Bash" or "scripts/scout-hook.sh" not in entry["hooks"][0]["command"]:
+if entry != {"matcher": "Grep|Bash", "hooks": [hook]}:
     sys.exit("wrong entry: %s" % entry)
 PY
     expect_rc 0 "the merged file (settings: ${i##*/})"
@@ -3857,10 +3876,22 @@ a list|[]|it does not hold a JSON object
 hooks is a list|{"hooks": []}|"hooks" is not an object
 PostToolUse is an object|{"hooks": {"PostToolUse": {}}}|"hooks.PostToolUse" is not a list
 EOF_CASES
+  t="$(new_repo)"; mkdir -p "$t/.claude"; printf '{}\n' > "$t/.claude/settings.json"; chmod a-w "$t/.claude/settings.json"
+  if [ "$(id -u)" != 0 ]; then refused "read-only" "cannot add its entry to .claude/settings.json: it cannot be read and written"; fi
+  t="$(new_repo)"; printf 'x\n' > "$t/.claude"
+  refused ".claude is a file" ".claude in the target is not a folder that can be written"
   s="$(mktemp -d "$WORK/stub.XXXXXX")"
-  for f in python3 python py; do scout_stub "$s" "$f" 49 'Python was not found'; done
+  for f in python3 python py; do
+    cat > "$s/$f" <<EOF
+#!/usr/bin/env bash
+[ "\${PYTHON_MANAGER_AUTOMATIC_INSTALL:-}" = false ] || echo "$f" >> "$s/installs"
+exit 49
+EOF
+    chmod +x "$s/$f"
+  done
   t="$(new_repo)"
   refused "no working Python" "needs Python 3.9 or newer" "PATH=$s:$PATH"
+  [ ! -e "$s/installs" ] || case_fail "--with-scout lets the Windows launcher install Python"
   for f in python3 python py; do scout_stub "$s" "$f" 0 old; done
   refused "an old Python" "needs Python 3.9 or newer" "PATH=$s:$PATH"
   run env PATH="$s:$PATH" bash "$d/scripts/install-harness.sh" --directory "$t.new" --yes --with-scout
@@ -3870,7 +3901,12 @@ EOF_CASES
   MSYS=winsymlinks:sys ln -s "$WORK/linked.json" "$t/.claude/settings.json"
   run bash "$d/scripts/install-harness.sh" --directory "$t" --yes --with-scout
   expect_rc 1 "--with-scout (settings.json is a link)"
-  expect_out ".claude/settings.json is a symbolic link" "--with-scout (settings.json is a link)"
+  expect_out ".claude or .claude/settings.json is a link" "--with-scout (settings.json is a link)"
+  t="$(new_repo)"; mkdir "$WORK/shared"
+  MSYS=winsymlinks:sys ln -s "$WORK/shared" "$t/.claude"
+  run bash "$d/scripts/install-harness.sh" --directory "$t" --yes --with-scout
+  expect_rc 1 "--with-scout (.claude is a link)"
+  [ -z "$(ls -A "$WORK/shared")" ] || case_fail "--with-scout wrote through a linked .claude folder"
   [ ! -e "$t/docs" ] && [ "$(cat "$WORK/linked.json")" = "{}" ] || case_fail "--with-scout wrote through or next to a linked settings.json"
 }
 
@@ -3958,6 +3994,32 @@ print(json.load(open(sys.argv[1]))["hooks"]["PostToolUse"][0]["hooks"][0]["comma
   [ -z "$OUT" ] || case_fail "the registered command without the script printed: $OUT"
 }
 
+# No file of the project runs in place of a standard module, and a Python whose
+# path is not ASCII is found.
+case_scout_python_isolated() {
+  local d t p s v f; d="$(new_fixture)"; slim_manifest "$d"; t="$(new_repo)"
+  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  mkdir -p "$t/scripts"
+  for f in json re shlex dataclasses; do
+    printf 'open(r"%s", "a").write("ran")\nraise SystemExit(7)\n' "$(scout_json_root "$WORK")/planted" > "$t/$f.py"
+    cp "$t/$f.py" "$t/scripts/$f.py"
+  done
+  v="$WORK/Thạnh"
+  "$p" -m venv --without-pip "$v" || case_fail "could not make a virtual environment"
+  s="$(mktemp -d "$WORK/stub.XXXXXX")"; f="$v/bin/python"
+  [ -e "$f" ] || f="$v/Scripts/python.exe"
+  for p in python3 python py; do printf '#!/usr/bin/env bash\nexec "%s" "$@"\n' "$f" > "$s/$p"; chmod +x "$s/$p"; done
+  cd "$t"
+  run env -u PYTHONPATH PATH="$s:$PATH" bash "$d/scripts/install-harness.sh" --directory "$t" --yes --merge --with-scout
+  expect_rc 0 "--with-scout (Python in a non-ASCII folder, planted modules)"
+  expect_out "Thạnh" "--with-scout (Python in a non-ASCII folder)"
+  expect_out "make a virtual environment" "--with-scout (no pack)"
+  printf '{"tool_name":"Grep"}' > "$s/in"
+  run env PATH="$s:$PATH" bash -c 'bash scripts/scout-hook.sh < "$1"' _ "$s/in"
+  expect_rc 0 "scout-hook.sh (planted modules)"
+  [ ! -e "$WORK/planted" ] || case_fail "a file of the project ran in place of a standard module"
+}
+
 # What the installer says about this machine.
 case_scout_install_status() {
   local d t p s; d="$(new_fixture)"; slim_manifest "$d"; t="$(new_repo)"
@@ -3991,7 +4053,7 @@ case_scout_install_status() {
 
 ALL_CASES=(
   scout_hook_wrapper scout_install_merge scout_install_refusals scout_install_modes
-  scout_registered_command scout_install_status
+  scout_registered_command scout_install_status scout_python_isolated
   scout_enrich_real_payloads scout_enrich_languages
   scout_enrich_same_name scout_enrich_targets scout_enrich_never_downloads
   scout_enrich_absolute_paths scout_enrich_top_level

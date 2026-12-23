@@ -57,17 +57,21 @@ The wrapper `scripts/scout-hook.sh`:
 The merge of `settings.json`:
 
 - adds the entry at the end of `hooks.PostToolUse`, creating the missing levels;
-- inserts the entry as text, so every other byte of the file stays as it is, in the
-  indentation and line ending of the file; then parses the result and compares it
+- inserts the entry as text, in the indentation and line ending of the file, so
+  everything else stays as it is (only blank space inside an empty `{}` or `[]` can
+  go); then parses the result and compares it
   with the original plus the entry;
 - backs up the file first, like every other replaced file;
 - running it again changes nothing;
 - refuses, before anything is written, a file that is not valid JSON, has a repeated
-  key, is not an object, holds another type at `hooks` or `hooks.PostToolUse`, or is
-  a symbolic link. The message names the problem and what to do.
+  key, is not an object, holds another type at `hooks` or `hooks.PostToolUse`,
+  cannot be written, or is a link; the same for a `.claude` that is a link. The message names the problem and what to do.
 
 The status at the end is one of: active; the language pack is missing; its grammars
 are missing. The last two print the command that fixes it. Nothing is downloaded.
+Both scripts also stop the Windows launcher `py` from installing a Python by itself
+(`PYTHON_MANAGER_AUTOMATIC_INSTALL=false`), and no file of the project can run in
+place of a standard Python module.
 The state comes from `scout-enrich.py --status`; `--download-grammars`, which only a
 person runs, fetches the grammars.
 

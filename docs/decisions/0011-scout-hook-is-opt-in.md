@@ -19,7 +19,7 @@ about 25 MB of grammars from GitHub.
 1. The hook is installed only with `--with-scout`. `--update` refreshes its files
    where they are installed and never edits `settings.json` on its own.
 2. The installer may add one entry to `.claude/settings.json`. It backs the file up,
-   inserts text without changing any other byte, and compares the parsed result with
+   inserts text without changing any other content, and compares the parsed result with
    the original. If that is not possible it stops before its first write.
 3. Neither the installer nor the hook downloads anything. The installer prints the
    commands for what is missing.

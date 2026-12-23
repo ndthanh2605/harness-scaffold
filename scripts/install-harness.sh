@@ -569,6 +569,8 @@ ${ATTR_SCRIPTS}# HARNESS:END"
 # Optional, so its files are not in the manifest below.
 SCOUT_FILES=(scripts/scout-enrich.py scripts/scout-hook.sh)
 SCOUT_PYTHON=""
+# Without a Python, `py` on Windows would download and install one.
+export PYTHON_MANAGER_AUTOMATIC_INSTALL=false
 
 # Prints the real interpreter behind the first name that works, in the order
 # scripts/scout-hook.sh tries them. The Windows aliases fail now and then, so
@@ -579,8 +581,9 @@ find_python() {
   for name in $names; do
     command -v "$name" >/dev/null 2>&1 || continue
     for _ in 1 2 3; do
-      exe="$("$name" -c 'import sys
-sys.stdout.write(sys.executable if sys.version_info >= (3, 9) else "old")' 2>/dev/null)" || exe=""
+      # fsencode: a path in UTF-8, not in the code page of Windows.
+      exe="$("$name" -c 'import os, sys
+sys.stdout.buffer.write(os.fsencode(sys.executable) if sys.version_info >= (3, 9) else b"old")' 2>/dev/null)" || exe=""
       [ -z "$exe" ] || break
     done
     case "$exe" in ""|old) continue ;; esac
@@ -596,7 +599,11 @@ sys.stdout.write(sys.executable if sys.version_info >= (3, 9) else "old")' 2>/de
 # counts. Exit 3: the file cannot be merged; the reason is printed.
 scout_settings() {
   "$SCOUT_PYTHON" - "$1" "$2" <<'PY'
-import json, os, re, sys
+import os, sys
+
+# Not from the current folder: a json.py of the project would run.
+sys.path[:] = [p for p in sys.path if p and os.path.abspath(p) != os.getcwd()]
+import json, re
 
 mode, path = sys.argv[1:]
 HOOK = "scripts/scout-hook.sh"
@@ -654,9 +661,12 @@ def children(text, i):
 
 
 raw = b"{}\n"
-if os.path.exists(path):
-    with open(path, "rb") as f:
-        raw = f.read()
+try:
+    if os.path.exists(path):
+        with open(path, "r+b") as f:  # r+: fails here if it cannot be written
+            raw = f.read()
+except OSError as e:
+    refuse("it cannot be read and written (%s)" % ascii(e.strerror)[1:-1])
 bom = b"\xef\xbb\xbf" if raw.startswith(b"\xef\xbb\xbf") else b""
 try:
     text = raw[len(bom):].decode("utf-8")
@@ -715,11 +725,14 @@ PY
 
 # Runs before the first write, so a refusal leaves the target as it was.
 check_scout() {
-  local settings="$TARGET_DIR/.claude/settings.json" reason
+  local folder="$TARGET_DIR/.claude" reason
+  local settings="$folder/settings.json"
   SCOUT_PYTHON="$(find_python)" \
     || fail "--with-scout needs Python 3.9 or newer, and none of python3, python and py starts one. Install Python, or run again without --with-scout. Nothing was written."
-  [ ! -L "$settings" ] \
-    || fail ".claude/settings.json is a symbolic link, so --with-scout does not change it. Replace the link with a regular file, or run again without --with-scout. Nothing was written."
+  [ ! -L "$settings" ] && [ ! -L "$folder" ] \
+    || fail ".claude or .claude/settings.json is a link, so --with-scout does not change it. Replace the link with a regular folder or file, or run again without --with-scout. Nothing was written."
+  [ ! -e "$folder" ] || { [ -d "$folder" ] && [ -w "$folder" ]; } \
+    || fail ".claude in the target is not a folder that can be written, and --with-scout needs to. Nothing was written."
   reason="$(scout_settings check "$settings")" \
     || fail "--with-scout cannot add its entry to .claude/settings.json: ${reason:-Python failed}. Fix the file, or run again without --with-scout. Nothing was written."
 }
@@ -761,6 +774,7 @@ report_scout() {
     no-pack|no-grammars)
       log "Scout hook: installed, but not complete on this machine: files whose grammar is missing get no names. Run in the project folder:"
       [ "$state" = "no-grammars" ] || log "  \"$SCOUT_PYTHON\" -m pip install \"tree-sitter-language-pack>=2.2,<3\""
+      [ "$state" = "no-grammars" ] || log "  If pip says that the system manages this Python: make a virtual environment, use its Python in both commands, and activate it before you start Claude Code."
       log "  \"$SCOUT_PYTHON\" scripts/scout-enrich.py --download-grammars   (about 25 MB from GitHub)" ;;
     *)
       log "Scout hook: installed, but its state could not be read. Run: \"$SCOUT_PYTHON\" scripts/scout-enrich.py --status" ;;

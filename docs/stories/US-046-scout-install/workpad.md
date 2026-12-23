@@ -38,7 +38,7 @@ Every departure from the approved plan that crosses an `[INVARIANT]` (see
 its entry is still `open` (not yet `ratified`). Leave this reading "None." when
 empty.
 
-### D1 — changes to the approved design  (status: open)
+### D1 — changes to the approved design  (status: ratified)
 
 - Planned: `settings.json` is parsed and written again with the same layout; the
   installer reads what is missing by itself.
@@ -49,7 +49,8 @@ empty.
   `[INVARIANT]` by default). The marked ones hold: only a person runs
   `--download-grammars`.
 - Why: writing the file again would have reformatted the project's own content.
-- Resolution: for the human at review.
+- Resolution: ratified by the human on 2026-12-23 ("approve D1, review it yourself
+  and push to main").
 
 <!-- Template for each entry — copy below "None." (and remove "None.") when one occurs:
 ### D1 — <short title>  (status: open | ratified)
@@ -66,6 +67,11 @@ empty.
   downloaded, `--update` rule) and asked for a separate worktree.
 - 2026-12-23: The packet was first numbered US-045; another session pushed a story
   with that number first, so it became US-046 before it was pushed.
+- 2026-12-23: `harness-supervise` found ten items. Fixed, each with a case: `py` could
+  download a Python (against an `[INVARIANT]`), a read-only `settings.json` was found
+  too late, a Python in a non-ASCII folder was not recognised, a project's `json.py`
+  could run, a linked `.claude` was written through, the exact entry was not checked,
+  and the pip advice did not work on Debian. D1 is ratified.
 - 2026-12-23: On this machine `python3` and `python` are empty Store aliases that
   cost about 0.17 s each. Trying `py` first on Windows took 0.4 s off a search.
 

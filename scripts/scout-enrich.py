@@ -38,11 +38,17 @@ SOFTWARE.
 """
 from __future__ import annotations
 
-import json
 import os
+import sys
+
+# Python looks in the folder of this script first. That is the project's scripts/,
+# where a file named like a standard module (json.py) would run instead of it.
+_here = {os.path.dirname(f(__file__)) for f in (os.path.abspath, os.path.realpath)}
+sys.path[:] = [p for p in sys.path if os.path.abspath(p) not in _here]
+
+import json
 import re
 import shlex
-import sys
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path

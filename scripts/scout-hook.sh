@@ -17,6 +17,9 @@ payload="$(cat)"
 search='(^|[^[:alnum:]_]|\\[nt])(rg|[ef]?grep)[^[:alnum:]_]'
 [[ "$payload" == *'"Grep"'* || "$payload" =~ $search ]] || exit 0
 
+# Without a Python, `py` on Windows would download and install one.
+export PYTHON_MANAGER_AUTOMATIC_INSTALL=false
+
 script="${BASH_SOURCE[0]%/*}/scout-enrich.py"
 # A name on PATH may be a Windows Store alias that starts nothing, or a Python
 # that is too old: the first one that answers with JSON is used. On Windows `py`
@@ -24,7 +27,7 @@ script="${BASH_SOURCE[0]%/*}/scout-enrich.py"
 names="python3 python py"
 case "${OSTYPE:-}" in msys*|cygwin*) names="py python3 python" ;; esac
 for python in $names; do
-  out="$(printf '%s' "$payload" | "$python" "$script" 2>/dev/null)" || continue
+  out="$(printf '%s' "$payload" 2>/dev/null | "$python" "$script" 2>/dev/null)" || continue
   case "$out" in
     '{}'*) exit 0 ;;
     '{'*)  printf '%s\n' "$out"; exit 0 ;;
