@@ -2,7 +2,7 @@
 
 ## Status
 
-todo
+in_progress
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -102,9 +102,17 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-Add commands, reports, screenshots, or links after validation exists.
+On 2026-12-23, the `run` blocks taken from `.github/workflows/quick.yml` and executed in
+order in WSL Debian the way the runner does (`bash -e`, `GITHUB_PATH`, `GITHUB_ENV`),
+with shellcheck 0.11.0. `virtualenv` stood in for `python3 -m venv`, whose `ensurepip`
+Debian leaves out.
 
-Optional: when text cannot carry the proof (a visual or device check), keep the
-files in a `US-047-artifacts/` folder next to this story and link them by
-relative path. For a repo with a UI, copy `docs/templates/feature-map.md` to
-`docs/product/features/` to record how to drive each feature.
+| State | Result |
+| --- | --- |
+| this code | green: 131 cases pass, 2 are Windows-only, no scout case is `n/a` |
+| grammars not usable after the download | red in the language pack step: "scout-enrich: no-grammars" |
+| `scout-enrich.py` finds no definition | red in the rung: `scout_enrich_languages` and others fail |
+| the language pack step does nothing, so cases report `n/a` | the rung passes, then the step is red: "the scout cases above did not run" |
+
+The rung without the pack still passes with the cases named: `validate.sh quick` and the
+files under `scripts/`, `tests/` and `.harness/` are unchanged.

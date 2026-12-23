@@ -23,5 +23,28 @@ jobs:
       - uses: actions/checkout@v4
       - name: Tool versions
         run: bash --version | head -1; shellcheck --version | sed -n 2p; git --version
+      # Without the pack and its grammars most scout cases report n/a (US-047).
+      - name: Language pack for the scout cases
+        run: |
+          python3 -m venv "$RUNNER_TEMP/scout"
+          PATH="$RUNNER_TEMP/scout/bin:$PATH"
+          export TREE_SITTER_LANGUAGE_PACK_CACHE_DIR="$RUNNER_TEMP/grammars"
+          mkdir -p "$TREE_SITTER_LANGUAGE_PACK_CACHE_DIR"
+          python3 -m pip install --quiet "tree-sitter-language-pack==2.2.0"
+          for _ in 1 2 3; do
+            state="$(python3 scripts/scout-enrich.py --download-grammars)" || true
+            [ "$state" != active ] || break
+            sleep 5
+          done
+          echo "scout-enrich: ${state:-the download failed}"
+          [ "$state" = active ]
+          echo "$RUNNER_TEMP/scout/bin" >> "$GITHUB_PATH"
+          echo "TREE_SITTER_LANGUAGE_PACK_CACHE_DIR=$TREE_SITTER_LANGUAGE_PACK_CACHE_DIR" >> "$GITHUB_ENV"
       - name: validate.sh quick
-        run: bash scripts/validate.sh quick
+        run: |
+          set -o pipefail
+          bash scripts/validate.sh quick 2>&1 | tee "$RUNNER_TEMP/quick.log"
+          if grep 'n/a: scout_' "$RUNNER_TEMP/quick.log"; then
+            echo "FAIL: the scout cases above did not run; fix the language pack step" >&2
+            exit 1
+          fi

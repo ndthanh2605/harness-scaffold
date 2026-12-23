@@ -3,20 +3,26 @@
 <!-- This is the live execution log for the story. Mutate freely.
      Do not store contract material here — that belongs in US-047-ci-scout-cases.md. -->
 
-**Environment:** `<host>:<abs-workdir>@<short-sha>`
+**Environment:** `local:harness-scaffold.worktrees/US-047-ci-scout-cases@5603409`
 
 ## Plan
 
-- [ ] Step 1
-  - [ ] 1.1 Sub-step
+- [x] Workflow step for the pack and its grammars
+- [x] Fail on a skipped scout case
+- [x] Run the blocks in WSL, good and bad
+- [ ] `harness-supervise`
+- [ ] Push, watch CI, close the backlog item
 
 ## Acceptance Criteria
 
-- [ ] Criterion 1 (mirrors story AC, checked off as verified)
+- [x] 1. Pinned pack and grammars, fails when unusable
+- [x] 2. A skipped scout case fails CI
+- [x] 3. A failing case fails the job
+- [x] 4. The rung is unchanged
 
 ## Validation
 
-- [ ] `<command>` — <what it proves>
+- [x] the `run` blocks of the workflow, executed in WSL Debian: see the packet
 
 ## Deviations
 
@@ -38,7 +44,10 @@ None.
 
 ## Notes
 
-- YYYY-MM-DD: <progress note>
+- 2026-12-23: Started from origin/main `5603409` (new worktree, nothing to sync).
+- 2026-12-23: The human asked to finish this and close the session, after being told
+  that it adds a download to every CI run. WSL Debian has no `ensurepip`, so the local
+  run used `virtualenv` for the `-m venv` call; `ubuntu-latest` has it.
 
 ## Confusions
 
