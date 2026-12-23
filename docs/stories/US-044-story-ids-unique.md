@@ -105,4 +105,9 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-Pending.
+- Red on the base: `TESTS_ONLY="harness_check_duplicate_ids new_story_id_in_use" bash tests/run.sh` → 2 of 2 failed (harness-check passed 6 packets, three of them US-900; new-story wrote `US-970-beta`).
+- Green: both cases plus `new_story_refusals`, `new_story_paths`, `epic_packet_missing_status`.
+- Mutations on copies, each checked applied: M1–M7 caught (workpad Validation); M8 showed a redundant guard, deleted.
+- harness-supervise (fresh agent) found that the same slug in the other lane passed `new-story.sh`; fixed (only the path of this run's lane is skipped) with asserts in `new_story_id_in_use`.
+- `bash scripts/validate.sh quick` with shellcheck 0.12.0 on Git Bash: 114/114 cases, message trace clean.
+- Linux: CI on the pushed range (recorded at `done`).

@@ -298,6 +298,14 @@ case_new_story_id_in_use() {
   [ ! -e "$d/docs/stories/US-970-gamma" ] || case_fail "new-story.sh US-970 gamma --high-risk made the bundle"
   run bash "$d/scripts/new-story.sh" US-97 alpha
   expect_rc 0 "new-story.sh US-97 alpha (US-970 is another ID)"
+  # The same slug in the other lane is a second packet (supervise US-044).
+  run bash "$d/scripts/new-story.sh" US-970 alpha --high-risk
+  expect_rc 1 "new-story.sh US-970 alpha --high-risk after the normal packet"
+  expect_out "Error: ID 'US-970' is already used by 'docs/stories/US-970-alpha.md'" "new-story.sh US-970 alpha --high-risk"
+  [ ! -e "$d/docs/stories/US-970-alpha" ] || case_fail "new-story.sh US-970 alpha --high-risk made the bundle"
+  run bash "$d/scripts/new-story.sh" US-971 alpha
+  expect_rc 1 "new-story.sh US-971 alpha after the bundle"
+  expect_out "Error: ID 'US-971' is already used by 'docs/stories/US-971-alpha'" "new-story.sh US-971 alpha"
   mkdir -p "$d/docs/stories/US-972-artifacts"
   run bash "$d/scripts/new-story.sh" US-972 alpha
   expect_rc 0 "new-story.sh US-972 alpha (an artifacts folder is no packet)"

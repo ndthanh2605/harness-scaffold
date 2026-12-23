@@ -25,7 +25,7 @@
 - [x] Red first: `TESTS_ONLY="harness_check_duplicate_ids new_story_id_in_use" bash tests/run.sh` on the base → both FAIL (harness-check rc 0 with 6 packets, three of them US-900; new-story created `US-970-beta`)
 - [x] Green: the same two plus `new_story_refusals new_story_paths epic_packet_missing_status` → 5/5
 - [x] Mutations (copies, each checked applied with `cmp`): M1 viol removed, M2 scope always top level, M3 owner never recorded → `harness_check_duplicate_ids`; M4 refusal removed, M6 execplan test removed → `new_story_id_in_use`; M5 same-slug skip removed, M7 workpad skip removed → `new_story_refusals`. M8 (`[ -f ]` on the `*.md` branch removed) survived: the guard was redundant (an unmatched glob does not end in `.md`), so it was deleted
-- [x] `bash scripts/validate.sh quick` with shellcheck 0.12.0 on Git Bash: harness-check 44 packets clean, `shellcheck: shell gates clean`, 114/114 cases, message trace clean
+- [x] `bash scripts/validate.sh quick` with shellcheck 0.12.0 on Git Bash: harness-check 44 packets clean, `shellcheck: shell gates clean`, 114/114 cases, message trace clean (rerun after the supervise fix, below)
 - [ ] Linux CI on the pushed range
 
 ## Deviations
@@ -42,3 +42,4 @@ None.
 - 2026-12-23: the human asked in chat to finish the three follow-ups of the US-043 supervise and garden sweep and push to main ("làm nốt 3 việc b đề xuất, và push lên main"). That message is the approval to merge this story once validation is green; recorded here as the `human_review → merging` approval.
 - 2026-12-23: packet pushed on main (`f3b236b`), worktree from `story-worktree.sh start US-044`; synced with origin/main at start.
 - 2026-12-23: the existing `refusing to overwrite` message of `new-story.sh` is kept (invariant): a packet with the same ID and the same slug is left to it.
+- 2026-12-23: harness-supervise (fresh agent) on `584c9cf`: everything rerun matched, two findings. (1) AC3 did not hold for the same slug in the other lane (`US-980 alpha`, then `US-980 alpha --high-risk`, rc 0, a bundle beside the packet): the same-slug skip took both lane paths. Fixed: only the path this run would write is skipped; `new_story_id_in_use` now asserts both directions (red on `584c9cf`). (2) `## Evidence` read "Pending." at `human_review` and the matrix had no row: both filled. Ledger: `duplicate-story-id` and `status-gate-prose` rows updated. Its process note (approval given before the report) is answered by the fix: the approval was for this story done right, and no finding is left open.

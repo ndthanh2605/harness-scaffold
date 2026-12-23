@@ -34,8 +34,10 @@ done
 grep -qE '^[A-Za-z]+-[0-9]+$' <<< "$ID"   || fail "ID '$ID' should look like US-001"
 grep -qE '^[a-z0-9-]+$'       <<< "$SLUG" || fail "slug '$SLUG' should be kebab-case (a-z, 0-9, -)"
 
-# One packet per ID. The packet with this very slug is left to the overwrite
-# refusal below.
+# One packet per ID. The packet this run would write (same slug, same lane) is
+# left to the overwrite refusal below.
+own="docs/stories/${ID}-${SLUG}.md"
+[ "$HIGH_RISK" -eq 0 ] || own="docs/stories/${ID}-${SLUG}"
 # A folder counts as a high-risk bundle only with its execplan.md (not, say,
 # a US-NNN-artifacts/ folder).
 for p in docs/stories/"$ID"-*; do
@@ -44,7 +46,7 @@ for p in docs/stories/"$ID"-*; do
     *.md) ;;
     *) [ -f "$p/execplan.md" ] || continue ;;
   esac
-  if [ "$p" = "docs/stories/${ID}-${SLUG}.md" ] || [ "$p" = "docs/stories/${ID}-${SLUG}" ]; then continue; fi
+  [ "$p" != "$own" ] || continue
   fail "ID '$ID' is already used by '$p' — pick the next free ID"
 done
 
