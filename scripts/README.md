@@ -84,6 +84,15 @@ toolchain — that keeps the scaffold general.
   `git commit -F <f>`: conventional type, subject of 72 characters or fewer, and
   a `Why:` line. Called by `harness-git-commit`; never run over a push range.
 
+- **`scout-enrich.py`** — a PostToolUse hook that annotates `grep -n` / `rg -n` /
+  Grep-tool output with the function or class enclosing each hit, parsed with
+  tree-sitter. **Not shipped yet**: it is in no install manifest and registered in
+  no `.claude/settings.json`, so the only way to run it is to point a hook at it
+  by hand (see `docs/HARNESS_BACKLOG.md` → "Scout Enrichment Reaches No Consumer
+  Repository"). Needs `tree-sitter-language-pack`; without it, or with
+  `SCOUT_ENRICH=off`, it prints `{}` and exits 0, so a missing dependency never
+  breaks a tool call. The only Python in this repository.
+
 This repository also has `tests/run.sh`, a regression suite for these scripts,
 run by its repo-local `.harness/quick`. Neither is installed downstream.
 

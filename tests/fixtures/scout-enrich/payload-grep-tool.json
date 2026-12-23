@@ -1,18 +1,1 @@
-{
-  "hook_event_name": "PostToolUse",
-  "tool_name": "Grep",
-  "tool_input": {
-    "pattern": "parse_token",
-    "path": "__ROOT__",
-    "output_mode": "content"
-  },
-  "tool_response": {
-    "mode": "content",
-    "numFiles": 0,
-    "filenames": [],
-    "content": "src\\example.py:5:    def parse_token(self, raw):",
-    "numLines": 1,
-    "totalLines": 1
-  },
-  "cwd": "__ROOT__"
-}
+{"session_id":"8faee31f-4c31-4a6b-a295-78d453bf176d","transcript_path":"__ROOT__/transcript.jsonl","cwd":"__ROOT__","prompt_id":"1237b42c-01b1-4a88-8f72-95684e051ab5","permission_mode":"default","effort":{"level":"medium"},"model":"claude-sonnet-5","context_window":{"context_window_size":1000000},"hook_event_name":"PostToolUse","tool_name":"Grep","tool_input":{"pattern":"parse_token","path":"__ROOT__","output_mode":"content"},"tool_response":{"mode":"content","numFiles":0,"filenames":[],"content":"src\\example.py:5:    def parse_token(self, raw):","numLines":1,"totalLines":1},"tool_use_id":"toolu_01NtZ48ARAvXUmRrhj8FowSq","duration_ms":67}

@@ -124,6 +124,26 @@ case_validate_skip_line_counted() {
   expect_out "skipped: skip: lint not installed" "validate.sh quick (one skip: line)"
 }
 
+# US-042: tests/run.sh reports an unrunnable case as `n/a:`, not `skip:`, so the
+# US-025 collector did not see it and a rung whose cases were all n/a still read
+# a plain `passed` (ledger skipped-gate-reads-green, 5th recurrence).
+case_validate_na_line_counted() {
+  local d; d="$(new_fixture)"
+  printf '#!/bin/sh\necho "ok: a"\necho "n/a: tree-sitter-language-pack not installed"\nexit 0\n' > "$d/.harness/integration"
+  chmod +x "$d/.harness/integration"
+  run bash "$d/scripts/validate.sh" integration
+  expect_rc 0 "validate.sh integration (one n/a: line, exit 0)"
+  expect_out "=== validate:integration passed with 1 skipped check(s) ===" "validate.sh integration (one n/a: line, exit 0)"
+  expect_out "skipped: n/a: tree-sitter-language-pack not installed" "validate.sh integration (one n/a: line, exit 0)"
+  expect_no_out "=== validate:integration passed ===" "validate.sh integration (one n/a: line, exit 0)"
+  # Both prefixes count toward the one total.
+  printf '#!/bin/sh\necho "skip: lint not installed"\necho "n/a: no Python 3.9+ on PATH"\necho "ok: suite"\n' > "$d/.harness/quick"
+  run bash "$d/scripts/validate.sh" quick
+  expect_rc 0 "validate.sh quick (one skip: and one n/a: line)"
+  expect_out "=== validate:quick passed with 2 skipped check(s) ===" "validate.sh quick (one skip: and one n/a: line)"
+  expect_out "skipped: n/a: no Python 3.9+ on PATH" "validate.sh quick (one skip: and one n/a: line)"
+}
+
 case_validate_no_skip_line() {
   local d; d="$(new_fixture)"
   printf '#!/bin/sh\necho "ok: all checks ran"\n' > "$d/.harness/integration"
@@ -3422,10 +3442,13 @@ holder.ts:2-4 Holder/target
 EOF
 }
 
-# AC6: MAX_NEW_FILES caps the files one invocation parses. The 12 language
-# fixtures are two past the budget, so at most 10 reach the summary.
+# AC6, both halves of the budget invariant. MAX_NEW_FILES caps the files one
+# invocation parses: the 12 language fixtures are two past it, so at most 10
+# reach the summary. MAX_SYMBOLS caps the summary itself, which needs a hit list
+# longer than 30 in few enough files that the file budget is not what cuts it —
+# one generated file with 40 defs.
 case_scout_enrich_budget() {
-  local d p root hits n; d="$(new_fixture)"
+  local d p root hits n many; d="$(new_fixture)"
   p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
   scout_needs_deps "$p"
   root="$(scout_json_root "$d/tests/fixtures/scout-enrich")"
@@ -3439,6 +3462,39 @@ case_scout_enrich_budget() {
   n="$(grep -oE 'langs/[A-Za-z_.]+:[0-9]+-[0-9]+' <<< "$OUT" | sort -u | wc -l)"
   [ "$n" -gt 0 ] || case_fail "MAX_NEW_FILES=10: nothing was enriched at all; output: $OUT"
   [ "$n" -le 10 ] || case_fail "MAX_NEW_FILES=10: $n files reached the summary; output: $OUT"
+
+  many="$d/tests/fixtures/scout-enrich/many.py"
+  seq 0 39 | while read -r i; do printf 'def target_%02d():\n    return %d\n' "$i" "$i"; done > "$many"
+  hits="$(seq 0 39 | while read -r i; do printf 'many.py:%d:def target_%02d():\n' "$((i * 2 + 1))" "$i"; done \
+    | sed 's/$/\\n/' | tr -d '\n')"
+
+  scout_run_json "$p" "$d" "$(printf '{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"grep -rn target_ ."},"tool_response":{"stdout":"%s"},"cwd":"%s"}' \
+    "$hits" "$root")"
+  expect_rc 0 "MAX_SYMBOLS=30 (40 symbols in one file)"
+  n="$(grep -oE 'many\.py:[0-9]+-[0-9]+ target_[0-9]+' <<< "$OUT" | sort -u | wc -l)"
+  [ "$n" -gt 0 ] || case_fail "MAX_SYMBOLS=30: nothing was enriched at all; output: $OUT"
+  [ "$n" -le 30 ] || case_fail "MAX_SYMBOLS=30: $n symbols reached the summary; output: $OUT"
+}
+
+# AC5 / the Kotlin `[INVARIANT]`: all four declared node types resolve, not just
+# `class_declaration` and `function_declaration`. src/models.kt holds a hit
+# inside an `interface` and one inside an `object` for exactly this.
+case_scout_enrich_kotlin_declarations() {
+  local d p root want; d="$(new_fixture)"
+  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  scout_needs_deps "$p"
+  root="$(scout_json_root "$d/tests/fixtures/scout-enrich")"
+
+  scout_run_json "$p" "$d" "$(printf '{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"grep -rn fun src"},"tool_response":{"stdout":"src/models.kt:4:    fun findById(id: Long): T?\\nsrc/models.kt:26:    fun get(id: Long): User? = cache[id]\\nsrc/models.kt:9:    override fun findById(id: Long): User? {"},"cwd":"%s"}' \
+    "$root")"
+  expect_rc 0 "scout-enrich (Kotlin declaration kinds)"
+  while IFS= read -r want; do
+    expect_out "$want" "scout-enrich (Kotlin declaration kinds)"
+  done <<'EOF'
+src/models.kt:4-4 Repository/findById <- 4
+src/models.kt:26-26 UserCache/get <- 26
+src/models.kt:9-11 UserRepository/findById <- 9
+EOF
 }
 
 # AC3/AC4 and the US-042 rework: every degraded path prints {} and exits 0,
@@ -3503,6 +3559,7 @@ case_trace_check_fails() {
 
 ALL_CASES=(
   scout_enrich_real_payloads scout_enrich_languages
+  scout_enrich_kotlin_declarations
   scout_enrich_budget scout_enrich_degrades
   evidence_stale_warns evidence_stale_silent evidence_stale_other_story
   evidence_stale_bundle_and_quick
@@ -3510,6 +3567,7 @@ ALL_CASES=(
   validate_quick_hook_fails_and_usage
   validate_skip_nonzero
   validate_skip_line_counted
+  validate_na_line_counted
   validate_no_skip_line
   validate_skip_line_fails
   epic_packet_missing_status

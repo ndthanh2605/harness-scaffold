@@ -92,6 +92,35 @@ empty.
   (a). `docs/GARDEN_LEDGER.md` was already declared during the first rework
   commit for the same reason.
 
+### D3 — Linux proof deferred; `scripts/validate.sh` added to Declared Files  (status: ratified)
+
+- Planned: `## Validation` Platform read "Confirm the script runs on both
+  Windows (Git Bash) and Linux (bash)."
+- Actual: the first rework rewrote that row to "Windows (Git Bash) only. Linux
+  is not proven and is not claimed" — a weakened validation requirement,
+  recorded nowhere but a `## Notes` line that did not even mention the row. The
+  second `harness-supervise` pass caught it. The human's ruling on 2026-12-23:
+  **Linux is required, the proof is deferred, not waived** — it is confirmed
+  when the harness is next installed on Linux. The row now says that, and
+  `docs/HARNESS_BACKLOG.md` carries the open item so it cannot be lost.
+- Also here because the same supervise pass found the reason a deferred Linux
+  proof was unsafe: `tests/run.sh` reports an unrunnable case as `n/a:`, but
+  `scripts/validate.sh` only collected `^skip:`, so on Linux all five
+  enrichment cases would have gone `n/a` and the rung would still have printed
+  a plain `passed` — a green CI with zero coverage of AC2/AC5/AC6/AC7. Fixing
+  that needs `scripts/validate.sh`, which was not in `## Declared Files`.
+- Crosses invariant: Stop Condition "an acceptance criterion's proof method has
+  to change" (the Platform row) and "the implementation needs a file not in
+  `## Declared Files`" (`scripts/validate.sh`, `scripts/README.md`).
+- Why: deferring a platform proof is only honest if the gate says out loud that
+  the proof did not run. It did not, so the deferral had to come with the
+  counter.
+- Resolution: **ratified by the human on 2026-12-23**. `scripts/validate.sh`
+  now collects `n/a:` alongside `skip:` into the existing "passed with N
+  skipped check(s)" line; `tests/run.sh` `validate_na_line_counted` covers it
+  and goes red against the old `^skip:`-only collector. Both files are
+  declared.
+
 <!-- Template for each entry — copy below "None." (and remove "None.") when one occurs:
 ### D1 — <short title>  (status: open | ratified)
 - Planned: <what the plan said>
@@ -112,6 +141,16 @@ empty.
   `# noqa`). Three questions went to the human, who ratified D1, chose option
   (a) — real integration proof now, not deferred — and approved narrowing the
   Product Contract to exclude shipping.
+- 2026-12-23: Second `harness-supervise` pass (it timed out mid-report; its
+  findings were recovered from the `docs/GARDEN_LEDGER.md` rows it had already
+  written, then each re-verified by run rather than taken on trust). Six
+  defects, all now closed: the `n/a:`-invisible-to-`validate.sh` false green,
+  two `[INVARIANT]` halves with surviving mutants (`MAX_SYMBOLS`, Kotlin
+  `object`/`interface`), the silently weakened Platform row (→ D3), fixtures
+  called "verbatim" that had been hand-trimmed, a `## Status` left at `rework`
+  after the rework was done, and `scout-enrich.py` missing from
+  `scripts/README.md`. Status moved `rework → in_progress` as this pass
+  started.
 - 2026-12-22: Implementation complete. Fixed tree-sitter-language-pack API (v2.2.0 uses `get_language()` + `tree_sitter.Parser(lang)`, not `get_parser()`). Fixed Kotlin name resolution (added `simple_identifier` to identifier node types). All ACs verified with manual test fixtures (Python, C++, Kotlin).
 
 ## Confusions

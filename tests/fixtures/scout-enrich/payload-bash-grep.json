@@ -1,15 +1,1 @@
-{
-  "hook_event_name": "PostToolUse",
-  "tool_name": "Bash",
-  "tool_input": {
-    "command": "grep -rn next_token src"
-  },
-  "tool_response": {
-    "stdout": "src/lexer.cpp:9:    Token next_token() {",
-    "stderr": "",
-    "interrupted": false,
-    "isImage": false,
-    "noOutputExpected": false
-  },
-  "cwd": "__ROOT__"
-}
+{"session_id":"80a6b9d9-eb48-4ad9-bca3-88df3cf76d43","transcript_path":"__ROOT__/transcript.jsonl","cwd":"__ROOT__","prompt_id":"80453e1b-5450-44e2-9db5-fe8a4c529c61","permission_mode":"default","effort":{"level":"medium"},"model":"claude-sonnet-5","context_window":{"context_window_size":1000000},"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"grep -rn next_token src"},"tool_response":{"stdout":"src/lexer.cpp:9:    Token next_token() {","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false},"tool_use_id":"toolu_013BmT77CmJsyAmSNzqF2G4c","duration_ms":1480}

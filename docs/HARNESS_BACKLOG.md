@@ -668,6 +668,59 @@ managed-block merge already is.
 
 proposed
 
+## Missing Harness Capability
+
+### Title
+
+Scout Enrichment On Linux Is Unconfirmed
+
+### Discovered While
+
+US-042's second `harness-supervise` pass, 2026-12-23.
+
+### Current Pain
+
+`scripts/scout-enrich.py` is proven on Windows (Git Bash) only. The harness is
+meant to work on Linux too, and `.github/workflows/quick.yml` runs the quick rung
+on `ubuntu-latest`, but nothing there installs `tree-sitter-language-pack`, so
+four of the five `scout_enrich_*` cases report `n/a` on the repo's only second
+platform (`scout_enrich_degrades` needs Python but not the pack). The
+human ruled on 2026-12-23 that the Linux proof is **deferred, not waived**: it is
+confirmed when the harness is next installed on a Linux machine (US-042 workpad
+D3).
+
+### Evidence
+
+`docs/GARDEN_LEDGER.md` → `skipped-gate-reads-green` (count 5). The deferral is
+only safe because of the counter shipped with it: `scripts/validate.sh` now folds
+`n/a:` lines into "passed with N skipped check(s)" (case
+`validate_na_line_counted`), so a Linux run states out loud that the enrichment
+cases did not run instead of reading green.
+
+### Suggested Improvement
+
+On the next Linux install: run `scripts/validate.sh quick`, confirm the
+dependency-guarded cases report `n/a` and that the rung says so, then `pip
+install tree-sitter-language-pack`, rerun, and confirm all five go `ok` with the
+same pinned expectations (the per-language symbol paths are the part most likely
+to differ, since they come from the grammars). Record the result in
+`docs/TEST_MATRIX.md`, flipping the US-042 Platform column from `partial`. If a
+grammar resolves differently on Linux, that is a finding about the pinned
+expectations, not about the hook.
+
+Decide then whether CI should install the pack. Doing so turns the four
+dependency-guarded cases into real coverage on every push; not doing so leaves
+`n/a` as the permanent CI state for them, which is honest but thin.
+
+### Risk
+
+Normal. No consumer repository is affected — the hook ships in none of them yet
+(see "Scout Enrichment Reaches No Consumer Repository").
+
+### Status
+
+proposed
+
 ## Archived
 
 Closed items (implemented, done, rejected) are kept verbatim, in their

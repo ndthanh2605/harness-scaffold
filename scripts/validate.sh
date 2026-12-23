@@ -25,9 +25,12 @@
 #                out by printing `skip` as its only output AND exiting 0
 #                (treated as pass); printing `skip` and failing is a failure.
 #   skipped      a hook that skips one check (a missing tool) prints a line that
-#                starts with `skip:` and goes on. The rung keeps its exit code,
-#                but a passing rung then ends "passed with N skipped check(s)"
-#                and names each one, so it never reads like a full run.
+#                starts with `skip:`, or `n/a:` for a check that cannot apply on
+#                this machine, and goes on. The rung keeps its exit code, but a
+#                passing rung then ends "passed with N skipped check(s)" and
+#                names each one, so it never reads like a full run. Both
+#                prefixes count: a suite that reports its own unrunnable cases
+#                as `n/a:` is the same false green as a missing tool.
 #
 # This is harness automation, not application code, and an unconfigured rung is
 # honest (non-zero), so it does not violate the "no fake validation" rule in
@@ -44,7 +47,7 @@ log()  { printf '%s\n' "$*"; }
 err()  { printf 'Error: %s\n' "$*" >&2; }
 fail() { err "$@"; exit 1; }
 
-SKIPPED=""  # the `skip:` lines the last hook printed, one per line
+SKIPPED=""  # the `skip:` and `n/a:` lines the last hook printed, one per line
 HOOK_ERROR=""  # why the last hook failed or could not be started
 
 passed() {  # $1 = rung; the final line, naming any skipped check
@@ -74,7 +77,7 @@ run_hook() {  # $1 = rung; returns hook exit code, or 127 if the hook is absent;
     return 0
   fi
   printf '%s\n' "$out"
-  SKIPPED="$(printf '%s\n' "$out" | tr -d '\r' | grep '^skip:' || true)"
+  SKIPPED="$(printf '%s\n' "$out" | tr -d '\r' | grep -E '^(skip|n/a):' || true)"
   [ "$rc" -eq 0 ] || HOOK_ERROR="rung '$rung' failed (hook exit $rc)"
   return "$rc"
 }
