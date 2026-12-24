@@ -152,15 +152,24 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-Rework from the supervise pass (D1), `098db32`, rebased onto `origin/main` at
-`a120e3d`:
+Second rework from the re-supervise (D2), `d27725c`, rebased onto local `main`
+at `021f212`:
+
+- All 24 `story_worktree_*` cases by `TESTS_ONLY`, before and after the rebase → 24 of 24. New assertions in `story_worktree_blocked_by_format`: a fence left open before the section (exit 1, names the open fence); a fence left open with no `## Blocked By` in the packet (exit 0); `##  Blocked By` and a tab-separated heading (exit 1, blocked by US-101).
+- Mutations of the D2 rules in `scripts/story-worktree.sh`, each checked applied and restored (`cmp` with a saved copy; `MSYS_NO_PATHCONV=1` for `/` arguments), run against `story_worktree_start_blocked` and `story_worktree_blocked_by_format`, 6 of 6 caught: `inside = listed` → `inside = 1` (fails `fence left open, no ## Blocked By`); the raw-heading rule deleted, and `|| heading` dropped from `END` (each fails `fence left open before the section`); section heading back to one space (fails `##  Blocked By`); a literal space between `blocked` and `by` (fails `heading with tabs`); the `$` anchor dropped (fails `## Blocked by upstream vendor`).
+- Blind cold start of `.claude/skills/harness-git-worktree/SKILL.md`: a fresh general-purpose agent on a `git archive HEAD` copy with the US-052 packet, workpad, backlog item, ROADMAP line and TEST_MATRIX row removed (grep for US-052 empty), asked what to do after `start US-105` is refused because US-101 is not done. PASS: "Do the blocker first. ... I would take US-101 through its own loop" and "If I thought US-105 does not really depend on US-101, I would not edit the list myself. I would ask the human first." It quoted the skill line "Do the blocker first, or ask the human before taking it off the list."
+- `shellcheck` 0.12.0 on both scripts: clean. `bash scripts/harness-check.sh`: passed.
+- Not run: the full `validate.sh quick` (load limit on this machine; the orchestrator runs it at landing on this head) and the Linux (WSL) cases.
+
+First rework from the supervise pass (D1), `e1cf284` (`098db32` before the
+second rebase):
 
 - All 24 `story_worktree_*` cases by `TESTS_ONLY`, before and after the rebase → 24 of 24.
 - Mutations of the reworked rules in `scripts/story-worktree.sh`, each checked applied and reverted (`cmp` with a saved copy), run against `story_worktree_start_blocked` and `story_worktree_blocked_by_format`, 4 of 4 caught: heading widened to `/^## blocked by/` (fails `## Blocked by upstream vendor`); `!listed &&` put back on the fence rule (fails `fenced block inside the section`); the `END` rule deleted (fails `fence left open`); the "Ask the human" sentence dropped (fails `removing a blocker needs the human`).
 - `shellcheck` 0.12.0 on `scripts/story-worktree.sh` and `tests/run.sh`: clean. `bash scripts/harness-check.sh`: passed.
 - Not run for the rework: the full `validate.sh quick` (a load limit after a kernel handle leak on this machine; the orchestrator runs it at landing on this head) and the Linux (WSL) cases.
 
-Before the rework, at `12c7778` (`d6181a7` before the rebase):
+Before the reworks, at `64d50c0` (`d6181a7` before the rebases):
 
 - Red on the unchanged script: `TESTS_ONLY="story_worktree_start_blocked story_worktree_blocked_by_ids story_worktree_blocked_by_format" bash tests/run.sh` → 3 of 3 failed (`start US-105` exit 0 where 1 is expected).
 - Green: the three cases, then all `story_worktree_*` with `new_story_paths`, `new_story_refusals` and `skills_call_scripts` → 27 of 27.

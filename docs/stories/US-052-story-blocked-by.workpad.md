@@ -13,12 +13,13 @@
 - [x] 4. Mutations of the new rules on copies
 - [x] 5. `validate.sh quick` with shellcheck, message trace clean
 - [x] 6. Rework from the supervise pass: committed, rebased, cases and mutations run (Notes)
+- [x] 7. Second rework from the re-supervise (D2): committed, rebased, cases, mutations and blind cold start run (Notes)
 
 ## Acceptance Criteria
 
 - [x] AC1: refuse while a blocker is not done on the remote main
 - [x] AC2: ID resolution, unknown and ambiguous IDs, high-risk bundles
-- [x] AC3: unreadable lines refused; what blocks nothing; exact heading, open fence refused (D1)
+- [x] AC3: unreadable lines refused; what blocks nothing; heading in any case and blanks, open fence refused when the heading is present (D1, D2)
 - [x] AC4: templates, skill, message coverage
 
 ## Validation
@@ -120,3 +121,14 @@ empty.
   copy of the script and restored with `cmp` after each (not a throwaway
   clone): 4 of 4 caught. The US-052 `TEST_MATRIX.md` row is renewed for the
   exact heading and the open fence. Status back to `human_review`; not pushed.
+- 2026-12-24: Second rework from the re-supervise (D2, decided by the
+  orchestrator): an open fence in a packet with the heading anywhere is refused;
+  blanks or tabs in the heading are read; a case for an open fence with no
+  heading; CommonMark fence gap recorded in Design Notes. Committed as
+  `d27725c`, rebased onto local `main` at `021f212` (three `TEST_MATRIX.md`
+  conflicts, rows kept in id order, US-049..US-052). 24 of 24
+  `story_worktree_*` cases before and after; 6 of 6 mutants caught; shellcheck
+  and `harness-check.sh` clean; blind cold start of the skill text passed
+  (packet Evidence). The mutants ran from a private scratchpad folder: another
+  agent had overwritten the shared `mut.sh`, so one batch of runs was discarded.
+  Status stays `human_review`; not pushed.
