@@ -8,25 +8,25 @@
 ## Plan
 
 - [x] Baseline: the existing `story_worktree_*` cases
-- [ ] One case per met criterion, seen to fail on the unchanged script
-- [ ] Change `scripts/story-worktree.sh` (AC1, AC3, AC4, AC5) and its header
-- [ ] Skill text
-- [ ] `validate.sh quick`, deviation-scan, Evidence, matrix row
+- [x] One case per met criterion, seen to fail on the unchanged script
+- [x] Change `scripts/story-worktree.sh` (AC1, AC3, AC4, AC5) and its header
+- [x] Skill text
+- [x] `validate.sh quick`, deviation-scan, Evidence, matrix row
 
 ## Acceptance Criteria
 
-- [ ] AC1 ambiguous ID in `remove`
+- [x] AC1 ambiguous ID in `remove`
 - [ ] AC2 qualified form for a top-level packet (not met, D1)
-- [ ] AC3 warning for `origin/HEAD`
-- [ ] AC4 branch deleted only at the checked commit
-- [ ] AC5 moved and switched worktree
-- [ ] AC6 messages printed, cases fail without the change
+- [x] AC3 warning for `origin/HEAD`
+- [x] AC4 branch deleted only at the checked commit
+- [x] AC5 moved and switched worktree
+- [x] AC6 messages printed, cases fail without the change
 
 ## Validation
 
-- [ ] `TESTS_ONLY=<story_worktree cases> bash tests/run.sh` — old and new cases
-- [ ] `bash scripts/validate.sh quick` — whole gate, shellcheck included
-- [ ] `bash .harness/deviation-scan.example` — markers and undeclared files
+- [x] `TESTS_ONLY=<story_worktree cases> bash tests/run.sh` — old and new cases
+- [x] `bash scripts/validate.sh quick` — whole gate, shellcheck included
+- [x] `bash .harness/deviation-scan.example` — markers and undeclared files
 
 ## Deviations
 
@@ -62,3 +62,22 @@
 - 2026-12-24: Synced story/US-053-story-worktree-edge-cases with origin/main
   (rebase, one commit: 0c86ca3). Result: clean. HEAD: 0c86ca3
 - 2026-12-24: Baseline: the 21 existing `story_worktree_*` cases passed.
+- 2026-12-24: Reproduced before the fix: the four new cases failed on the
+  unchanged script, each with the backlog's symptom (`remove US-103` removed
+  `E07-US-103-one`; a stale `origin/HEAD` started without a word; a commit made
+  during `remove` was deleted with its branch; a moved and switched worktree
+  gave `removed: no worktree`).
+- 2026-12-24: AC1 asks the packets only for a branch that carries an epic.
+  Refusing every ambiguous bare ID would leave a top-level story with no name
+  that removes it, until D1 gives it one. So `remove US-007` still removes the
+  top-level story's branch when an epic packet shares the ID.
+- 2026-12-24: One existing case changed: `story_worktree_rare_messages` now
+  fails `git update-ref -d`, not `git branch -D`; its expected message is the
+  same.
+- 2026-12-24: Submodules (optional): no change. The message already names them
+  and says to ask the human; every other way out deletes a submodule's git
+  folder, which can hold unpushed commits.
+- 2026-12-24: `validate.sh quick` passed (137 cases, 09:14 to 09:54) and the
+  suite passed on Linux in WSL. Status `blocked`, not `human_review`: that gate
+  needs every deviation ratified, and D1 is open. Once it is ratified, the
+  status can move to `human_review` with no further work on the code.

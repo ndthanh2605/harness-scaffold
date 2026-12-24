@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+blocked
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -145,4 +145,36 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-Not recorded yet.
+Blocked on one decision only: workpad deviation D1 (AC2 is not built). The other
+criteria are built and proved on code commit `4632466` over base `0c86ca3`, on
+Windows 10 Git Bash unless said otherwise.
+
+- Before the change: the four new cases failed on the unchanged script (4 of 4),
+  each with the backlog's symptom.
+- Mutants: eight one-line breakages of the changed script, each run against its
+  case, all caught: AC1 asking the packets for every branch; AC3 without the
+  unset warning, and without the `DEVIATION_MAIN` guard; AC4 without the commit
+  id, without the in-use check, and without dropping the config section; AC5
+  without the numbered admin name, and without the missing-folder refusal.
+- `TESTS_JOBS=4 bash scripts/validate.sh quick`: shellcheck 0.12.0 clean,
+  `tests/run.sh: all 137 case(s) passed.`, `=== validate:quick passed ===`,
+  39 min 32 s on a loaded machine. A full run also checks that a case prints
+  every `fail` message (AC6); the two `warn:` lines are asserted by
+  `story_worktree_start_origin_head`.
+- Linux (WSL Debian, git 2.47.3, bash 5.2), committed tree: `bash tests/run.sh`
+  exit 0, 126 passed, 11 not applicable (9 scout cases without the language
+  pack, 2 junction cases).
+- `bash .harness/deviation-scan.example`: `deviation-scan: clean.`
+
+Not covered:
+
+- git 2.48 or newer, which by default sets a missing `origin/HEAD` on fetch;
+  the case switches that off.
+- No cold start of the changed skill text (`docs/EVIDENCE.md` asks for one), and
+  `harness-supervise` has not run.
+- AC5 knows a worktree by the folder name it was first made with. One that
+  another tool made under another name, then switched off the story branch, is
+  still not recognized; `remove` deletes the landed branch as before.
+- AC1 leaves one guess: when a top-level and an epic packet share an ID and only
+  the top-level story has a branch, `remove <ID>` removes it, also when the
+  epic story was meant.
