@@ -63,5 +63,6 @@ None.
 
 - 2026-12-25: second supervise (fresh subagent, ..8e933f3): fix verified, rerun 2/2 and quick 145/145, subdirectory, linked worktree, staged-only and `GIT_INDEX_FILE` runs all correct. Two edges left untested and accepted: a file deleted but not staged as deleted is still listed (the hint leads to staging the deletion); with `core.quotePath` a non-ASCII name under `scripts/` would come out quoted (none today). The second goes in the ledger with the `done` commit.
 - 2026-12-25: approved for merging under the human's delegation of 2026-12-24 23:23. human_review → merging.
+- 2026-12-25: pushed 6992305..8982ca0; CI run 51636249716 green. merging → done.
 
 ## Confusions

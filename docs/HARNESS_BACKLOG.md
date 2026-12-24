@@ -334,41 +334,6 @@ there is still no supported way out.
 
 ### Title
 
-A New Script Can Go Unshipped Unnoticed
-
-### Discovered While
-
-US-042 and the backlog item "Scout Enrichment Has No Skill" (archived by US-055,
-2026-12-24), which carried this as "Also worth doing".
-
-### Current Pain
-
-The manifest drift check covers shipped skill directories only. A new file under
-`scripts/` that the manifest does not name is installed nowhere, and no check says so.
-
-### Evidence
-
-`docs/GARDEN_LEDGER.md` → `manifest-list-in-prose` (count 4):
-`scripts/scout-enrich.py` was the case that found it.
-
-### Suggested Improvement
-
-Extend the manifest drift check in `scripts/harness-check.sh`: every file in
-`scripts/` must be in the manifest, in `SCOUT_FILES`, or on an explicit exclusion
-list.
-
-### Risk
-
-Normal.
-
-### Status
-
-proposed
-
-## Missing Harness Capability
-
-### Title
-
 A Pipe Under pipefail Reports the Writer's SIGPIPE
 
 ### Discovered While
@@ -786,3 +751,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - A Story Cannot Say Which Stories Block It (done)
 - Scout Enrichment Has No Skill (done)
 - A Gate Fix Hint Names a Transition the State Machine Does Not Have (done)
+- A New Script Can Go Unshipped Unnoticed (done)

@@ -2326,3 +2326,38 @@ Normal.
 ### Status
 
 done (US-056, pushed 5339efd..bed1783 on 2026-12-24, CI run 51627481991 green: every status hint in `scripts/harness-check.sh` names an allowed change; `tests/run.sh` case_status_hints_follow_state_machine reads the State Machine table). The same kind of hint in `.harness/deviation-scan.example` is its own item now: \"A Deviation-Scan Note Names No Target Status\".
+
+## Missing Harness Capability
+
+### Title
+
+A New Script Can Go Unshipped Unnoticed
+
+### Discovered While
+
+US-042 and the backlog item "Scout Enrichment Has No Skill" (archived by US-055,
+2026-12-24), which carried this as "Also worth doing".
+
+### Current Pain
+
+The manifest drift check covers shipped skill directories only. A new file under
+`scripts/` that the manifest does not name is installed nowhere, and no check says so.
+
+### Evidence
+
+`docs/GARDEN_LEDGER.md` → `manifest-list-in-prose` (count 4):
+`scripts/scout-enrich.py` was the case that found it.
+
+### Suggested Improvement
+
+Extend the manifest drift check in `scripts/harness-check.sh`: every file in
+`scripts/` must be in the manifest, in `SCOUT_FILES`, or on an explicit exclusion
+list.
+
+### Risk
+
+Normal.
+
+### Status
+
+done (US-057, pushed 6992305..8982ca0 on 2026-12-25, CI run 51636249716 green: `scripts/harness-check.sh` fails on a tracked file under `scripts/` that neither the manifest nor `SCOUT_FILES` installs and that is not in `local_only_scripts`; `tests/run.sh` case_manifest_script_not_shipped).

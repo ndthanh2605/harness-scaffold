@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -136,3 +136,7 @@ embed execution state in this packet — keep the packet a stable contract.
 - AC3: `bash scripts/validate.sh quick` on `b7e44f2`: harness-check passed, 145/145
   cases, shellcheck clean, real 7m33.7s. Matrix row US-057 (`2742313`, `b7e44f2`). The backlog
   archive and the ROADMAP tick go in the `done` commit, as in US-056.
+- Pushed: 6992305..8982ca0 to origin/main on 2026-12-25, after `validate.sh quick`
+  (145/145) and `secret-scan` on `8982ca0`. Linux CI run 51636249716 is green.
+  Backlog item archived, ROADMAP Phase 8 US-057 ticked, ledger rows
+  `manifest-list-in-prose` (fix extended) and `contract-vs-impl-file-set` (new), in the `done` commit.
