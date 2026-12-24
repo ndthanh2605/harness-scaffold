@@ -160,3 +160,12 @@ empty.
   9 of 9 mutants, shellcheck and `harness-check.sh` clean (packet Evidence).
   The US-052 `TEST_MATRIX.md` row is renewed. Status stays `human_review`; not
   pushed.
+- 2026-12-24 (orchestrator): reviewed the D3 diff myself instead of a fourth
+  supervise pass; the third pass's findings are what D3 answers, and the shapes it
+  leaves (4-space-indented or info-string fences, setext headings) go to a backlog
+  follow-up. Kept `comment && heading` for the open-comment test (the implementer's
+  reasoning holds: `inside` is set only by fences). Checked the shipped templates:
+  their `## Blocked By` section holds only a comment and reads as empty. `validate.sh
+  quick` passed on `5931a6d` (139/139 cases, Git Bash); the 24 `story_worktree_*`
+  cases on WSL Debian with mawk 1.3.4: 22 passed, 2 not applicable there. Approved
+  `human_review → merging` under the human's 2026-12-24 go-ahead to settle decisions.
