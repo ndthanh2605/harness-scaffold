@@ -3,20 +3,32 @@
 <!-- This is the live execution log for the story. Mutate freely.
      Do not store contract material here — that belongs in US-058-python-code-page.md. -->
 
-**Environment:** `<host>:<abs-workdir>@<short-sha>`
+**Environment:** `DESKTOP-61EFMQJ:F:/Projects/harness-scaffold.worktrees/US-058-python-code-page@c42aecb`
 
 ## Plan
 
-- [ ] Step 1
-  - [ ] 1.1 Sub-step
+- [ ] 1. `tests/run.sh` case `python_streams_code_page`
+  - [ ] 1.1 List the `.py` entry points the manifest heredoc and `SCOUT_FILES` ship; one
+    the case has no payload for fails it, with a hint to add one (D2)
+  - [ ] 1.2 `scripts/scout-enrich.py`: a hit in `src/déjà/holder.py` (made at run time in
+    the fixture copy), run directly with `PYTHONUTF8=0`, `PYTHONIOENCODING` unset,
+    `LANG=C`, `LC_ALL`/`LC_CTYPE` unset (D1); expect the definition with the path
+    escaped as `src/d\u00e9j\u00e0/holder.py:2-3 Holder/target <- 2`
+- [ ] 2. Prove it: the byte read turned back into `sys.stdin.read()` fails the case on
+  Windows; restored it passes
+- [ ] 3. TEST_MATRIX row
 
 ## Acceptance Criteria
 
-- [ ] Criterion 1 (mirrors story AC, checked off as verified)
+- [ ] AC1 case runs each shipped Python entry point directly on a non-ASCII path payload
+- [ ] AC2 a text read fails the case on Windows; Linux result from CI recorded
+- [ ] AC3 no `PYTHONUTF8=1` in `scripts/scout-hook.sh`
+- [ ] AC4 quick green; matrix; backlog archive and ROADMAP tick in the `done` commit
 
 ## Validation
 
-- [ ] `<command>` — <what it proves>
+- [ ] `TESTS_ONLY="python_streams_code_page" bash tests/run.sh`
+- [ ] `bash scripts/validate.sh quick`
 
 ## Deviations
 
@@ -25,21 +37,35 @@ Every departure from the approved plan that crosses an `[INVARIANT]` (see
 its entry is still `open` (not yet `ratified`). Leave this reading "None." when
 empty.
 
-None.
+### D1 — Stream environment of the case  (status: ratified)
+- Planned: AC1 runs the script with `PYTHONUTF8` and `PYTHONIOENCODING` unset and `LC_ALL=C`.
+- Actual / proposed: `PYTHONUTF8=0`, `PYTHONIOENCODING` unset, `LANG=C` with `LC_ALL` and `LC_CTYPE` unset.
+- Crosses invariant: the AC1 proof method.
+- Why: from Python 3.15 UTF-8 mode is on by default (PEP 686), so an unset `PYTHONUTF8`
+  would stop proving anything on Windows; `PYTHONUTF8=0` keeps the code page. With
+  `LC_ALL=C` and `PYTHONUTF8=0`, PEP 538 skips locale coercion (it never runs while
+  `LC_ALL` is set), so Python's own file-system encoding becomes ASCII and `open()` on
+  the non-ASCII path fails for a reason no real hook run has. `LANG=C` is the real
+  "C locale" case: Python coerces it to C.UTF-8.
+- Resolution: ratified by the agent under the human's delegation of 2026-12-24 23:23
+  ("decide the choices in this session yourself").
 
-<!-- Template for each entry — copy below "None." (and remove "None.") when one occurs:
-### D1 — <short title>  (status: open | ratified)
-- Planned: <what the plan said>
-- Actual / proposed: <what was done or is proposed instead>
-- Crosses invariant: <which [INVARIANT]>
-- Why: <what forced it>
-- Resolution: <ratified by whom / on what date, or what is needed to ratify>
--->
+### D2 — A new entry point is not covered silently  (status: ratified)
+- Planned: AC1 says the case finds entry points from the manifest and `SCOUT_FILES`,
+  "so a new one is covered without editing the case".
+- Actual / proposed: the case finds them that way, but each needs a payload only its
+  author can write, so an entry point the case has no payload for fails the case with
+  a hint to add one.
+- Crosses invariant: the AC1 proof method.
+- Why: a generic run of an unknown script cannot know what input it takes or what
+  output proves its streams are right.
+- Resolution: ratified by the agent under the same delegation.
 
 ## Notes
 
-- YYYY-MM-DD: <progress note>
+- 2026-12-25: todo → in_progress. US-057 (Blocked By) is done on main at c42aecb.
+  A prototype outside the repo on Windows (Python 3.12.1, stdin cp1252): the byte read
+  prints the definition with `src/d\u00e9j\u00e0/holder.py`; the text read prints `{}`
+  (the hit is dropped silently, no traceback).
 
 ## Confusions
-
-<!-- only include when something was genuinely unclear during execution -->
