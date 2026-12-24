@@ -12,7 +12,7 @@
 - [x] Change `scripts/story-worktree.sh` (AC1, AC3, AC4, AC5) and its header
 - [x] Skill text
 - [x] `validate.sh quick`, deviation-scan, Evidence, matrix row
-- [ ] After D1: rebase onto `origin/main`, check again, `human_review`
+- [x] After D1: rebase onto `origin/main`, check again, `human_review`
 
 ## Acceptance Criteria
 
@@ -106,3 +106,22 @@ it to a follow-up.
      `validate.sh quick`: the orchestrator runs it at landing.
   5. Add the results to Evidence, set `human_review`, note the transition here,
      commit; clean tree, no push.
+- 2026-12-24: Step 1 was already done (`0e15dfc`). Synced
+  story/US-053-story-worktree-edge-cases with origin/main (rebase onto
+  `26e5384`, which has US-049 and US-052). Conflicts:
+  - `scripts/story-worktree.sh` `find_packet`: kept US-052's messages, which
+    name `${EPIC:+$EPIC-}$ID` instead of `$WANT` (`status_on_main` runs it in a
+    subshell and no longer sets `WANT`), with US-053's `remove` guard (`$1` =
+    remove skips the no-packet refusal; `-le 1`). In `remove`, `EPIC` is still
+    the parsed one, so the text is the same as `$WANT`. Comment merged.
+  - Skill step 1: both paragraphs kept, the Blocked By refusal first, then the
+    `origin/HEAD` warning.
+  - `docs/TEST_MATRIX.md`: rows US-048 to US-052 from main, then US-053 (D1
+    wording).
+  - `tests/run.sh` merged without a conflict: 28 `story_worktree_*` cases, no
+    duplicate. `bash -n` clean on the script and the runner.
+  New ids: code `1c8c122`; HEAD before this note `1445d04`.
+- 2026-12-24: Checks after the rebase: 28 `story_worktree_*` cases passed
+  (`TESTS_JOBS=4`, 6 min), `harness-check.sh` clean (55 packets), shellcheck
+  0.12.0 and 0.9.0 clean on every shell file. Status `in_progress` ->
+  `human_review`: no open deviation (D1 ratified), Evidence holds the proof.

@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+human_review
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -150,9 +150,10 @@ embed execution state in this packet — keep the packet a stable contract.
 ## Evidence
 
 AC2 moved to a follow-up (workpad D1, ratified). The other criteria are built
-and proved on code commit `4632466` over base `0c86ca3`, on Windows 10 Git Bash
-unless said otherwise. The branch is not yet rebased onto `origin/main` or
-checked again after the rebase.
+and were first proved on code commit `4632466` over base `0c86ca3` (the bullets
+below up to deviation-scan), on Windows 10 Git Bash unless said otherwise. The
+branch was then rebased onto `origin/main` `26e5384` (US-049, US-052); the code
+commit is now `1c8c122`, and the last bullets are the checks after the rebase.
 
 - Before the change: the four new cases failed on the unchanged script (4 of 4),
   each with the backlog's symptom.
@@ -170,6 +171,15 @@ checked again after the rebase.
   exit 0, 126 passed, 11 not applicable (9 scout cases without the language
   pack, 2 junction cases).
 - `bash .harness/deviation-scan.example`: `deviation-scan: clean.`
+- After the rebase: `find_packet` keeps US-052's message text (the ID built
+  from `EPIC` and `ID`, so `status_on_main` need not set `WANT`) and US-053's
+  `remove` guard; `start` warns about `origin/HEAD`, then checks blockers.
+  Every `story_worktree_*` case, US-052's included: `tests/run.sh: all 28
+  case(s) passed.` `bash scripts/harness-check.sh`: `55 story packet(s)
+  validated, no violations.` shellcheck 0.12.0 (Windows) and 0.9.0 (WSL) with
+  `--exclude=SC2015` on `scripts/*.sh .harness/*.example .harness/quick
+  tests/run.sh`: clean. The full `validate.sh quick` was not rerun here; it
+  runs at landing.
 
 Not covered:
 
