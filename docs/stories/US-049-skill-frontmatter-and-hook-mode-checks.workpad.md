@@ -54,3 +54,11 @@ empty.
 - 2026-12-24: mutants run on the working file (each applied by exact match, then restored; the intended diff compared byte for byte after the batch): J, name `warn`→`viol`, folder `warn`→`viol`, name `warn` removed, folder `warn` removed, description `viol`→`warn`, description `viol` removed, closed-block `viol`→`warn`, closed-block `viol` removed, block indicator read as a value, continuation lines ignored, BOM kept, nested key counted, quotes kept, trailing comment kept → 15 of 15 caught by `harness_check_skill_frontmatter`; J by the `nextkey` skill's missing `description` FAIL.
 - 2026-12-24: committed the rework (`49ed0c5`), fetched and rebased onto `origin/main` (`c8743f3`). `docs/TEST_MATRIX.md` conflicted twice (once per commit touching the US-049 row); kept US-048 first, then US-049 with the `warns` text. The second resolution dropped the `## Evidence Rules` heading; restored and amended into the local, unpushed rework commit, now `759eb14`. HEAD: 759eb14
 - 2026-12-24: on `759eb14`: the seven cases → 7 of 7, `bash scripts/harness-check.sh` → exit 0 (55 packets, no `warn:` on the shipped skills), shellcheck clean. Status stays `human_review`; the full gate is left to the orchestrator at landing. Not pushed.
+- 2026-12-24 (orchestrator): a fresh supervise of the D1 rework found no defect
+  (4 of 4 own mutants caught, J included). It raised one point for decision: Claude
+  Code treats `description` and the frontmatter block as optional, so the FAIL level
+  can turn a consumer red on a skill Claude Code would load. Decision: keep FAIL, as
+  the human chose for D1 on 2026-12-24; the Design Notes already disclose it.
+  Approved `human_review → merging` under the human's go-ahead to settle decisions.
+  Rebased onto `4821035` (TEST_MATRIX: rows kept in id order). The full gate runs on
+  this head before landing.
