@@ -204,7 +204,7 @@ check_packet() {
 
   # Workpad sibling is required only while a story is in_progress.
   if [ "$st" = "in_progress" ] && [ ! -f "$workpad" ]; then
-    viol "$f: status is in_progress but workpad '$workpad' is missing — create it from docs/templates/story.workpad.md, or move the story back to todo"
+    viol "$f: status is in_progress but workpad '$workpad' is missing — create it from docs/templates/story.workpad.md"
   fi
 
   # Declared Files fence, if present, must be closed (lenient — optional section).
@@ -212,15 +212,17 @@ check_packet() {
 
   # A done story must not carry an unratified (open) deviation in its workpad.
   if [ "$st" = "done" ] && [ -f "$workpad" ] && [ "${pk_open_dev[$workpad]:-0}" -eq 1 ]; then
-    viol "$workpad: a '## Deviations' entry is still open on a done story — get it ratified and set '(status: ratified)', or move the story out of done"
+    viol "$workpad: a '## Deviations' entry is still open on a done story — get it ratified and set '(status: ratified)', or move the story to blocked until it is"
   fi
 
   # From human_review on, no '## Evidence' line may start "Pending": the human
   # reviews the proof in the packet (US-045), and done needs all of it (US-019).
+  # Each hint names a change docs/HARNESS.md → State Machine allows (US-056).
   if [ "${pk_pending[$f]:-0}" -eq 1 ]; then
     case "$st" in
-      done) viol "$f: status is done but '## Evidence' still reads Pending — record the proof (commands, pushed range, CI run), or move the story out of done" ;;
-      human_review|merging) viol "$f: status is $st but '## Evidence' still reads Pending — record the proof (validation commands and results) before review, or move the story back to in_progress" ;;
+      done) viol "$f: status is done but '## Evidence' still reads Pending — record the proof (commands, pushed range, CI run), or move the story to blocked until it is" ;;
+      human_review) viol "$f: status is human_review but '## Evidence' still reads Pending — record the proof (validation commands and results), or move the story to rework" ;;
+      merging) viol "$f: status is merging but '## Evidence' still reads Pending — record the proof (validation commands and results), or move the story to blocked until it is" ;;
     esac
   fi
 }

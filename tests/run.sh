@@ -417,8 +417,8 @@ case_status_gate_pending_in_review() {
   mk_packet "$d/docs/stories/US-933-demo.md" human_review "$(printf 'quick: 12/12.\n\n~~~text\nPending\n~~~')"
   run bash "$d/scripts/harness-check.sh"
   expect_rc 1 "harness-check (in-review packets with Pending Evidence)"
-  expect_out "US-930-demo.md: status is human_review but '## Evidence' still reads Pending — record the proof (validation commands and results) before review, or move the story back to in_progress" "harness-check (human_review packet, Pending Evidence)"
-  expect_out "US-931-demo.md: status is merging but '## Evidence' still reads Pending" "harness-check (merging packet, Pending Evidence)"
+  expect_out "US-930-demo.md: status is human_review but '## Evidence' still reads Pending — record the proof (validation commands and results), or move the story to rework" "harness-check (human_review packet, Pending Evidence)"
+  expect_out "US-931-demo.md: status is merging but '## Evidence' still reads Pending — record the proof (validation commands and results), or move the story to blocked until it is" "harness-check (merging packet, Pending Evidence)"
   expect_out "US-932-hr/execplan.md: status is human_review but '## Evidence' still reads Pending" "harness-check (human_review execplan, Pending Evidence)"
   expect_no_out "US-933-demo.md" "harness-check (human_review, Pending only inside a fence)"
   expect_no_out "still reads Pending — record the proof (commands, pushed range, CI run)" "harness-check (in-review packets get the review message)"
@@ -433,6 +433,51 @@ case_status_gate_pending_in_review() {
   mk_packet "$d/docs/stories/US-930-demo.md" human_review 'quick: 12/12. Pushed range: pending until merging.'
   run bash "$d/scripts/harness-check.sh"
   expect_rc 0 "harness-check (human_review with real Evidence)"
+}
+
+# US-056 (backlog "A Gate Fix Hint Names a Transition the State Machine Does Not
+# Have"): print each hint in script $2 that tells the agent to change a story's
+# status to one the State Machine table in $1 does not allow from the status the
+# message fires on. The message must name that status ("status is <s> but",
+# "on a <s> story", "in <s>, but") and the target ("move the story [back] to <s>").
+# Plain awk: CI's awk is mawk, so match() with RSTART, no capture groups.
+status_hint_errors() {
+  awk '
+    FNR == 1 { file++ }
+    file == 1 && /^### / { sm = ($0 ~ /^### State Machine[[:space:]]*$/); next }
+    file == 1 && sm && /^\| `[a-z_]+` \| `[a-z_]+` \|/ { split($0, c, "`"); ok[c[2] SUBSEP c[4]] = 1; next }
+    file == 2 && /(viol|warn) "/ && /move the story/ {
+      from = ""
+      if (match($0, /status is [a-z_]+ but/)) from = substr($0, RSTART + 10, RLENGTH - 14)
+      else if (match($0, /on a [a-z_]+ story/)) from = substr($0, RSTART + 5, RLENGTH - 11)
+      else if (match($0, /in [a-z_]+, but/)) from = substr($0, RSTART + 3, RLENGTH - 8)
+      if (from == "") { print "line " FNR ": the hint does not name the status it fires on"; next }
+      if (!match($0, /move the story (back )?to [a-z_]+/)) { print "line " FNR ": the hint names no status to move to"; next }
+      n = split(substr($0, RSTART, RLENGTH), w, " "); to = w[n]
+      if (!((from SUBSEP to) in ok) && !(("any" SUBSEP to) in ok)) print "line " FNR ": " from " -> " to " is not in the State Machine"
+    }
+  ' "$1" "$2"
+}
+
+case_status_hints_follow_state_machine() {
+  local d; d="$(new_fixture)"
+  OUT="$(status_hint_errors "$d/docs/HARNESS.md" "$d/scripts/harness-check.sh")"
+  [ -z "$OUT" ] || case_fail "harness-check status hints outside the State Machine: $OUT"
+  # Each old hint, put back, is caught.
+  sed -e 's/or move the story to rework"/or move the story back to in_progress"/' \
+      -e 's/(commands, pushed range, CI run), or move the story to blocked until it is"/(commands, pushed range, CI run), or move the story out of done"/' \
+      -e 's|from docs/templates/story.workpad.md"|from docs/templates/story.workpad.md, or move the story back to todo"|' \
+      -e 's/status is merging but/status is $st but/' \
+      "$d/scripts/harness-check.sh" > "$d/old.sh"
+  OUT="$(status_hint_errors "$d/docs/HARNESS.md" "$d/old.sh")"
+  expect_out "human_review -> in_progress is not in the State Machine" "status hints (old human_review hint)"
+  expect_out "in_progress -> todo is not in the State Machine" "status hints (old missing-workpad hint)"
+  expect_out "the hint names no status to move to" "status hints (old done hint)"
+  expect_out "the hint does not name the status it fires on" "status hints (a hint for \$st)"
+  # A table without the row a hint needs fails it, so the table is what is read.
+  grep -v '^| `human_review` | `rework` |' "$d/docs/HARNESS.md" > "$d/harness.md"
+  OUT="$(status_hint_errors "$d/harness.md" "$d/scripts/harness-check.sh")"
+  expect_out "human_review -> rework is not in the State Machine" "status hints (row removed from the table)"
 }
 
 # Same backlog item: Implemented / **implemented** / _implemented_ slipped past.
@@ -4567,6 +4612,7 @@ ALL_CASES=(
   status_gate_roadmap_claim
   status_gate_pending_spellings
   status_gate_pending_in_review
+  status_hints_follow_state_machine
   status_gate_backlog_spellings
   status_gate_roadmap_spellings
   backlog_budget_and_archive
