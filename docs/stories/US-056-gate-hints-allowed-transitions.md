@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+human_review
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -123,4 +123,22 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-Pending.
+2026-12-24, Windows (Git Bash).
+
+- AC1, AC2: `scripts/harness-check.sh` (`213464e`). The Pending Evidence arm is split:
+  `human_review` now says "or move the story to rework", `merging` and `done` say "or
+  move the story to blocked until it is"; the open-deviation hint on a `done` story
+  says the same; the missing-workpad hint only says to create it. No condition changed.
+- AC3: `case_status_hints_follow_state_machine` (`tests/run.sh`, `213464e`, `ae8c9f4`).
+  It parses the State Machine rows of `docs/HARNESS.md` and passes on the new script
+  (5 hints checked). Run against `origin/main:scripts/harness-check.sh` (before the
+  fix) the same check prints all four old hints: `line 207: in_progress -> todo is
+  not in the State Machine`, `line 215` and `line 222: the hint names no status to
+  move to`, `line 223: the hint does not name the status it fires on`. The case also
+  puts each old hint back in a copy, and removes the `human_review | rework` row from
+  a copy of the table, and sees each failure.
+- AC4: `case_status_gate_pending_in_review` asserts the new human_review and merging
+  text, so every changed message is still printed by a case (message trace clean).
+  `bash scripts/validate.sh quick` on `ee8061a`: harness-check passed, 144/144 cases,
+  shellcheck clean, real 8m14.8s. Matrix row US-056 (`ee8061a`). The backlog archive
+  and the ROADMAP tick go in the `done` commit, as in US-055.
