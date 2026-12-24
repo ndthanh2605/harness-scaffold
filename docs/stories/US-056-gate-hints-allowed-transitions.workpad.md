@@ -59,4 +59,7 @@ None.
 - 2026-12-24 23:23: the human delegated the decisions of this session ("decide the choices yourself, finish the tasks"), which covers the human_review → merging approval of the Phase 8 stories. Recorded here so the approval is traceable to that message.
 - 2026-12-24: quick on `ee8061a` green (144/144, 8m14.8s) after one red run on SC2016 in the new case (`ae8c9f4`). in_progress → human_review; supervise next.
 
+- 2026-12-24: supervise (fresh subagent, 5339efd..fc34842): Declared Files, Deviations, rerun (2/2 cases, quick 144/144) and AC1–AC3 verified; the awk also checked under mawk 1.3.4. AC4 partial by design (backlog archive and ROADMAP tick in the `done` commit, as in US-055), so no ledger row. Follow-up found: `.harness/deviation-scan.example:128` says "move all but one out of in_progress" with no target and is outside the new case; filed as a proposed backlog item in the `done` commit. Cold start skipped: one clause per message. Linux proof comes from CI after the push.
+- 2026-12-24: approved for merging under the human's delegation of 23:23 (see above). human_review → merging.
+
 ## Confusions
