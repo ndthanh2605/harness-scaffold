@@ -2290,4 +2290,4 @@ done (US-052, pushed 021f212..26e5384 on 2026-12-24; CI run 51587769705 green)
 
 ### Title
 
-done (US-055, 2026-12-24: `.claude/skills/harness-scout/SKILL.md` in the main manifest; two runs without the hook, both right, `docs/stories/US-055-artifacts/results.md`). The `scripts/` manifest check under "Also worth doing" is its own item now: "A New Script Can Go Unshipped Unnoticed".
+done (US-055, pushed fd9f1e9..edce05d on 2026-12-24: `.claude/skills/harness-scout/SKILL.md` in the main manifest; two runs without the hook, both right, `docs/stories/US-055-artifacts/results.md`). The `scripts/` manifest check under "Also worth doing" is its own item now: "A New Script Can Go Unshipped Unnoticed".

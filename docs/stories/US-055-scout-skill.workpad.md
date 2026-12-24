@@ -70,3 +70,4 @@
   to two clarifying sentences in the skill. `US-055-artifacts/cold-start.md`.
 - 2026-12-24: quick on rebased `b09b760` green; status `in_progress → human_review`.
 - 2026-12-24: the human approved the review, ratified D1 and approved the merge and push ("duyet"). Status `human_review → merging`.
+- 2026-12-24: two more rebases (US-052 landed meanwhile; keep-both docs conflicts); gate 139/139; pushed fd9f1e9..edce05d. Status `merging → done`; ROADMAP 6e ticked.

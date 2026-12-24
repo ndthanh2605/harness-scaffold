@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -158,3 +158,4 @@ embed execution state in this packet — keep the packet a stable contract.
   the skill path, in a clone without the story files and without the hook, dispatched
   an Explore subagent with the skill's prompt and answered right; its two guesses
   became two sentences in the skill. `US-055-artifacts/cold-start.md`.
+- Pushed: fd9f1e9..edce05d to origin/main on 2026-12-24, after `validate.sh quick` (139/139) and `secret-scan` on the rebased branch. `docs/ROADMAP.md` 6e ticked in the `done` commit (D1, ratified).

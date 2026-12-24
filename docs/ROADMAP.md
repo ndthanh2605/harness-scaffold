@@ -15,7 +15,7 @@ Phases 2, 2b, 3, 4b and 5 are complete. Phase 4 has only the parked
 justification-comment item left. Phase 6: 6a and 6b are complete. Rule
 ablation (US-037) ran on replays of closed stories, at the human's request,
 instead of waiting for five consumer stories. 6c stays parked. 6d is
-complete. 6e (Scout) is open.
+complete. 6e (Scout) is complete.
 
 ## Resume Checklist (start of every session)
 
@@ -348,10 +348,10 @@ proposal for the open item is in the backlog, "Scout Enrichment Has No Skill")
   class around it. Done 2026-12-23.
 - [x] **US-046 `install-harness.sh --with-scout`** (high-risk): the opt-in install, and
   the entry in the project's `.claude/settings.json`. Done 2026-12-23.
-- [ ] **`harness-scout` skill** (normal; step 1 is US-048, steps 2–3 are US-055, in
-  review: the skill ships in the main manifest; without the hook two runs were right,
-  reading windows around hits, `docs/stories/US-055-artifacts/results.md`). In this
-  order:
+- [x] **`harness-scout` skill** (normal; step 1 is US-048, steps 2–3 are US-055).
+  Done 2026-12-24: the skill ships in the main manifest; without the hook two runs and
+  a cold start were right, reading windows around hits
+  (`docs/stories/US-055-artifacts/results.md`, `cold-start.md`). In this order:
   1. Measure first (done in US-048, 2026-12-23: by its rule the text helps, 8/8 right
      in both conditions, 20 → 0 lines read, cost −24%, but the hook alone already
      answered every question; `docs/stories/US-048-artifacts/results.md`). Give the same few "where is X, what calls it" questions to an
