@@ -78,3 +78,7 @@ None.
   `CLAUDE.md` still loaded (Vietnamese answers, one GitNexus `ls` in Q3-A-1), equally in
   both conditions. Raised to the human: the verdict rests on one 20-line Read; B also
   differs from A by "search with -n" and the answer form; DienChan names in a public repo.
+- 2026-12-24: Human approved in chat ("duyet") after the review summary, which
+  recommended: accept the verdict and write a short skill in a later story (mostly
+  "search with line numbers" and the answer form), and push `questions.md` as it is.
+  Taken as approval of those recommendations and of the push. Status → merging.
