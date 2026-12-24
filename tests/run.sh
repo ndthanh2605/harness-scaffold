@@ -3453,18 +3453,21 @@ scout_payload() {
 
 # The hook's two streams are kept apart: stdout is the contract Claude Code
 # reads, stderr only a diagnostic. scout_run* set OUT (stdout), ERR and RC.
+# RC is the script's own exit status. A no-op path exits without reading stdin,
+# so a payload writer that starts late (Git Bash under load) gets SIGPIPE; with
+# pipefail its 141 would replace the script's 0. Hence set +o pipefail.
 # scout_run <interpreter> <repo> <payload-file> [VAR=value...]
 scout_run() {
   local p="$1" d="$2" f="$3" e; shift 3
   e="$(mktemp "$WORK/scout.err.XXXXXX")"
-  if OUT="$(scout_payload "$d" "$f" | env "$@" "$p" "$d/scripts/scout-enrich.py" 2>"$e")"; then RC=0; else RC=$?; fi
+  if OUT="$(set +o pipefail; scout_payload "$d" "$f" | env "$@" "$p" "$d/scripts/scout-enrich.py" 2>"$e")"; then RC=0; else RC=$?; fi
   OUT="$(tr -d '\r' <<< "$OUT")"; ERR="$(tr -d '\r' < "$e")"
 }
 
 # scout_run_json <interpreter> <repo> <json>: same, for a hand-built payload.
 scout_run_json() {
   local e; e="$(mktemp "$WORK/scout.err.XXXXXX")"
-  if OUT="$(printf '%s' "$3" | "$1" "$2/scripts/scout-enrich.py" 2>"$e")"; then RC=0; else RC=$?; fi
+  if OUT="$(set +o pipefail; printf '%s' "$3" | "$1" "$2/scripts/scout-enrich.py" 2>"$e")"; then RC=0; else RC=$?; fi
   OUT="$(tr -d '\r' <<< "$OUT")"; ERR="$(tr -d '\r' < "$e")"
 }
 
