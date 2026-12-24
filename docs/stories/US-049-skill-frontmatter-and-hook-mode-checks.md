@@ -2,7 +2,7 @@
 
 ## Status
 
-todo
+in_progress
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -13,52 +13,95 @@ normal
 
 ## Product Contract
 
-Draft: the implementer fills in this packet on the story branch. Source: `docs/HARNESS_BACKLOG.md` → "Skill Frontmatter Is Not Checked" and "Hook Exec-Bit Check Misses a Symlinked Hook and a Pre-Commit Run".
+`scripts/harness-check.sh`, here and in a consumer repository, fails on two
+defects it let through:
+
+- A `.claude/skills/<folder>/SKILL.md` whose frontmatter is not a closed block,
+  lacks a `name` or a `description`, or has a `name` other than `<folder>`.
+- A rung hook that `validate.sh` could not run in a Linux checkout, when the hook
+  is a symlink to a file tracked without the exec bit, or when the check runs
+  from a pre-commit hook of a linked worktree and the harness is in a subfolder.
+
+A state the hook check cannot read is reported with a `warn:` line, never passed
+in silence.
+
+Source: `docs/HARNESS_BACKLOG.md` → "Skill Frontmatter Is Not Checked" and "Hook
+Exec-Bit Check Misses a Symlinked Hook and a Pre-Commit Run".
 
 ## Relevant Product Docs
 
-- `docs/product/...`
+- `docs/HARNESS.md` → `### Enforcement Tiers` (L0), `## Validation Ladder`
+- `.harness/README.md` (rung hooks and their exec bit)
+- Agent Skills specification, https://agentskills.io/specification (`name` and
+  `description` required, `name` equal to the folder)
 
 ## Acceptance Criteria
 
-- Criterion 1.
-- Criterion 2.
-- Criterion 3.
+- AC1: `harness-check.sh` exits 1 with one `FAIL:` line per defect of a
+  `.claude/skills/<folder>/SKILL.md`: no closed frontmatter block (line 1 is not
+  `---`, or no second `---` line follows); `name` missing or empty;
+  `description` missing or empty; `name` other than `<folder>`. Each line names
+  the file and the fix.
+- AC2: these forms pass: an inline, quoted, block (`>`, `|`, `>-`) or indented
+  multi-line value, a trailing comment, CRLF line endings, a UTF-8 BOM. Every
+  skill this repository ships passes.
+- AC3: a rung hook git tracks as a symlink is judged by the file it points to,
+  through further links: tracked `100644` → `FAIL:` naming that file and
+  `git update-index --chmod=+x <file>`; `100755` → pass; a link that cannot be
+  followed to a tracked file → a `warn:` line saying the bit was not checked.
+- AC4: run by a real `git commit` through a pre-commit hook of a linked
+  worktree, with the harness in a subfolder, the check finds the hooks and fails
+  on one without the bit, and it reads the index of the commit in progress (the
+  temporary index of a partial commit).
+- AC5: every new message has a `tests/run.sh` case (the US-043 message trace
+  stays clean), and `validate.sh quick` passes with shellcheck.
 
 ## Design Notes
 
-- Commands:
-- Queries:
-- API:
-- Tables:
+- Commands: `scripts/harness-check.sh` (also the base of `validate.sh quick`).
 - Domain rules:
-- UI surfaces:
+  - The frontmatter rule follows the Agent Skills specification. It is stricter
+    than Claude Code, which treats `name` and `description` as optional and loads
+    a skill whose YAML does not parse with no fields set
+    (https://code.claude.com/docs/en/skills).
+  - Frontmatter is read line by line with bash builtins. There is no YAML parser,
+    because that would be a new dependency, so other YAML errors (a stray colon,
+    bad indentation) are not detected. `name` must be on the line of its key.
+  - Scope is `.claude/skills/*/SKILL.md`, symlinked skill folders and the
+    project's own skills included. `global-skills/` is not checked.
+  - For the hook check's git calls only, `GIT_DIR` and `GIT_WORK_TREE` are unset,
+    and only when git finds a repository from the harness root without them.
+    `GIT_INDEX_FILE` stays.
+  - A symlink's target is read from its blob in the index, so the result does not
+    depend on `core.symlinks` or on the working tree.
+- UI surfaces: none.
 
 ## Invariants & Flex
 
-Mark load-bearing decisions so an implementer — especially a fast/weak model in
-auto-accept — knows what must not change. See `docs/HARNESS.md` →
-`### Plan Deviation Protocol`.
-
-- `[INVARIANT]` <interface/signature, data model, dependency, architecture
-  constraint, or AC proof method that must not change without a ratified
-  deviation>
-- `[FLEX]` <internal structure / naming / decomposition the implementer may
-  decide freely>
-
-Anything not marked is treated as `[INVARIANT]` by default.
+- `[INVARIANT]` No new dependency; the exit codes and the existing messages of
+  `harness-check.sh` stay as they are.
+- `[INVARIANT]` The hook check reads the index of the commit in progress.
+- `[INVARIANT]` A hook state git cannot read is a `warn:`, neither a silent pass
+  nor a new failure.
+- `[INVARIANT]` The AC4 proof is a real `git commit` in a linked worktree, not a
+  hand-set environment.
+- `[FLEX]` How the frontmatter and the link are parsed, helper names, where the
+  checks sit in the script.
 
 ## Declared Files
 
-The complete list of files this story may create or modify. Adding a file not
-listed here is a deviation when it crosses an `[INVARIANT]` — log it in the
-workpad `## Deviations`. In a harness-only repo this lists the docs, skills, and
-templates the story touches; once a project adds implementation it also lists the
-product source paths. One path per line inside the fence.
-
 ```files
-docs/<...>
-.claude/skills/<...>
+scripts/harness-check.sh
+tests/run.sh
+docs/HARNESS.md
+scripts/README.md
+docs/TEST_MATRIX.md
+docs/ROADMAP.md
+docs/HARNESS_BACKLOG.md
+docs/HARNESS_BACKLOG_ARCHIVE.md
+docs/GARDEN_LEDGER.md
+docs/stories/US-049-skill-frontmatter-and-hook-mode-checks.md
+docs/stories/US-049-skill-frontmatter-and-hook-mode-checks.workpad.md
 ```
 
 ## Validation
@@ -67,12 +110,12 @@ Choose proof that fits the kind of change: `docs/EVIDENCE.md`.
 
 | Layer | Expected proof |
 | --- | --- |
-| Unit | |
-| Integration | |
-| E2E | |
-| Platform | |
+| Unit | `tests/run.sh` cases `harness_check_skill_frontmatter`, `harness_check_hook_symlink`, `harness_check_hook_precommit`, each red before the change; mutations of the new rules caught |
+| Integration | `TESTS_JOBS=4 bash scripts/validate.sh quick` green with shellcheck on Git Bash, message trace clean |
+| E2E | The AC4 case: `git commit` through a real pre-commit hook in a linked worktree |
+| Platform | The new cases also run on Linux (real symlinks, BSD/GNU `env -u`); Linux CI (`quick.yml`) on the pushed range, after the push |
 | Release | |
-| Model/Property | Optional unless the story owns a state machine, protocol, or invariant that example tests cannot cover: a property test or a model check (TLA+, Lean) |
+| Model/Property | |
 
 ## Stop Conditions
 
@@ -89,7 +132,11 @@ workpad `## Deviations`, do not silently work around — when any of these occur
 
 ## Harness Delta
 
-Document any harness updates made or proposed because of this story.
+Two new L0 rules in `harness-check.sh`, and `docs/HARNESS.md` and
+`scripts/README.md` name them. A consumer goes red after an update until fixed
+when a skill of its own lacks `name` or `description` or names another folder
+(Claude Code accepts such a skill), or when a rung hook links to a file without
+the exec bit.
 
 ## Workpad
 
@@ -101,9 +148,4 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-Add commands, reports, screenshots, or links after validation exists.
-
-Optional: when text cannot carry the proof (a visual or device check), keep the
-files in a `US-049-artifacts/` folder next to this story and link them by
-relative path. For a repo with a UI, copy `docs/templates/feature-map.md` to
-`docs/product/features/` to record how to drive each feature.
+Pending.
