@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+human_review
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -119,4 +119,39 @@ Execution state lives in `docs/stories/US-051-intake-settles-open-decisions.work
 
 ## Evidence
 
-Added at the end of the story.
+- AC1, AC2: `git diff 0c86ca3 HEAD -- .claude/skills/harness-intake/SKILL.md`
+  removes no line. It adds the four sub-steps and the skip rule to Step 4 and
+  one `**Open decisions:**` line to the Step 6 report. The lane table, hard gates,
+  risk checklist and Steps 2, 3, 5 and 7 are unchanged.
+- AC3: the skill is 185 lines (budget 200); `harness-check.sh` prints no `warn:`
+  and no citation violation; the skill names no story ID.
+- AC4: cold start by two fresh agents (one Sonnet, one Opus). Each got a
+  `git archive` copy of `b435fba` with this story's files removed, one request and
+  the skill's path, and nothing about the story. Neither created a file.
+  - "Add a check that flags a story whose workpad hasn't been updated for a while"
+    (Sonnet): it looked up the existing stale-evidence warning, the open backlog
+    item and the story list itself, then asked one numbered round of four
+    decisions (what "a while" means, which statuses, warn or fail, whether to
+    remove a prose question), each with a recommendation and a reason. It held
+    back the threshold for a second round because it depends on question 1, and
+    its report read "4 waiting for answers", "Cleared to proceed: no".
+  - "Add a --dry-run option to the installer" (Opus): it found in the installer,
+    `tests/run.sh` and the done story that owns it that the option already
+    exists, said so with the facts, and asked one numbered question (what to
+    change: nothing, a defect, or another tool) with a recommended answer.
+  - Where they guessed or found the text unclear: one agent read "these
+    questions never change the lane" as conflicting with a lane that depends on
+    the answer. Fixed in `bee6096` (an answer that changes the scope reruns
+    Step 3); that wording was not run through a third cold start. Outside this
+    story: no path for a request that is already done, Step 1 does not point to
+    the backlog or the code, and the order of question round, proposal and report
+    in one message is not stated (reported to the orchestrator, not filed).
+- AC5: one rework in 48 workpads traces to an unsettled decision: US-042, where
+  the packet took "integration proof deferred" without asking and the human chose
+  "prove now" at the rework gate (its workpad D2). Search and the four other
+  matches are in the workpad Notes.
+- Gate at `bee6096`: shellcheck 0.12.0 on `PATH`, `TESTS_JOBS=4 bash
+  scripts/validate.sh quick`: 54 packets, shellcheck clean, all 133 cases passed,
+  `=== validate:quick passed ===`, 2444 s on a machine running other stories'
+  gates. `bash .harness/deviation-scan.example`: clean.
+- Not done: no independent `harness-supervise` pass yet; no consumer-repo run.

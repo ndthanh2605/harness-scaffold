@@ -8,24 +8,24 @@
 ## Plan
 
 - [x] 1. AC5: search past workpads for a rework traced to an unsettled decision.
-- [ ] 2. Step 4 sub-steps and one Step 6 report line in `harness-intake`.
-- [ ] 3. AC4 cold start: two fresh agents, two ambiguous requests, throwaway copy.
-- [ ] 4. Gate: `validate.sh quick` with shellcheck, deviation scan.
-- [ ] 5. Evidence, TEST_MATRIX row, `human_review`.
+- [x] 2. Step 4 sub-steps and one Step 6 report line in `harness-intake`.
+- [x] 3. AC4 cold start: two fresh agents, two ambiguous requests, throwaway copy.
+- [x] 4. Gate: `validate.sh quick` with shellcheck, deviation scan.
+- [x] 5. Evidence, TEST_MATRIX row, `human_review`.
 
 ## Acceptance Criteria
 
-- [ ] AC1 Step 4 settles open decisions
-- [ ] AC2 no lane, gate or risk rule changed
-- [ ] AC3 within rule budget, no repo-only citation
-- [ ] AC4 cold start on two requests
+- [x] AC1 Step 4 settles open decisions
+- [x] AC2 no lane, gate or risk rule changed
+- [x] AC3 within rule budget, no repo-only citation
+- [x] AC4 cold start on two requests
 - [x] AC5 rework search recorded
 
 ## Validation
 
-- [ ] `TESTS_JOBS=4 bash scripts/validate.sh quick` with shellcheck on `PATH` — whole gate
-- [ ] `bash .harness/deviation-scan.example` — markers and undeclared files
-- [ ] AC4 cold start by fresh agents
+- [x] `TESTS_JOBS=4 bash scripts/validate.sh quick` with shellcheck on `PATH` — whole gate
+- [x] `bash .harness/deviation-scan.example` — markers and undeclared files
+- [x] AC4 cold start by fresh agents
 
 ## Deviations
 
@@ -63,3 +63,14 @@ None.
   list, US-021 a ledger row). Searched with `grep -il rework` and
   `grep -i "assum|human chose|human decided|defer"` over `docs/stories/*.workpad.md`;
   only workpads were read, not commit history.
+- 2026-12-24: Skill change committed (`b435fba`). Cold start: two fresh agents
+  (Sonnet, Opus) on `git archive` copies of `b435fba` without this story's
+  files, one ambiguous request each; both looked facts up, asked one numbered
+  round with recommendations, and wrote "Cleared to proceed: no". Results in the
+  packet `## Evidence`.
+- 2026-12-24: One cold-start finding fixed in `bee6096`: "never change the lane"
+  read as a conflict when the scope is unknown; now an answer that changes the
+  scope reruns Step 3. Not a deviation: no lane, gate or risk rule changed.
+  A first gate run on `b435fba` was stopped for this edit.
+- 2026-12-24: Gate at `bee6096`: `validate.sh quick` passed (133 cases, shellcheck
+  0.12.0 clean), 2444 s; deviation scan clean. Status in_progress → human_review.
