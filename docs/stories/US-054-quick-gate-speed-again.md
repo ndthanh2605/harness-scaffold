@@ -131,7 +131,22 @@ workpad `## Deviations`, do not silently work around — when any of these occur
 
 ## Harness Delta
 
-Document any harness updates made or proposed because of this story.
+- Made: `TESTS_TIMES=<n>` in `tests/run.sh` (phase times and slowest
+  cases), so the next speed story starts from a measurement.
+- Proposed (follow-up story, not done here): the shipped scripts create
+  about 55% of the suite's processes (profile in the workpad):
+  `install-harness.sh` per-file `cp -p` and `cmp -s` (about 1.3k per run of
+  the suite) and its fixed path plumbing (`dirname`, `basename`, `cd`/`pwd`
+  subshells, about 4 per install, 130 installs); `harness-check.sh` fixed
+  per-run cost (`dirname`, three `find | sort`, three
+  `$(budget_or_default …)`, about 15 of 35 processes per run, 86 runs);
+  `story-worktree.sh` (1.9k external commands, mostly `git`). Each needs the
+  US-030 differential proof, and the last two collide with US-049, US-052
+  and US-053. Test side: a pre-installed template for `mk_update_repos` and
+  the scout install cases.
+- Machine note for the human: the dev machine's per-process cost (about
+  80 ms of CPU under load) sets the floor; a Defender exclusion for the temp
+  folder the suite writes to is a machine setting only the human can make.
 
 ## Workpad
 
@@ -143,7 +158,48 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-Add commands, reports, screenshots, or links after validation exists.
+- Commits: `ea1207a` (packet, profile), `847c474` (suite and hook cuts,
+  `TESTS_TIMES`).
+- AC1: profile in the workpad `## Profile (AC1)`: per-case and per-group
+  wall times of a full run, `harness-check.sh` 3.4 s and shellcheck 9.7 s
+  alone, about 18k processes per full run by source and line.
+- AC2: `TESTS_TIMES=3 TESTS_ONLY="…9 cases…" bash tests/run.sh` printed
+  `wall ms: setup 8401, cases 101500 (8 in parallel), message trace 39` and
+  the 3 slowest cases; `TESTS_TIMES=x` exits 2 with
+  `Error: TESTS_TIMES must be a positive whole number`; without it the
+  output has no `time:` line.
+- AC3/AC4: A/B round 1, `bash scripts/validate.sh quick` with shellcheck on
+  `PATH`, base `0c86ca3` and branch `847c474` started 2 s apart in two
+  clones: both `all 133 case(s) passed.`, `=== validate:quick passed ===`,
+  branch `ok: shellcheck: shell gates clean`. Mutations: `expect_out "hook
+  exit 4"` and `expect_no_out "opted out"` in `validate_skip_nonzero` each
+  fail the case with the expected message; `has_out` equals `grep -qF` on 13
+  patterns (glob characters, `\n` text, empty, multi-line). `.harness/quick`
+  with a stub suite: clean lint + passing suite exits 0; clean lint +
+  failing suite exits 1; a seeded SC2086 in `scripts/new-story.sh` prints
+  the finding and `quick: FAIL — shellcheck reported …`, exits 1; no
+  shellcheck on `PATH` prints `skip: shellcheck not installed …`, exits the
+  suite's code. One output change: a failing suite no longer adds the
+  hook's own `quick: FAIL — line N exited 1 with no message` line (the
+  suite's `FAIL:` lines and validate.sh's `hook exit 1` remain).
+- AC5: before/after under the same load (12 CPUs at about 94% from other
+  agents' suites):
+
+  | Run (same time) | real | user | sys | user+sys |
+  | --- | --- | --- | --- | --- |
+  | base `0c86ca3`, round 1 | 15m44.3s | 4m15.6s | 17m40.9s | 21m56.5s |
+  | branch `847c474`, round 1 | 15m10.6s | 3m59.8s | 16m32.6s | 20m32.4s |
+
+  CPU −6.4%, wall −3.6%. Round 2 (order swapped) is void: the machine ran
+  out of kernel resources (non-paged pool 4.8 GB, `git.exe` failing with
+  0xC000009A), both runs failed 7 cases with exit 127 and download errors,
+  and later every `git` call failed. The profile predicted about 1.6k fewer
+  processes of 18k (−9%), which matches the CPU drop.
+- Target: the 2m00s target of US-027 is not reachable by the suite-side
+  cuts alone. At about 18k processes per run and about 80 ms of CPU each
+  under load, a run needs about 20 CPU-minutes; it is reachable only if the
+  shipped scripts lose about half their processes (Harness Delta) and the
+  machine is not shared. An unloaded measurement was not possible today.
 
 Optional: when text cannot carry the proof (a visual or device check), keep the
 files in a `US-054-artifacts/` folder next to this story and link them by

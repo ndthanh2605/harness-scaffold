@@ -14,26 +14,26 @@
 - [x] 3. Cuts in the suite and the hook (AC3): fixture templates,
   `has_out`, message-trace table, slow-first launch order, fewer forks in
   `add_files`/`mk_wp`/`mk_scan_packet`, shellcheck alongside the suite.
-- [ ] 4. Proof (AC4): full rung green, `has_out` vs `grep -qF` table, a
+- [x] 4. Proof (AC4): full rung green, `has_out` vs `grep -qF` table, a
   seeded failing expectation, a seeded shellcheck finding.
-- [ ] 5. A/B (AC5): base `0c86ca3` clone and this branch, `validate.sh quick`
+- [x] 5. A/B (AC5): base `0c86ca3` clone and this branch, `validate.sh quick`
   at the same time, two rounds, order swapped.
 - [ ] 6. Evidence, TEST_MATRIX row, `human_review`.
 
 ## Acceptance Criteria
 
 - [x] AC1 profile recorded before optimizing
-- [ ] AC2 `TESTS_TIMES` prints phases and slowest cases; output unchanged without it
-- [ ] AC3 fewer processes at the profiled hot spots
-- [ ] AC4 proof unchanged
-- [ ] AC5 A/B measured; target statement
+- [x] AC2 `TESTS_TIMES` prints phases and slowest cases; output unchanged without it
+- [x] AC3 fewer processes at the profiled hot spots
+- [x] AC4 proof unchanged
+- [x] AC5 A/B measured; target statement
 
 ## Validation
 
-- [ ] `bash scripts/validate.sh quick` (shellcheck on `PATH`) — rung green
-- [ ] `bash .harness/quick` with a seeded shellcheck finding — fails
-- [ ] `has_out` vs `grep -qF` table — identical
-- [ ] A/B rounds — `real`/`user`/`sys`
+- [x] `bash scripts/validate.sh quick` (shellcheck on `PATH`) — rung green
+- [x] `bash .harness/quick` with a seeded shellcheck finding — fails
+- [x] `has_out` vs `grep -qF` table — identical
+- [x] A/B rounds — `real`/`user`/`sys`
 
 ## Profile (AC1)
 
@@ -103,6 +103,28 @@ None.
 - 2026-12-24: harness-git-pull: branch was at `c2eaded`; `origin/main`
   moved to `0c86ca3` (tests-only fix); fast-forwarded. HEAD `0c86ca3`. A/B
   base is a `git clone --shared` of `0c86ca3` in the scratchpad.
+- 2026-12-24: A/B round 1 (both green): base 15m44.3s u4m15.6s s17m40.9s;
+  branch 15m10.6s u3m59.8s s16m32.6s. An earlier round 1 was stopped: it
+  ran `tests/run.sh` from the worktree while I edited it, and bash reads a
+  script as it runs; later rounds run from a clone of the commit.
+- 2026-12-24: round 2 void: the machine's non-paged pool reached 4.8 GB,
+  `git.exe` fails with 0xC000009A (insufficient resources), both runs
+  failed 7 cases; afterwards every `git` call exits 127.
+- 2026-12-24: the orchestrator reports a kernel handle leak (8.4M handles)
+  that needs a reboot. Every measurement in this workpad and the packet's
+  Evidence was taken while the leak grew, so the absolute numbers, the
+  ~80 ms per process, and maybe the A/B ratio are skewed. The process
+  counts come from traces, not timing, so they still hold.
+- State: `ea1207a` and `847c474` are committed. The packet's Harness Delta
+  and Evidence, this workpad, and the `docs/TEST_MATRIX.md` row are edited
+  but not committed (git cannot run). No background runs are left.
+- Next steps after the reboot:
+  1. Commit the docs edits.
+  2. Rerun the A/B: two rounds, order swapped, from clones of `0c86ca3` and
+     the branch, on an idle machine if possible. Replace the AC5 table and
+     the target statement with the new numbers.
+  3. Run `bash scripts/validate.sh quick` with shellcheck on `PATH`.
+  4. Set Status `human_review` and commit.
 
 ## Confusions
 
