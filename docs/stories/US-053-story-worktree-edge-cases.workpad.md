@@ -125,3 +125,9 @@ it to a follow-up.
   (`TESTS_JOBS=4`, 6 min), `harness-check.sh` clean (55 packets), shellcheck
   0.12.0 and 0.9.0 clean on every shell file. Status `in_progress` ->
   `human_review`: no open deviation (D1 ratified), Evidence holds the proof.
+- 2026-12-24 (orchestrator): rebased onto `fd9f1e9` (docs-only US-052 close-out,
+  no conflict). `validate.sh quick` passed on `a7e41fb` (143/143). An independent
+  supervise found no defect and ran the cold start of the skill text (passed);
+  Evidence updated with both and with the current commit ids. Approved
+  `human_review → merging` under the human's 2026-12-24 go-ahead to settle
+  decisions.

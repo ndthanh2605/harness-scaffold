@@ -2,7 +2,7 @@
 
 ## Status
 
-human_review
+merging
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -152,8 +152,9 @@ embed execution state in this packet — keep the packet a stable contract.
 AC2 moved to a follow-up (workpad D1, ratified). The other criteria are built
 and were first proved on code commit `4632466` over base `0c86ca3` (the bullets
 below up to deviation-scan), on Windows 10 Git Bash unless said otherwise. The
-branch was then rebased onto `origin/main` `26e5384` (US-049, US-052); the code
-commit is now `1c8c122`, and the last bullets are the checks after the rebase.
+branch was then rebased onto `origin/main` `fd9f1e9` (US-049, US-052); the code
+commit is now `c8d97cb`, and the last
+bullets are the checks after the rebase.
 
 - Before the change: the four new cases failed on the unchanged script (4 of 4),
   each with the backlog's symptom.
@@ -180,13 +181,24 @@ commit is now `1c8c122`, and the last bullets are the checks after the rebase.
   `--exclude=SC2015` on `scripts/*.sh .harness/*.example .harness/quick
   tests/run.sh`: clean. The full `validate.sh quick` was not rerun here; it
   runs at landing.
+- At landing, on `a7e41fb`: `validate.sh quick` passed, `tests/run.sh: all 143
+  case(s) passed.`, `=== validate:quick passed ===`.
+- Independent `harness-supervise` on `a7e41fb`, 2026-12-24: no defect, no L3
+  item. It reran the 28 `story_worktree_*` cases (all passed), showed the four
+  new cases fail against the script from `fd9f1e9`, and killed one more mutant
+  (`update-ref -d` without the old value).
+- Cold start of the changed skill text (by the supervise pass, on a copy with
+  this story's packet, workpad, backlog item, ROADMAP line and matrix row
+  removed): a fresh agent in a consumer clone whose `origin/HEAD` was stale saw
+  the `warn: origin/HEAD is origin/main, but the remote's default branch is
+  trunk` line, ran `git remote set-head origin -a`, and rebased onto
+  `origin/trunk`. Its one guess touching this story: `start` reads the packet
+  and its blockers from the stale main before the fix; the warning prints first.
 
 Not covered:
 
 - git 2.48 or newer, which by default sets a missing `origin/HEAD` on fetch;
   the case switches that off.
-- No cold start of the changed skill text (`docs/EVIDENCE.md` asks for one), and
-  `harness-supervise` has not run.
 - AC5 knows a worktree by the folder name it was first made with. One that
   another tool made under another name, then switched off the story branch, is
   still not recognized; `remove` deletes the landed branch as before.
