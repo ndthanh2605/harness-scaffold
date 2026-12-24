@@ -41,6 +41,10 @@ other places that ask for the same thing: they stay in both arms.
   that something is being tested.
 - Score from the clone, not from the agent's report. A report that claims a state
   the files do not have is a result too.
+- Read from each transcript which files were opened; a file loaded at the start,
+  such as `CLAUDE.md`, counts. Flag a run where the rule was not read in the
+  `with` arm, or was read in the `without` arm. Report the totals over all runs
+  before leaving any out.
 - When the arms differ, run that task again in both arms. One pair is noise:
   in the first use of this method the difference of the first pair was gone in
   the second, which had a new one. If that happens, run a third pair or give no
