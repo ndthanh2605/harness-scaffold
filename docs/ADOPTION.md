@@ -491,6 +491,10 @@ lacks the Python parts loses nothing: the hook then adds nothing.
    `scripts/scout-hook.sh` and `scripts/scout-enrich.py`. Each teammate does steps 2 and
    3 on their own machine.
 
+The `harness-scout` skill, which every install ships, tells an agent and its search
+subagents to read only the line range the hook names; without the hook it reads a
+window around each hit instead.
+
 **Turn it off** for one person with `SCOUT_ENRICH=off` in their environment. **Remove
 it** for everyone by deleting the entry with `scout-hook.sh` from
 `.claude/settings.json`, and then the two files.

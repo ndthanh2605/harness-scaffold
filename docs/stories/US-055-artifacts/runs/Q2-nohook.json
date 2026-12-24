@@ -1,0 +1,48 @@
+{
+ "run": "Q2-nohook",
+ "reads": 5,
+ "read_lines": 112,
+ "searches": 3,
+ "globs": 0,
+ "enriched": 0,
+ "other_tools": [
+  "Bash"
+ ],
+ "tokens_in": 99800,
+ "tokens_out": 3133,
+ "cost_usd": 0.1595,
+ "turns": 10,
+ "read_windows": [
+  {
+   "file": "overlay_real_photos.py",
+   "offset": 858,
+   "limit": 42
+  },
+  {
+   "file": "overlay_real_photos.py",
+   "offset": 980,
+   "limit": 24
+  },
+  {
+   "file": "overlay_real_photos.py",
+   "offset": 1310,
+   "limit": 14
+  },
+  {
+   "file": "overlay_real_photos.py",
+   "offset": 1455,
+   "limit": 14
+  },
+  {
+   "file": "eval_synthetic_heads.py",
+   "offset": 1000,
+   "limit": 18
+  }
+ ],
+ "grade": {
+  "definition": "right",
+  "callers_found": "7/7",
+  "extra_callers": 0,
+  "result": "right"
+ }
+}

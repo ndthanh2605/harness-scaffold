@@ -326,41 +326,28 @@ proposed
 
 ### Title
 
-Scout Enrichment Has No Skill
+A New Script Can Go Unshipped Unnoticed
 
 ### Discovered While
 
-US-042, which ported SWELSP's grep-enrichment hook to `scripts/scout-enrich.py`,
-2026-12-22.
+US-042 and the backlog item "Scout Enrichment Has No Skill" (archived by US-055,
+2026-12-24), which carried this as "Also worth doing".
 
 ### Current Pain
 
-US-046 ships the hook with `install-harness.sh --with-scout`. No skill tells an agent
-or a subagent that the enrichment exists, so they may still read whole files.
+The manifest drift check covers shipped skill directories only. A new file under
+`scripts/` that the manifest does not name is installed nowhere, and no check says so.
 
 ### Evidence
 
-`docs/GARDEN_LEDGER.md` → `manifest-list-in-prose` (count 4): the existing manifest
-drift check only covers shipped skill directories, so a new file under `scripts/`
-is caught by nothing. `scripts/scout-enrich.py` was the case that found it.
-
-US-048 measured the skill text first (2026-12-23, 16 Sonnet runs in a `--with-scout`
-clone of DienChan, `docs/stories/US-048-artifacts/results.md`). With the hook alone the
-agent was right 8 of 8 times and read 20 lines in all; with the text, 8 of 8 and 0
-lines, 24% lower cost, fewer searches and turns. By the rule committed before the runs
-the text helps; in absolute terms the gain is small, because the hook already does
-most of the work.
+`docs/GARDEN_LEDGER.md` → `manifest-list-in-prose` (count 4):
+`scripts/scout-enrich.py` was the case that found it.
 
 ### Suggested Improvement
 
-`.claude/skills/harness-scout/SKILL.md` — the Explore-subagent dispatch
-contract, with a preamble that tells the subagent the enrichment exists so it
-can rely on enclosing-symbol context instead of re-reading whole files. Measure
-first whether the text helps: the steps are in `docs/ROADMAP.md`, 6e.
-
-Also worth doing: extend the manifest drift check so every file in
-`scripts/` must be in the manifest or on an explicit exclusion list, so the next
-script cannot go unshipped unnoticed.
+Extend the manifest drift check in `scripts/harness-check.sh`: every file in
+`scripts/` must be in the manifest, in `SCOUT_FILES`, or on an explicit exclusion
+list.
 
 ### Risk
 
@@ -689,3 +676,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - Skill Frontmatter Is Not Checked (done)
 - Hook Exec-Bit Check Misses a Symlinked Hook and a Pre-Commit Run (done)
 - A Story Cannot Say Which Stories Block It (done)
+- Scout Enrichment Has No Skill (done)

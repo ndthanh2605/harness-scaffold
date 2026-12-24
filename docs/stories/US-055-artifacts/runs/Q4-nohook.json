@@ -1,0 +1,51 @@
+{
+ "run": "Q4-nohook",
+ "reads": 6,
+ "read_lines": 121,
+ "searches": 5,
+ "globs": 0,
+ "enriched": 0,
+ "other_tools": [],
+ "tokens_in": 90196,
+ "tokens_out": 3123,
+ "cost_usd": 0.1239,
+ "turns": 12,
+ "read_windows": [
+  {
+   "file": "overlay_real_photos.py",
+   "offset": 144,
+   "limit": 25
+  },
+  {
+   "file": "overlay_real_photos.py",
+   "offset": 980,
+   "limit": 28
+  },
+  {
+   "file": "overlay_real_photos.py",
+   "offset": 1450,
+   "limit": 18
+  },
+  {
+   "file": "analyze_consistency.py",
+   "offset": 1570,
+   "limit": 12
+  },
+  {
+   "file": "check_face3d_parity.py",
+   "offset": 366,
+   "limit": 16
+  },
+  {
+   "file": "eval_synthetic_heads.py",
+   "offset": 552,
+   "limit": 22
+  }
+ ],
+ "grade": {
+  "definition": "right",
+  "callers_found": "6/6",
+  "extra_callers": 0,
+  "result": "right"
+ }
+}

@@ -193,6 +193,7 @@ are shipped:
 | `harness-git-push` | `validate.sh quick` + range secret scan, push, record the pushed range (no PR) |
 | `harness-supervise` | L2 independent re-verification at `in_progress -> human_review` |
 | `harness-gardener` | Periodic weed sweep; tallies patterns and promotes recurring ones to checks. Run `harness-gardener audit` once after installing into a repo for a baseline (rung timings, a start from the docs alone, where past bugs came from and whether a check would notice them again, one verdict per layer) |
+| `harness-scout` | Hand a "where is X, what calls X" search to an Explore subagent that reads only the enclosing definitions; uses the scout hook when installed |
 | `principle-default-posture` | Calibrate how autonomously to proceed at the start of a task |
 | `principle-invariant-markers` | How `[INVARIANT]` marks a plan element that cannot change silently |
 | `principle-plan-deviation` | Stop, record and ratify when a plan invariant must change |

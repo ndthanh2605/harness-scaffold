@@ -34,6 +34,7 @@ Read in this order:
 10. `.claude/skills/` for skill contracts:
     - `harness-intake` — feature intake, lane classification, story location (invoke at task start)
     - `harness-gardener` — periodic weed sweep; a recurring failure pattern is tallied in `docs/GARDEN_LEDGER.md` and promoted to a check, not prose (see `docs/HARNESS.md` → `## Growth Rule`)
+    - `harness-scout` — hand a cross-file "where is X, what calls X" search to an Explore subagent with a prompt that reads only enclosing definitions
     - `harness-git-worktree`, `harness-git-pull`, `harness-git-commit`, `harness-git-push` — git workflow contracts (use these, not the global commit-commands skills). Each story runs in its own worktree and branch and lands on `main` as a fast-forward; there is no PR merge step.
 
 This harness does not ship with a project-specific `SPEC.md`. When the human
