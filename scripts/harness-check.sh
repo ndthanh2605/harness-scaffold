@@ -391,9 +391,11 @@ if [ -f scripts/install-harness.sh ]; then
     [ -f "$me" ] || viol "scripts/install-harness.sh: manifest entry '$me' does not exist in this repo — remove the entry from the manifest heredoc, or restore the file"
   done
 
-  # Every file under scripts/ ships (US-057): it is a manifest source, a
+  # Every tracked file under scripts/ ships (US-057): it is a manifest source, a
   # SCOUT_FILES entry (installed with --with-scout), or listed here as never
-  # installed downstream. Proven by tests/run.sh case_manifest_script_not_shipped.
+  # installed downstream. Untracked files (__pycache__, editor swap files) are
+  # not checked; outside a git work tree every file is.
+  # Proven by tests/run.sh case_manifest_script_not_shipped.
   local_only_scripts=(
     scripts/install-harness.sh   # runs from this repository; it does not install itself
   )
@@ -408,7 +410,11 @@ if [ -f scripts/install-harness.sh ]; then
   while IFS= read -r sf; do
     [ -n "${script_ships[$sf]:-}" ] \
       || viol "scripts/install-harness.sh: '$sf' is not installed downstream — add it to the manifest heredoc or SCOUT_FILES in scripts/install-harness.sh, or to local_only_scripts in scripts/harness-check.sh if it must not ship"
-  done < <(find scripts -type f 2>/dev/null | sort)
+  done < <(if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+             git ls-files -- scripts
+           else
+             find scripts -type f 2>/dev/null | sort
+           fi)
 
   # Shipped files must not cite a numbered decision record: the installer ships
   # none, so every consumer would get a citation it cannot resolve. A seed entry
