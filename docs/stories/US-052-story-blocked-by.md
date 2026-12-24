@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+human_review
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -135,7 +135,13 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-Add commands, reports, screenshots, or links after validation exists.
+- Red on the unchanged script: `TESTS_ONLY="story_worktree_start_blocked story_worktree_blocked_by_ids story_worktree_blocked_by_format" bash tests/run.sh` → 3 of 3 failed (`start US-105` exit 0 where 1 is expected).
+- Green: the three cases, then all `story_worktree_*` with `new_story_paths`, `new_story_refusals` and `skills_call_scripts` → 27 of 27.
+- Mutations on a throwaway clone, each checked applied, 10 of 10 caught: no call in `start`; no blocker ever open; only the first ID of a line read; unread line ignored; blocker status read from `HEAD`; HTML comments read; fenced blocks read; read failure ignored; heading case-sensitive; unresolvable blocker ignored.
+- Linux (WSL, mawk 1.3.4, bash 5.2): 7 of 7 cases run there (the `start` cases, the three new ones included, and `story_worktree_rare_messages`).
+- `TESTS_JOBS=4 bash scripts/validate.sh quick` with shellcheck 0.12.0 on Git Bash at `d6181a7`: harness-check clean, `shellcheck: shell gates clean`, 136 of 136 cases, message trace clean, `=== validate:quick passed ===` (2448 s, with other validation runs on the machine).
+- `bash .harness/deviation-scan.example`: clean.
+- Not covered: Linux CI on the pushed range (the branch is not pushed); a cold start of the changed skill text; no `harness-supervise` run (left to the orchestrator); not rebased onto the US-048 commits that reached `origin/main` during the run.
 
 Optional: when text cannot carry the proof (a visual or device check), keep the
 files in a `US-052-artifacts/` folder next to this story and link them by

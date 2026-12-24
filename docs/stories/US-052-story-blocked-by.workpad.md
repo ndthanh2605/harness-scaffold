@@ -10,22 +10,23 @@
 - [x] 1. Cases first: `story_worktree_start_blocked`, `story_worktree_blocked_by_ids`, `story_worktree_blocked_by_format`; red on the base
 - [x] 2. `story-worktree.sh`: read the section from the packet on main, resolve each ID with `find_packet`, refuse in `start`
 - [x] 3. Template sections, skill text, `scripts/README.md`
-- [ ] 4. Mutations of the new rules on copies
-- [ ] 5. `validate.sh quick` with shellcheck, message trace clean
+- [x] 4. Mutations of the new rules on copies
+- [x] 5. `validate.sh quick` with shellcheck, message trace clean
 
 ## Acceptance Criteria
 
-- [ ] AC1: refuse while a blocker is not done on the remote main
-- [ ] AC2: ID resolution, unknown and ambiguous IDs, high-risk bundles
-- [ ] AC3: unreadable lines refused; what blocks nothing
-- [ ] AC4: templates, skill, message coverage
+- [x] AC1: refuse while a blocker is not done on the remote main
+- [x] AC2: ID resolution, unknown and ambiguous IDs, high-risk bundles
+- [x] AC3: unreadable lines refused; what blocks nothing
+- [x] AC4: templates, skill, message coverage
 
 ## Validation
 
 - [x] Red first: `TESTS_ONLY="story_worktree_start_blocked story_worktree_blocked_by_ids story_worktree_blocked_by_format" bash tests/run.sh` on the unchanged script → 3 of 3 failed (`start US-105` exit 0 where 1 is expected)
-- [ ] Green: the same three
-- [ ] Mutations on copies
-- [ ] `TESTS_JOBS=4 bash scripts/validate.sh quick` with shellcheck
+- [x] Green: the same three, and all 24 `story_worktree_*` cases with 3 related ones → 27 of 27
+- [x] Mutations on a throwaway clone: 10 of 10 caught (packet Evidence)
+- [x] `TESTS_JOBS=4 bash scripts/validate.sh quick` with shellcheck 0.12.0 at `d6181a7` → 136 of 136, `=== validate:quick passed ===`, 2448 s
+- [x] `bash .harness/deviation-scan.example` → clean; the three new cases on Linux (WSL, mawk) → pass
 
 ## Deviations
 
@@ -53,3 +54,9 @@ None.
   (`remove`, a warning in `start`), US-049 and US-054 edit `tests/run.sh`. Edits
   here are two functions, one call in `cmd_start`, `PACKET` in `find_packet`,
   and a contiguous block of cases.
+- 2026-12-24: Synced `story/US-052-story-blocked-by` with `origin/main`
+  (`0c86ca3`). Result: clean. HEAD: `785c334`.
+- 2026-12-24: US-048 reached `origin/main` during the full run. It appends a
+  `TEST_MATRIX.md` row where this story does; the landing rebase keeps both.
+- 2026-12-24: `harness-check.sh` existence check for listed IDs not added
+  (packet Design Notes).
