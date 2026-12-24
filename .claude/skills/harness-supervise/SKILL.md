@@ -4,8 +4,9 @@ description: >
   Independently re-verify a story at the in_progress → human_review gate:
   confirm Declared Files match what was actually touched, every workpad
   Deviation is ratified (not open), every Validation command actually passes
-  when rerun, and any Evidence field genuinely substantiates its claim with
-  the right kind of proof for the change.
+  when rerun, any Evidence field genuinely substantiates its claim with
+  the right kind of proof for the change, and the diff does what each
+  acceptance criterion asks.
   Mechanizes the harness's L2 enforcement tier (evidence + independent
   rerun), and feeds each defect it finds into docs/GARDEN_LEDGER.md.
   Produces a verification report, never an approval — must escalate,
@@ -100,14 +101,28 @@ the taxonomy protects would defeat the taxonomy itself.
      service or settings outside the checkout. Then report `cold start not run: <document>`, the
      reason, and the prompt to use.
 
-5. **L3 scan.** Before concluding, check whether anything touched in this
+5. **Acceptance criteria.** Read the story's `## Product Contract` and each
+   acceptance criterion against the diff of the Step 1 range itself; a ticked
+   box in the workpad is not proof. Sort every shortfall into one of three lists:
+   - **Missing or partial:** a criterion, or part of one, that no change does.
+   - **Wrong:** a change that does something other than a criterion or the
+     Product Contract says, or breaks one.
+   - **Not asked for:** a behavior change no criterion or Product Contract
+     sentence asks for. The story's own packet, workpad, tests and matrix row
+     are not on it.
+
+   Quote the criterion for each finding (for "not asked for", the nearest one,
+   or `none`) and name the file and line.
+
+6. **L3 scan.** Before concluding, check whether anything touched in this
    change falls under the Hard Boundary above. If so, stop treating it as a
    normal finding — list it explicitly under "Needs your decision," not under
    any verified section, regardless of how confident the rerun was.
 
-6. **Ledger feed.** For each finding from Steps 1–4 that names a defect
+7. **Ledger feed.** For each finding from Steps 1–5 that names a defect
    (an undeclared file, an open deviation, a failed rerun, unsubstantiated
-   evidence, proof missing for a kind, a failed cold start), ask: could an L0
+   evidence, proof missing for a kind, a failed cold start, a criterion
+   missing, partial or wrong), ask: could an L0
    check (`scripts/harness-check.sh`, a `.harness/quick` gate) or an L1 hook
    have caught it before review? Then
    append or update a `docs/GARDEN_LEDGER.md` row. Reuse an existing `id`
@@ -116,20 +131,22 @@ the taxonomy protects would defeat the taxonomy itself.
    `impact` with `L2 (supervise <story id>):` and end it with
    `L0-catchable: yes — <which check>` or `L0-catchable: no — <why>`. Never
    change a row's `status`: promotion stays with `harness-gardener` and its
-   Rule of Three. Pure L3 items from Step 5 get no row, nor does
-   a cold start you could not run. No defect, no write.
+   Rule of Three. Pure L3 items from Step 6 get no row, nor does
+   a cold start you could not run or a change not asked for. No defect, no write.
 
-7. **Report.** Produce a short report with exactly two sections:
-   - **Verified (L0–L2):** each check from Steps 1–4 that passed, one line
+8. **Report.** Produce a short report with exactly two sections:
+   - **Verified (L0–L2):** each check from Steps 1–5 that passed, one line
      each, with the command/output that proves it — not just "looks fine."
+     For Step 5, name the criteria met.
    - **Needs your decision:** anything from Step 2 (open deviation), Step 3
      (failed or unverifiable rerun), Step 4 (unsubstantiated evidence, proof
      missing for a kind or contradicting the claim, a cold start that failed or
-     was not run), or
-     Step 5 (L3 touch) — one line each, naming the item and why it needs a
+     was not run), Step 5 (the three lists, each under its own label and
+     reading `none` when empty), or
+     Step 6 (L3 touch) — one line each, naming the item and why it needs a
      human, not a restatement of the whole diff. Put what makes the story's main
      claim doubtful first. End each defect line with
-     the ledger `id` Step 6 wrote.
+     the ledger `id` Step 7 wrote.
 
    If "Needs your decision" is empty, say so explicitly — do not omit the
    section.
@@ -140,7 +157,7 @@ A two-section verification report (above), left for the human to read at the
 `in_progress → human_review` gate (or alongside a `HARNESS_BACKLOG.md`
 closure claim). This skill never changes a story's `## Status` field and
 never marks a backlog item `implemented` — that remains the human's call,
-informed by this report. Its only file write is the Step 6 ledger rows.
+informed by this report. Its only file write is the Step 7 ledger rows.
 
 ## Related Skills
 
