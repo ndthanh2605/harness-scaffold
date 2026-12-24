@@ -21,7 +21,7 @@
 - [x] AC2: nine accepted forms give neither a FAIL nor a frontmatter `warn:`, beside every shipped skill
 - [x] AC3: a link and a link to a link fail by the target's mode; a folder, an untracked file, a path outside the repository and a self-link warn
 - [x] AC4: a partial commit passes on its own index, the next commit fails in the hook
-- [ ] AC5: every new message has a case, `validate:quick passed` with shellcheck — was true at `8bb3605` (136 of 136); the full gate on the rebased head runs at landing
+- [x] AC5: every new message has a case, `validate:quick passed` with shellcheck — 136 of 136 at landing; CI run 51580133801 green
 
 ## Validation
 
@@ -62,3 +62,7 @@ empty.
   Approved `human_review → merging` under the human's go-ahead to settle decisions.
   Rebased onto `4821035` (TEST_MATRIX: rows kept in id order). The full gate runs on
   this head before landing.
+- 2026-12-24: Landed in `96f270b..0151936` on `origin/main`. The full gate passed on
+  the head before the last rebase (136 of 136, 11m13s), `harness-check.sh` passed
+  after that rebase over the docs-only `96f270b`, and CI run 51580133801 is green.
+  AC5 is proven. Status merging → done.

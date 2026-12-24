@@ -2134,3 +2134,77 @@ Normal. It becomes L3 if it changes a lane or a gate instead of adding questions
 ### Status
 
 done (US-051, pushed c8743f3..4821035 on 2026-12-24; CI run 51578039801 green)
+
+## Missing Harness Capability
+
+### Title
+
+Skill Frontmatter Is Not Checked
+
+### Discovered While
+
+The same review: `scripts/check-frontmatter.mjs` in mattpocock/skills at `6634aff`.
+
+### Current Pain
+
+A `SKILL.md` with broken frontmatter, or without `name` or `description`, may not
+load, and no gate says so here or in a consumer repository.
+
+### Evidence
+
+`scripts/harness-check.sh` contains no frontmatter rule (searched 2026-12-22).
+Not observed here: all 12 skills open with a frontmatter block today.
+
+### Suggested Improvement
+
+`scripts/harness-check.sh`: fail when a `SKILL.md` has no closed frontmatter block,
+or its `name` or `description` is missing or empty, or `name` differs from the
+folder. Add a `tests/run.sh` case. Full YAML parsing would need a dependency, so
+leave it out and say so.
+
+### Risk
+
+Tiny to normal: one check, no new file.
+
+### Status
+
+done (US-049, pushed 96f270b..0151936 on 2026-12-24; CI run 51580133801 green)
+
+## Missing Harness Capability
+
+### Title
+
+Hook Exec-Bit Check Misses a Symlinked Hook and a Pre-Commit Run
+
+### Discovered While
+
+US-033 supervise, 2026-12-15 (findings F5 and F6).
+
+### Current Pain
+
+`scripts/harness-check.sh` fails a rung hook that git tracks without its exec
+bit. In two rare setups it passes instead, without a warning, and the hook
+still fails in a Linux checkout.
+
+### Evidence
+
+Both reproduced by the US-033 reviewer. F5: `.harness/quick` is a symlink to a
+file tracked as `100644`; the check passes, because it reads the mode of the
+link (`120000`) only, and `validate.sh` fails in the Linux clone. F6: the
+harness is in a subfolder of a linked worktree, and `harness-check.sh` runs from
+a pre-commit hook; git exports `GIT_DIR` there, so `git ls-files` finds no hook
+and the check passes.
+
+### Suggested Improvement
+
+F5: for a hook tracked as `120000`, check the mode of the file it points to. F6:
+find the hooks from the top of the worktree, or clear the exported `GIT_DIR`
+without losing the index of the commit in progress. Add a case for each.
+
+### Risk
+
+Tiny to normal: one check, no new file.
+
+### Status
+
+done (US-049, pushed 96f270b..0151936 on 2026-12-24; CI run 51580133801 green)

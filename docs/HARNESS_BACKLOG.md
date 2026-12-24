@@ -272,41 +272,6 @@ agent has replayed tasks A and C with the new text yet)
 
 ### Title
 
-Skill Frontmatter Is Not Checked
-
-### Discovered While
-
-The same review: `scripts/check-frontmatter.mjs` in mattpocock/skills at `6634aff`.
-
-### Current Pain
-
-A `SKILL.md` with broken frontmatter, or without `name` or `description`, may not
-load, and no gate says so here or in a consumer repository.
-
-### Evidence
-
-`scripts/harness-check.sh` contains no frontmatter rule (searched 2026-12-22).
-Not observed here: all 12 skills open with a frontmatter block today.
-
-### Suggested Improvement
-
-`scripts/harness-check.sh`: fail when a `SKILL.md` has no closed frontmatter block,
-or its `name` or `description` is missing or empty, or `name` differs from the
-folder. Add a `tests/run.sh` case. Full YAML parsing would need a dependency, so
-leave it out and say so.
-
-### Risk
-
-Tiny to normal: one check, no new file.
-
-### Status
-
-proposed
-
-## Missing Harness Capability
-
-### Title
-
 A Story Cannot Say Which Stories Block It
 
 ### Discovered While
@@ -335,45 +300,6 @@ stay valid.
 ### Risk
 
 Normal.
-
-### Status
-
-proposed
-
-## Missing Harness Capability
-
-### Title
-
-Hook Exec-Bit Check Misses a Symlinked Hook and a Pre-Commit Run
-
-### Discovered While
-
-US-033 supervise, 2026-12-15 (findings F5 and F6).
-
-### Current Pain
-
-`scripts/harness-check.sh` fails a rung hook that git tracks without its exec
-bit. In two rare setups it passes instead, without a warning, and the hook
-still fails in a Linux checkout.
-
-### Evidence
-
-Both reproduced by the US-033 reviewer. F5: `.harness/quick` is a symlink to a
-file tracked as `100644`; the check passes, because it reads the mode of the
-link (`120000`) only, and `validate.sh` fails in the Linux clone. F6: the
-harness is in a subfolder of a linked worktree, and `harness-check.sh` runs from
-a pre-commit hook; git exports `GIT_DIR` there, so `git ls-files` finds no hook
-and the check passes.
-
-### Suggested Improvement
-
-F5: for a hook tracked as `120000`, check the mode of the file it points to. F6:
-find the hooks from the top of the worktree, or clear the exported `GIT_DIR`
-without losing the index of the commit in progress. Add a case for each.
-
-### Risk
-
-Tiny to normal: one check, no new file.
 
 ### Status
 
@@ -628,6 +554,46 @@ Normal.
 
 proposed
 
+## Missing Harness Capability
+
+### Title
+
+Evidence-Stale Warning Is Blind Under GIT_DIR
+
+### Discovered While
+
+US-049, 2026-12-24.
+
+### Current Pain
+
+The `warn: evidence:` check of `scripts/harness-check.sh` can read the repository
+wrongly when the harness is in a subfolder of a linked worktree and the check
+runs from a pre-commit hook. It only warns, so no gate result changes, but a
+stale presented story can go unreported.
+
+### Evidence
+
+US-049 reproduced git's hook environment (workpad Notes, git 2.47.1.windows.1): a
+pre-commit hook of a linked worktree gets an absolute `GIT_DIR`, and git then
+takes the current folder for the top of the worktree. The hook exec-bit check
+unsets `GIT_DIR` for that reason; `ev_git`, which the evidence check uses, does
+not. The missed warning itself was seen in the code, not reproduced.
+
+### Suggested Improvement
+
+`scripts/harness-check.sh`: give `ev_git` the same environment as `hook_git`
+(`GIT_DIR` and `GIT_WORK_TREE` unset when git finds the repository without them,
+`GIT_INDEX_FILE` kept). Add a `tests/run.sh` case with a real pre-commit hook of a
+linked worktree, red before the change.
+
+### Risk
+
+Tiny to normal: one check, no new file.
+
+### Status
+
+proposed
+
 ## Archived
 
 Closed items (implemented, done, rejected) are kept verbatim, in their
@@ -683,3 +649,5 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - Rule Ablation Does Not Check That the Rule Was Read (done)
 - Supervise Does Not Compare the Diff With the Acceptance Criteria (done)
 - Intake Does Not Settle Open Decisions Before the Story Is Written (done)
+- Skill Frontmatter Is Not Checked (done)
+- Hook Exec-Bit Check Misses a Symlinked Hook and a Pre-Commit Run (done)

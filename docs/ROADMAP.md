@@ -10,7 +10,7 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-24, after US-050 and US-051.
+Last updated: 2026-12-24, after US-049, US-050 and US-051.
 Phases 2, 2b, 3, 4b and 5 are complete. Phase 4 has only the parked
 justification-comment item left. Phase 6: 6a and 6b are complete. Rule
 ablation (US-037) ran on replays of closed stories, at the human's request,
@@ -380,7 +380,7 @@ The human picked these `proposed` backlog items on 2026-12-24 to finish the over
 while US-048 runs in another session. Each story has its own worktree; none touches
 the files US-048 declares. They land one at a time as fast-forwards.
 
-- [ ] **US-049 Skill frontmatter and hook mode checks** (normal). Backlog: "Skill
+- [x] **US-049 Skill frontmatter and hook mode checks** (normal). Backlog: "Skill
   Frontmatter Is Not Checked", "Hook Exec-Bit Check Misses a Symlinked Hook and a
   Pre-Commit Run".
 - [x] **US-050 Supervise checks the acceptance criteria** (normal). Backlog:

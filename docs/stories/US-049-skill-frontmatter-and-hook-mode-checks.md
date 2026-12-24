@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -165,3 +165,7 @@ embed execution state in this packet — keep the packet a stable contract.
 - `bash .harness/deviation-scan.example`: clean.
 - Linux, WSL Debian (bash 5.2.37, git 2.47.3), a copy of the tree: the four cases above and `harness_check_packet_rules` → 5 of 5. A real working-tree symlink `.harness/quick -> ../tools/q.sh` with `q.sh` tracked `100644` made `harness-check.sh` print the new `FAIL:` line and `validate.sh quick` fail.
 - Not covered: macOS; Linux CI, which runs only after a push; YAML errors other than the listed ones; a `.harness/` folder that is itself a symlink (git lists nothing under it, as before this story).
+- Landed: pushed `96f270b..0151936` to `origin/main` on 2026-12-24.
+  `validate.sh quick` passed on the head before the last rebase (136 of 136 cases,
+  11m13s); `harness-check.sh` passed after the rebase over the docs-only `96f270b`.
+  CI run 51580133801 on `ubuntu-latest` green (50 s).
