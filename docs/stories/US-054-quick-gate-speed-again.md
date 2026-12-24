@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -217,6 +217,10 @@ embed execution state in this packet — keep the packet a stable contract.
   Delta: `install-harness.sh`, `harness-check.sh`, `story-worktree.sh`
   create about 55% of the suite's processes), which this story's
   invariants exclude, and likely fewer or cheaper cases on top.
+- Landed: pushed `1d571a0..8816304` on 2026-12-24. `bash scripts/validate.sh
+  quick` passed on the head before a docs-only rebase (143/143, real 7m43.7s,
+  user 4m09.7s, sys 14m09.5s), `harness-check.sh` ran after the rebase, and
+  Linux CI run 51606016187 is green.
 
 Optional: when text cannot carry the proof (a visual or device check), keep the
 files in a `US-054-artifacts/` folder next to this story and link them by

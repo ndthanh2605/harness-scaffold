@@ -151,6 +151,8 @@ Hottest lines:
 - 2026-12-24: Status `in_progress → human_review`: no open deviation (D1
   ratified), Evidence holds the proof, the rung is green. Follow-up for the
   shipped-script process cuts is in the packet's Harness Delta.
+- 2026-12-24: pushed `1d571a0..8816304`; Linux CI run 51606016187 green.
+  Status `merging → done`.
 
 ## Confusions
 

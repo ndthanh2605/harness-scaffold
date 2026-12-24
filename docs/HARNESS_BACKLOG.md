@@ -673,6 +673,58 @@ Normal.
 
 proposed
 
+## Missing Harness Capability
+
+### Title
+
+Shipped Scripts Create Most of the Quick Gate's Processes
+
+### Discovered While
+
+US-054, 2026-12-24 (its `## Harness Delta`; its invariants excluded shipped
+files).
+
+### Current Pain
+
+`bash scripts/validate.sh quick` takes about 8 minutes of wall time and 19
+CPU-minutes for 143 cases on an idle Windows Git Bash machine, against the
+2m00s target of US-027. The rung is bound by process creation, and cuts on the
+suite side do not reach the target.
+
+### Evidence
+
+The traced full run in the US-054 workpad (`## Profile (AC1)`, at `0c86ca3`,
+133 cases, about 18k processes): the shipped scripts create about 55% of them.
+
+- `scripts/install-harness.sh`: `cp -p` and `cmp -s` per manifest file, about
+  1.3k per run of the suite; about 4 path-handling processes (`dirname`,
+  `basename`, `cd`/`pwd` subshells) per install, over 130 installs.
+- `scripts/harness-check.sh`: about 15 of its 35 processes are fixed per run,
+  over 86 runs (`dirname`, three `find | sort`, three
+  `$(budget_or_default …)`).
+- `scripts/story-worktree.sh`: about 1.9k external commands, mostly `git`.
+
+US-054's suite-side cuts saved about 6% of CPU time.
+
+### Suggested Improvement
+
+1. Cut the processes in the three shipped scripts, each change with the US-030
+   differential proof (same behavior before and after).
+2. Test side: a pre-installed template for `mk_update_repos` and the scout
+   install cases.
+3. The 2m00s target probably also needs fewer or cheaper cases.
+
+Outside the repository, a Defender exclusion for the temp folder the suite
+writes to is a machine setting that only the human can make.
+
+### Risk
+
+Normal (shipped scripts).
+
+### Status
+
+proposed
+
 ## Archived
 
 Closed items (implemented, done, rejected) are kept verbatim, in their

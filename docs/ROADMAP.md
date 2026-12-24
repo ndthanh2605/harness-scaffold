@@ -10,7 +10,7 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-24, after US-049 to US-053 and US-055.
+Last updated: 2026-12-24, after US-049 to US-055. Phase 7 is complete.
 Phases 2, 2b, 3, 4b and 5 are complete. Phase 4 has only the parked
 justification-comment item left. Phase 6: 6a and 6b are complete. Rule
 ablation (US-037) ran on replays of closed stories, at the human's request,
@@ -394,7 +394,7 @@ the files US-048 declares. They land one at a time as fast-forwards.
 - [x] **US-053 Story worktree edge cases** (normal). Backlog: "Story Worktree Script
   Edge Cases Left After US-034", without its two data-loss entries (mount point,
   `refs/worktree/*`), which need a later high-risk story.
-- [ ] **US-054 Quick gate speed, again** (normal, human request 2026-12-24). The
+- [x] **US-054 Quick gate speed, again** (normal, human request 2026-12-24). The
   rung takes about 9 minutes on Git Bash against the 2-minute target of US-027.
   Time each case, then cut the slowest without dropping what any case proves.
 - [x] **Faked data and ablation reads** (tiny, no story). Backlog: "Evidence Rules
@@ -438,6 +438,12 @@ the files US-048 declares. They land one at a time as fast-forwards.
   the same commit that sets the story `done`.
 - `harness-supervise` now writes `docs/GARDEN_LEDGER.md` rows (Step 6), so
   a supervise agent is no longer strictly read-only.
+- The quick rung is bound by process creation on Git Bash (US-054): about 8 min
+  wall and 19 CPU-min for 143 cases on an idle machine. The shipped scripts create
+  about 55% of the suite's processes; suite-side cuts gave about −6% CPU. Run at
+  most two full `validate.sh quick` at a time: several full suites in parallel
+  exhausted kernel resources on 2026-12-24 (`git` failed with 0xC000009A, the
+  System process held about 8.4M handles, and only a reboot cleared it).
 
 ## Open Decisions
 
