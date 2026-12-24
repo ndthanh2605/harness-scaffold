@@ -179,10 +179,11 @@ status_on_main() (
   '
 )
 
-# Refuses a story whose packet lists a blocker that is not done on MAIN. A line
-# of "## Blocked By" is one or more story IDs, then an optional note; "None"; or
-# an indented continuation. HTML comments, and fenced blocks elsewhere, are
-# skipped. Any other line is refused, so no blocker is passed over unread.
+# Refuses a story whose packet lists a blocker that is not done on MAIN. Only the
+# heading "## Blocked By" (any case) opens the section. A line of it is one or
+# more story IDs, then an optional note; "None"; or an indented continuation.
+# HTML comments and fenced blocks are skipped, but a fence the section leaves
+# open is refused, as is any other line, so no blocker is passed over unread.
 check_blockers() {
   local section line rest b st blockers="" open="" items=0
   # Groups 2 and 5: the ID, and what follows it (and its slug, if written).
@@ -196,9 +197,10 @@ check_blockers() {
     fence   { if ($0 ~ /^[ \t]*(\140\140\140|~~~)/) fence = 0; next }
     { while ((i = index($0, "<!--")) && (j = index(substr($0, i), "-->"))) $0 = substr($0, 1, i - 1) substr($0, i + j + 2) }
     /^[ \t]*<!--/ { comment = 1; next }
-    !listed && /^[ \t]*(\140\140\140|~~~)/ { fence = 1; next }
-    /^##?[ \t]/ { listed = (tolower($0) ~ /^##[ \t]+blocked[ \t]+by([^a-z0-9]|$)/); next }
+    /^[ \t]*(\140\140\140|~~~)/ { fence = 1; inside = listed; next }
+    /^##?[ \t]/ { listed = (tolower($0) ~ /^## blocked by[ \t]*$/); next }
     listed && NF { gsub(/\]\([^)]*\)/, ""); gsub(/[][\140]|\*\*|__/, ""); print }
+    END { if (fence && inside) print "a fenced block that is never closed" }
   ')" || fail "could not read $PACKET on $MAIN — run: git fetch origin, then start again."
   while IFS= read -r line; do
     [ -n "$line" ] || continue
@@ -217,7 +219,7 @@ check_blockers() {
     fi
     [ "$st" = "done" ] || open="${open:+$open, }$b (${st:-no status})"
   done
-  [ -z "$open" ] || fail "$NAME is blocked by $open — land each with status done on $MAIN, or take it out of ## Blocked By in the packet there."
+  [ -z "$open" ] || fail "$NAME is blocked by $open — land each with status done on $MAIN. Ask the human before you take one out of ## Blocked By in the packet there."
 }
 
 worktree_root() { printf '%s\n' "${STORY_WORKTREE_DIR:-$MAIN_TREE.worktrees}"; }

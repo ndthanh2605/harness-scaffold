@@ -35,10 +35,11 @@ Cannot Say Which Stories Block It".
   `E07-US-007`). An ID with no packet, or with several, is refused, naming the
   story, the ID and the fix. A high-risk story is read from its `execplan.md`,
   both as the blocked story and as the blocker.
-- AC3: a line of the section that cannot be read is refused. Notes after the ID,
-  `None`, continuation lines, HTML comments and fenced examples block nothing.
-  Packets without the section, and packets from the templates as shipped, start
-  as before.
+- AC3: only a heading line that is exactly `## Blocked By` (any case, trailing
+  blanks allowed) opens the section. A line of it that cannot be read is
+  refused. Notes after the ID, `None`, continuation lines, HTML comments and
+  fenced blocks, inside the section or not, block nothing. Packets without the
+  section, and packets from the templates as shipped, start as before.
 - AC4: `docs/templates/story.md` and the high-risk `execplan.md` carry the
   optional section, the `harness-git-worktree` skill states the refusal, and
   every new message is printed by a `tests/run.sh` case.
@@ -56,7 +57,13 @@ Cannot Say Which Stories Block It".
     count, so a note may name other stories.
   - Every other line is refused. A blocker written in a form the script does not
     know is then reported, not skipped.
-  - The heading is matched without regard to case (`## Blocked by`).
+  - The heading is `## Blocked By` in any case (`## Blocked by`). A longer
+    heading (`## Blocked by upstream vendor`, `## Blocked By (optional)`) is
+    another section, so a consumer's own headings are left alone.
+  - A fenced block is an example. One that the section opens and never closes
+    would hide the lines after it, so it is refused.
+  - The refusal of an unfinished blocker says to ask the human before removing
+    it from the list, as the skill does.
   - An ambiguous ID (`US-103` in two epics) is refused even when one of the two
     is in the blocked story's own epic: the rule is the one `start <ID>` uses.
 - Not done: `harness-check.sh` does not check that listed IDs exist. It would
@@ -123,7 +130,7 @@ A new optional packet section and a new refusal in `story-worktree.sh start`.
 `--update` brings the templates, the script and the skill to a consumer; existing
 packets need no change. A consumer packet that already has a `## Blocked By`
 section written in another form is refused at `start` until its lines open with
-story IDs.
+story IDs. Sections under any other heading are not read.
 
 ## Workpad
 
@@ -134,6 +141,10 @@ updates it throughout execution. Do not
 embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
+
+The results below are for `d6181a7`, before the rework from the supervise pass.
+The reworked script and cases have not been run yet; the full
+`validate.sh quick` for them is run at landing, on the rebased head.
 
 - Red on the unchanged script: `TESTS_ONLY="story_worktree_start_blocked story_worktree_blocked_by_ids story_worktree_blocked_by_format" bash tests/run.sh` → 3 of 3 failed (`start US-105` exit 0 where 1 is expected).
 - Green: the three cases, then all `story_worktree_*` with `new_story_paths`, `new_story_refusals` and `skills_call_scripts` → 27 of 27.

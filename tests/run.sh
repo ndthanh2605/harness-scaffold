@@ -2014,6 +2014,7 @@ case_story_worktree_start_blocked() {
   expect_rc 1 "start US-105 (two blockers not done)"
   expect_out "US-105-eta is blocked by US-101 (in_progress), E07-US-007 (todo)" "start US-105 (two blockers)"
   expect_out "status done on origin/main" "start US-105 names the fix"
+  expect_out "Ask the human before you take one out of ## Blocked By" "start US-105 (removing a blocker needs the human)"
   [ "$(wt_count "$d")" -eq 1 ] || case_fail "start US-105 (blocked): made a worktree"
   if git -C "$d" rev-parse --verify -q story/US-105-eta >/dev/null; then
     case_fail "start US-105 (blocked): made a branch"
@@ -2093,9 +2094,9 @@ case_story_worktree_blocked_by_format() {
   wt "$d" start US-105
   expect_rc 1 "start US-105 (a line of prose)"
   expect_out ": 'and the schema story' — start each bullet with a story ID" "start US-105 (a line of prose)"
-  # "Blocked by" in lower case is the same section.
+  # "Blocked by" in lower case, with trailing blanks, is the same section.
   mk_scan_packet "$f" todo
-  printf '\n## Blocked by\n\n- US-101\n' >> "$f"
+  printf '\n## Blocked by  \n\n- US-101\n' >> "$f"
   git -C "$d" add -A; gcommit "$d" "lower case"; git -C "$d" push -q origin main
   wt "$d" start US-105
   expect_rc 1 "start US-105 (## Blocked by)"
@@ -2123,6 +2124,20 @@ case_story_worktree_blocked_by_format() {
   git -C "$d" add "$f"; gcommit "$d" "nothing blocks"; git -C "$d" push -q origin main
   wt "$d" start US-105
   expect_rc 0 "start US-105 (None, comments, fenced example)"
+  # Only a heading that is exactly "## Blocked By" opens the section.
+  mk_scan_packet "$f" todo
+  printf '\n## Blocked by upstream vendor\n\n- US-101\nTheir API is not out yet.\n' >> "$f"
+  git -C "$d" add "$f"; gcommit "$d" "another heading"; git -C "$d" push -q origin main
+  wt "$d" start US-105
+  expect_rc 0 "start US-105 (## Blocked by upstream vendor)"
+  # A fenced block inside the section blocks nothing; one it leaves open is refused.
+  push_packet "$d" US-105-eta.md todo '- None.' "$bt$bt$bt" '- US-101' "$bt$bt$bt"
+  wt "$d" start US-105
+  expect_rc 0 "start US-105 (fenced block inside the section)"
+  push_packet "$d" US-105-eta.md todo "$bt$bt$bt" '- US-101'
+  wt "$d" start US-105
+  expect_rc 1 "start US-105 (fence left open)"
+  expect_out "'a fenced block that is never closed'" "start US-105 (fence left open)"
 }
 
 case_story_worktree_remove() {

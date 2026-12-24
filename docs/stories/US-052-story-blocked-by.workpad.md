@@ -12,12 +12,13 @@
 - [x] 3. Template sections, skill text, `scripts/README.md`
 - [x] 4. Mutations of the new rules on copies
 - [x] 5. `validate.sh quick` with shellcheck, message trace clean
+- [ ] 6. Rework from the supervise pass: edited (Notes), not yet rebased, run or committed
 
 ## Acceptance Criteria
 
 - [x] AC1: refuse while a blocker is not done on the remote main
 - [x] AC2: ID resolution, unknown and ambiguous IDs, high-risk bundles
-- [x] AC3: unreadable lines refused; what blocks nothing
+- [ ] AC3: unreadable lines refused; what blocks nothing (changed by D1, not yet run)
 - [x] AC4: templates, skill, message coverage
 
 ## Validation
@@ -35,7 +36,17 @@ Every departure from the approved plan that crosses an `[INVARIANT]` (see
 its entry is still `open` (not yet `ratified`). Leave this reading "None." when
 empty.
 
-None.
+### D1 — AC3 narrows the heading and covers fences in the section  (status: ratified)
+- Planned: AC3 as first written; the script read any heading that starts
+  `## Blocked By`, and counted IDs inside a fenced block of the section.
+- Actual / proposed: only a heading line that is exactly `## Blocked By` (any
+  case, trailing blanks allowed) opens the section; fenced blocks block nothing,
+  inside the section too, as AC3 already said of examples.
+- Crosses invariant: AC3 (unmarked parts of the packet count as invariants).
+- Why: supervise findings. `## Blocked by upstream vendor` in a consumer packet
+  was parsed, and the code did not match its comment or AC3 on fences.
+- Resolution: ratified by orchestrator, to be confirmed by the human at review
+  (2026-12-24).
 
 <!-- Template for each entry — copy below "None." (and remove "None.") when one occurs:
 ### D1 — <short title>  (status: open | ratified)
@@ -60,3 +71,29 @@ None.
   `TEST_MATRIX.md` row where this story does; the landing rebase keeps both.
 - 2026-12-24: `harness-check.sh` existence check for listed IDs not added
   (packet Design Notes).
+- 2026-12-24: Rework from the supervise pass, decided by the orchestrator:
+  (1) exact heading, with a `## Blocked by upstream vendor` case (D1);
+  (2) fenced blocks in the section are skipped (`!listed &&` removed), comment
+  fixed, case added (D1); (3) the refusal says to ask the human before removing
+  a blocker, case added. No AC text changes for (3).
+- 2026-12-24: Added with (2), not part of those decisions: a fence the section
+  opens and never closes is refused. Skipping its content alone would have
+  hidden the blockers after it, against the fails-closed invariant.
+- 2026-12-24: **State at stop.** Windows could no longer start `git.exe`
+  (`0xC000009A`, kernel handle leak; needs a reboot). Uncommitted:
+  `scripts/story-worktree.sh`, `tests/run.sh`, the packet, this workpad. HEAD is
+  `71ec563`; no rebase was started. Only `bash -n` was run on the two scripts
+  (both pass).
+- Remaining steps after the reboot:
+  1. `git fetch`, then rebase onto `origin/main` (commit or stash first). The
+     only expected conflict is `docs/TEST_MATRIX.md`: keep both rows, US-048
+     first. It can come up twice (`d6181a7` adds the row, `71ec563` edits it).
+  2. `TESTS_ONLY` with every `story_worktree_*` case; `bash
+     scripts/harness-check.sh`; shellcheck on `scripts/story-worktree.sh` and
+     `tests/run.sh`. No full `validate.sh quick`: the orchestrator runs it at
+     landing.
+  3. Show the new assertions fail (a throwaway clone): put `!listed &&` back
+     on the fence rule; widen the heading test to `/^## blocked by/`; delete the
+     `END` rule; drop the "Ask the human" sentence.
+  4. Put the results in the packet `## Evidence` (drop "have not been run yet"),
+     tick Plan 6 and AC3, commit, leave the tree clean, do not push.
