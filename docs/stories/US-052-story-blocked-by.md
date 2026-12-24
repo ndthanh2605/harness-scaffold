@@ -2,7 +2,7 @@
 
 ## Status
 
-todo
+in_progress
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -13,52 +13,82 @@ normal
 
 ## Product Contract
 
-Draft: the implementer fills in this packet on the story branch. Source: `docs/HARNESS_BACKLOG.md` → "A Story Cannot Say Which Stories Block It".
+A story packet can list the stories that must land before it in an optional
+`## Blocked By` section. `scripts/story-worktree.sh start` refuses to start the
+story until each of them is `done` on the main branch. Backlog item "A Story
+Cannot Say Which Stories Block It".
 
 ## Relevant Product Docs
 
-- `docs/product/...`
+- `docs/HARNESS_BACKLOG.md` → "A Story Cannot Say Which Stories Block It"
+- `.claude/skills/harness-git-worktree/SKILL.md`
 
 ## Acceptance Criteria
 
-- Criterion 1.
-- Criterion 2.
-- Criterion 3.
+- AC1: `start` exits 1 for a story whose `## Blocked By` names a story whose
+  `## Status` on the main branch is not `done`. The message names every such
+  blocker with its status and says how to fix it, and no worktree or branch is
+  made. It starts once all are `done` on the remote main branch (`done` on the
+  local main only is not enough). The check runs on every `start`, so a blocker
+  added after the story started stops the next one.
+- AC2: blocker IDs resolve as the script's own argument does (`US-007`,
+  `E07-US-007`). An ID with no packet, or with several, is refused, naming the
+  story, the ID and the fix. A high-risk story is read from its `execplan.md`,
+  both as the blocked story and as the blocker.
+- AC3: a line of the section that cannot be read is refused. Notes after the ID,
+  `None`, continuation lines, HTML comments and fenced examples block nothing.
+  Packets without the section, and packets from the templates as shipped, start
+  as before.
+- AC4: `docs/templates/story.md` and the high-risk `execplan.md` carry the
+  optional section, the `harness-git-worktree` skill states the refusal, and
+  every new message is printed by a `tests/run.sh` case.
 
 ## Design Notes
 
-- Commands:
-- Queries:
-- API:
-- Tables:
+- Commands: `scripts/story-worktree.sh start <ID>`. `path` and `remove` do not
+  read the section.
 - Domain rules:
-- UI surfaces:
+  - Both the packet and its blockers are read from the main branch, the same ref
+    `start` branches from. A blocker is done when its `done` commit has landed.
+  - A line of the section is one of: story IDs (bullet optional, several joined
+    by `,`, `&`, `+`, `/`, `and` or spaces) followed by an optional note; `None`;
+    or an indented continuation of the line above. Only the IDs that open a line
+    count, so a note may name other stories.
+  - Every other line is refused. A blocker written in a form the script does not
+    know is then reported, not skipped.
+  - The heading is matched without regard to case (`## Blocked by`).
+  - An ambiguous ID (`US-103` in two epics) is refused even when one of the two
+    is in the blocked story's own epic: the rule is the one `start <ID>` uses.
+- Not done: `harness-check.sh` does not check that listed IDs exist. It would
+  need a second copy of the section grammar and of the ID resolution, and `start`
+  refuses an unknown ID before any work begins.
 
 ## Invariants & Flex
 
-Mark load-bearing decisions so an implementer — especially a fast/weak model in
-auto-accept — knows what must not change. See `docs/HARNESS.md` →
-`### Plan Deviation Protocol`.
-
-- `[INVARIANT]` <interface/signature, data model, dependency, architecture
-  constraint, or AC proof method that must not change without a ratified
-  deviation>
-- `[FLEX]` <internal structure / naming / decomposition the implementer may
-  decide freely>
-
-Anything not marked is treated as `[INVARIANT]` by default.
+- `[INVARIANT]` Exit codes (0, 1, 2) and the behavior of `start` for a packet
+  without the section stay as they are.
+- `[INVARIANT]` The section is optional; packets without it stay valid.
+- `[INVARIANT]` The check fails closed: a listed blocker that cannot be read or
+  resolved refuses the start.
+- `[FLEX]` How the section is parsed, function names, and message wording beyond
+  the story, the blockers and the fix.
 
 ## Declared Files
 
-The complete list of files this story may create or modify. Adding a file not
-listed here is a deviation when it crosses an `[INVARIANT]` — log it in the
-workpad `## Deviations`. In a harness-only repo this lists the docs, skills, and
-templates the story touches; once a project adds implementation it also lists the
-product source paths. One path per line inside the fence.
-
 ```files
-docs/<...>
-.claude/skills/<...>
+scripts/story-worktree.sh
+scripts/README.md
+docs/templates/story.md
+docs/templates/high-risk-story/execplan.md
+.claude/skills/harness-git-worktree/SKILL.md
+tests/run.sh
+docs/TEST_MATRIX.md
+docs/ROADMAP.md
+docs/HARNESS_BACKLOG.md
+docs/HARNESS_BACKLOG_ARCHIVE.md
+docs/GARDEN_LEDGER.md
+docs/stories/US-052-story-blocked-by.md
+docs/stories/US-052-story-blocked-by.workpad.md
 ```
 
 ## Validation
@@ -67,12 +97,12 @@ Choose proof that fits the kind of change: `docs/EVIDENCE.md`.
 
 | Layer | Expected proof |
 | --- | --- |
-| Unit | |
-| Integration | |
+| Unit | `tests/run.sh` cases for AC1–AC3, each red before the change; mutations of the new rules caught |
+| Integration | `bash scripts/validate.sh quick` green with shellcheck on Git Bash, message trace clean |
 | E2E | |
-| Platform | |
+| Platform | Linux CI (`quick.yml`) green on the pushed range, after landing |
 | Release | |
-| Model/Property | Optional unless the story owns a state machine, protocol, or invariant that example tests cannot cover: a property test or a model check (TLA+, Lean) |
+| Model/Property | |
 
 ## Stop Conditions
 
@@ -89,7 +119,11 @@ workpad `## Deviations`, do not silently work around — when any of these occur
 
 ## Harness Delta
 
-Document any harness updates made or proposed because of this story.
+A new optional packet section and a new refusal in `story-worktree.sh start`.
+`--update` brings the templates, the script and the skill to a consumer; existing
+packets need no change. A consumer packet that already has a `## Blocked By`
+section written in another form is refused at `start` until its lines open with
+story IDs.
 
 ## Workpad
 
