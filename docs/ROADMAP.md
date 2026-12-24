@@ -389,6 +389,9 @@ the files US-048 declares. They land one at a time as fast-forwards.
 - [ ] **US-053 Story worktree edge cases** (normal). Backlog: "Story Worktree Script
   Edge Cases Left After US-034", without its two data-loss entries (mount point,
   `refs/worktree/*`), which need a later high-risk story.
+- [ ] **US-054 Quick gate speed, again** (normal, human request 2026-12-24). The
+  rung takes about 9 minutes on Git Bash against the 2-minute target of US-027.
+  Time each case, then cut the slowest without dropping what any case proves.
 - [ ] **Faked data and ablation reads** (tiny, no story). Backlog: "Evidence Rules
   Do Not Say Where Faked Data May Come From", "Rule Ablation Does Not Check That the
   Rule Was Read".
