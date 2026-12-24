@@ -94,3 +94,9 @@ None.
   scratchpad `us050-msg5.txt`), `git fetch` + `git rebase origin/main` (expected
   conflict only `docs/TEST_MATRIX.md`: keep both rows, US-048 first),
   `bash scripts/harness-check.sh` (no budget `warn:`), clean tree, no push.
+- 2026-12-24 (after reboot): committed the wording fix (`3f504eb` after rebase),
+  rebased onto `main` plus the tiny-lane close-out (TEST_MATRIX conflict: kept both
+  rows, US-048 first). Orchestrator approved `human_review → merging` under the
+  human's 2026-12-24 go-ahead to settle decisions; the independent supervise pass
+  found no defect. Lands together with the tiny lane and US-051 after one quick gate
+  on the stacked head.
