@@ -12,11 +12,14 @@
 - [x] Change `scripts/story-worktree.sh` (AC1, AC3, AC4, AC5) and its header
 - [x] Skill text
 - [x] `validate.sh quick`, deviation-scan, Evidence, matrix row
+- [ ] After D1: rebase onto `origin/main`, check again, `human_review`
 
 ## Acceptance Criteria
 
+AC2 (qualified form for a top-level packet) is not part of this story: D1 moved
+it to a follow-up.
+
 - [x] AC1 ambiguous ID in `remove`
-- [ ] AC2 qualified form for a top-level packet (not met, D1)
 - [x] AC3 warning for `origin/HEAD`
 - [x] AC4 branch deleted only at the checked commit
 - [x] AC5 moved and switched worktree
@@ -30,7 +33,7 @@
 
 ## Deviations
 
-### D1 — AC2 needs a change to deviation-scan, so it is not built  (status: open)
+### D1 — AC2 needs a change to deviation-scan, so it is not built  (status: ratified)
 
 - Planned: give a top-level packet that shares its ID with an epic packet a
   qualified form, so that `start` can take it, consistent with how
@@ -54,8 +57,10 @@
   list.
 - Why: the change loosens a refusal of a shipped gate and edits a file outside
   this story's scope.
-- Resolution: needs the human: either ratify taking AC2 out of this story (into
-  a follow-up), or approve the change above.
+- Resolution: ratified by the human on 2026-12-24: "split (b) out to a
+  follow-up", with the two high-risk entries. `.harness/deviation-scan` stays
+  unchanged. The answer was given in the orchestrator session's chat and
+  reached this branch through the orchestrator.
 
 ## Notes
 
@@ -81,3 +86,23 @@
   suite passed on Linux in WSL. Status `blocked`, not `human_review`: that gate
   needs every deviation ratified, and D1 is open. Once it is ratified, the
   status can move to `human_review` with no further work on the code.
+- 2026-12-24: D1 ratified. Status `blocked` -> `in_progress` (the state machine
+  lists no other way out of `blocked`); `human_review` follows once the branch
+  is rebased and checked again.
+- 2026-12-24: Stopped here: Windows could not start `git.exe` any more
+  (`0xC000009A`, a kernel handle leak) and needs a reboot. The D1 edits of the
+  packet, this workpad and `docs/TEST_MATRIX.md` are NOT committed. No
+  background run is left. Remaining steps:
+  1. `git status` (three modified files), then commit them.
+  2. `git fetch origin && git rebase origin/main`. Expected conflict:
+     `docs/TEST_MATRIX.md` only; keep both rows, US-048 first. Last seen,
+     `origin/main` was 6 commits ahead (US-048). If US-052 has landed, the
+     script and `tests/run.sh` can conflict too.
+  3. Write the sync line here, and the new commit ids into the packet's
+     Evidence (`4632466`, `0c86ca3`).
+  4. `TESTS_JOBS=4 TESTS_ONLY="$(sed -n 's/^  \(story_worktree[a-z_]*\)$/\1/p' tests/run.sh | tr '\n' ' ')" bash tests/run.sh`,
+     `bash scripts/harness-check.sh`, and shellcheck on
+     `scripts/story-worktree.sh` and `tests/run.sh`. Not the full
+     `validate.sh quick`: the orchestrator runs it at landing.
+  5. Add the results to Evidence, set `human_review`, note the transition here,
+     commit; clean tree, no push.

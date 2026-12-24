@@ -2,7 +2,7 @@
 
 ## Status
 
-blocked
+in_progress
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -23,7 +23,8 @@ normal
   was moved and switched to something else.
 
 Source: `docs/HARNESS_BACKLOG.md` → "Story Worktree Script Edge Cases Left
-After US-034", normal-lane entries only.
+After US-034", normal-lane entries only. The entry about a top-level packet
+that shares its ID with an epic packet moved to a follow-up (workpad D1).
 
 ## Relevant Product Docs
 
@@ -37,9 +38,9 @@ After US-034", normal-lane entries only.
   `remove` refuses with the message `start` prints and deletes nothing. The
   epic-qualified ID removes it. A branch without an epic is still removed by
   the bare ID, which is its only name.
-- AC2 (top-level ID shared with an epic): a top-level packet that shares its ID
-  with an epic packet can be started by a qualified form. Not met: it needs a
-  change to `.harness/deviation-scan` (workpad deviation D1).
+- AC2 (top-level ID shared with an epic): moved out of this story to a
+  follow-up, ratified 2026-12-24 (workpad deviation D1). It needs a change to
+  `.harness/deviation-scan`.
 - AC3 (stale main branch): `start` prints a `warn:` line that names
   `git remote set-head origin -a` when `origin/HEAD` is unset or is not the
   remote's default branch, and still exits 0. No warning when they agree or
@@ -56,10 +57,11 @@ After US-034", normal-lane entries only.
 - AC6 (proof): every new message is printed by a case (US-043 rule), and each
   new case fails against the script without its change.
 
-Non-goals: submodules (the backlog entry asks for no more than a clearer
-message; the current one already names them), a mount point inside the
-worktree, and commits that only `refs/worktree/*` holds (both high-risk, later
-story).
+Non-goals: a qualified form for a top-level packet that shares its ID with an
+epic packet (follow-up, D1), submodules (the backlog entry asks for no more
+than a clearer message; the current one already names them), a mount point
+inside the worktree, and commits that only `refs/worktree/*` holds (both
+high-risk, later story).
 
 ## Design Notes
 
@@ -133,7 +135,9 @@ workpad `## Deviations`, do not silently work around — when any of these occur
 ## Harness Delta
 
 - `harness-git-worktree` skill: the new warning and refusals.
-- Follow-up for AC2: see workpad deviation D1 for the proposed change.
+- Follow-up, to stay in `docs/HARNESS_BACKLOG.md` with the two high-risk
+  entries: the qualified form for a top-level packet (AC2). Workpad D1 holds
+  the proposed change to `.harness/deviation-scan.example` and the script.
 
 ## Workpad
 
@@ -145,9 +149,10 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-Blocked on one decision only: workpad deviation D1 (AC2 is not built). The other
-criteria are built and proved on code commit `4632466` over base `0c86ca3`, on
-Windows 10 Git Bash unless said otherwise.
+AC2 moved to a follow-up (workpad D1, ratified). The other criteria are built
+and proved on code commit `4632466` over base `0c86ca3`, on Windows 10 Git Bash
+unless said otherwise. The branch is not yet rebased onto `origin/main` or
+checked again after the rebase.
 
 - Before the change: the four new cases failed on the unchanged script (4 of 4),
   each with the backlog's symptom.
