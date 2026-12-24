@@ -131,3 +131,7 @@ it to a follow-up.
   Evidence updated with both and with the current commit ids. Approved
   `human_review → merging` under the human's 2026-12-24 go-ahead to settle
   decisions.
+- 2026-12-24: Landed and closed. `validate.sh quick` passed (143/143, Git Bash,
+  11 min 13 s) on the head before the last docs-only rebase, `harness-check.sh`
+  after it. Pushed `e068032..d3b1a6a`; Linux CI run 51594986064 green.
+  `merging → done`.

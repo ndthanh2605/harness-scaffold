@@ -10,7 +10,7 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-24, after US-049 to US-052 and US-055.
+Last updated: 2026-12-24, after US-049 to US-053 and US-055.
 Phases 2, 2b, 3, 4b and 5 are complete. Phase 4 has only the parked
 justification-comment item left. Phase 6: 6a and 6b are complete. Rule
 ablation (US-037) ran on replays of closed stories, at the human's request,
@@ -391,7 +391,7 @@ the files US-048 declares. They land one at a time as fast-forwards.
   Settle Open Decisions Before the Story Is Written".
 - [x] **US-052 A story says which stories block it** (normal). Backlog: "A Story
   Cannot Say Which Stories Block It".
-- [ ] **US-053 Story worktree edge cases** (normal). Backlog: "Story Worktree Script
+- [x] **US-053 Story worktree edge cases** (normal). Backlog: "Story Worktree Script
   Edge Cases Left After US-034", without its two data-loss entries (mount point,
   `refs/worktree/*`), which need a later high-risk story.
 - [ ] **US-054 Quick gate speed, again** (normal, human request 2026-12-24). The

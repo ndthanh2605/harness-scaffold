@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -148,6 +148,11 @@ updates it throughout execution. Do not
 embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
+
+Landed 2026-12-24:
+
+- `bash scripts/validate.sh quick` passed (143/143 cases, Git Bash, 11 min 13 s) on the head before the last docs-only rebase; `harness-check.sh` passed after it.
+- Pushed `e068032..d3b1a6a`. Linux CI run 51594986064 is green.
 
 AC2 moved to a follow-up (workpad D1, ratified). The other criteria are built
 and were first proved on code commit `4632466` over base `0c86ca3` (the bullets
