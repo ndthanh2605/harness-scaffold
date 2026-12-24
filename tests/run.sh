@@ -467,15 +467,15 @@ case_status_hints_follow_state_machine() {
   sed -e 's/or move the story to rework"/or move the story back to in_progress"/' \
       -e 's/(commands, pushed range, CI run), or move the story to blocked until it is"/(commands, pushed range, CI run), or move the story out of done"/' \
       -e 's|from docs/templates/story.workpad.md"|from docs/templates/story.workpad.md, or move the story back to todo"|' \
-      -e 's/status is merging but/status is $st but/' \
+      -e 's/status is merging but/the story is not done but/' \
       "$d/scripts/harness-check.sh" > "$d/old.sh"
   OUT="$(status_hint_errors "$d/docs/HARNESS.md" "$d/old.sh")"
   expect_out "human_review -> in_progress is not in the State Machine" "status hints (old human_review hint)"
   expect_out "in_progress -> todo is not in the State Machine" "status hints (old missing-workpad hint)"
   expect_out "the hint names no status to move to" "status hints (old done hint)"
-  expect_out "the hint does not name the status it fires on" "status hints (a hint for \$st)"
+  expect_out "the hint does not name the status it fires on" "status hints (a hint that names no status)"
   # A table without the row a hint needs fails it, so the table is what is read.
-  grep -v '^| `human_review` | `rework` |' "$d/docs/HARNESS.md" > "$d/harness.md"
+  grep -v "^| \`human_review\` | \`rework\` |" "$d/docs/HARNESS.md" > "$d/harness.md"
   OUT="$(status_hint_errors "$d/harness.md" "$d/scripts/harness-check.sh")"
   expect_out "human_review -> rework is not in the State Machine" "status hints (row removed from the table)"
 }
