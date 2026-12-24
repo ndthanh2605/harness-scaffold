@@ -372,45 +372,6 @@ proposed
 
 ### Title
 
-Python Scripts Use the Windows Code Page for Standard Streams
-
-### Discovered While
-
-`harness-gardener diff fec2e8b..50b81e0` (US-048), 2026-12-24.
-
-### Current Pain
-
-On Windows, Python's text `stdin` and `stdout` use the code page (cp1252), not UTF-8.
-A script that reads hook JSON as text, or prints a non-ASCII path or answer, breaks
-or drops output there and works on Linux.
-
-### Evidence
-
-`docs/GARDEN_LEDGER.md` → `stdin-decoded-in-locale-codepage`, count 3:
-`scripts/scout-enrich.py` stdin (US-042), `find_python` in
-`scripts/install-harness.sh` stdout (US-046), and
-`docs/stories/US-048-artifacts/tally.py` stdout (US-048). Each was fixed where it
-was found; the shipped scripts now read bytes and write ASCII-safe JSON.
-
-### Suggested Improvement
-
-A `tests/run.sh` case, Windows only, that feeds each shipped Python entry point a
-payload with a non-ASCII path and asserts the output, so a new script or a text-mode
-read fails the quick rung on the dev machine. Optionally `PYTHONUTF8=1` in
-`scripts/scout-hook.sh` as defence in depth.
-
-### Risk
-
-Normal.
-
-### Status
-
-proposed
-
-## Missing Harness Capability
-
-### Title
-
 Intake Gaps Seen in the US-051 Cold Starts
 
 ### Discovered While
@@ -691,6 +652,39 @@ Normal.
 
 proposed
 
+## Missing Harness Capability
+
+### Title
+
+CI Does Not Flag a Python Stream Case That Went n/a
+
+### Discovered While
+
+US-058 supervise, 2026-12-25.
+
+### Current Pain
+
+`.github/workflows/` fails the run when a `scout_` case prints `n/a` (the tree-sitter
+pack or its grammars are missing), but `case_python_streams_code_page` (US-058) is not
+named `scout_*`, so if it went `n/a` on CI the run would stay green with no Linux proof.
+
+### Evidence
+
+US-058 supervise report: the workflow greps `n/a: scout_` only.
+
+### Suggested Improvement
+
+Grep the case names that need the pack from one list, or rename the case with the
+`scout_` prefix; prove it with a CI run where the pack install is skipped.
+
+### Risk
+
+Normal.
+
+### Status
+
+proposed
+
 ## Archived
 
 Closed items (implemented, done, rejected) are kept verbatim, in their
@@ -752,3 +746,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - Scout Enrichment Has No Skill (done)
 - A Gate Fix Hint Names a Transition the State Machine Does Not Have (done)
 - A New Script Can Go Unshipped Unnoticed (done)
+- Python Scripts Use the Windows Code Page for Standard Streams (done)

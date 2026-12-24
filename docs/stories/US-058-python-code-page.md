@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -135,3 +135,10 @@ embed execution state in this packet — keep the packet a stable contract.
 - AC4: `bash scripts/validate.sh quick` on `899542e`: harness-check passed, 146/146
   cases, shellcheck clean, real 7m24.1s. Matrix row US-058 (`899542e`). The backlog
   archive and the ROADMAP tick go in the `done` commit, as in US-056 and US-057.
+- Pushed: c42aecb..fdc061e to origin/main on 2026-12-25, after `validate.sh quick`
+  (146/146) and `secret-scan`. AC2, Linux half: CI run 51641802515 is green with
+  `python_streams_code_page` among the cases (the pack is installed there, and no
+  `n/a` was printed for it); on Linux the case passes a text read too, because
+  Python coerces `LANG=C` to C.UTF-8, so the guard is the Windows run.
+  Backlog item archived, ROADMAP Phase 8 complete, ledger row
+  `stdin-decoded-in-locale-codepage` promoted-test, in the `done` commit.

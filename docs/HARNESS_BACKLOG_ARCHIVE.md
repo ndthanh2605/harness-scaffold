@@ -2361,3 +2361,42 @@ Normal.
 ### Status
 
 done (US-057, pushed 6992305..8982ca0 on 2026-12-25, CI run 51636249716 green: `scripts/harness-check.sh` fails on a tracked file under `scripts/` that neither the manifest nor `SCOUT_FILES` installs and that is not in `local_only_scripts`; `tests/run.sh` case_manifest_script_not_shipped).
+
+## Missing Harness Capability
+
+### Title
+
+Python Scripts Use the Windows Code Page for Standard Streams
+
+### Discovered While
+
+`harness-gardener diff fec2e8b..50b81e0` (US-048), 2026-12-24.
+
+### Current Pain
+
+On Windows, Python's text `stdin` and `stdout` use the code page (cp1252), not UTF-8.
+A script that reads hook JSON as text, or prints a non-ASCII path or answer, breaks
+or drops output there and works on Linux.
+
+### Evidence
+
+`docs/GARDEN_LEDGER.md` → `stdin-decoded-in-locale-codepage`, count 3:
+`scripts/scout-enrich.py` stdin (US-042), `find_python` in
+`scripts/install-harness.sh` stdout (US-046), and
+`docs/stories/US-048-artifacts/tally.py` stdout (US-048). Each was fixed where it
+was found; the shipped scripts now read bytes and write ASCII-safe JSON.
+
+### Suggested Improvement
+
+A `tests/run.sh` case, Windows only, that feeds each shipped Python entry point a
+payload with a non-ASCII path and asserts the output, so a new script or a text-mode
+read fails the quick rung on the dev machine. Optionally `PYTHONUTF8=1` in
+`scripts/scout-hook.sh` as defence in depth.
+
+### Risk
+
+Normal.
+
+### Status
+
+done (US-058, pushed c42aecb..fdc061e on 2026-12-25, CI run 51641802515 green: `tests/run.sh` case_python_streams_code_page runs each shipped Python entry point on a non-ASCII path with `PYTHONUTF8=0` and `LANG=C`; no `PYTHONUTF8=1` in the hook, by human decision). That CI does not flag this case going n/a is its own item now: \"CI Does Not Flag a Python Stream Case That Went n/a\".

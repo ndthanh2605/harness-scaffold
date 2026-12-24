@@ -10,19 +10,19 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-24, after US-049 to US-057. Phase 7 is complete.
+Last updated: 2026-12-24, after US-049 to US-058. Phase 7 is complete.
 Phases 2, 2b, 3, 4b and 5 are complete. Phase 4 has only the parked
 justification-comment item left. Phase 6: 6a and 6b are complete. Rule
 ablation (US-037) ran on replays of closed stories, at the human's request,
 instead of waiting for five consumer stories. 6c stays parked. 6d is
-complete. 6e (Scout) is complete. Phase 8 (US-056 to US-058) is open; US-056 and US-057 are done.
+complete. 6e (Scout) is complete. Phase 8 (US-056 to US-058) is complete.
 
 ## Resume Checklist (start of every session)
 
 1. `git pull` (via `harness-git-pull` once a story is open), then
    `bash scripts/validate.sh quick`. It must be green before new work starts.
 2. Read this file, then the newest story workpad
-   (`docs/stories/US-057-every-script-ships.workpad.md` at the time
+   (`docs/stories/US-058-python-code-page.workpad.md` at the time
    of writing)
    for open decisions.
 3. Pick the first unticked item below. Run `harness-intake` on it.
@@ -413,7 +413,7 @@ change `tests/run.sh`. Each packet's `## Blocked By` names the one before it.
   every status hint in `harness-check.sh`, checked against the State Machine table.
 - [x] **US-057 Every script under `scripts/` ships** (normal). Backlog: "A New
   Script Can Go Unshipped Unnoticed".
-- [ ] **US-058 Python scripts survive a non-UTF-8 code page** (normal). Backlog:
+- [x] **US-058 Python scripts survive a non-UTF-8 code page** (normal). Backlog:
   "Python Scripts Use the Windows Code Page for Standard Streams". The case runs on
   every platform; no `PYTHONUTF8=1` in the hook (human decision).
 
