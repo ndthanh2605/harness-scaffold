@@ -272,43 +272,6 @@ agent has replayed tasks A and C with the new text yet)
 
 ### Title
 
-A Story Cannot Say Which Stories Block It
-
-### Discovered While
-
-The same review: `to-tickets` in mattpocock/skills at `6634aff`.
-
-### Current Pain
-
-Each story has its own worktree, so several can run at once, but no packet field
-says which must land first. The order lives in `docs/ROADMAP.md` prose or in the
-chat.
-
-### Evidence
-
-`docs/templates/story.md` has no such field (read 2026-12-22). The backlog item for
-the rest of the Scout group, on the US-042 branch, orders its three stories in
-prose. No conflict caused by a wrong order has been recorded yet.
-
-### Suggested Improvement
-
-`docs/templates/story.md` and the high-risk `execplan.md`: an optional
-`## Blocked By` section with story IDs. Optionally, `scripts/story-worktree.sh start`
-refuses a story whose blockers are not `done`. Old packets without the section
-stay valid.
-
-### Risk
-
-Normal.
-
-### Status
-
-proposed
-
-## Missing Harness Capability
-
-### Title
-
 Story Worktree Script Edge Cases Left After US-034
 
 ### Discovered While
@@ -594,6 +557,80 @@ Tiny to normal: one check, no new file.
 
 proposed
 
+## Missing Harness Capability
+
+### Title
+
+Blocked By Parser Known Gaps
+
+### Discovered While
+
+US-052, 2026-12-24 (third supervise pass, D3).
+
+### Current Pain
+
+`scripts/story-worktree.sh start` can read or skip a line of a packet differently
+from CommonMark, so in rare shapes a listed blocker is missed and the story
+starts.
+
+### Evidence
+
+The known gaps in the Design Notes of US-052, found by reading the parser, not
+seen in a real packet: fence matching takes any line opening with three backticks
+or `~~~`, at any indent. A four-space-indented line of three backticks (code, not
+a fence, in CommonMark), a closing line with an info string, a longer fence that
+holds three backticks, or three backticks closed by `~~~` can pair up wrongly and
+hide lines of a section that is read. A setext heading (`Blocked By` over `---`)
+is not read as the section, and the look-alike scan does not catch it.
+
+### Suggested Improvement
+
+Add fixtures for these shapes and a fence rule closer to CommonMark, or accept
+the gaps.
+
+### Risk
+
+Normal.
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+Local and CI Shellcheck Versions Differ
+
+### Discovered While
+
+US-052 landing, 2026-12-24.
+
+### Current Pain
+
+The local gate can pass while the lint of Linux CI fails, so the failure shows
+only after the push to `main`.
+
+### Evidence
+
+`bash scripts/validate.sh quick` passed on `5931a6d` with local shellcheck 0.12.0.
+Linux CI run 51586879375 then failed on SC2030/SC2031 (`status_on_main` set
+`WANT` inside a subshell), which 0.12.0 does not flag; shellcheck 0.9.0 flags
+them too. Fixed in `26e5384` (CI run 51587769705 green).
+
+### Suggested Improvement
+
+Pin one shellcheck version: CI downloads a pinned release, and the README or the
+installer names it for local use.
+
+### Risk
+
+Normal.
+
+### Status
+
+proposed
+
 ## Archived
 
 Closed items (implemented, done, rejected) are kept verbatim, in their
@@ -651,3 +688,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - Intake Does Not Settle Open Decisions Before the Story Is Written (done)
 - Skill Frontmatter Is Not Checked (done)
 - Hook Exec-Bit Check Misses a Symlinked Hook and a Pre-Commit Run (done)
+- A Story Cannot Say Which Stories Block It (done)

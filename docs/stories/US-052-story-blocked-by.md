@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -164,6 +164,12 @@ updates it throughout execution. Do not
 embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
+
+Landed 2026-12-24:
+
+- `bash scripts/validate.sh quick` passed on `5931a6d` (139/139 cases, Git Bash); the 24 `story_worktree_*` cases on WSL Debian with mawk 1.3.4: 22 passed, 2 not applicable there.
+- Pushed `021f212..695b6e2`. Linux CI run 51586879375 failed: the shellcheck in CI flagged SC2030/SC2031 (`status_on_main` set `WANT` inside a subshell), which local shellcheck 0.12.0 does not flag; shellcheck 0.9.0 flags them too.
+- Fixed in `26e5384`, pushed `695b6e2..26e5384`. Linux CI run 51587769705 is green.
 
 Third rework from the third supervise (D3), on top of `7c3c39d` (the open-fence
 hint):

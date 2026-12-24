@@ -2208,3 +2208,40 @@ Tiny to normal: one check, no new file.
 ### Status
 
 done (US-049, pushed 96f270b..0151936 on 2026-12-24; CI run 51580133801 green)
+
+## Missing Harness Capability
+
+### Title
+
+A Story Cannot Say Which Stories Block It
+
+### Discovered While
+
+The same review: `to-tickets` in mattpocock/skills at `6634aff`.
+
+### Current Pain
+
+Each story has its own worktree, so several can run at once, but no packet field
+says which must land first. The order lives in `docs/ROADMAP.md` prose or in the
+chat.
+
+### Evidence
+
+`docs/templates/story.md` has no such field (read 2026-12-22). The backlog item for
+the rest of the Scout group, on the US-042 branch, orders its three stories in
+prose. No conflict caused by a wrong order has been recorded yet.
+
+### Suggested Improvement
+
+`docs/templates/story.md` and the high-risk `execplan.md`: an optional
+`## Blocked By` section with story IDs. Optionally, `scripts/story-worktree.sh start`
+refuses a story whose blockers are not `done`. Old packets without the section
+stay valid.
+
+### Risk
+
+Normal.
+
+### Status
+
+done (US-052, pushed 021f212..26e5384 on 2026-12-24; CI run 51587769705 green)

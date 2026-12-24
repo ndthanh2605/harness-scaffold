@@ -169,3 +169,6 @@ empty.
   quick` passed on `5931a6d` (139/139 cases, Git Bash); the 24 `story_worktree_*`
   cases on WSL Debian with mawk 1.3.4: 22 passed, 2 not applicable there. Approved
   `human_review → merging` under the human's 2026-12-24 go-ahead to settle decisions.
+- 2026-12-24: Landed and closed. Pushed `021f212..695b6e2`; Linux CI run
+  51586879375 failed on SC2030/SC2031, fixed in `26e5384` (pushed
+  `695b6e2..26e5384`); CI run 51587769705 green. `merging → done`.
