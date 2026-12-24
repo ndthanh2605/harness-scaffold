@@ -28,14 +28,14 @@
 
 ## Deviations
 
-### D1 — AC5's ROADMAP tick lands in the `done` commit  (status: open)
+### D1 — AC5's ROADMAP tick lands in the `done` commit  (status: ratified)
 - Planned: AC5 lists "`docs/ROADMAP.md` 6e is ticked" among the docs done before review.
 - Actual / proposed: 6e stays `[ ]` with an "in review" note until the `done` commit,
   which ticks it.
 - Crosses invariant: the AC5 proof method (unmarked, so an invariant by default).
 - Why: `scripts/harness-check.sh`'s closure-claim rule fails an `[x]` that names a
   story not yet `done`; the gate cannot be green with the tick before then.
-- Resolution: needs the human's ratification at human_review.
+- Resolution: ratified by the human at human_review on 2026-12-24 ("duyet").
 
 ## Notes
 
@@ -69,3 +69,4 @@
 - 2026-12-24: cold start in a story-free clone of this branch: right; two guesses led
   to two clarifying sentences in the skill. `US-055-artifacts/cold-start.md`.
 - 2026-12-24: quick on rebased `b09b760` green; status `in_progress → human_review`.
+- 2026-12-24: the human approved the review, ratified D1 and approved the merge and push ("duyet"). Status `human_review → merging`.
