@@ -112,7 +112,9 @@ the taxonomy protects would defeat the taxonomy itself.
      are not on it.
 
    Quote the criterion for each finding (for "not asked for", the nearest one,
-   or `none`) and name the file and line.
+   or `none`) and name the file and line. A part only a command can show is
+   judged by its Step 3 rerun, not listed as missing. A finding that also
+   touches the Hard Boundary goes to Step 6 as well.
 
 6. **L3 scan.** Before concluding, check whether anything touched in this
    change falls under the Hard Boundary above. If so, stop treating it as a
