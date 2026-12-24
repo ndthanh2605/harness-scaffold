@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+human_review
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -115,20 +115,24 @@ embed execution state in this packet — keep the packet a stable contract.
 
 2026-12-24, Windows (Git Bash).
 
-- AC1: `scripts/harness-check.sh` (`2742313`). After the skill checks, every file under
-  `scripts/` (`find`, so a copy without git works) must be a manifest source, a
-  `SCOUT_FILES` entry (read from its line in `scripts/install-harness.sh`, not copied),
-  or in the new `local_only_scripts` list, which holds only `scripts/install-harness.sh`
-  (it runs from this repository and does not install itself). On this repo:
-  `harness-check passed — 58 story packet(s) validated, no violations`. The block
-  stays inside `if [ -f scripts/install-harness.sh ]`, so consumers, which have no
-  installer, are not checked.
-- AC2: `case_manifest_script_not_shipped` (`tests/run.sh`, `2742313`): an unlisted
+- AC1: `scripts/harness-check.sh` (`2742313`, `b7e44f2`). After the skill checks,
+  every tracked file under `scripts/` (`git ls-files -- scripts` in a git work tree,
+  `find` outside one) must be a manifest source, a `SCOUT_FILES` entry (read from its
+  line in `scripts/install-harness.sh`, not copied), or in the new
+  `local_only_scripts` list, which holds only `scripts/install-harness.sh` (it runs
+  from this repository and does not install itself). On this repo: `harness-check
+  passed — 58 story packet(s) validated, no violations`. The block stays inside
+  `if [ -f scripts/install-harness.sh ]`, so consumers, which have no installer, are
+  not checked (supervise confirmed it on a fixture and on DienChan's layout).
+- AC2: `case_manifest_script_not_shipped` (`tests/run.sh`): a tracked, unlisted
   `scripts/x.sh` fails with "'scripts/x.sh' is not installed downstream" and the
-  installer itself is not flagged; listed in the manifest heredoc it passes; listed in
-  `local_only_scripts` it passes; `scripts/scout-hook.sh` dropped from `SCOUT_FILES`
-  fails while `scripts/scout-enrich.py` is still read. The new message is printed by
-  that case, so the message trace of the full run is clean.
-- AC3: `bash scripts/validate.sh quick` on `2742313`: harness-check passed, 145/145
-  cases, shellcheck clean, real 7m35.0s. Matrix row US-057 (`2742313`). The backlog
+  installer itself is not flagged; an untracked `scripts/__pycache__/a.pyc` is not
+  flagged; listed in the manifest heredoc or in `local_only_scripts` the script
+  passes; `scripts/scout-hook.sh` dropped from `SCOUT_FILES` fails while
+  `scripts/scout-enrich.py` is still read; with `.git` removed the `.pyc` is flagged
+  (the `find` path). With the listing forced back to `find` only (the first
+  supervise finding) the case fails on the `__pycache__` assertion. The new message
+  is printed by that case, so the message trace of the full run is clean.
+- AC3: `bash scripts/validate.sh quick` on `b7e44f2`: harness-check passed, 145/145
+  cases, shellcheck clean, real 7m33.7s. Matrix row US-057 (`2742313`, `b7e44f2`). The backlog
   archive and the ROADMAP tick go in the `done` commit, as in US-056.

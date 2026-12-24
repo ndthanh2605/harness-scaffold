@@ -7,7 +7,7 @@
 
 ## Plan
 
-- [ ] 1. `scripts/harness-check.sh`: after the skill checks, list every file under
+- [x] 1. `scripts/harness-check.sh`: after the skill checks, list every file under
   `scripts/` (find, so fixtures without git work too) and require each to be a
   manifest source, a `SCOUT_FILES` entry (parsed from its one line in the installer),
   or in a new `local_only_scripts` list
@@ -21,14 +21,14 @@
 
 ## Acceptance Criteria
 
-- [ ] AC1 check covers manifest, SCOUT_FILES, local_only_scripts; this repo passes
+- [x] AC1 check covers manifest, SCOUT_FILES, local_only_scripts; this repo passes
 - [x] AC2 case: unlisted fails, listed or excluded passes; new message printed by a case
 - [x] AC3 quick green; matrix; backlog archive and ROADMAP tick in the `done` commit
 
 ## Validation
 
 - [x] `TESTS_ONLY="manifest_script_not_shipped manifest_skill_file_missing" bash tests/run.sh`
-- [ ] `bash scripts/validate.sh quick`
+- [x] `bash scripts/validate.sh quick`
 
 ## Deviations
 
@@ -59,5 +59,6 @@ None.
 - 2026-12-25: supervise (fresh subagent, 6992305..a4d23b4): Declared Files, rerun (2/2, quick 145/145), consumer skip, CRLF and `src:dst` verified. Finding: the contract says *tracked* files and the Design Notes say `git ls-files` in a work tree, but the code used `find` only, so an untracked `scripts/__pycache__/*.pyc` or editor swap file turns quick red with a wrong hint. Decision (delegated): fix the code to match the contract. human_review → rework.
 
 - 2026-12-25: rework → in_progress. Step 1, AC1 and the quick run reopened: list `git ls-files -- scripts` inside a git work tree, `find` outside one; the case adds the git paths.
+- 2026-12-25: `b7e44f2` lists `git ls-files -- scripts` in a work tree; the case shows the find-only version failing. quick green (145/145, 7m33.7s). in_progress → human_review; second supervise next.
 
 ## Confusions
