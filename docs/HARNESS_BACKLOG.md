@@ -626,6 +626,83 @@ Normal.
 
 proposed
 
+## Missing Harness Capability
+
+### Title
+
+A Pipe Under pipefail Reports the Writer's SIGPIPE
+
+### Discovered While
+
+`harness-gardener diff fec2e8b..50b81e0` (US-048), 2026-12-24.
+
+### Current Pain
+
+Under `set -o pipefail`, a pipeline whose reader exits before reading all its input
+fails with the writer's 141 even when the reader, the command that matters, exited 0.
+Whether the writer is still writing depends on load, so the failure is flaky.
+
+### Evidence
+
+`docs/GARDEN_LEDGER.md` → `pipefail-head-sigpipe`, count 2: `scripts/commit-lint.sh`
+(US-034 reviewer, 8 of 15,000 runs on WSL) and the `scout_run` helpers in
+`tests/run.sh` (US-048 push gate red once on Git Bash, fixed in `0c86ca3`).
+
+### Suggested Improvement
+
+Structure first: one `tests/run.sh` helper that runs `<writer> | <command>` and sets
+`RC` to the command's status only (`PIPESTATUS`, or `set +o pipefail` in its
+subshell), used by every case that pipes into the program under test. Then an L0
+grep in the quick rung for a new `| "$p"`-style pipe in a case that bypasses it, if
+one can be written without false hits.
+
+### Risk
+
+Normal: test harness only.
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+Python Scripts Use the Windows Code Page for Standard Streams
+
+### Discovered While
+
+`harness-gardener diff fec2e8b..50b81e0` (US-048), 2026-12-24.
+
+### Current Pain
+
+On Windows, Python's text `stdin` and `stdout` use the code page (cp1252), not UTF-8.
+A script that reads hook JSON as text, or prints a non-ASCII path or answer, breaks
+or drops output there and works on Linux.
+
+### Evidence
+
+`docs/GARDEN_LEDGER.md` → `stdin-decoded-in-locale-codepage`, count 3:
+`scripts/scout-enrich.py` stdin (US-042), `find_python` in
+`scripts/install-harness.sh` stdout (US-046), and
+`docs/stories/US-048-artifacts/tally.py` stdout (US-048). Each was fixed where it
+was found; the shipped scripts now read bytes and write ASCII-safe JSON.
+
+### Suggested Improvement
+
+A `tests/run.sh` case, Windows only, that feeds each shipped Python entry point a
+payload with a non-ASCII path and asserts the output, so a new script or a text-mode
+read fails the quick rung on the dev machine. Optionally `PYTHONUTF8=1` in
+`scripts/scout-hook.sh` as defence in depth.
+
+### Risk
+
+Normal.
+
+### Status
+
+proposed
+
 ## Archived
 
 Closed items (implemented, done, rejected) are kept verbatim, in their
