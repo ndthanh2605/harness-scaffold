@@ -776,6 +776,7 @@ case_install_fresh_and_idempotent() {
   [ -f "$t/docs/templates/feature-map.md" ] || case_fail "fresh install: docs/templates/feature-map.md not installed"
   [ -f "$t/.claude/skills/harness-gardener/references/ablation.md" ] || case_fail "fresh install: harness-gardener references/ablation.md not installed"
   [ -f "$t/docs/EVIDENCE.md" ] || case_fail "fresh install: docs/EVIDENCE.md not installed, but the story templates and harness-supervise point to it"
+  [ -f "$t/.claude/skills/harness-scout/SKILL.md" ] || case_fail "fresh install: harness-scout skill not installed (it ships without --with-scout)"
   [ ! -e "$t/tests" ] || case_fail "fresh install: repo-local tests/ was installed"
   [ ! -e "$t/.harness/quick" ] || case_fail "fresh install: repo-local .harness/quick was installed"
   git -C "$t" add -A

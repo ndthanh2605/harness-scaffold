@@ -1043,6 +1043,7 @@ done <<'EOF'
 .claude/skills/harness-gardener/SKILL.md
 .claude/skills/harness-gardener/references/ablation.md
 .claude/skills/harness-gardener/references/audit.md
+.claude/skills/harness-scout/SKILL.md
 .claude/skills/principle-plan-deviation/SKILL.md
 .claude/skills/principle-invariant-markers/SKILL.md
 .claude/skills/principle-default-posture/SKILL.md
