@@ -2165,6 +2165,28 @@ case_story_worktree_blocked_by_format() {
   wt "$d" start US-105
   expect_rc 1 "start US-105 (heading with tabs)"
   expect_out "is blocked by US-101 (in_progress)" "start US-105 (heading with tabs)"
+  # A line that looks like the heading, when no section is read, is refused.
+  local shape
+  for shape in '<!-- draft\n\n## Blocked By' '## Blocked By ##' ' ## Blocked By' \
+      '## Blocked By <!-- note\nmore -->' '## **Blocked By**' '## Blocked By:'; do
+    mk_scan_packet "$f" todo
+    printf '\n%b\n\n- US-101\n' "$shape" >> "$f"
+    git -C "$d" add "$f"; gcommit "$d" "look-alike heading"; git -C "$d" push -q origin main
+    wt "$d" start US-105
+    expect_rc 1 "start US-105 (look-alike heading: $shape)"
+    expect_out "a line looks like that heading but is not read as one (" "start US-105 (look-alike heading: $shape)"
+    expect_out "on its own line, outside any comment or fenced block" "start US-105 (look-alike heading: $shape)"
+  done
+  # A comment left open in the section is refused like an open fence.
+  push_packet "$d" US-105-eta.md todo '<!-- one per bullet' '- US-101'
+  wt "$d" start US-105
+  expect_rc 1 "start US-105 (comment left open)"
+  expect_out "'an HTML comment that is never closed' — close the comment" "start US-105 (comment left open)"
+  # A semicolon separates IDs too.
+  push_packet "$d" US-105-eta.md todo '- US-102; US-101'
+  wt "$d" start US-105
+  expect_rc 1 "start US-105 (IDs split by ;)"
+  expect_out "is blocked by US-102 (in_progress), US-101 (in_progress) —" "start US-105 (IDs split by ;)"
 }
 
 case_story_worktree_remove() {

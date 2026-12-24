@@ -36,12 +36,14 @@ Cannot Say Which Stories Block It".
   story, the ID and the fix. A high-risk story is read from its `execplan.md`,
   both as the blocked story and as the blocker.
 - AC3: only a heading line that is `## Blocked By` (any case; blanks or tabs
-  between and after the words) opens the section. A line of it that cannot be
-  read is refused, and so is a packet that has that heading anywhere and leaves
-  a fenced block open. Notes after the ID, `None`, continuation lines, HTML
-  comments and closed fenced blocks, inside the section or not, block nothing.
-  Packets without the section, and packets from the templates as shipped, start
-  as before.
+  between and after the words) opens the section. It fails closed: a line of it
+  that cannot be read is refused; so is a packet that has that heading anywhere
+  and leaves a fenced block or an HTML comment open; so is a packet in which no
+  section is read but a line looks like the heading (indented, bold, with a
+  colon or closing `#`s, or followed by a comment). Notes after the ID, `None`,
+  continuation lines, closed HTML comments and closed fenced blocks, inside the
+  section or not, block nothing. Packets without the section, and packets from
+  the templates as shipped, start as before.
 - AC4: `docs/templates/story.md` and the high-risk `execplan.md` carry the
   optional section, the `harness-git-worktree` skill states the refusal, and
   every new message is printed by a `tests/run.sh` case.
@@ -54,7 +56,7 @@ Cannot Say Which Stories Block It".
   - Both the packet and its blockers are read from the main branch, the same ref
     `start` branches from. A blocker is done when its `done` commit has landed.
   - A line of the section is one of: story IDs (bullet optional, several joined
-    by `,`, `&`, `+`, `/`, `and` or spaces) followed by an optional note; `None`;
+    by `,`, `;`, `&`, `+`, `/`, `and` or spaces) followed by an optional note; `None`;
     or an indented continuation of the line above. Only the IDs that open a line
     count, so a note may name other stories.
   - Every other line is refused. A blocker written in a form the script does not
@@ -63,15 +65,26 @@ Cannot Say Which Stories Block It".
     and after the words (`## Blocked by`, `##  Blocked By`). A longer heading
     (`## Blocked by upstream vendor`, `## Blocked By (optional)`) is another
     section, so a consumer's own headings are left alone.
-  - A fenced block is an example. One left open to the end of the packet would
-    hide the lines after it, so it is refused when the packet has the heading
-    anywhere, before the fence or after it. Without the heading it blocks
-    nothing.
-  - Fence matching is simpler than CommonMark: any line opening with three
-    backticks or `~~~` opens or closes a fence, so a longer fence that holds
-    three backticks, or three backticks closed by `~~~`, is read wrongly. Each
-    such misreading ends a fence early or keeps it open, so at worst a line is
-    read or a fence is refused: it errs on the blocking side.
+  - A fenced block or an HTML comment is an example. One left open to the end
+    of the packet would hide the lines after it, so it is refused when the
+    packet has the heading anywhere, before it or after it. Without the heading
+    it blocks nothing.
+  - Fail closed on a heading that is not read: the raw packet (no fence or
+    comment handling) is scanned for a line that looks like the heading, from
+    one to three blanks of indent and any number of `#`, optional `**` around
+    the words, then an optional `:` or closing `#`s and an optional `<!--`. If
+    one exists and no section was read, `start` refuses, quoting the line. A
+    longer heading (`## Blocked by upstream vendor`) does not look like it, so
+    the story starts. A fenced or commented example of the heading in a packet
+    with no real section is refused too; that is the price of failing closed.
+  - Known gaps, rare, for a backlog follow-up: fence matching is simpler than
+    CommonMark (any line opening with three backticks or `~~~`, at any indent,
+    opens or closes a fence). A four-space-indented line of three backticks
+    (code, not a fence, in CommonMark), a closing line with an info string, a
+    longer fence that holds three backticks, or three backticks closed by `~~~`
+    can pair up wrongly and hide lines of a section that is read, so a blocker
+    there can be missed. A setext heading (`Blocked By` over `---`) is not read
+    as the section, and the look-alike scan does not catch it.
   - The refusal of an unfinished blocker says to ask the human before removing
     it from the list, as the skill does.
   - An ambiguous ID (`US-103` in two epics) is refused even when one of the two
@@ -151,6 +164,14 @@ updates it throughout execution. Do not
 embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
+
+Third rework from the third supervise (D3), on top of `7c3c39d` (the open-fence
+hint):
+
+- All 24 `story_worktree_*` cases by `TESTS_ONLY` → 24 of 24. New assertions in `story_worktree_blocked_by_format`: six look-alike headings, each exit 1 with "a line looks like that heading but is not read as one (" and "on its own line, outside any comment or fenced block" (after an open `<!--` earlier in the file, `## Blocked By ##`, ` ## Blocked By`, `## Blocked By <!-- note` closed on a later line, `## **Blocked By**`, `## Blocked By:`); `<!-- one per bullet` left open in the section (exit 1, "close the comment"); `- US-102; US-101` (blocked by both). `## Blocked by upstream vendor` still starts.
+- Mutations of the D3 rules in `scripts/story-worktree.sh`, each checked applied and restored (`cmp` with a saved copy in a private scratch folder; `MSYS_NO_PATHCONV=1`), run against `story_worktree_start_blocked` and `story_worktree_blocked_by_format`, 9 of 9 caught: look-alike rule deleted; it refuses even when a section was read; no indent allowed; no `:`/`#` trailer; no `**`; no `<!--` trailer; `$` anchor dropped (fails the vendor heading); the open-comment `END` line deleted; `;` dropped from the separators.
+- `shellcheck` 0.12.0 on both scripts: clean. `bash scripts/harness-check.sh`: passed.
+- Not run: the full `validate.sh quick` (load limit on this machine; the orchestrator runs it at landing) and the Linux (WSL) cases, so the look-alike regex is not yet checked under mawk.
 
 Second rework from the re-supervise (D2), `d27725c`, rebased onto local `main`
 at `021f212`:

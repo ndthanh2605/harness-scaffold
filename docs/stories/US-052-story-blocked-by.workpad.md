@@ -14,12 +14,13 @@
 - [x] 5. `validate.sh quick` with shellcheck, message trace clean
 - [x] 6. Rework from the supervise pass: committed, rebased, cases and mutations run (Notes)
 - [x] 7. Second rework from the re-supervise (D2): committed, rebased, cases, mutations and blind cold start run (Notes)
+- [x] 8. Third rework from the third supervise (D3): look-alike heading, open comment, `;` separator; cases and mutations run (Notes)
 
 ## Acceptance Criteria
 
 - [x] AC1: refuse while a blocker is not done on the remote main
 - [x] AC2: ID resolution, unknown and ambiguous IDs, high-risk bundles
-- [x] AC3: unreadable lines refused; what blocks nothing; heading in any case and blanks, open fence refused when the heading is present (D1, D2)
+- [x] AC3: unreadable lines refused; what blocks nothing; heading in any case and blanks; open fence or comment, or a look-alike heading, refused (D1, D2, D3)
 - [x] AC4: templates, skill, message coverage
 
 ## Validation
@@ -61,6 +62,22 @@ empty.
 - Why: fresh re-supervise findings: three parser gaps (hidden section, heading
   whitespace silently ignored, a surviving mutant `inside = listed` → `inside = 1`
   with no case).
+- Resolution: ratified by orchestrator under the human's 2026-12-24 go-ahead to
+  settle decisions (2026-12-24).
+
+### D3 — AC3 fails closed on a heading or comment it cannot read  (status: ratified)
+- Planned: AC3 as rewritten by D2; shapes of the heading that the strict parser
+  did not read (indented, bold, `## Blocked By:`, `## Blocked By ##`, after an
+  open comment, followed by a comment) let `start` go on silently.
+- Actual / proposed: a loose scan of the raw packet for a line that looks like
+  the heading; if one exists and no section was read, `start` refuses and
+  quotes it. An HTML comment left open in a packet with the heading is refused
+  like an open fence. `;` separates IDs. The CommonMark fence gaps and setext
+  headings are recorded in Design Notes as known gaps for a backlog follow-up.
+- Crosses invariant: AC3 (unmarked parts of the packet count as invariants).
+- Why: a third supervise found more shapes where a packet with a Blocked By
+  section started silently; a general fail-closed rule replaces patching shapes
+  one by one.
 - Resolution: ratified by orchestrator under the human's 2026-12-24 go-ahead to
   settle decisions (2026-12-24).
 
@@ -132,3 +149,14 @@ empty.
   (packet Evidence). The mutants ran from a private scratchpad folder: another
   agent had overwritten the shared `mut.sh`, so one batch of runs was discarded.
   Status stays `human_review`; not pushed.
+- 2026-12-24: Third rework from the third supervise (D3, decided by the
+  orchestrator), on top of the orchestrator's `7c3c39d` (open-fence hint, kept):
+  a loose look-alike heading scan that refuses when no section was read; an
+  open HTML comment in a packet with the heading is refused; `;` separates IDs;
+  Design Notes state the CommonMark fence and setext gaps for a backlog
+  follow-up. `inside` in the fence `END` test is left as is. The open-comment
+  test is `comment && heading`: `inside` is set only by fences, and a comment
+  opened in the section implies the heading. 24 of 24 `story_worktree_*` cases,
+  9 of 9 mutants, shellcheck and `harness-check.sh` clean (packet Evidence).
+  The US-052 `TEST_MATRIX.md` row is renewed. Status stays `human_review`; not
+  pushed.

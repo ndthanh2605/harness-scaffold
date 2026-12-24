@@ -182,32 +182,44 @@ status_on_main() (
 # Refuses a story whose packet lists a blocker that is not done on MAIN. Only the
 # heading "## Blocked By" (any case and blanks) opens the section. A line of it is
 # one or more story IDs, then an optional note; "None"; or an indented
-# continuation. HTML comments and fenced blocks are skipped, but a fence left
-# open in a packet that has the heading anywhere is refused, as is any other
-# line, so no blocker is passed over unread.
+# continuation. HTML comments and fenced blocks are skipped. It fails closed: a
+# fence or comment left open in a packet that has the heading, a line that only
+# looks like the heading when no section is read, and any other line are
+# refused, so no blocker is passed over unread. awk marks each such case with a
+# line that starts with \001.
 check_blockers() {
   local section line rest b st blockers="" open="" items=0
   # Groups 2 and 5: the ID, and what follows it (and its slug, if written).
   local id='((E[0-9]+-)?[A-Za-z]+-[0-9]+)(-[A-Za-z0-9_-]*)?([^A-Za-z0-9].*)?$'
   local first="^[[:space:]]*([-*+]|[0-9]+[.)])?[[:space:]]*$id"
-  local more="^([[:space:],&+/]|and[[:space:]])*$id"
+  local more="^([[:space:],;&+/]|and[[:space:]])*$id"
   local none='^[[:space:]]*([-*+]|[0-9]+[.)])?[[:space:]]*[Nn]one\.?[[:space:]]*$'
   section="$(git show "$MAIN:$PACKET" | awk '
-    { sub(/\r$/, ""); r = tolower($0); gsub(/<!--.*-->/, "", r) }
+    { sub(/\r$/, ""); r = tolower($0) }
+    !loose && r ~ /^[ \t]?[ \t]?[ \t]?#+[ \t]+\**blocked[ \t]+by\**[ \t]*(:|#+)?[ \t]*(<!--.*)?$/ { loose = $0 }
+    { gsub(/<!--.*-->/, "", r) }
     r ~ /^##[ \t]+blocked[ \t]+by[ \t]*$/ { heading = 1 }
     comment { i = index($0, "-->"); if (!i) next; $0 = substr($0, i + 3); comment = 0 }
     fence   { if ($0 ~ /^[ \t]*(\140\140\140|~~~)/) fence = 0; next }
     { while ((i = index($0, "<!--")) && (j = index(substr($0, i), "-->"))) $0 = substr($0, 1, i - 1) substr($0, i + j + 2) }
     /^[ \t]*<!--/ { comment = 1; next }
     /^[ \t]*(\140\140\140|~~~)/ { fence = 1; inside = listed; next }
-    /^##?[ \t]/ { listed = (tolower($0) ~ /^##[ \t]+blocked[ \t]+by[ \t]*$/); next }
+    /^##?[ \t]/ { listed = (tolower($0) ~ /^##[ \t]+blocked[ \t]+by[ \t]*$/); if (listed) seen = 1; next }
     listed && NF { gsub(/\]\([^)]*\)/, ""); gsub(/[][\140]|\*\*|__/, ""); print }
-    END { if (fence && (inside || heading)) print "a fenced block that is never closed" }
+    END {
+      if (fence && (inside || heading)) print "\001fence"
+      if (loose && !seen) print "\001loose" loose
+      if (comment && heading) print "\001comment"
+    }
   ')" || fail "could not read $PACKET on $MAIN — run: git fetch origin, then start again."
   while IFS= read -r line; do
     [ -n "$line" ] || continue
-    if [ "$line" = "a fenced block that is never closed" ]; then
+    if [ "$line" = $'\001fence' ]; then
       fail "cannot read ## Blocked By in $NAME on $MAIN: 'a fenced block that is never closed' — close the fence (a line of \`\`\` or ~~~) so the section can be read."
+    elif [[ "$line" = $'\001loose'* ]]; then
+      fail "cannot read ## Blocked By in $NAME on $MAIN: a line looks like that heading but is not read as one (${line#?loose}) — write it as \`## Blocked By\` on its own line, outside any comment or fenced block."
+    elif [ "$line" = $'\001comment' ]; then
+      fail "cannot read ## Blocked By in $NAME on $MAIN: 'an HTML comment that is never closed' — close the comment (-->) so the section can be read."
     elif [[ "$line" =~ $first ]]; then
       blockers+=" ${BASH_REMATCH[2]}" rest="${BASH_REMATCH[5]}" items=1
       while [[ "$rest" =~ $more ]]; do blockers+=" ${BASH_REMATCH[2]}" rest="${BASH_REMATCH[5]}"; done
