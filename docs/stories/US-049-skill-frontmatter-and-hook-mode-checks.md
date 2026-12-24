@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+human_review
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -148,4 +148,10 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-Pending.
+- Red on the base (`17907d0`, gate unchanged): `TESTS_ONLY="harness_check_skill_frontmatter harness_check_hook_symlink harness_check_hook_precommit" bash tests/run.sh` → 3 of 3 failed, each with `harness-check passed` (exit 0) where 1 was expected.
+- Green: the same three and `harness_check_hook_exec_bit` → 4 of 4.
+- Mutants of `harness-check.sh`, each on a copy and checked applied: `GIT_DIR` kept; `GIT_INDEX_FILE` dropped too (the partial commit then fails); link not followed; one hop only; no warning; no exclude for a folder target; unclosed block passes; each of the `name`, `description` and folder rules removed; block indicator read as a value; continuation lines ignored; BOM kept; nested key counted; quotes kept. 15 of these were caught. The sixteenth, removing the CR strip, survived: the line was redundant and was deleted.
+- `TESTS_JOBS=4 bash scripts/validate.sh quick` on Git Bash at `8bb3605`, shellcheck 0.12.0: `shellcheck: shell gates clean`, `tests/run.sh: all 136 case(s) passed.`, no `message trace` line, `=== validate:quick passed ===` (exit 0, 2403 s with other suites running on the machine).
+- `bash .harness/deviation-scan.example`: clean.
+- Linux, WSL Debian (bash 5.2.37, git 2.47.3), a copy of the tree: the four cases above and `harness_check_packet_rules` → 5 of 5. A real working-tree symlink `.harness/quick -> ../tools/q.sh` with `q.sh` tracked `100644` made `harness-check.sh` print the new `FAIL:` line and `validate.sh quick` fail.
+- Not covered: macOS; Linux CI, which runs only after a push; YAML errors other than the listed ones; a `.harness/` folder that is itself a symlink (git lists nothing under it, as before this story).
