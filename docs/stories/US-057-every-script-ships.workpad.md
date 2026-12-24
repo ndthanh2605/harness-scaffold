@@ -56,4 +56,6 @@ None.
   decisions and approvals at 2026-12-24 23:23 (see the US-056 workpad).
 - 2026-12-24: quick on `2742313` green (145/145, 7m35.0s). One local red run of the new case on a fixture sed that did not match the 4-space indent; fixed before the commit. in_progress → human_review; supervise next.
 
+- 2026-12-25: supervise (fresh subagent, 6992305..a4d23b4): Declared Files, rerun (2/2, quick 145/145), consumer skip, CRLF and `src:dst` verified. Finding: the contract says *tracked* files and the Design Notes say `git ls-files` in a work tree, but the code used `find` only, so an untracked `scripts/__pycache__/*.pyc` or editor swap file turns quick red with a wrong hint. Decision (delegated): fix the code to match the contract. human_review → rework.
+
 ## Confusions
