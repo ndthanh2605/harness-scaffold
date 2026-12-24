@@ -7,28 +7,28 @@
 
 ## Plan
 
-- [ ] 1. `tests/run.sh` case `python_streams_code_page`
-  - [ ] 1.1 List the `.py` entry points the manifest heredoc and `SCOUT_FILES` ship; one
+- [x] 1. `tests/run.sh` case `python_streams_code_page`
+  - [x] 1.1 List the `.py` entry points the manifest heredoc and `SCOUT_FILES` ship; one
     the case has no payload for fails it, with a hint to add one (D2)
-  - [ ] 1.2 `scripts/scout-enrich.py`: a hit in `src/déjà/holder.py` (made at run time in
+  - [x] 1.2 `scripts/scout-enrich.py`: a hit in `src/déjà/holder.py` (made at run time in
     the fixture copy), run directly with `PYTHONUTF8=0`, `PYTHONIOENCODING` unset,
     `LANG=C`, `LC_ALL`/`LC_CTYPE` unset (D1); expect the definition with the path
     escaped as `src/d\u00e9j\u00e0/holder.py:2-3 Holder/target <- 2`
-- [ ] 2. Prove it: the byte read turned back into `sys.stdin.read()` fails the case on
+- [x] 2. Prove it: the byte read turned back into `sys.stdin.read()` fails the case on
   Windows; restored it passes
-- [ ] 3. TEST_MATRIX row
+- [x] 3. TEST_MATRIX row
 
 ## Acceptance Criteria
 
-- [ ] AC1 case runs each shipped Python entry point directly on a non-ASCII path payload
-- [ ] AC2 a text read fails the case on Windows; Linux result from CI recorded
-- [ ] AC3 no `PYTHONUTF8=1` in `scripts/scout-hook.sh`
-- [ ] AC4 quick green; matrix; backlog archive and ROADMAP tick in the `done` commit
+- [x] AC1 case runs each shipped Python entry point directly on a non-ASCII path payload
+- [x] AC2 a text read fails the case on Windows; Linux result from CI recorded
+- [x] AC3 no `PYTHONUTF8=1` in `scripts/scout-hook.sh`
+- [x] AC4 quick green; matrix; backlog archive and ROADMAP tick in the `done` commit
 
 ## Validation
 
-- [ ] `TESTS_ONLY="python_streams_code_page" bash tests/run.sh`
-- [ ] `bash scripts/validate.sh quick`
+- [x] `TESTS_ONLY="python_streams_code_page" bash tests/run.sh`
+- [x] `bash scripts/validate.sh quick`
 
 ## Deviations
 
@@ -67,5 +67,6 @@ empty.
   A prototype outside the repo on Windows (Python 3.12.1, stdin cp1252): the byte read
   prints the definition with `src/d\u00e9j\u00e0/holder.py`; the text read prints `{}`
   (the hit is dropped silently, no traceback).
+- 2026-12-25: case passes; it fails on a text read of stdin and on an unknown `.py` entry point (both shown, files restored). quick on `899542e` green (146/146, 7m24.1s). in_progress → human_review; supervise next.
 
 ## Confusions

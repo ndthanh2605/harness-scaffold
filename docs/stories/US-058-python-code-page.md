@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+human_review
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -114,4 +114,24 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-Pending.
+2026-12-25, Windows (Git Bash), Python 3.12.1 (stdin code page cp1252).
+
+- AC1: `case_python_streams_code_page` (`tests/run.sh`, `899542e`). It lists the `.py`
+  sources of the manifest heredoc and `SCOUT_FILES` (today only
+  `scripts/scout-enrich.py`), makes `src/déjà/holder.py` in the fixture copy, and runs
+  the script directly, not through `scout-hook.sh`, with `PYTHONUTF8=0`,
+  `PYTHONIOENCODING` unset, `LANG=C` and `LC_ALL`/`LC_CTYPE` unset (D1, ratified). It
+  expects `src/d\u00e9j\u00e0/holder.py:2-3 Holder/target <- 2` and no traceback. With
+  `scripts/other.py` added to the manifest the case fails with "scripts/other.py ships
+  but no payload here checks its streams" (D2, ratified).
+- AC2: with `json.loads(sys.stdin.buffer.read())` turned into
+  `json.loads(sys.stdin.read())`, the case fails: "expected output containing
+  'src/d\u00e9j\u00e0/holder.py:2-3 Holder/target <- 2', got: {}"; restored, it
+  passes. The Linux result comes from the CI quick rung after the push (CI installs
+  the tree-sitter pack, so the case runs there, not N/A); recorded below with the
+  pushed range.
+- AC3: `git diff origin/main -- scripts/` is empty: no `PYTHONUTF8=1` in
+  `scripts/scout-hook.sh`, no change to `scripts/scout-enrich.py`.
+- AC4: `bash scripts/validate.sh quick` on `899542e`: harness-check passed, 146/146
+  cases, shellcheck clean, real 7m24.1s. Matrix row US-058 (`899542e`). The backlog
+  archive and the ROADMAP tick go in the `done` commit, as in US-056 and US-057.
