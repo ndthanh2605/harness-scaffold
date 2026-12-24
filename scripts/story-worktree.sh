@@ -162,14 +162,13 @@ find_packet() {
     NAME="${epic:+$epic-}$name" NAME_EPIC="$epic" PACKET="$src"
     found="${found:+$found, }$NAME"; n=$((n + 1))
   done < <(git -c core.quotePath=false ls-tree -r --name-only "$MAIN" -- docs/stories)
-  [ "$n" -gt 0 ] || fail "no packet for $WANT on $MAIN — commit the packet there and push it first."
-  [ "$n" -eq 1 ] || fail "several packets carry $WANT on $MAIN: $found — use the epic-qualified id (e.g. E07-$ID)."
+  [ "$n" -gt 0 ] || fail "no packet for ${EPIC:+$EPIC-}$ID on $MAIN — commit the packet there and push it first."
+  [ "$n" -eq 1 ] || fail "several packets carry ${EPIC:+$EPIC-}$ID on $MAIN: $found — use the epic-qualified id (e.g. E07-$ID)."
 }
 
 # The '## Status' value of story $1 on MAIN. A subshell: find_packet sets globals.
 status_on_main() (
-  WANT="$1"
-  [[ "$WANT" =~ $re ]]
+  [[ "$1" =~ $re ]]
   EPIC="${BASH_REMATCH[2]}" ID="${BASH_REMATCH[3]}"
   find_packet
   git show "$MAIN:$PACKET" | awk '
