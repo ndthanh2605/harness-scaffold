@@ -273,10 +273,11 @@ what it always caught, with human review remaining the backstop at the
   without the exec bit, which `validate.sh` could not run in a Linux checkout;
   a hook that is a symlink is judged by the file it points to. It fails when a
   `.claude/skills/<name>/SKILL.md`, the project's own included, has no closed
-  frontmatter block, lacks a `name` or a `description`, or has a `name` other
-  than `<name>`; the frontmatter is not parsed as YAML.
-  It only warns (`warn: evidence:`, repeated at the end of `quick`) when a
-  declared file of a `human_review` story changed after its workpad or its
+  frontmatter block or no `description`, and warns (`warn:`) when its `name` is
+  missing or other than `<name>`, which Claude Code accepts; the frontmatter is
+  not parsed as YAML.
+  About evidence it only warns (`warn: evidence:`, repeated at the end of
+  `quick`), when a declared file of a `human_review` story changed after its workpad or its
   `TEST_MATRIX.md` row: renew them and tell the human, or go to `rework`.
   This needs no product code, so it runs even in a harness-only repo.
 - **L1 — source markers (opt-in, project-level).** `.harness/deviation-scan`

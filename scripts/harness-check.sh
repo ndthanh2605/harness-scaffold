@@ -20,6 +20,7 @@ violations=0
 
 viol() { printf 'FAIL: %s\n' "$*" >&2; violations=$((violations + 1)); }
 ok()   { printf 'ok: %s\n' "$*"; }
+warn() { printf 'warn: %s\n' "$*"; }  # reported, never a violation
 
 # --- Collect story packets, excluding index files and workpad siblings ---------
 # Normal-lane packets live at docs/stories/ root OR directly inside an epic
@@ -465,11 +466,14 @@ fi
 
 # --- Skill frontmatter (L0) ----------------------------------------------------
 # An agent finds a skill by its frontmatter. The Agent Skills format asks for a
-# closed block with a 'description' and with a 'name' equal to the folder. The
-# lines are read with builtins and not parsed as YAML, which would be a new
-# dependency: 'name' and 'description' are top-level keys, 'name' has its value
-# on its line, 'description' on its line or on indented lines below it. Other
-# YAML errors pass.
+# closed block with a 'description' and with a 'name' equal to the folder. A
+# missing block or description fails: the agent cannot tell when to use the
+# skill. Claude Code accepts a skill without a 'name' or with another one, so a
+# project's own skill of that kind only warns. The lines are read with builtins
+# and not parsed as YAML, which would be a new dependency: 'name' and
+# 'description' are top-level keys, 'name' has its value on its line,
+# 'description' on its line or on indented lines below it. Other YAML errors
+# pass.
 
 # The value of a 'key: value' line, into REPLY, without quotes or a comment.
 fm_value() {
@@ -511,10 +515,10 @@ for sf in .claude/skills/*/SKILL.md; do
     viol "$sf: no closed frontmatter block — make '---' the first line, add 'name: $folder' and 'description: <what it does and when to use it>', then close the block with a second '---' line"
     continue
   fi
-  [ -n "$name" ] || viol "$sf: frontmatter 'name' is missing or empty — add 'name: $folder' between the '---' lines"
   [ -n "$desc" ] || viol "$sf: frontmatter 'description' is missing or empty — add 'description: <what the skill does and when to use it>' between the '---' lines"
+  [ -n "$name" ] || warn "$sf: frontmatter 'name' is missing or empty — add 'name: $folder' between the '---' lines; the Agent Skills format requires it."
   if [ -n "$name" ] && [ "$name" != "$folder" ]; then
-    viol "$sf: frontmatter name '$name' differs from its folder '$folder' — set 'name: $folder', or rename the folder to match the name"
+    warn "$sf: frontmatter name '$name' differs from its folder '$folder' — set 'name: $folder', or rename the folder to match the name; the Agent Skills format requires them equal."
   fi
 done
 
@@ -529,7 +533,6 @@ fi
 # line for harness-gardener to act on; the exit code is unaffected so an adopting
 # repo with a large existing skill does not go red on install. Only the managed
 # HARNESS:BEGIN/END block of CLAUDE.md is counted, not the consumer's own content.
-warn() { printf 'warn: %s\n' "$*"; }
 budget_or_default() {  # $1 = env value, $2 = default, $3 = env name
   case "$1" in
     '') printf '%s' "$2" ;;

@@ -13,14 +13,16 @@ normal
 
 ## Product Contract
 
-`scripts/harness-check.sh`, here and in a consumer repository, fails on two
+`scripts/harness-check.sh`, here and in a consumer repository, reports two
 defects it let through:
 
-- A `.claude/skills/<folder>/SKILL.md` whose frontmatter is not a closed block,
-  lacks a `name` or a `description`, or has a `name` other than `<folder>`.
-- A rung hook that `validate.sh` could not run in a Linux checkout, when the hook
-  is a symlink to a file tracked without the exec bit, or when the check runs
-  from a pre-commit hook of a linked worktree and the harness is in a subfolder.
+- A `.claude/skills/<folder>/SKILL.md` with broken or incomplete frontmatter. It
+  fails when there is no closed frontmatter block or `description` is missing or
+  empty. It warns when `name` is missing or other than `<folder>`.
+- A rung hook that `validate.sh` could not run in a Linux checkout: it fails when
+  the hook is a symlink to a file tracked without the exec bit, also when the
+  check runs from a pre-commit hook of a linked worktree and the harness is in a
+  subfolder.
 
 A state the hook check cannot read is reported with a `warn:` line, never passed
 in silence.
@@ -37,14 +39,14 @@ Exec-Bit Check Misses a Symlinked Hook and a Pre-Commit Run".
 
 ## Acceptance Criteria
 
-- AC1: `harness-check.sh` exits 1 with one `FAIL:` line per defect of a
-  `.claude/skills/<folder>/SKILL.md`: no closed frontmatter block (line 1 is not
-  `---`, or no second `---` line follows); `name` missing or empty;
-  `description` missing or empty; `name` other than `<folder>`. Each line names
-  the file and the fix.
-- AC2: these forms pass: an inline, quoted, block (`>`, `|`, `>-`) or indented
-  multi-line value, a trailing comment, CRLF line endings, a UTF-8 BOM. Every
-  skill this repository ships passes.
+- AC1: for a `.claude/skills/<folder>/SKILL.md`, `harness-check.sh` exits 1 with
+  a `FAIL:` line when there is no closed frontmatter block (line 1 is not `---`,
+  or no second `---` line follows) or `description` is missing or empty. It
+  prints a `warn:` line, and the exit code stays as it was, when `name` is missing
+  or empty or is other than `<folder>`. Each line names the file and the fix.
+- AC2: these forms give no `FAIL:` and no `warn:` line: an inline, quoted, block
+  (`>`, `|`, `>-`) or indented multi-line value, a trailing comment, CRLF line
+  endings, a UTF-8 BOM. Every skill this repository ships passes.
 - AC3: a rung hook git tracks as a symlink is judged by the file it points to,
   through further links: tracked `100644` → `FAIL:` naming that file and
   `git update-index --chmod=+x <file>`; `100755` → pass; a link that cannot be
@@ -60,10 +62,14 @@ Exec-Bit Check Misses a Symlinked Hook and a Pre-Commit Run".
 
 - Commands: `scripts/harness-check.sh` (also the base of `validate.sh quick`).
 - Domain rules:
-  - The frontmatter rule follows the Agent Skills specification. It is stricter
-    than Claude Code, which treats `name` and `description` as optional and loads
-    a skill whose YAML does not parse with no fields set
-    (https://code.claude.com/docs/en/skills).
+  - The frontmatter rule has two levels (workpad D1). The Agent Skills
+    specification requires `name` and `description`, `name` equal to the folder.
+    Claude Code treats both as optional, lets `name` differ from the folder, and
+    loads a skill whose YAML does not parse with no fields set
+    (https://code.claude.com/docs/en/skills). A missing block or `description`
+    fails, because the agent cannot tell when to use the skill. A `name` defect,
+    which Claude Code accepts, warns, so a consumer's own working skill does not
+    turn the gate red.
   - Frontmatter is read line by line with bash builtins. There is no YAML parser,
     because that would be a new dependency, so other YAML errors (a stray colon,
     bad indentation) are not detected. `name` must be on the line of its key.
@@ -133,10 +139,11 @@ workpad `## Deviations`, do not silently work around — when any of these occur
 ## Harness Delta
 
 Two new L0 rules in `harness-check.sh`, and `docs/HARNESS.md` and
-`scripts/README.md` name them. A consumer goes red after an update until fixed
-when a skill of its own lacks `name` or `description` or names another folder
-(Claude Code accepts such a skill), or when a rung hook links to a file without
-the exec bit.
+`scripts/README.md` name them. `warn()` is now defined beside `viol()`. A
+consumer goes red after an update until fixed when a skill of its own has no
+closed frontmatter block or no `description`, or when a rung hook links to a file
+without the exec bit. A skill without `name`, or with a `name` other than its
+folder, only warns.
 
 ## Workpad
 
@@ -148,6 +155,8 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
+- Not yet validated: the D1 rework (the `name` defects warn, the `nextkey` skill in the frontmatter case, `warn()` moved beside `viol()`). Only `bash -n` and `shellcheck scripts/harness-check.sh tests/run.sh` ran on it, both clean; no test case ran (the machine could not start `git`). Remaining steps: workpad `## Notes`.
+- The lines below prove the version before D1, at `8bb3605`, where every frontmatter defect failed.
 - Red on the base (`17907d0`, gate unchanged): `TESTS_ONLY="harness_check_skill_frontmatter harness_check_hook_symlink harness_check_hook_precommit" bash tests/run.sh` → 3 of 3 failed, each with `harness-check passed` (exit 0) where 1 was expected.
 - Green: the same three and `harness_check_hook_exec_bit` → 4 of 4.
 - Mutants of `harness-check.sh`, each on a copy and checked applied: `GIT_DIR` kept; `GIT_INDEX_FILE` dropped too (the partial commit then fails); link not followed; one hop only; no warning; no exclude for a folder target; unclosed block passes; each of the `name`, `description` and folder rules removed; block indicator read as a value; continuation lines ignored; BOM kept; nested key counted; quotes kept. 15 of these were caught. The sixteenth, removing the CR strip, survived: the line was redundant and was deleted.

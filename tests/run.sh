@@ -671,7 +671,8 @@ case_manifest_skill_file_missing() {
 }
 
 # US-049: a skill with broken or incomplete frontmatter may never be offered to
-# an agent, and no gate said so.
+# an agent, and no gate said so. A missing block or 'description' fails; a
+# missing or other 'name', which Claude Code accepts, only warns.
 case_harness_check_skill_frontmatter() {
   local d k w n s; d="$(new_fixture)"; k="$d/.claude/skills"
   rm "$d/scripts/install-harness.sh"  # as in a consumer: no manifest has to list these skills
@@ -688,26 +689,37 @@ case_harness_check_skill_frontmatter() {
   skill emptydesc  '---\nname: emptydesc\ndescription:\n---\n'
   skill emptyblock '---\nname: emptyblock\ndescription: >\n\nlicense: MIT\n---\n'
   skill nesteddesc '---\nname: nesteddesc\nmetadata:\n  description: x\n---\n'
+  # An empty block: the indented line belongs to the next key.
+  skill nextkey    '---\nname: nextkey\ndescription: >\nmetadata:\n  a: b\n---\n'
   skill other      '---\nname: another\ndescription: x\n---\n'
+  # The lines for the three skills whose 'name' alone is at fault.
+  name_warns() {
+    for s in noname emptyname; do
+      expect_out "warn: .claude/skills/$s/SKILL.md: frontmatter 'name' is missing or empty — add 'name: $s'" "$w"
+    done
+    expect_out "warn: .claude/skills/other/SKILL.md: frontmatter name 'another' differs from its folder 'other' — set 'name: other'" "$w"
+  }
   w="harness-check (broken frontmatter)"
   run bash "$d/scripts/harness-check.sh"
   expect_rc 1 "$w"
   for s in none empty late open; do
-    expect_out ".claude/skills/$s/SKILL.md: no closed frontmatter block — make '---' the first line" "$w"
+    expect_out "FAIL: .claude/skills/$s/SKILL.md: no closed frontmatter block — make '---' the first line" "$w"
   done
-  for s in noname emptyname; do
-    expect_out ".claude/skills/$s/SKILL.md: frontmatter 'name' is missing or empty — add 'name: $s'" "$w"
+  for s in nodesc emptydesc emptyblock nesteddesc nextkey; do
+    expect_out "FAIL: .claude/skills/$s/SKILL.md: frontmatter 'description' is missing or empty — add 'description: " "$w"
   done
-  for s in nodesc emptydesc emptyblock nesteddesc; do
-    expect_out ".claude/skills/$s/SKILL.md: frontmatter 'description' is missing or empty — add 'description: " "$w"
-  done
-  expect_out ".claude/skills/other/SKILL.md: frontmatter name 'another' differs from its folder 'other' — set 'name: other'" "$w"
+  name_warns
   n="$(grep -c '^FAIL: ' <<< "$OUT" || true)"
-  [ "$n" -eq 11 ] || case_fail "$w: expected 11 FAIL lines, got $n: $(grep '^FAIL: ' <<< "$OUT" | sed 's/ — .*//' | tr '\n' '|')"
-  # The accepted forms, beside every skill this repository ships.
-  for s in none empty late open noname emptyname nodesc emptydesc emptyblock nesteddesc other; do
+  [ "$n" -eq 9 ] || case_fail "$w: expected 9 FAIL lines, got $n: $(grep '^FAIL: ' <<< "$OUT" | sed 's/ — .*//' | tr '\n' '|')"
+  for s in none empty late open nodesc emptydesc emptyblock nesteddesc nextkey; do
     rm -rf "${k:?}/$s"
   done
+  w="harness-check (only 'name' at fault)"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "$w"
+  name_warns
+  for s in noname emptyname other; do rm -rf "${k:?}/$s"; done
+  # The accepted forms, beside every skill this repository ships.
   skill quoted   '---\nname: "quoted"\ndescription: "a: b"\n---\n'
   skill single   "---\nname: 'single'\ndescription: 'x'\n---\n"
   skill comment  '---\nname: comment # the folder\ndescription: x # y\n---\n'
@@ -719,6 +731,7 @@ case_harness_check_skill_frontmatter() {
   skill noeol    '---\nname: noeol\ndescription: x\n---'
   run bash "$d/scripts/harness-check.sh"
   expect_rc 0 "harness-check (accepted frontmatter forms)"
+  expect_no_out "SKILL.md: frontmatter" "harness-check (accepted frontmatter forms)"
 }
 
 case_seed_list_matches_manifest() {
