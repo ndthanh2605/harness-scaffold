@@ -731,6 +731,33 @@ case_manifest_skill_file_missing() {
   expect_out "manifest ships local-only skill '.claude/skills/harness-git-land/references/x.md'" "harness-check (local-only skill file in manifest)"
 }
 
+# US-057 (backlog "A New Script Can Go Unshipped Unnoticed"): a file under
+# scripts/ that neither the manifest nor SCOUT_FILES installs, and that is not
+# listed as local-only, fails harness-check.
+case_manifest_script_not_shipped() {
+  local d m h; d="$(new_fixture)"
+  m="$d/scripts/install-harness.sh"; h="$d/scripts/harness-check.sh"
+  cp "$m" "$d/install.orig"; cp "$h" "$d/check.orig"
+  printf '#!/usr/bin/env bash\n' > "$d/scripts/x.sh"
+  run bash "$h"
+  expect_rc 1 "harness-check (unlisted script)"
+  expect_out "scripts/install-harness.sh: 'scripts/x.sh' is not installed downstream" "harness-check (unlisted script)"
+  expect_no_out "'scripts/install-harness.sh' is not installed downstream" "harness-check (the installer is local-only)"
+  awk '{print} /^done <<.EOF.$/ {print "scripts/x.sh"}' "$d/install.orig" > "$m"
+  run bash "$h"
+  expect_rc 0 "harness-check (script in the manifest)"
+  cp "$d/install.orig" "$m"
+  awk '{print} /^ *local_only_scripts=\($/ {print "    scripts/x.sh"}' "$d/check.orig" > "$h"
+  run bash "$h"
+  expect_rc 0 "harness-check (script listed as local-only)"
+  cp "$d/check.orig" "$h"; rm "$d/scripts/x.sh"
+  sed -e 's|^SCOUT_FILES=(scripts/scout-enrich.py scripts/scout-hook.sh)|SCOUT_FILES=(scripts/scout-enrich.py)|' "$d/install.orig" > "$m"
+  run bash "$h"
+  expect_rc 1 "harness-check (script dropped from SCOUT_FILES)"
+  expect_out "'scripts/scout-hook.sh' is not installed downstream" "harness-check (script dropped from SCOUT_FILES)"
+  expect_no_out "'scripts/scout-enrich.py' is not installed downstream" "harness-check (SCOUT_FILES entry still read)"
+}
+
 # US-049: a skill with broken or incomplete frontmatter may never be offered to
 # an agent, and no gate said so. A missing block or 'description' fails; a
 # missing or other 'name', which Claude Code accepts, only warns.
@@ -4622,6 +4649,7 @@ ALL_CASES=(
   deviation_scan_epic_branch
   manifest_local_only_and_missing
   manifest_skill_file_missing
+  manifest_script_not_shipped
   seed_list_matches_manifest
   install_fresh_and_idempotent
   install_merge_keeps_own_content

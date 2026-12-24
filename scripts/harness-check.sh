@@ -391,6 +391,25 @@ if [ -f scripts/install-harness.sh ]; then
     [ -f "$me" ] || viol "scripts/install-harness.sh: manifest entry '$me' does not exist in this repo — remove the entry from the manifest heredoc, or restore the file"
   done
 
+  # Every file under scripts/ ships (US-057): it is a manifest source, a
+  # SCOUT_FILES entry (installed with --with-scout), or listed here as never
+  # installed downstream. Proven by tests/run.sh case_manifest_script_not_shipped.
+  local_only_scripts=(
+    scripts/install-harness.sh   # runs from this repository; it does not install itself
+  )
+  mapfile -t scout_files < <(awk '
+    { sub(/\r$/, "") }
+    /^SCOUT_FILES=\(/ { sub(/^SCOUT_FILES=\(/, ""); sub(/\).*$/, ""); n = split($0, f, " "); for (i = 1; i <= n; i++) print f[i] }
+  ' scripts/install-harness.sh)
+  declare -A script_ships=()
+  for me in "${manifest_entries[@]:-}" "${local_only_scripts[@]}" "${scout_files[@]:-}"; do
+    [ -n "$me" ] && script_ships[${me%%:*}]=1
+  done
+  while IFS= read -r sf; do
+    [ -n "${script_ships[$sf]:-}" ] \
+      || viol "scripts/install-harness.sh: '$sf' is not installed downstream — add it to the manifest heredoc or SCOUT_FILES in scripts/install-harness.sh, or to local_only_scripts in scripts/harness-check.sh if it must not ship"
+  done < <(find scripts -type f 2>/dev/null | sort)
+
   # Shipped files must not cite a numbered decision record: the installer ships
   # none, so every consumer would get a citation it cannot resolve. A seed entry
   # reads `src:dst`; the shipped content is `src`. CLAUDE.md is merged by marker,
