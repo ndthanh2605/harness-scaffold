@@ -206,7 +206,9 @@ check_blockers() {
   ')" || fail "could not read $PACKET on $MAIN — run: git fetch origin, then start again."
   while IFS= read -r line; do
     [ -n "$line" ] || continue
-    if [[ "$line" =~ $first ]]; then
+    if [ "$line" = "a fenced block that is never closed" ]; then
+      fail "cannot read ## Blocked By in $NAME on $MAIN: 'a fenced block that is never closed' — close the fence (a line of \`\`\` or ~~~) so the section can be read."
+    elif [[ "$line" =~ $first ]]; then
       blockers+=" ${BASH_REMATCH[2]}" rest="${BASH_REMATCH[5]}" items=1
       while [[ "$rest" =~ $more ]]; do blockers+=" ${BASH_REMATCH[2]}" rest="${BASH_REMATCH[5]}"; done
     elif [[ "$line" =~ $none ]]; then

@@ -2145,6 +2145,7 @@ case_story_worktree_blocked_by_format() {
   wt "$d" start US-105
   expect_rc 1 "start US-105 (fence left open before the section)"
   expect_out "'a fenced block that is never closed'" "start US-105 (fence left open before the section)"
+  expect_out "close the fence" "start US-105 (fence left open: the hint fits)"
   # With no Blocked By heading in the packet, a fence left open blocks nothing.
   mk_scan_packet "$f" todo
   printf '\n## Notes\n\n%s\n- US-101\n' "$bt$bt$bt" >> "$f"
