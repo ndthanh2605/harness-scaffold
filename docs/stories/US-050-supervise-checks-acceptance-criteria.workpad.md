@@ -100,3 +100,5 @@ None.
   human's 2026-12-24 go-ahead to settle decisions; the independent supervise pass
   found no defect. Lands together with the tiny lane and US-051 after one quick gate
   on the stacked head.
+- 2026-12-24: Landed in `c8743f3..4821035` on `origin/main`; CI run 51578039801
+  green. Status merging → done.

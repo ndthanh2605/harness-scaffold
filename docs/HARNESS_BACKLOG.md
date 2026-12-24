@@ -272,80 +272,6 @@ agent has replayed tasks A and C with the new text yet)
 
 ### Title
 
-Supervise Does Not Compare the Diff With the Acceptance Criteria
-
-### Discovered While
-
-2026-12-22 review of the reference repositories (`README.md` → "Tracked
-Versions"): `code-review` in mattpocock/skills at `6634aff`.
-
-### Current Pain
-
-`harness-supervise` checks declared files, deviations, reruns and evidence. No
-step asks whether the diff does what the story asked. A criterion that is
-missing, implemented wrongly, or joined by behavior nobody asked for is found
-only if the reviewer happens to notice it.
-
-### Evidence
-
-Read from `.claude/skills/harness-supervise/SKILL.md` on 2026-12-22: the words
-"acceptance criteria" do not occur in it. No shipped defect has been traced to
-this gap yet.
-
-### Suggested Improvement
-
-`.claude/skills/harness-supervise/SKILL.md`: add a step that reads the diff
-against the Product Contract and each criterion and reports three lists: missing
-or partial, wrong, and not asked for. Quote the criterion for each finding.
-
-### Risk
-
-Normal: it adds a check and removes none.
-
-### Status
-
-proposed
-
-## Missing Harness Capability
-
-### Title
-
-Intake Does Not Settle Open Decisions Before the Story Is Written
-
-### Discovered While
-
-The same review: `grilling` in mattpocock/skills at `6634aff`.
-
-### Current Pain
-
-`docs/FEATURE_INTAKE.md` asks for confirmation of an ambiguous direction only in
-the high-risk lane. In the normal lane an agent can write a packet on a silent
-assumption, and the human first sees it at review.
-
-### Evidence
-
-Read from `docs/FEATURE_INTAKE.md` and `harness-intake` on 2026-12-22. No rework
-has been traced to it yet; before starting, look for one in the workpads.
-
-### Suggested Improvement
-
-`.claude/skills/harness-intake/SKILL.md` Step 4: before proposing a packet, list
-the decisions still open. Look up facts instead of asking for them. Ask the human
-only the decisions whose prerequisites are settled, in one numbered round, each
-with a recommended answer; repeat until none is open. Skip it when none is.
-
-### Risk
-
-Normal. It becomes L3 if it changes a lane or a gate instead of adding questions.
-
-### Status
-
-proposed
-
-## Missing Harness Capability
-
-### Title
-
 Skill Frontmatter Is Not Checked
 
 ### Discovered While
@@ -632,6 +558,76 @@ Normal.
 
 proposed
 
+## Missing Harness Capability
+
+### Title
+
+A Gate Fix Hint Names a Transition the State Machine Does Not Have
+
+### Discovered While
+
+The US-050 cold start, control run, 2026-12-24.
+
+### Current Pain
+
+An agent that follows the hint makes a status change the harness does not allow.
+
+### Evidence
+
+`scripts/harness-check.sh`, the `human_review|merging` arm of the Pending Evidence
+rule (line 222), tells the agent to "move the story back to in_progress".
+`docs/HARNESS.md` → `### State Machine` has no such transition: `merging` leaves
+only to `done` or `blocked`.
+
+### Suggested Improvement
+
+`scripts/harness-check.sh`: give each status in that arm a hint that the State
+Machine allows (for `merging`, `blocked`, or rework by way of `blocked`), and add
+a `tests/run.sh` case that every such fix hint names only allowed transitions.
+
+### Risk
+
+Normal.
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+Intake Gaps Seen in the US-051 Cold Starts
+
+### Discovered While
+
+The US-051 cold starts, 2026-12-24.
+
+### Current Pain
+
+`harness-intake` leaves three things for the agent to guess.
+
+### Evidence
+
+US-051 packet `## Evidence`, under "Where they guessed or found the text unclear":
+there is no path for a request that is already done (one trial request, an
+installer `--dry-run`, already existed); Step 1 does not point to the backlog or
+the code; and the order of question round, proposal and report in one message is
+not stated.
+
+### Suggested Improvement
+
+`.claude/skills/harness-intake/SKILL.md`: a short sentence for each of the three,
+proved by a cold start.
+
+### Risk
+
+Normal.
+
+### Status
+
+proposed
+
 ## Archived
 
 Closed items (implemented, done, rejected) are kept verbatim, in their
@@ -685,3 +681,5 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - CI Does Not Run The Scout Enrichment Cases (done)
 - Evidence Rules Do Not Say Where Faked Data May Come From (done)
 - Rule Ablation Does Not Check That the Rule Was Read (done)
+- Supervise Does Not Compare the Diff With the Acceptance Criteria (done)
+- Intake Does Not Settle Open Decisions Before the Story Is Written (done)

@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -186,3 +186,6 @@ Execution state lives in `docs/stories/US-051-intake-settles-open-decisions.work
   orchestrator's combined run.
 - Supervise (orchestrator) found two evidence gaps, no code defect; both are
   closed above. Not done: no consumer-repo run.
+- Landed: pushed `c8743f3..4821035` to `origin/main` on 2026-12-24, together with
+  the tiny lane and US-050, after one `validate.sh quick` pass on `4821035`
+  (133 of 133 cases). CI run 51578039801 on `ubuntu-latest` green (44 s).

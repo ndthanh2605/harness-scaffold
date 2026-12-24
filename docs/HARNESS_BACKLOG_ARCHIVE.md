@@ -2024,7 +2024,7 @@ Tiny: one rule in one document.
 
 ### Status
 
-done (tiny lane, no story; commits 25f0826 and 1465b2d, landed on main 2026-12-24)
+done (tiny lane, no story; commits f44d580 and 31135e2, landed on main 2026-12-24, pushed c8743f3..4821035)
 
 ## Missing Harness Capability
 
@@ -2059,4 +2059,78 @@ Tiny: one reference file.
 
 ### Status
 
-done (tiny lane, no story; commits 25f0826 and 1465b2d, landed on main 2026-12-24)
+done (tiny lane, no story; commits f44d580 and 31135e2, landed on main 2026-12-24, pushed c8743f3..4821035)
+
+## Missing Harness Capability
+
+### Title
+
+Supervise Does Not Compare the Diff With the Acceptance Criteria
+
+### Discovered While
+
+2026-12-22 review of the reference repositories (`README.md` → "Tracked
+Versions"): `code-review` in mattpocock/skills at `6634aff`.
+
+### Current Pain
+
+`harness-supervise` checks declared files, deviations, reruns and evidence. No
+step asks whether the diff does what the story asked. A criterion that is
+missing, implemented wrongly, or joined by behavior nobody asked for is found
+only if the reviewer happens to notice it.
+
+### Evidence
+
+Read from `.claude/skills/harness-supervise/SKILL.md` on 2026-12-22: the words
+"acceptance criteria" do not occur in it. No shipped defect has been traced to
+this gap yet.
+
+### Suggested Improvement
+
+`.claude/skills/harness-supervise/SKILL.md`: add a step that reads the diff
+against the Product Contract and each criterion and reports three lists: missing
+or partial, wrong, and not asked for. Quote the criterion for each finding.
+
+### Risk
+
+Normal: it adds a check and removes none.
+
+### Status
+
+done (US-050, pushed c8743f3..4821035 on 2026-12-24; CI run 51578039801 green)
+
+## Missing Harness Capability
+
+### Title
+
+Intake Does Not Settle Open Decisions Before the Story Is Written
+
+### Discovered While
+
+The same review: `grilling` in mattpocock/skills at `6634aff`.
+
+### Current Pain
+
+`docs/FEATURE_INTAKE.md` asks for confirmation of an ambiguous direction only in
+the high-risk lane. In the normal lane an agent can write a packet on a silent
+assumption, and the human first sees it at review.
+
+### Evidence
+
+Read from `docs/FEATURE_INTAKE.md` and `harness-intake` on 2026-12-22. No rework
+has been traced to it yet; before starting, look for one in the workpads.
+
+### Suggested Improvement
+
+`.claude/skills/harness-intake/SKILL.md` Step 4: before proposing a packet, list
+the decisions still open. Look up facts instead of asking for them. Ask the human
+only the decisions whose prerequisites are settled, in one numbered round, each
+with a recommended answer; repeat until none is open. Skip it when none is.
+
+### Risk
+
+Normal. It becomes L3 if it changes a lane or a gate instead of adding questions.
+
+### Status
+
+done (US-051, pushed c8743f3..4821035 on 2026-12-24; CI run 51578039801 green)

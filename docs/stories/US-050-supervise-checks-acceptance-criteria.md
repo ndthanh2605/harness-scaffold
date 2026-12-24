@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -160,3 +160,6 @@ embed execution state in this packet — keep the packet a stable contract.
   `bash scripts/harness-check.sh` passes with no budget `warn:`; the full quick
   rung runs at landing.
 - `docs/TEST_MATRIX.md` row US-050 added (implemented).
+- Landed: pushed `c8743f3..4821035` to `origin/main` on 2026-12-24, together with
+  the tiny lane and US-051, after one `validate.sh quick` pass on `4821035`
+  (133 of 133 cases). CI run 51578039801 on `ubuntu-latest` green (44 s).
