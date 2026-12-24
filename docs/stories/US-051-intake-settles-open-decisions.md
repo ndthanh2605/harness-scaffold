@@ -2,7 +2,7 @@
 
 ## Status
 
-todo
+in_progress
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -11,99 +11,112 @@ todo
 
 normal
 
+Risk flags: Existing behavior (what `harness-intake` tells an agent to do before
+a packet is written). No hard gate: the step adds questions and removes no
+requirement. It becomes L3 if it changes a lane, a gate or a risk classification
+rule; that is a stop condition below.
+
 ## Product Contract
 
-Draft: the implementer fills in this packet on the story branch. Source: `docs/HARNESS_BACKLOG.md` → "Intake Does Not Settle Open Decisions Before the Story Is Written".
+Before an agent proposes a new story packet, or fills in a draft one, it settles
+the decisions the packet depends on. It lists the decisions still open, looks up
+the facts itself instead of asking for them, and asks the human only the decisions
+whose prerequisites are settled, in one numbered round, each with a recommended
+answer. It repeats until none is open, and skips the round when none is. The
+human then sees a direction before the packet is written, not first at review.
+
+Backlog: "Intake Does Not Settle Open Decisions Before the Story Is Written".
 
 ## Relevant Product Docs
 
-- `docs/product/...`
+- `.claude/skills/harness-intake/SKILL.md` (Step 4, Step 6 report)
+- `docs/FEATURE_INTAKE.md` (lanes; the high-risk "ask if ambiguous" line)
+- `docs/EVIDENCE.md` (docs or skills for agents: a cold start)
 
 ## Acceptance Criteria
 
-- Criterion 1.
-- Criterion 2.
-- Criterion 3.
+- AC1: `harness-intake` Step 4 tells the agent, before it proposes a new packet
+  or fills in a draft one, to: list the open decisions; look up facts instead of
+  asking for them; ask only decisions whose prerequisites are settled, in one
+  numbered round, each with a recommended answer; repeat until none is open;
+  skip the round when none is.
+- AC2: No lane, gate, hard gate or risk classification rule changes. Steps 2, 3,
+  5 and 7 are unchanged; Step 6 gains at most one report line saying how many
+  decisions were settled.
+- AC3: The skill stays within the rule budget (`harness-check.sh` prints no
+  `warn:` for it) and cites nothing that exists only in this repository.
+- AC4: A cold start (`docs/EVIDENCE.md`): a fresh agent, given a throwaway copy
+  of the repository with the new skill and one ambiguous request, nothing about
+  this story, lists the open decisions, looks up facts itself, and asks one
+  numbered round with a recommended answer for each. Two requests, recorded
+  in `## Evidence` with what passed, what failed and where it guessed.
+- AC5: Before the change, past workpads are searched for a rework traced to an
+  unsettled decision; what was found, or that none was, is recorded in
+  `## Evidence`.
 
 ## Design Notes
 
-- Commands:
-- Queries:
-- API:
-- Tables:
-- Domain rules:
-- UI surfaces:
+- The new text sits in Step 4 because that is where a packet is proposed or a
+  draft is found; Step 3 has already chosen the lane, so the questions cannot
+  move it.
+- `docs/FEATURE_INTAKE.md` is not changed: its flow ends at the lane choice, and
+  the skill, which every task runs, now holds the step for every lane that
+  writes a packet. Its high-risk line "Ask for human confirmation before
+  implementation if direction is ambiguous" stays as it is.
+- Tiny-lane work has no packet and is not covered.
 
 ## Invariants & Flex
 
-Mark load-bearing decisions so an implementer — especially a fast/weak model in
-auto-accept — knows what must not change. See `docs/HARNESS.md` →
-`### Plan Deviation Protocol`.
-
-- `[INVARIANT]` <interface/signature, data model, dependency, architecture
-  constraint, or AC proof method that must not change without a ratified
-  deviation>
-- `[FLEX]` <internal structure / naming / decomposition the implementer may
-  decide freely>
-
-Anything not marked is treated as `[INVARIANT]` by default.
+- `[INVARIANT]` The lane table, the hard gates, the risk checklist and the
+  status gates stay as they are. Needing to change one is L3: stop and report.
+- `[INVARIANT]` AC4's proof method is a cold start by a fresh agent, not a
+  reading by the author.
+- `[FLEX]` Wording, the order of the sub-steps, whether the report line is added.
 
 ## Declared Files
 
-The complete list of files this story may create or modify. Adding a file not
-listed here is a deviation when it crosses an `[INVARIANT]` — log it in the
-workpad `## Deviations`. In a harness-only repo this lists the docs, skills, and
-templates the story touches; once a project adds implementation it also lists the
-product source paths. One path per line inside the fence.
-
 ```files
-docs/<...>
-.claude/skills/<...>
+.claude/skills/harness-intake/SKILL.md
+docs/stories/US-051-intake-settles-open-decisions.md
+docs/stories/US-051-intake-settles-open-decisions.workpad.md
+docs/TEST_MATRIX.md
+docs/ROADMAP.md
+docs/HARNESS_BACKLOG.md
+docs/HARNESS_BACKLOG_ARCHIVE.md
+docs/GARDEN_LEDGER.md
 ```
 
 ## Validation
 
-Choose proof that fits the kind of change: `docs/EVIDENCE.md`.
+Kind: docs or skills for agents (`docs/EVIDENCE.md`).
 
 | Layer | Expected proof |
 | --- | --- |
-| Unit | |
-| Integration | |
-| E2E | |
-| Platform | |
-| Release | |
-| Model/Property | Optional unless the story owns a state machine, protocol, or invariant that example tests cannot cover: a property test or a model check (TLA+, Lean) |
+| Unit | `bash scripts/validate.sh quick` (harness-check, rule budget, shipped-file citations, installer cases) |
+| Integration | none: the installer already ships the skill file |
+| E2E | AC4: cold start by a fresh agent on two ambiguous requests |
+| Platform | none: prose only |
+| Release | none |
 
 ## Stop Conditions
 
 Stop and follow the Plan Deviation Protocol (`docs/HARNESS.md`) — record in the
 workpad `## Deviations`, do not silently work around — when any of these occur:
 
-- A planned interface, signature, dependency, or data model does not work as
-  specified and must change.
+- The step can only work by changing a lane, a gate or a risk classification
+  rule (L3).
 - The implementation needs a file not in `## Declared Files`.
 - An acceptance criterion's proof method has to change.
-- The only way to make something pass is a workaround, `TODO`/`FIXME`/`HACK`,
-  or a suppressed warning / type error.
-- An architecture constraint must be bent.
 
 ## Harness Delta
 
-Document any harness updates made or proposed because of this story.
+`harness-intake` Step 4 settles open decisions before a packet; Step 6 reports
+how many were settled.
 
 ## Workpad
 
 Execution state lives in `docs/stories/US-051-intake-settles-open-decisions.workpad.md`.
-`scripts/new-story.sh` creates it from `docs/templates/story.workpad.md` with
-this packet; the agent fills it in at the `todo → in_progress` transition and
-updates it throughout execution. Do not
-embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-Add commands, reports, screenshots, or links after validation exists.
-
-Optional: when text cannot carry the proof (a visual or device check), keep the
-files in a `US-051-artifacts/` folder next to this story and link them by
-relative path. For a repo with a UI, copy `docs/templates/feature-map.md` to
-`docs/product/features/` to record how to drive each feature.
+Added at the end of the story.
