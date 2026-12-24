@@ -10,19 +10,19 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-24, after US-049 to US-055. Phase 7 is complete.
+Last updated: 2026-12-24, after US-049 to US-056. Phase 7 is complete.
 Phases 2, 2b, 3, 4b and 5 are complete. Phase 4 has only the parked
 justification-comment item left. Phase 6: 6a and 6b are complete. Rule
 ablation (US-037) ran on replays of closed stories, at the human's request,
 instead of waiting for five consumer stories. 6c stays parked. 6d is
-complete. 6e (Scout) is complete. Phase 8 (US-056 to US-058) is open.
+complete. 6e (Scout) is complete. Phase 8 (US-056 to US-058) is open; US-056 is done.
 
 ## Resume Checklist (start of every session)
 
 1. `git pull` (via `harness-git-pull` once a story is open), then
    `bash scripts/validate.sh quick`. It must be green before new work starts.
 2. Read this file, then the newest story workpad
-   (`docs/stories/US-055-scout-skill.workpad.md` at the time
+   (`docs/stories/US-056-gate-hints-allowed-transitions.workpad.md` at the time
    of writing)
    for open decisions.
 3. Pick the first unticked item below. Run `harness-intake` on it.
@@ -408,7 +408,7 @@ done and only parked items were left. They run one after another, not in
 parallel: US-056 and US-057 both change `scripts/harness-check.sh`, and all three
 change `tests/run.sh`. Each packet's `## Blocked By` names the one before it.
 
-- [ ] **US-056 Gate hints name allowed transitions** (normal). Backlog: "A Gate Fix
+- [x] **US-056 Gate hints name allowed transitions** (normal). Backlog: "A Gate Fix
   Hint Names a Transition the State Machine Does Not Have", widened by the human to
   every status hint in `harness-check.sh`, checked against the State Machine table.
 - [ ] **US-057 Every script under `scripts/` ships** (normal). Backlog: "A New

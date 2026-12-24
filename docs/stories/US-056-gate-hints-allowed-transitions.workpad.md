@@ -61,5 +61,6 @@ None.
 
 - 2026-12-24: supervise (fresh subagent, 5339efd..fc34842): Declared Files, Deviations, rerun (2/2 cases, quick 144/144) and AC1–AC3 verified; the awk also checked under mawk 1.3.4. AC4 partial by design (backlog archive and ROADMAP tick in the `done` commit, as in US-055), so no ledger row. Follow-up found: `.harness/deviation-scan.example:128` says "move all but one out of in_progress" with no target and is outside the new case; filed as a proposed backlog item in the `done` commit. Cold start skipped: one clause per message. Linux proof comes from CI after the push.
 - 2026-12-24: approved for merging under the human's delegation of 23:23 (see above). human_review → merging.
+- 2026-12-24: pushed 5339efd..bed1783; CI run 51627481991 green. merging → done.
 
 ## Confusions

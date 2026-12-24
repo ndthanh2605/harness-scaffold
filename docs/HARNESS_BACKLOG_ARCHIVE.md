@@ -2291,3 +2291,38 @@ done (US-052, pushed 021f212..26e5384 on 2026-12-24; CI run 51587769705 green)
 ### Title
 
 done (US-055, pushed fd9f1e9..edce05d on 2026-12-24: `.claude/skills/harness-scout/SKILL.md` in the main manifest; two runs without the hook, both right, `docs/stories/US-055-artifacts/results.md`). The `scripts/` manifest check under "Also worth doing" is its own item now: "A New Script Can Go Unshipped Unnoticed".
+
+## Missing Harness Capability
+
+### Title
+
+A Gate Fix Hint Names a Transition the State Machine Does Not Have
+
+### Discovered While
+
+The US-050 cold start, control run, 2026-12-24.
+
+### Current Pain
+
+An agent that follows the hint makes a status change the harness does not allow.
+
+### Evidence
+
+`scripts/harness-check.sh`, the `human_review|merging` arm of the Pending Evidence
+rule (line 222), tells the agent to "move the story back to in_progress".
+`docs/HARNESS.md` → `### State Machine` has no such transition: `merging` leaves
+only to `done` or `blocked`.
+
+### Suggested Improvement
+
+`scripts/harness-check.sh`: give each status in that arm a hint that the State
+Machine allows (for `merging`, `blocked`, or rework by way of `blocked`), and add
+a `tests/run.sh` case that every such fix hint names only allowed transitions.
+
+### Risk
+
+Normal.
+
+### Status
+
+done (US-056, pushed 5339efd..bed1783 on 2026-12-24, CI run 51627481991 green: every status hint in `scripts/harness-check.sh` names an allowed change; `tests/run.sh` case_status_hints_follow_state_machine reads the State Machine table). The same kind of hint in `.harness/deviation-scan.example` is its own item now: \"A Deviation-Scan Note Names No Target Status\".

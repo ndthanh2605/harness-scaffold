@@ -446,41 +446,6 @@ proposed
 
 ### Title
 
-A Gate Fix Hint Names a Transition the State Machine Does Not Have
-
-### Discovered While
-
-The US-050 cold start, control run, 2026-12-24.
-
-### Current Pain
-
-An agent that follows the hint makes a status change the harness does not allow.
-
-### Evidence
-
-`scripts/harness-check.sh`, the `human_review|merging` arm of the Pending Evidence
-rule (line 222), tells the agent to "move the story back to in_progress".
-`docs/HARNESS.md` → `### State Machine` has no such transition: `merging` leaves
-only to `done` or `blocked`.
-
-### Suggested Improvement
-
-`scripts/harness-check.sh`: give each status in that arm a hint that the State
-Machine allows (for `merging`, `blocked`, or rework by way of `blocked`), and add
-a `tests/run.sh` case that every such fix hint names only allowed transitions.
-
-### Risk
-
-Normal.
-
-### Status
-
-proposed
-
-## Missing Harness Capability
-
-### Title
-
 Intake Gaps Seen in the US-051 Cold Starts
 
 ### Discovered While
@@ -725,6 +690,42 @@ Normal (shipped scripts).
 
 proposed
 
+## Missing Harness Capability
+
+### Title
+
+A Deviation-Scan Note Names No Target Status
+
+### Discovered While
+
+US-056 supervise, 2026-12-24.
+
+### Current Pain
+
+`.harness/deviation-scan.example` (about line 128) tells the agent to "move all but
+one out of in_progress" when several stories are in progress. It names no target,
+so an agent can move a story back to `todo`, which the State Machine does not allow
+(from `in_progress` only `human_review` or `blocked`).
+
+### Evidence
+
+US-056 supervise report: the new `case_status_hints_follow_state_machine` scans only
+`viol`/`warn` lines of `scripts/harness-check.sh`, so it does not see this `note`.
+
+### Suggested Improvement
+
+Name the target (`blocked`) in the note, and widen the US-056 case to the `note`
+lines of `.harness/deviation-scan.example` and the "Set Status to" line of
+`scripts/new-story.sh`.
+
+### Risk
+
+Normal.
+
+### Status
+
+proposed
+
 ## Archived
 
 Closed items (implemented, done, rejected) are kept verbatim, in their
@@ -784,3 +785,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - Hook Exec-Bit Check Misses a Symlinked Hook and a Pre-Commit Run (done)
 - A Story Cannot Say Which Stories Block It (done)
 - Scout Enrichment Has No Skill (done)
+- A Gate Fix Hint Names a Transition the State Machine Does Not Have (done)

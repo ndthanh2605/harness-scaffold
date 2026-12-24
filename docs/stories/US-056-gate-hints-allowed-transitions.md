@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -142,3 +142,7 @@ embed execution state in this packet — keep the packet a stable contract.
   `bash scripts/validate.sh quick` on `ee8061a`: harness-check passed, 144/144 cases,
   shellcheck clean, real 8m14.8s. Matrix row US-056 (`ee8061a`). The backlog archive
   and the ROADMAP tick go in the `done` commit, as in US-055.
+- Pushed: 5339efd..bed1783 to origin/main on 2026-12-24, after `validate.sh quick`
+  (144/144) and `secret-scan` on `bed1783`. Linux CI run 51627481991 is green.
+  Backlog item archived, ROADMAP Phase 8 US-056 ticked, ledger row
+  `fix-hint-invalid-transition` promoted-test, in the `done` commit.
