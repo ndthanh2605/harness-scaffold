@@ -15,7 +15,7 @@ Phases 2, 2b, 3, 4b and 5 are complete. Phase 4 has only the parked
 justification-comment item left. Phase 6: 6a and 6b are complete. Rule
 ablation (US-037) ran on replays of closed stories, at the human's request,
 instead of waiting for five consumer stories. 6c stays parked. 6d is
-complete. 6e (Scout) is complete.
+complete. 6e (Scout) is complete. Phase 8 (US-056 to US-058) is open.
 
 ## Resume Checklist (start of every session)
 
@@ -400,6 +400,22 @@ the files US-048 declares. They land one at a time as fast-forwards.
 - [x] **Faked data and ablation reads** (tiny, no story). Backlog: "Evidence Rules
   Do Not Say Where Faked Data May Come From", "Rule Ablation Does Not Check That the
   Rule Was Read".
+
+## Phase 8 — Backlog proposals, in order (added 2026-12-24)
+
+The human picked these `proposed` backlog items on 2026-12-24, once Phase 7 was
+done and only parked items were left. They run one after another, not in
+parallel: US-056 and US-057 both change `scripts/harness-check.sh`, and all three
+change `tests/run.sh`. Each packet's `## Blocked By` names the one before it.
+
+- [ ] **US-056 Gate hints name allowed transitions** (normal). Backlog: "A Gate Fix
+  Hint Names a Transition the State Machine Does Not Have", widened by the human to
+  every status hint in `harness-check.sh`, checked against the State Machine table.
+- [ ] **US-057 Every script under `scripts/` ships** (normal). Backlog: "A New
+  Script Can Go Unshipped Unnoticed".
+- [ ] **US-058 Python scripts survive a non-UTF-8 code page** (normal). Backlog:
+  "Python Scripts Use the Windows Code Page for Standard Streams". The case runs on
+  every platform; no `PYTHONUTF8=1` in the hook (human decision).
 
 ## Working Notes (gotchas hit in earlier sessions)
 

@@ -1,0 +1,117 @@
+# US-058 Python Code Page
+
+## Status
+
+todo
+
+<!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
+     States: todo, in_progress, human_review, rework, merging, done, blocked. -->
+
+## Lane
+
+normal
+
+## Blocked By
+
+- US-057 (same file: `tests/run.sh`)
+
+## Product Contract
+
+Every shipped Python entry point reads and writes its standard streams correctly
+whatever the platform's text encoding: the Windows code page (cp1252) and a
+non-UTF-8 POSIX locale (`LC_ALL=C`) alike. A `tests/run.sh` case feeds each one a
+payload with a non-ASCII path, with `PYTHONUTF8` unset, and checks the output, so a
+new script or a text-mode read fails the quick rung on the machine where it breaks.
+The case runs on every platform, with no OS branch.
+
+## Relevant Product Docs
+
+- `docs/HARNESS_BACKLOG.md` → "Python Scripts Use the Windows Code Page for
+  Standard Streams"
+- `docs/GARDEN_LEDGER.md` → `stdin-decoded-in-locale-codepage` (count 3)
+- `docs/ROADMAP.md` → Phase 8
+
+## Acceptance Criteria
+
+- AC1: A `tests/run.sh` case runs each shipped Python entry point (today
+  `scripts/scout-enrich.py`; the case finds them from the install manifest and
+  `SCOUT_FILES`, so a new one is covered without editing the case) directly, not
+  through `scout-hook.sh`, with `PYTHONUTF8` and `PYTHONIOENCODING` unset and
+  `LC_ALL=C`, on a payload whose path holds non-ASCII characters, and asserts the
+  path comes back intact in the output.
+- AC2: Turning the script's byte read back into a text read (`sys.stdin.read()`)
+  makes the case fail on Windows (Git Bash); restored, it passes. The Linux result
+  of the same check is recorded in Evidence from the CI run.
+- AC3: No `PYTHONUTF8=1` is added to `scripts/scout-hook.sh` (human decision
+  2026-12-24: it would hide a regression on the hook path).
+- AC4: `bash scripts/validate.sh quick` is green; `docs/TEST_MATRIX.md` has a row;
+  the backlog item moves to the archive as done; `docs/ROADMAP.md` Phase 8 is ticked.
+
+## Design Notes
+
+- Use the existing `scout_run` helpers in `tests/run.sh` where they fit, but call the
+  interpreter found the way `scout-hook.sh` finds it (`py` first on msys).
+- Python 3.7+ coerces the C locale to UTF-8 (PEP 538/540), so the `LC_ALL=C` half may
+  pass even with a text read on Linux; that is recorded, not worked around.
+
+## Invariants & Flex
+
+- `[INVARIANT]` No change to `scripts/scout-hook.sh`.
+- `[INVARIANT]` `scripts/scout-enrich.py` changes only if the case finds a real
+  encoding bug in it; then the fix is a deviation recorded in the workpad.
+- `[FLEX]` Payload contents, case name, how entry points are listed.
+
+## Declared Files
+
+```files
+docs/stories/US-058-python-code-page.md
+docs/stories/US-058-python-code-page.workpad.md
+tests/run.sh
+docs/TEST_MATRIX.md
+docs/ROADMAP.md
+docs/HARNESS_BACKLOG.md
+docs/HARNESS_BACKLOG_ARCHIVE.md
+docs/GARDEN_LEDGER.md
+```
+
+## Validation
+
+Choose proof that fits the kind of change: `docs/EVIDENCE.md`.
+
+| Layer | Expected proof |
+| --- | --- |
+| Unit | AC1 case, shown failing on a reverted byte read and passing restored (AC2) |
+| Integration | — |
+| E2E | — |
+| Platform | Windows (Git Bash) locally; Linux via the CI quick rung |
+| Release | `bash scripts/validate.sh quick` green |
+| Model/Property | — |
+
+## Stop Conditions
+
+Stop and follow the Plan Deviation Protocol (`docs/HARNESS.md`) — record in the
+workpad `## Deviations`, do not silently work around — when any of these occur:
+
+- A planned interface, signature, dependency, or data model does not work as
+  specified and must change.
+- The implementation needs a file not in `## Declared Files`.
+- An acceptance criterion's proof method has to change.
+- The only way to make something pass is a workaround, `TODO`/`FIXME`/`HACK`,
+  or a suppressed warning / type error.
+- An architecture constraint must be bent.
+
+## Harness Delta
+
+None yet.
+
+## Workpad
+
+Execution state lives in `docs/stories/US-058-python-code-page.workpad.md`.
+`scripts/new-story.sh` creates it from `docs/templates/story.workpad.md` with
+this packet; the agent fills it in at the `todo → in_progress` transition and
+updates it throughout execution. Do not
+embed execution state in this packet — keep the packet a stable contract.
+
+## Evidence
+
+Pending.
