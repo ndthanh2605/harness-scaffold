@@ -4592,6 +4592,40 @@ case_scout_python_isolated() {
   [ ! -e "$WORK/planted" ] || case_fail "a file of the project ran in place of a standard module"
 }
 
+# US-058 (ledger stdin-decoded-in-locale-codepage, count 3): each shipped Python
+# entry point reads and writes its streams right under a non-UTF-8 text encoding.
+# PYTHONUTF8=0 keeps the Windows code page even where UTF-8 mode is the default
+# (Python 3.15+). LANG=C with LC_ALL unset is the real C locale on Linux; with
+# LC_ALL=C, Python would not coerce the locale and could not open the path at all.
+case_python_streams_code_page() {
+  local d p f got root
+  d="$(new_fixture)"
+  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  while IFS= read -r f; do
+    case "$f" in
+      scripts/scout-enrich.py) ;;
+      *) case_fail "$f ships but no payload here checks its streams — add one to case_python_streams_code_page" ;;
+    esac
+  done < <(awk '
+    { sub(/\r$/, "") }
+    /^done <<.EOF.$/ { c = 1; next }
+    c && /^EOF$/ { c = 0; next }
+    c { sub(/:.*/, ""); print }
+    /^SCOUT_FILES=\(/ { sub(/^SCOUT_FILES=\(/, ""); sub(/\).*$/, ""); n = split($0, s, " "); for (i = 1; i <= n; i++) print s[i] }
+  ' "$d/scripts/install-harness.sh" | grep '\.py$' | sort -u)
+  scout_needs_deps "$p"
+  mkdir -p "$d/src/déjà"
+  cp "$d/tests/fixtures/scout-enrich/langs/holder.py" "$d/src/déjà/holder.py"
+  got="$(grep -n 'target' "$d/src/déjà/holder.py" | head -1)"
+  root="$(scout_json_root "$d")"
+  OUT="$(printf '{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"grep -rn target src"},"tool_response":{"stdout":"src/déjà/holder.py:%s"},"cwd":"%s"}' "$got" "$root" \
+    | env -u PYTHONIOENCODING -u LC_ALL -u LC_CTYPE PYTHONUTF8=0 LANG=C "$p" "$d/scripts/scout-enrich.py" 2>"$d/err")" && RC=0 || RC=$?
+  OUT="$(tr -d '\r' <<< "$OUT")"; ERR="$(tr -d '\r' < "$d/err")"
+  expect_rc 0 "scout-enrich (non-ASCII path, non-UTF-8 streams)"
+  expect_no_traceback "scout-enrich (non-ASCII path, non-UTF-8 streams)"
+  expect_out 'src/d\u00e9j\u00e0/holder.py:2-3 Holder/target <- 2' "scout-enrich (non-ASCII path, non-UTF-8 streams)"
+}
+
 # What the installer says about this machine.
 case_scout_install_status() {
   local d t p s; d="$(new_fixture)"; slim_manifest "$d"; t="$(new_repo)"
@@ -4626,6 +4660,7 @@ case_scout_install_status() {
 ALL_CASES=(
   scout_hook_wrapper scout_install_merge scout_install_refusals scout_install_modes
   scout_registered_command scout_install_status scout_python_isolated
+  python_streams_code_page
   scout_enrich_real_payloads scout_enrich_languages
   scout_enrich_same_name scout_enrich_targets scout_enrich_never_downloads
   scout_enrich_absolute_paths scout_enrich_top_level
