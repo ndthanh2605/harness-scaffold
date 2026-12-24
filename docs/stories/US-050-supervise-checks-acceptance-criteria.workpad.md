@@ -3,20 +3,28 @@
 <!-- This is the live execution log for the story. Mutate freely.
      Do not store contract material here — that belongs in US-050-supervise-checks-acceptance-criteria.md. -->
 
-**Environment:** `<host>:<abs-workdir>@<short-sha>`
+**Environment:** `win-gitbash:F:/Projects/harness-scaffold.worktrees/US-050-supervise-checks-acceptance-criteria@0c86ca3`
 
 ## Plan
 
-- [ ] Step 1
-  - [ ] 1.1 Sub-step
+- [ ] 1. Add the acceptance-criteria step to `harness-supervise/SKILL.md`; renumber
+  the later steps and their cross-references; ledger feed and report name it.
+- [ ] 2. Seed the US-045 fixture in a throwaway clone (scratchpad).
+- [ ] 3. Cold start: a fresh agent with only the skill runs the new step on it.
+- [ ] 4. `validate.sh quick` with shellcheck; Evidence, TEST_MATRIX row.
 
 ## Acceptance Criteria
 
-- [ ] Criterion 1 (mirrors story AC, checked off as verified)
+- [ ] AC1 the step and its three lists
+- [ ] AC2 two-section report, L3 rules unchanged
+- [ ] AC3 ledger feed
+- [ ] AC4 under the rule budget
+- [ ] AC5 cold start on the seeded fixture
 
 ## Validation
 
-- [ ] `<command>` — <what it proves>
+- [ ] `bash scripts/validate.sh quick` (shellcheck on PATH)
+- [ ] cold start on the seeded fixture
 
 ## Deviations
 
@@ -38,8 +46,4 @@ None.
 
 ## Notes
 
-- YYYY-MM-DD: <progress note>
-
-## Confusions
-
-<!-- only include when something was genuinely unclear during execution -->
+- 2026-12-24: Synced story/US-050-supervise-checks-acceptance-criteria with origin/main. Result: clean (rebased over 0c86ca3). HEAD: 0c86ca3
