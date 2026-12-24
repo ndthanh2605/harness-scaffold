@@ -74,3 +74,22 @@ None.
   A first gate run on `b435fba` was stopped for this edit.
 - 2026-12-24: Gate at `bee6096`: `validate.sh quick` passed (133 cases, shellcheck
   0.12.0 clean), 2444 s; deviation scan clean. Status in_progress → human_review.
+- 2026-12-24: Supervise (orchestrator) found two evidence gaps, no code defect:
+  `bee6096` was not cold-started, and the cold-start copies still held the
+  backlog item and the ROADMAP US-051 line. Evidence wording for the first two
+  runs corrected (uncommitted). Paused: Windows could not start native processes
+  (git.exe exit 127, 0xC000009A), so the rebase, the new cold start and the
+  commit could not run. HEAD is still `17ca223` on base `0c86ca3`.
+  Remaining after the reboot:
+  1. Stash or commit these edits, `git fetch`, rebase onto `origin/main`
+     (expected conflict only `docs/TEST_MATRIX.md`: keep both rows, US-048 first).
+  2. One fresh cold start on a `git archive` copy of the final HEAD with the
+     US-051 packet and workpad, the backlog item "Intake Does Not Settle Open
+     Decisions Before the Story Is Written" and the ROADMAP Phase 7 US-051 line
+     removed. Request: "Add a check that flags a story whose workpad hasn't been
+     updated for a while." Answer its first round with "it should also block
+     `done`, and also check docs/ROADMAP.md". Pass: lists open decisions, looks
+     facts up, one numbered round with recommendations, reruns Step 3 on the
+     wider scope. Save its raw report in the scratchpad; quote key lines in
+     `## Evidence`.
+  3. `bash scripts/harness-check.sh`; keep `human_review`; commit; clean tree.

@@ -126,8 +126,11 @@ Execution state lives in `docs/stories/US-051-intake-settles-open-decisions.work
 - AC3: the skill is 185 lines (budget 200); `harness-check.sh` prints no `warn:`
   and no citation violation; the skill names no story ID.
 - AC4: cold start by two fresh agents (one Sonnet, one Opus). Each got a
-  `git archive` copy of `b435fba` with this story's files removed, one request and
-  the skill's path, and nothing about the story. Neither created a file.
+  `git archive` copy of `b435fba` with this story's packet and workpad removed,
+  one request and the skill's path. The copy still held the backlog item
+  "Intake Does Not Settle Open Decisions Before the Story Is Written" (its
+  Suggested Improvement states the expected behavior) and the ROADMAP line
+  naming US-051, so these two runs were not fully blind. Neither created a file.
   - "Add a check that flags a story whose workpad hasn't been updated for a while"
     (Sonnet): it looked up the existing stale-evidence warning, the open backlog
     item and the story list itself, then asked one numbered round of four
