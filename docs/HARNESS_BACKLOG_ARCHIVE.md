@@ -1989,3 +1989,74 @@ Normal. Consumers that use `--with-scout` depend on the enrichment.
 ### Status
 
 done (US-047, pushed `5603409..61aecbc` on 2026-12-23; Linux CI run 51359838015 green with every scout case run; CI is red when one is skipped)
+
+## Missing Harness Capability
+
+### Title
+
+Evidence Rules Do Not Say Where Faked Data May Come From
+
+### Discovered While
+
+The same review: "Mock drift" in `tdd`, mattpocock/skills at `6634aff`.
+
+### Current Pain
+
+`docs/EVIDENCE.md` rejects tests with every dependency faked, but does not say
+what a justified fake must be based on. A fake written from the author's own
+reading passes against behavior that the real dependency may not have.
+
+### Evidence
+
+US-042, 2026-12-22: supervise rejected the story because its hook payloads were
+hand-written and proved only that the script agreed with its author. Payloads from
+real sessions replaced them. Recorded on that story's branch.
+
+### Suggested Improvement
+
+`docs/EVIDENCE.md`, rule 1: a faked response comes from a recorded real one, the
+dependency's documentation or types, or a contract test. List every edit made to a
+recorded one next to it.
+
+### Risk
+
+Tiny: one rule in one document.
+
+### Status
+
+done (tiny lane, no story; commits 25f0826 and 1465b2d, landed on main 2026-12-24)
+
+## Missing Harness Capability
+
+### Title
+
+Rule Ablation Does Not Check That the Rule Was Read
+
+### Discovered While
+
+The same review: `/no-prose` and the Eval playbook in pstack `0.15.51`.
+
+### Current Pain
+
+`harness-gardener/references/ablation.md` scores the clones only. If an agent in the
+`with` arm never opened the rule, or one in the `without` arm found it elsewhere,
+the result says nothing about the rule, and nothing shows that this happened.
+
+### Evidence
+
+Read from `ablation.md` on 2026-12-22: it does not mention transcripts. Whether the
+US-037 runs were affected is unknown.
+
+### Suggested Improvement
+
+`.claude/skills/harness-gardener/references/ablation.md` step 4: read from each
+transcript which files were opened, and flag a rule that was not read or was read
+in the wrong arm. Report the totals over all runs before leaving any out.
+
+### Risk
+
+Tiny: one reference file.
+
+### Status
+
+done (tiny lane, no story; commits 25f0826 and 1465b2d, landed on main 2026-12-24)
