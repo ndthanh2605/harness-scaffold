@@ -110,3 +110,7 @@ None.
   ID gap at US-051. Summary of both rounds kept in the session scratchpad
   (`us051-coldstart-round1.md`), not in the repo. `harness-check.sh`: passed.
   Status stays human_review.
+- 2026-12-24 (orchestrator): approved `human_review → merging` under the human's
+  2026-12-24 go-ahead to settle decisions. The supervise pass found no code defect,
+  and its two evidence gaps are closed: the blind cold start of the final wording
+  passed. Lands stacked on the tiny lane and US-050 after one quick gate.
