@@ -69,4 +69,7 @@ empty.
   (the hit is dropped silently, no traceback).
 - 2026-12-25: case passes; it fails on a text read of stdin and on an unknown `.py` entry point (both shown, files restored). quick on `899542e` green (146/146, 7m24.1s). in_progress → human_review; supervise next.
 
+- 2026-12-25: supervise (fresh subagent, c42aecb..ed248e9): Declared Files, D1/D2 honest and ratified, rerun 1/1 and quick 146/146, AC2 Windows half and D2 shown in a scratch copy, D1 confirmed on WSL Python 3.13.5 (`LC_ALL=C PYTHONUTF8=0` gives an ASCII fs encoding; `LANG=C` is coerced to UTF-8), no non-ASCII path committed, the case runs on Linux CI. Decisions: the Linux result comes from CI after the push (planned); on Linux the case is no guard, since coercion makes a text read pass there too (the bug is Windows-only, as the packet expects); the CI `n/a: scout_` grep does not cover this case, filed as a backlog item in the `done` commit; the write half is guarded, because `ensure_ascii=False` would put raw cp1252 bytes on stdout on Windows and the `\u00e9` assertion would fail.
+- 2026-12-25: approved for merging under the human's delegation of 2026-12-24 23:23. human_review → merging.
+
 ## Confusions
