@@ -83,6 +83,19 @@ Search `docs/stories/` for an existing story that covers this request.
 - **Not found (high-risk):** propose creating the full high-risk bundle
   (`story.md`, `execplan.md`, `workpad.md`). Do not create until confirmed.
 
+Before you propose a new packet or fill in a draft one, settle its open decisions:
+
+1. List the decisions the packet needs that the request and the docs leave open:
+   scope, behavior, proof, the files it may touch.
+2. Look up facts (what a file says, what the code does, what past stories did)
+   yourself. Do not ask the human for them.
+3. Ask the human the open decisions whose prerequisites are settled, all in one
+   numbered round, each with your recommended answer and a one-line reason.
+4. Apply the answers and repeat for the decisions they unblock until none is open.
+
+Skip the round when nothing is open. These questions never change the lane,
+a gate or a risk flag; Step 3 decides those.
+
 ---
 
 ## Step 5 — Check scope against the no-speculative-scaffolding rule
@@ -114,6 +127,7 @@ Before doing any implementation work, output a short report in this exact format
 **Risk flags:** <N> — <list flags, or "none">
 **Hard gate:** <yes — <which one> | no>
 **Story:** <path/to/story.md — status: <status>> | proposed: <title>
+**Open decisions:** <none | N settled with the human | N waiting for answers>
 **v0 constraint:** <clear | violation: <description>>
 **Relevant principles:** <principle-* skills that apply to this lane — see below>
 
