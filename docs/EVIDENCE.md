@@ -14,7 +14,9 @@ item in a row.
 
 1. **Independent.** The check shares no table, script, intermediate result or
    expected value with the method that made the result. If both can be wrong in
-   the same way, it proves nothing.
+   the same way, it proves nothing. A faked response comes from a recorded real
+   one, the dependency's documentation or types, or a contract test. List every
+   edit made to a recorded one next to it.
 2. **Shown to fail.** A check that will run again has been seen to fail: break
    the behavior once, or cite a real failure it caught. This does not apply to a
    one-time comparison or to a person's judgment.
