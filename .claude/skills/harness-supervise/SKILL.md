@@ -103,7 +103,7 @@ the taxonomy protects would defeat the taxonomy itself.
 
 5. **Acceptance criteria.** Read the story's `## Product Contract` and each
    acceptance criterion against the diff of the Step 1 range itself; a ticked
-   box in the workpad is not proof. Sort every shortfall into one of three lists:
+   box in the workpad is not proof. Sort every finding into one of three lists:
    - **Missing or partial:** a criterion, or part of one, that no change does.
    - **Wrong:** a change that does something other than a criterion or the
      Product Contract says, or breaks one.
@@ -148,7 +148,8 @@ the taxonomy protects would defeat the taxonomy itself.
      Step 6 (L3 touch) — one line each, naming the item and why it needs a
      human, not a restatement of the whole diff. Put what makes the story's main
      claim doubtful first. End each defect line with
-     the ledger `id` Step 7 wrote.
+     the ledger `id` Step 7 wrote; an item Step 7 gives no row (a change not
+     asked for, a pure L3 item, a cold start not run) carries no `id`.
 
    If "Needs your decision" is empty, say so explicitly — do not omit the
    section.

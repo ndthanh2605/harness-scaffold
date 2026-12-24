@@ -154,4 +154,9 @@ embed execution state in this packet — keep the packet a stable contract.
   Git Bash) at `280e649`: harness-check 54 packets, shellcheck clean, 133 cases
   passed, `=== validate:quick passed ===` (2428 s on a loaded machine).
 - `bash .harness/deviation-scan.example`: clean.
+- After supervise (no defect), a wording fix: Step 5 sorts every "finding"
+  (not "shortfall"), and Step 8 says an item Step 7 gives no row carries no
+  ledger `id`. Not cold-started (one sentence and one word; disclosed);
+  `bash scripts/harness-check.sh` passes with no budget `warn:`; the full quick
+  rung runs at landing.
 - `docs/TEST_MATRIX.md` row US-050 added (implemented).

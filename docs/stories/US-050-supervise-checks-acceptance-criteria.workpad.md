@@ -85,3 +85,12 @@ None.
   seed; out of this story's scope, reported to the orchestrator.
   Remaining guesses in round 2 come from the trial skipping Steps 3, 6 and 7
   (where to put rerun-only parts when Step 3 is not run; no ledger id to cite).
+- 2026-12-24: supervise (orchestrator): no defect; wording fix asked. Edited, NOT
+  committed (Windows could not start native processes, 0xC000009A; reboot
+  needed): SKILL.md Step 5 "Sort every shortfall" → "Sort every finding"; Step 8
+  adds "an item Step 7 gives no row (a change not asked for, a pure L3 item, a
+  cold start not run) carries no `id`"; packet Evidence notes it was not
+  cold-started. SKILL.md 170 lines. To do after reboot: commit (message drafted in
+  scratchpad `us050-msg5.txt`), `git fetch` + `git rebase origin/main` (expected
+  conflict only `docs/TEST_MATRIX.md`: keep both rows, US-048 first),
+  `bash scripts/harness-check.sh` (no budget `warn:`), clean tree, no push.
