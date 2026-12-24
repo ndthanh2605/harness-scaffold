@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
 # .harness/quick — this repository's own quick hook (repo-local, not installed).
-# Lints the shell gates (US-016), then runs the regression suite for the gate
-# scripts (US-013).
+# Lints the shell gates (US-016) while the regression suite for the gate
+# scripts runs (US-013); the lint result is reported after the suite (US-054).
 #
 set -euo pipefail
 trap 'echo "quick: FAIL — line $LINENO exited $? with no message; fix that command, or guard it with if/|| true" >&2' ERR
@@ -10,19 +10,29 @@ trap 'echo "quick: FAIL — line $LINENO exited $? with no message; fix that com
 cd "$(dirname "$0")/.." || exit 1
 
 # A missing shellcheck is reported, never silent, and never fails the rung.
-# The suite's output always follows, so this line is never the hook's only
+# The suite's output always comes first, so this line is never the hook's only
 # output (a lone `skip` would read as a rung opt-out in scripts/validate.sh).
+lint_pid=""
 if command -v shellcheck >/dev/null 2>&1; then
-  if ! shellcheck scripts/*.sh .harness/*.example .harness/quick tests/run.sh; then
-    echo "quick: FAIL — shellcheck reported the issues above; fix the code (do not add a disable directive) and rerun" >&2
-    exit 1
-  fi
-  echo "ok: shellcheck: shell gates clean"
-else
-  echo "skip: shellcheck not installed (install it to lint shell gates)"
+  lint_out="$(mktemp)"
+  trap 'rm -f "$lint_out"' EXIT
+  shellcheck scripts/*.sh .harness/*.example .harness/quick tests/run.sh > "$lint_out" 2>&1 &
+  lint_pid=$!
 fi
 
 # The gate always runs every case: a TESTS_ONLY left in the caller's
 # environment must not narrow it.
 unset TESTS_ONLY
-bash tests/run.sh
+suite_rc=0
+bash tests/run.sh || suite_rc=$?
+
+if [ -z "$lint_pid" ]; then
+  echo "skip: shellcheck not installed (install it to lint shell gates)"
+elif wait "$lint_pid"; then
+  echo "ok: shellcheck: shell gates clean"
+else
+  cat "$lint_out"
+  echo "quick: FAIL — shellcheck reported the issues above; fix the code (do not add a disable directive) and rerun" >&2
+  exit 1
+fi
+exit "$suite_rc"

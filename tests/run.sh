@@ -10,6 +10,8 @@
 #        TESTS_ONLY="case1 case2" bash tests/run.sh   run the named cases
 #        TESTS_JOBS=<n> bash tests/run.sh     cases run in parallel (default 8)
 #        TESTS_TRACE=1 TESTS_ONLY=... bash tests/run.sh   trace those cases too
+#        TESTS_TIMES=<n> bash tests/run.sh    also print where the time went: setup,
+#                                             cases, message trace, the n slowest cases
 #
 # Each case works in its own temp copy of the working tree (uncommitted changes
 # included) and never writes to the repository. Prints one `ok:` or `FAIL:` line
@@ -21,6 +23,7 @@ set -euo pipefail
 trap 'printf "tests/run.sh: error on line %s: %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+T_START="$EPOCHREALTIME"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
@@ -38,25 +41,30 @@ mkdir -p "$BASE"
 )
 rm -rf "$BASE"/docs/stories/US-* "$BASE"/docs/handoff
 
+# Built once and copied per case (US-054): one cp costs one process, where
+# mktemp, git init and git config cost three, and each is slow on Git Bash.
+TPL_REPO="$WORK/tpl-repo" TPL_FIXTURE="$WORK/tpl-fixture"
+mkdir -p "$TPL_REPO"
+git -C "$TPL_REPO" init -q
+git -C "$TPL_REPO" config core.autocrlf false
+cp -R "$BASE" "$TPL_FIXTURE"
+cp -R "$TPL_REPO/.git" "$TPL_FIXTURE/"
+
 # --- Helpers -------------------------------------------------------------------
-# A fresh git repo holding a copy of the base fixture; prints its path.
-new_fixture() {
-  local d
-  d="$(mktemp -d "$WORK/fx.XXXXXX")"
-  cp -R "$BASE/." "$d/"
-  git -C "$d" init -q
-  git -C "$d" config core.autocrlf false
+# A copy of template $1 at a new path $WORK/$2.<n>; prints the path. Runs in a
+# $( ) subshell, so BASHPID tells apart the copies being made at once.
+copy_template() {
+  local d="$WORK/$2.$BASHPID"
+  while [ -e "$d" ]; do d="$WORK/$2.$BASHPID.$RANDOM"; done
+  cp -R "$1" "$d"
   printf '%s\n' "$d"
 }
 
+# A fresh git repo holding a copy of the base fixture; prints its path.
+new_fixture() { copy_template "$TPL_FIXTURE" fx; }
+
 # An empty git repo; prints its path.
-new_repo() {
-  local d
-  d="$(mktemp -d "$WORK/repo.XXXXXX")"
-  git -C "$d" init -q
-  git -C "$d" config core.autocrlf false
-  printf '%s\n' "$d"
-}
+new_repo() { copy_template "$TPL_REPO" repo; }
 
 gcommit() {  # $1 = repo, $2 = message, rest = git commit options; commits whatever is staged
   git -C "$1" -c user.name=tests -c user.email=tests@example.invalid commit -q -m "$2" "${@:3}"
@@ -80,11 +88,19 @@ not_applicable() { printf '%s\n' "$*" > "${CASE_MSG%.msg}.na"; exit 0; }
 expect_rc() {  # $1 = expected exit code, $2 = what was run
   [ "$RC" -eq "$1" ] || case_fail "$2: expected exit $1, got $RC; output: $(printf '%s' "$OUT" | tail -n 3 | tr '\n' ' ')"
 }
+# has_out: whether OUT holds fixed string $1, a pattern list per line like
+# grep -F; a bash match when $1 is one line, as a grep costs a process.
+has_out() {
+  case "$1" in
+    *$'\n'*) grep -qF -- "$1" <<< "$OUT" ;;
+    *) [[ "$OUT" == *"$1"* ]] ;;
+  esac
+}
 expect_out() {  # $1 = fixed string expected in OUT, $2 = what was run
-  grep -qF -- "$1" <<< "$OUT" || case_fail "$2: expected output containing '$1', got: $(printf '%s' "$OUT" | tail -n 3 | tr '\n' ' ')"
+  has_out "$1" || case_fail "$2: expected output containing '$1', got: $(printf '%s' "$OUT" | tail -n 3 | tr '\n' ' ')"
 }
 expect_no_out() {  # $1 = fixed string that must not be in OUT, $2 = what was run
-  if grep -qF -- "$1" <<< "$OUT"; then
+  if has_out "$1"; then
     case_fail "$2: expected no '$1' in output, got: $(printf '%s' "$OUT" | grep -F -- "$1" | head -n 1)"
   fi
 }
@@ -501,7 +517,7 @@ mk_scan_repo() {
 
 mk_scan_packet() {  # $1 = path, $2 = status, rest = declared files
   local f="$1" s="$2" fence; shift 2
-  fence="$(printf '\140\140\140')"
+  printf -v fence '\140\140\140'
   { printf '# Demo\n\n## Status\n\n%s\n\n## Declared Files\n\n%sfiles\n' "$s" "$fence"
     printf '%s\n' "$@"
     printf '%s\n' "$fence"
@@ -1482,10 +1498,10 @@ OLD_PUSH_RE='(\.env([./]|$)|id_rsa|\.(key|pem|p12|crt|secret)$|(^|/)secrets/)'
 add_files() {  # $1 = repo, rest = paths to create and stage
   local r="$1" p; shift
   for p in "$@"; do
-    mkdir -p "$r/$(dirname "$p")"
+    case "$p" in */*) [ -d "$r/${p%/*}" ] || mkdir -p "$r/${p%/*}" ;; esac
     printf 'x\n' > "$r/$p"
-    git -C "$r" add -- "$p"
   done
+  git -C "$r" add -- "$@"
 }
 
 case_secret_scan_staged() {
@@ -2373,7 +2389,7 @@ case_story_worktree_packet_lookup() {
 # --- scripts/deviations.sh (US-032) ------------------------------------------------------
 
 mk_wp() {  # $1 = path; the workpad body comes from stdin
-  mkdir -p "$(dirname "$1")"
+  [ -d "${1%/*}" ] || mkdir -p "${1%/*}"
   cat > "$1"
 }
 dv() {  # $1 = fixture, rest = deviations.sh arguments
@@ -4728,10 +4744,13 @@ fi
 # Prints one line per message no case printed and per stale UNTESTED_MESSAGES
 # entry; reads the traces of this run.
 check_messages() {
-  local spec f fns base n text fn entry hit win re fired
-  fired="$(cat "$TRACE"/* 2>/dev/null | grep -aoE '^\++[A-Za-z0-9._-]+:[0-9]+: [a-z_]+' \
-    | sed -E 's/^\++//; s/^deviation-scan:/deviation-scan.example:/' | sort -u || true)"
-  declare -A accepted=() named=()
+  local spec f fns base n text fn entry hit win re line
+  # A lookup table, not one grep per message: each process is slow on Git Bash.
+  declare -A accepted=() named=() fired=()
+  while IFS= read -r line; do
+    [ -z "$line" ] || fired[$line]=1
+  done < <(cat "$TRACE"/* 2>/dev/null | grep -aoE '^\++[A-Za-z0-9._-]+:[0-9]+: [a-z_]+' \
+    | sed -E 's/^\++//; s/^deviation-scan:/deviation-scan.example:/' | sort -u || true)
   for spec in "${GATE_MESSAGES[@]}"; do
     f="${spec%%:*}" fns="${spec#*:}" base="${f##*/}"
     re="(^[[:space:]]*|[;&|{(] *|then +|else +|do +|\) *)($fns) "
@@ -4747,7 +4766,7 @@ check_messages() {
       for entry in "${WINDOWS_ONLY_MESSAGES[@]}"; do
         if [ "${entry%%|*}" = "$base" ] && [[ "$text" == *"${entry#*|}"* ]]; then win="$entry"; named[$entry]=1; fi
       done
-      if grep -qxF "$base:$n: $fn" <<< "$fired"; then
+      if [ -n "${fired["$base:$n: $fn"]:-}" ]; then
         if [ -n "$hit" ]; then accepted[$hit]=1; printf 'FAIL: message trace: %s:%s is printed by a case now; remove it from UNTESTED_MESSAGES\n' "$f" "$n"; fi
       elif [ -n "$hit" ]; then
         accepted[$hit]=1
@@ -4769,11 +4788,13 @@ check_messages() {
 
 JOBS="${TESTS_JOBS:-8}"
 case "$JOBS" in ''|*[!0-9]*|0) printf 'Error: TESTS_JOBS must be a positive whole number\n' >&2; exit 2 ;; esac
+case "${TESTS_TIMES:-1}" in ''|*[!0-9]*|0) printf 'Error: TESTS_TIMES must be a positive whole number\n' >&2; exit 2 ;; esac
 
-start_case() {  # $1 = case name; runs it in the background, recording rc
+start_case() {  # $1 = case name; runs it in the background, recording rc and wall time
   local c="$1"
   {
     set +e
+    local t0="$EPOCHREALTIME"
     (
       set -e
       CASE_MSG="$WORK/$c.msg"
@@ -4782,11 +4803,27 @@ start_case() {  # $1 = case name; runs it in the background, recording rc
       "case_$c"
     ) > "$WORK/$c.log" 2>&1
     echo $? > "$WORK/$c.rc"
+    printf '%s %s\n' "$(elapsed_ms "$t0")" "$c" > "$WORK/$c.time"
   } &
 }
 
+elapsed_ms() {  # $1 = an earlier $EPOCHREALTIME; prints the milliseconds since
+  local now="$EPOCHREALTIME" s0 f0 s1 f1
+  s0="${1%[.,]*}" f0="${1#*[.,]}" s1="${now%[.,]*}" f1="${now#*[.,]}"
+  printf '%d' "$(( (s1 - s0) * 1000 + (10#$f1 - 10#$f0) / 1000 ))"
+}
+
+# The slowest cases (they run install-harness.sh or story-worktree.sh many
+# times, or the suite itself) start first, so the run does not end waiting on
+# one of them. The summary below keeps the order of CASES.
+SLOW_FIRST_RE='^(trace_check_fails|scout_install_|install_|story_worktree_(remove|rare|start_errors)|harness_check_rare|evidence_stale_)'
+ORDER=()
+for c in "${CASES[@]}"; do if [[ "$c" =~ $SLOW_FIRST_RE ]]; then ORDER+=("$c"); fi; done
+for c in "${CASES[@]}"; do if ! [[ "$c" =~ $SLOW_FIRST_RE ]]; then ORDER+=("$c"); fi; done
+
+T_SETUP="$(elapsed_ms "$T_START")" T_CASES="$EPOCHREALTIME"
 running=0
-for c in "${CASES[@]}"; do
+for c in "${ORDER[@]}"; do
   if [ "$running" -ge "$JOBS" ]; then
     wait -n || true
     running=$((running - 1))
@@ -4795,6 +4832,7 @@ for c in "${CASES[@]}"; do
   running=$((running + 1))
 done
 wait || true
+T_CASES="$(elapsed_ms "$T_CASES")"
 
 failed=0 na=0
 for c in "${CASES[@]}"; do
@@ -4813,10 +4851,17 @@ for c in "${CASES[@]}"; do
   fi
 done
 
-untested=""
+untested="" T_TRACE="$EPOCHREALTIME"
 if [ -n "$TRACE" ]; then
   untested="$(check_messages)"
   [ -z "$untested" ] || printf '%s\n' "$untested"
+fi
+T_TRACE="$(elapsed_ms "$T_TRACE")"
+
+if [ -n "${TESTS_TIMES:-}" ]; then
+  printf '\ntests/run.sh: wall ms: setup %s, cases %s (%s in parallel), message trace %s; the %s slowest case(s):\n' \
+    "$T_SETUP" "$T_CASES" "$JOBS" "$T_TRACE" "$TESTS_TIMES"
+  cat "$WORK"/*.time 2>/dev/null | sort -rn | head -n "$TESTS_TIMES" | sed 's/^/time: /'
 fi
 
 printf '\n'
