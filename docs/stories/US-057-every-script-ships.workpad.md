@@ -61,4 +61,7 @@ None.
 - 2026-12-25: rework → in_progress. Step 1, AC1 and the quick run reopened: list `git ls-files -- scripts` inside a git work tree, `find` outside one; the case adds the git paths.
 - 2026-12-25: `b7e44f2` lists `git ls-files -- scripts` in a work tree; the case shows the find-only version failing. quick green (145/145, 7m33.7s). in_progress → human_review; second supervise next.
 
+- 2026-12-25: second supervise (fresh subagent, ..8e933f3): fix verified, rerun 2/2 and quick 145/145, subdirectory, linked worktree, staged-only and `GIT_INDEX_FILE` runs all correct. Two edges left untested and accepted: a file deleted but not staged as deleted is still listed (the hint leads to staging the deletion); with `core.quotePath` a non-ASCII name under `scripts/` would come out quoted (none today). The second goes in the ledger with the `done` commit.
+- 2026-12-25: approved for merging under the human's delegation of 2026-12-24 23:23. human_review → merging.
+
 ## Confusions
