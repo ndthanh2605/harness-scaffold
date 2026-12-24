@@ -4111,7 +4111,7 @@ case_trace_check_fails() {
   sed -i -e '/^UNTESTED_MESSAGES=($/a "new-story.sh|should look like US-001"\n"new-story.sh|no such message text qq"' \
     -e '/^WINDOWS_ONLY_MESSAGES=($/a "new-story.sh|no such windows text qq"' "$d/tests/run.sh"
   n="$(grep -n 'should look like US-001' "$d/scripts/new-story.sh" | cut -d: -f1)"
-  run env -u BASH_ENV -u TESTS_TRACE_DIR TESTS_TRACE=1 TESTS_ONLY=new_story_refusals bash "$d/tests/run.sh"
+  run env -u BASH_ENV -u TESTS_TRACE_DIR -u TESTS_TIMES TESTS_TRACE=1 TESTS_ONLY=new_story_refusals bash "$d/tests/run.sh"
   expect_rc 1 "traced run with broken message lists"
   expect_out "ok: new_story_refusals" "traced run"
   expect_out "FAIL: message trace: scripts/new-story.sh:2: no case prints this message" "traced run, unlisted message"
@@ -4120,7 +4120,7 @@ case_trace_check_fails() {
   expect_out 'UNTESTED_MESSAGES entry "new-story.sh|no such message text qq" names no untested message' "traced run, stale entry"
   expect_out 'WINDOWS_ONLY_MESSAGES entry "new-story.sh|no such windows text qq" names no message' "traced run, stale Windows entry"
   expect_out "but the message trace found" "traced run, summary"
-  run env -u BASH_ENV -u TESTS_TRACE_DIR TESTS_ONLY=new_story_refusals bash "$d/tests/run.sh"
+  run env -u BASH_ENV -u TESTS_TRACE_DIR -u TESTS_TIMES TESTS_ONLY=new_story_refusals bash "$d/tests/run.sh"
   expect_rc 0 "untraced run of one case"
   expect_no_out "message trace" "untraced run of one case"
 }
