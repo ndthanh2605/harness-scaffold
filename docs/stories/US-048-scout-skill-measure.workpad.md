@@ -82,3 +82,8 @@ None.
   recommended: accept the verdict and write a short skill in a later story (mostly
   "search with line numbers" and the answer form), and push `questions.md` as it is.
   Taken as approval of those recommendations and of the push. Status → merging.
+- 2026-12-24: Push gate red once: `scout_enrich_degrades` exit 141 with `{}` on stdout.
+  Root cause in `tests/run.sh`, not in this story: the no-op paths exit without
+  reading stdin, a late `sed` payload writer gets SIGPIPE and `pipefail` reports it.
+  Fixed on `main` as tiny work (`0c86ca3`, made in a separate clone because another
+  session was committing in the main working tree); story rebased onto it.

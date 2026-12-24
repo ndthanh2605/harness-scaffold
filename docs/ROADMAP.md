@@ -350,9 +350,9 @@ proposal for the open item is in the backlog, "Scout Enrichment Has No Skill")
   the entry in the project's `.claude/settings.json`. Done 2026-12-23.
 - [ ] **`harness-scout` skill** (normal; step 1 is US-048, steps 2–3 have no story
   yet). In this order:
-  1. Measure first. Done in US-048 (2026-12-23): by its rule the text helps (8/8 right
-     in both conditions, 20 → 0 lines read, cost −24%), but the hook alone already
-     answered every question; see `docs/stories/US-048-artifacts/results.md`. Give the same few "where is X, what calls it" questions to an
+  1. Measure first (done in US-048, 2026-12-23: by its rule the text helps, 8/8 right
+     in both conditions, 20 → 0 lines read, cost −24%, but the hook alone already
+     answered every question; `docs/stories/US-048-artifacts/results.md`). Give the same few "where is X, what calls it" questions to an
      Explore subagent in a repository with the hook, with and without the skill's
      text, and compare right answers, files read and tokens. The hook may already be
      enough: a skill is prose, which the Growth Rule puts last.
