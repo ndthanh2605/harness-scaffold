@@ -270,7 +270,11 @@ what it always caught, with human review remaining the backstop at the
   <NNNN>`, `ADR-<NNNN>`), because the installer ships none; cite the section
   of this file that states the rule instead. It also fails when git tracks a
   rung hook (`.harness/quick`, `integration`, `e2e`, `platform`, `release`)
-  without the exec bit, which `validate.sh` could not run in a Linux checkout.
+  without the exec bit, which `validate.sh` could not run in a Linux checkout;
+  a hook that is a symlink is judged by the file it points to. It fails when a
+  `.claude/skills/<name>/SKILL.md`, the project's own included, has no closed
+  frontmatter block, lacks a `name` or a `description`, or has a `name` other
+  than `<name>`; the frontmatter is not parsed as YAML.
   It only warns (`warn: evidence:`, repeated at the end of `quick`) when a
   declared file of a `human_review` story changed after its workpad or its
   `TEST_MATRIX.md` row: renew them and tell the human, or go to `rework`.
@@ -390,8 +394,8 @@ release      .harness/release — full suite, log checks, performance smoke
 `scripts/harness-check.sh` validates the harness's **own** artifacts (story
 sections, workpad siblings, `## Declared Files` fences, no unratified deviations or
 "Pending" Evidence on done stories, no backlog `implemented` or ROADMAP `[x]` naming
-a story that is not done, decision-record references, the test matrix, the exec bit of
-tracked rung hooks) and needs no product code — so `validate:quick` is meaningful and green even in a harness-only repo.
+a story that is not done, decision-record references, the test matrix, skill frontmatter,
+the exec bit of tracked rung hooks) and needs no product code — so `validate:quick` is meaningful and green even in a harness-only repo.
 
 **Honest by construction.** A rung with no configured hook **fails** (the runner
 exits non-zero); it is never falsely green. Agents must not claim a rung passes

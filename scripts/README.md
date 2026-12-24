@@ -48,8 +48,9 @@ toolchain — that keeps the scaffold general.
   own artifacts (story sections, workpad siblings, `## Declared Files` fences, no
   unratified deviations or "Pending" Evidence on done stories, no backlog
   `implemented` or ROADMAP `[x]` naming a story that is not done,
-  decision-record references, the test matrix), and that each rung hook git
-  tracks has its exec bit. Needs no product code; it is the always-on base of `validate:quick`.
+  decision-record references, the test matrix), the frontmatter of each
+  `.claude/skills/*/SKILL.md`, and that each rung hook git tracks has its exec
+  bit. Needs no product code; it is the always-on base of `validate:quick`.
 - **`new-story.sh <US-ID> <slug> [--high-risk]`** — scaffolds a story packet (and
   workpad) from `docs/templates/`.
 - **`story-worktree.sh start | path | remove <ID>`** — one `git worktree` per

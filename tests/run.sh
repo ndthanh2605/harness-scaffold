@@ -670,6 +670,57 @@ case_manifest_skill_file_missing() {
   expect_out "manifest ships local-only skill '.claude/skills/harness-git-land/references/x.md'" "harness-check (local-only skill file in manifest)"
 }
 
+# US-049: a skill with broken or incomplete frontmatter may never be offered to
+# an agent, and no gate said so.
+case_harness_check_skill_frontmatter() {
+  local d k w n s; d="$(new_fixture)"; k="$d/.claude/skills"
+  rm "$d/scripts/install-harness.sh"  # as in a consumer: no manifest has to list these skills
+  skill() {  # $1 = folder, $2 = SKILL.md, with printf %b escapes
+    mkdir -p "$k/$1"; printf '%b' "$2" > "$k/$1/SKILL.md"
+  }
+  skill none       '# x\n'
+  skill empty      ''
+  skill late       '\n---\nname: late\ndescription: x\n---\n'
+  skill open       '---\nname: open\ndescription: x\n\n# x\n'
+  skill noname     '---\ndescription: x\n---\n'
+  skill emptyname  '---\nname: ""\ndescription: x\n---\n'
+  skill nodesc     '---\nname: nodesc\n---\n'
+  skill emptydesc  '---\nname: emptydesc\ndescription:\n---\n'
+  skill emptyblock '---\nname: emptyblock\ndescription: >\n\nlicense: MIT\n---\n'
+  skill nesteddesc '---\nname: nesteddesc\nmetadata:\n  description: x\n---\n'
+  skill other      '---\nname: another\ndescription: x\n---\n'
+  w="harness-check (broken frontmatter)"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "$w"
+  for s in none empty late open; do
+    expect_out ".claude/skills/$s/SKILL.md: no closed frontmatter block — make '---' the first line" "$w"
+  done
+  for s in noname emptyname; do
+    expect_out ".claude/skills/$s/SKILL.md: frontmatter 'name' is missing or empty — add 'name: $s'" "$w"
+  done
+  for s in nodesc emptydesc emptyblock nesteddesc; do
+    expect_out ".claude/skills/$s/SKILL.md: frontmatter 'description' is missing or empty — add 'description: " "$w"
+  done
+  expect_out ".claude/skills/other/SKILL.md: frontmatter name 'another' differs from its folder 'other' — set 'name: other'" "$w"
+  n="$(grep -c '^FAIL: ' <<< "$OUT" || true)"
+  [ "$n" -eq 11 ] || case_fail "$w: expected 11 FAIL lines, got $n: $(grep '^FAIL: ' <<< "$OUT" | sed 's/ — .*//' | tr '\n' '|')"
+  # The accepted forms, beside every skill this repository ships.
+  for s in none empty late open noname emptyname nodesc emptydesc emptyblock nesteddesc other; do
+    rm -rf "${k:?}/$s"
+  done
+  skill quoted   '---\nname: "quoted"\ndescription: "a: b"\n---\n'
+  skill single   "---\nname: 'single'\ndescription: 'x'\n---\n"
+  skill comment  '---\nname: comment # the folder\ndescription: x # y\n---\n'
+  skill folded   '---\nname: folded\ndescription: >-\n\n  x\nlicense: MIT\n---\n'
+  skill literal  '---\nname: literal\ndescription: |\n  x\n---\n'
+  skill nextline '---\ndescription:\n  x\n  y\nname: nextline\n---\n'
+  skill crlf     '---\r\nname: crlf\r\ndescription: >\r\n  x\r\n---\r\n'
+  skill bom      '\0357\0273\0277---\nname: bom\ndescription: x\n---\n'
+  skill noeol    '---\nname: noeol\ndescription: x\n---'
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (accepted frontmatter forms)"
+}
+
 case_seed_list_matches_manifest() {
   local d a m; d="$(new_fixture)"
   a="$d/docs/ADOPTION.md"; m="$d/scripts/install-harness.sh"
@@ -1252,6 +1303,80 @@ case_harness_check_hook_exec_bit() {
   run bash "$d/scripts/harness-check.sh"
   expect_rc 0 "harness-check (not a git repo)"
   expect_no_out "git could not list" "harness-check (not a git repo)"
+}
+
+# US-049: a symlinked hook passed whatever the mode of the file it points to,
+# and a Linux checkout could not run it.
+case_harness_check_hook_symlink() {
+  local d w n; d="$(new_fixture)"
+  git -C "$d" config core.fileMode false
+  rm "$d/scripts/install-harness.sh"
+  # A symlink in the index only, so that Windows can make it too.
+  link() {  # $1 = path, $2 = target
+    local oid; oid="$(printf '%s' "$2" | git -C "$d" hash-object -w --stdin)"
+    git -C "$d" update-index --add --cacheinfo "120000,$oid,$1"
+  }
+  mkdir -p "$d/tools"
+  printf '#!/bin/sh\necho ok\n' > "$d/tools/check.sh"
+  git -C "$d" add tools/check.sh
+  git -C "$d" update-index --chmod=-x tools/check.sh
+  link .harness/quick ../tools/check.sh
+  link .harness/e2e quick  # a link to a link
+  w="harness-check (hooks link to a file without the exec bit)"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "$w"
+  expect_out "FAILED with 2 violation(s)" "$w"
+  expect_out ".harness/quick: a symlink to 'tools/check.sh', which git tracks without the exec bit" "$w"
+  expect_out ".harness/e2e: a symlink to 'tools/check.sh', which git tracks without the exec bit" "$w"
+  expect_out "git update-index --chmod=+x tools/check.sh" "$w"
+  git -C "$d" update-index --chmod=+x tools/check.sh
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (hooks link to a file with the exec bit)"
+  expect_no_out "exec bit was not checked" "harness-check (hooks link to a file with the exec bit)"
+  # A link git cannot follow to a tracked file is reported, not passed in silence.
+  printf 'x\n' > "$d/tools/untracked.sh"
+  link .harness/quick ../tools/untracked.sh
+  link .harness/e2e ../tools           # a folder
+  link .harness/integration ../../out  # outside the repository
+  link .harness/platform platform      # itself
+  w="harness-check (links git cannot follow)"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "$w"
+  for n in quick e2e integration platform; do
+    expect_out "warn: .harness/$n: a symlink git cannot follow to a tracked file" "$w"
+  done
+  n="$(grep -c 'so its exec bit was not checked' <<< "$OUT" || true)"
+  [ "$n" -eq 4 ] || case_fail "$w: expected 4 warnings, got $n"
+}
+
+# US-049: a pre-commit hook of a linked worktree exports GIT_DIR, git then took
+# the harness subfolder for the top of the worktree, found no hooks and passed.
+case_harness_check_hook_precommit() {
+  local r w t; r="$(new_repo)"; w="$r-wt"
+  git -C "$r" config core.fileMode false
+  mkdir -p "$r/app"
+  cp -R "$BASE/." "$r/app/"
+  rm "$r/app/scripts/install-harness.sh"
+  printf '#!/bin/sh\necho ok\n' > "$r/app/.harness/quick"
+  printf 'v1\n' > "$r/notes"
+  git -C "$r" add -A
+  git -C "$r" update-index --chmod=+x app/.harness/quick
+  gcommit "$r" base
+  git -C "$r" worktree add -q "$w" -b wt
+  printf '#!/bin/sh\nexec bash app/scripts/harness-check.sh\n' > "$r/.git/hooks/pre-commit"
+  chmod +x "$r/.git/hooks/pre-commit"
+  # The worktree's index has no exec bit. A partial commit of another file has
+  # its own index, with the bit of HEAD, and the check reads that one.
+  git -C "$w" update-index --chmod=-x app/.harness/quick
+  printf 'v2\n' > "$w/notes"
+  t="git commit -- notes (the commit's index has the bit)"
+  run gcommit "$w" partial -- notes
+  expect_rc 0 "$t"
+  expect_out "harness-check passed" "$t"
+  t="git commit (the hook loses its bit)"
+  run gcommit "$w" mode
+  expect_rc 1 "$t"
+  expect_out ".harness/quick: tracked by git without the exec bit" "$t"
 }
 
 case_validate_hook_not_executable() {
@@ -4120,6 +4245,9 @@ ALL_CASES=(
   install_gitattributes_manifest
   install_survives_windows_commit
   harness_check_hook_exec_bit
+  harness_check_hook_symlink
+  harness_check_hook_precommit
+  harness_check_skill_frontmatter
   validate_hook_not_executable
   secret_scan_staged
   secret_scan_superset_of_old_regex

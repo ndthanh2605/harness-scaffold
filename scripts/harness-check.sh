@@ -463,6 +463,61 @@ if [ -f scripts/install-harness.sh ]; then
   fi
 fi
 
+# --- Skill frontmatter (L0) ----------------------------------------------------
+# An agent finds a skill by its frontmatter. The Agent Skills format asks for a
+# closed block with a 'description' and with a 'name' equal to the folder. The
+# lines are read with builtins and not parsed as YAML, which would be a new
+# dependency: 'name' and 'description' are top-level keys, 'name' has its value
+# on its line, 'description' on its line or on indented lines below it. Other
+# YAML errors pass.
+
+# The value of a 'key: value' line, into REPLY, without quotes or a comment.
+fm_value() {
+  REPLY="${1#*:}"
+  REPLY="${REPLY#"${REPLY%%[![:space:]]*}"}"
+  case "$REPLY" in
+    \"*) REPLY="${REPLY#\"}"; REPLY="${REPLY%%\"*}" ;;
+    \'*) REPLY="${REPLY#\'}"; REPLY="${REPLY%%\'*}" ;;
+    \#*) REPLY="" ;;
+    *) REPLY="${REPLY%%[[:space:]]#*}"; REPLY="${REPLY%"${REPLY##*[![:space:]]}"}" ;;
+  esac
+}
+fm_block_re='^[>|][-+0-9]*$'  # '>' or '|' only opens a block
+for sf in .claude/skills/*/SKILL.md; do
+  [ -f "$sf" ] || continue
+  folder="${sf%/SKILL.md}"; folder="${folder##*/}"
+  n=0 closed=0 key="" name="" desc=""
+  while IFS= read -r line || [ -n "$line" ]; do
+    n=$((n + 1))  # the CR of a CRLF file counts as a space in every pattern below
+    if [ "$n" -eq 1 ]; then
+      [[ "${line#$'\xef\xbb\xbf'}" =~ ^---[[:space:]]*$ ]] || break
+    elif [[ "$line" =~ ^---[[:space:]]*$ ]]; then
+      closed=1; break
+    elif [[ "$line" =~ ^(name|description):([[:space:]]|$) ]]; then
+      key="${BASH_REMATCH[1]}"
+      fm_value "$line"
+      if [ "$key" = name ]; then
+        name="$REPLY"
+      elif [[ ! "$REPLY" =~ $fm_block_re ]]; then
+        desc="$REPLY"
+      fi
+    elif [[ "$line" =~ ^[[:space:]]+[^[:space:]] ]]; then
+      if [ "$key" = description ]; then desc+="$line"; fi
+    elif [[ "$line" =~ ^[^[:space:]] ]]; then
+      key=""
+    fi
+  done < "$sf"
+  if [ "$closed" -eq 0 ]; then
+    viol "$sf: no closed frontmatter block — make '---' the first line, add 'name: $folder' and 'description: <what it does and when to use it>', then close the block with a second '---' line"
+    continue
+  fi
+  [ -n "$name" ] || viol "$sf: frontmatter 'name' is missing or empty — add 'name: $folder' between the '---' lines"
+  [ -n "$desc" ] || viol "$sf: frontmatter 'description' is missing or empty — add 'description: <what the skill does and when to use it>' between the '---' lines"
+  if [ -n "$name" ] && [ "$name" != "$folder" ]; then
+    viol "$sf: frontmatter name '$name' differs from its folder '$folder' — set 'name: $folder', or rename the folder to match the name"
+  fi
+done
+
 # --- Test matrix shape ---------------------------------------------------------
 if [ -f docs/TEST_MATRIX.md ]; then
   grep -qE '^## Matrix'                 docs/TEST_MATRIX.md || viol "docs/TEST_MATRIX.md: missing '## Matrix' section — restore the '## Matrix' heading above the table"
@@ -514,12 +569,38 @@ fi
 # --- Rung hooks keep their exec bit in git --------------------------------------
 # validate.sh runs a rung hook directly. A hook committed from Windows is stored
 # without the exec bit, which shows only in a Linux checkout, so the mode is read
-# from the git index: `-x` says nothing on Windows. Mode 100644 is the defect;
-# a symlink (120000) has no exec bit of its own.
-if hook_index="$(git ls-files -s -- .harness/quick .harness/integration .harness/e2e .harness/platform .harness/release 2>/dev/null)"; then
-  while read -r mode _ _ hook; do
-    [ "$mode" = 100644 ] || continue
-    viol "$hook: tracked by git without the exec bit, so validate.sh cannot run it in a Linux checkout — run 'git update-index --chmod=+x $hook' and commit it"
+# from the git index: `-x` says nothing on Windows. Mode 100644 is the defect. A
+# symlink (120000) has no exec bit of its own: the file it points to decides.
+#
+# A pre-commit hook of a linked worktree exports GIT_DIR, and git then takes the
+# current folder for the top of the worktree, so a harness in a subfolder found
+# no hooks. Without GIT_DIR git finds the worktree from here. The exported
+# GIT_INDEX_FILE stays, so the index of the commit in progress is read.
+hook_git=(git -c core.quotePath=false)
+if [ -n "${GIT_DIR:-}" ] && env -u GIT_DIR -u GIT_WORK_TREE git rev-parse --git-dir >/dev/null 2>&1; then
+  hook_git=(env -u GIT_DIR -u GIT_WORK_TREE "${hook_git[@]}")
+fi
+if hook_index="$("${hook_git[@]}" ls-files -s -- .harness/quick .harness/integration .harness/e2e .harness/platform .harness/release 2>/dev/null)"; then
+  while read -r mode oid _ hook; do
+    file="$hook"; link=""
+    # Follow a link, and a link it points to; the bound stops a loop.
+    for _ in 1 2 3 4 5 6 7 8; do
+      [ "$mode" = 120000 ] || break
+      dir=""; [[ "$file" != */* ]] || dir="${file%/*}/"
+      link="$dir$("${hook_git[@]}" cat-file blob "$oid" 2>/dev/null)"
+      # A folder lists the files below it, which the exclude removes.
+      read -r mode oid _ file < <("${hook_git[@]}" ls-files -s -- ":(literal)$link" ":(exclude)$link/*" 2>/dev/null)
+    done
+    case "$mode" in
+      100755) ;;
+      100644)
+        if [ "$file" = "$hook" ]; then
+          viol "$hook: tracked by git without the exec bit, so validate.sh cannot run it in a Linux checkout — run 'git update-index --chmod=+x $hook' and commit it"
+        else
+          viol "$hook: a symlink to '$file', which git tracks without the exec bit, so validate.sh cannot run it in a Linux checkout — run 'git update-index --chmod=+x $file' and commit it"
+        fi ;;
+      *) [ -z "$link" ] || warn "$hook: a symlink git cannot follow to a tracked file (last target '$link'), so its exec bit was not checked — point it at a file that git tracks." ;;
+    esac
   done <<< "$hook_index"
 elif [ -e .git ]; then
   warn "git could not list the .harness/ hooks, so their exec bits were not checked — run 'git ls-files -s .harness' to see why."
