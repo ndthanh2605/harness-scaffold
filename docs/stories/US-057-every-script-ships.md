@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+human_review
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -113,4 +113,22 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-Pending.
+2026-12-24, Windows (Git Bash).
+
+- AC1: `scripts/harness-check.sh` (`2742313`). After the skill checks, every file under
+  `scripts/` (`find`, so a copy without git works) must be a manifest source, a
+  `SCOUT_FILES` entry (read from its line in `scripts/install-harness.sh`, not copied),
+  or in the new `local_only_scripts` list, which holds only `scripts/install-harness.sh`
+  (it runs from this repository and does not install itself). On this repo:
+  `harness-check passed — 58 story packet(s) validated, no violations`. The block
+  stays inside `if [ -f scripts/install-harness.sh ]`, so consumers, which have no
+  installer, are not checked.
+- AC2: `case_manifest_script_not_shipped` (`tests/run.sh`, `2742313`): an unlisted
+  `scripts/x.sh` fails with "'scripts/x.sh' is not installed downstream" and the
+  installer itself is not flagged; listed in the manifest heredoc it passes; listed in
+  `local_only_scripts` it passes; `scripts/scout-hook.sh` dropped from `SCOUT_FILES`
+  fails while `scripts/scout-enrich.py` is still read. The new message is printed by
+  that case, so the message trace of the full run is clean.
+- AC3: `bash scripts/validate.sh quick` on `2742313`: harness-check passed, 145/145
+  cases, shellcheck clean, real 7m35.0s. Matrix row US-057 (`2742313`). The backlog
+  archive and the ROADMAP tick go in the `done` commit, as in US-056.

@@ -7,28 +7,28 @@
 
 ## Plan
 
-- [ ] 1. `scripts/harness-check.sh`: after the skill checks, list every file under
+- [x] 1. `scripts/harness-check.sh`: after the skill checks, list every file under
   `scripts/` (find, so fixtures without git work too) and require each to be a
   manifest source, a `SCOUT_FILES` entry (parsed from its one line in the installer),
   or in a new `local_only_scripts` list
-  - [ ] 1.1 `local_only_scripts=(scripts/install-harness.sh)`: the installer runs from
+  - [x] 1.1 `local_only_scripts=(scripts/install-harness.sh)`: the installer runs from
     this repository and does not install itself
-- [ ] 2. `tests/run.sh`: extend `case_manifest_skill_file_missing` (or a sibling case)
+- [x] 2. `tests/run.sh`: extend `case_manifest_skill_file_missing` (or a sibling case)
   with an unlisted `scripts/x.sh` (fails, file named), then listed in the manifest
   (passes), then in `local_only_scripts` (passes); and a `SCOUT_FILES` entry removed
   (its file fails)
-- [ ] 3. TEST_MATRIX row
+- [x] 3. TEST_MATRIX row
 
 ## Acceptance Criteria
 
-- [ ] AC1 check covers manifest, SCOUT_FILES, local_only_scripts; this repo passes
-- [ ] AC2 case: unlisted fails, listed or excluded passes; new message printed by a case
-- [ ] AC3 quick green; matrix; backlog archive and ROADMAP tick in the `done` commit
+- [x] AC1 check covers manifest, SCOUT_FILES, local_only_scripts; this repo passes
+- [x] AC2 case: unlisted fails, listed or excluded passes; new message printed by a case
+- [x] AC3 quick green; matrix; backlog archive and ROADMAP tick in the `done` commit
 
 ## Validation
 
-- [ ] `TESTS_ONLY="manifest_script_not_shipped manifest_skill_file_missing" bash tests/run.sh`
-- [ ] `bash scripts/validate.sh quick`
+- [x] `TESTS_ONLY="manifest_script_not_shipped manifest_skill_file_missing" bash tests/run.sh`
+- [x] `bash scripts/validate.sh quick`
 
 ## Deviations
 
@@ -54,5 +54,6 @@ None.
   Every tracked file under `scripts/` today is a manifest source or in `SCOUT_FILES`,
   except `scripts/install-harness.sh` itself. The human delegated this session's
   decisions and approvals at 2026-12-24 23:23 (see the US-056 workpad).
+- 2026-12-24: quick on `2742313` green (145/145, 7m35.0s). One local red run of the new case on a fixture sed that did not match the 4-space indent; fixed before the commit. in_progress → human_review; supervise next.
 
 ## Confusions
