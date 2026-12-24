@@ -155,3 +155,12 @@ Hottest lines:
 ## Confusions
 
 - None so far.
+- 2026-12-24 (orchestrator): an independent supervise found one defect, fixed in
+  the commit before this one: `TESTS_TIMES` reached the nested suite runs of
+  `trace_check_fails`, whose times line holds "message trace", so a full
+  `TESTS_TIMES=<n>` run failed that case. The nested runs now unset it;
+  `TESTS_TIMES=3 TESTS_ONLY="trace_check_fails new_story_refusals"` passes. The
+  stale TEST_MATRIX row now cites the sequential rounds. D1 was decided by the
+  orchestrator under the human's 2026-12-24 go-ahead to settle decisions. Not
+  taken: the `elapsed_ms` subshell nit (143 processes per run). Approved
+  `human_review → merging` under the same go-ahead; the gate runs on this head.
