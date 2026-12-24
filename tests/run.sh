@@ -3341,6 +3341,129 @@ case_story_worktree_remove_scan_fails() {
   git -C "$d" rev-parse --verify -q story/US-101-alpha >/dev/null || case_fail "remove (the folder is left): the branch is gone"
 }
 
+# --- US-053: the states US-034 left open -----------------------------------------
+
+# A bare ID that `start` refuses must not let `remove` pick an epic story.
+case_story_worktree_remove_ambiguous_id() {
+  local d w; d="$(mk_wt_repo)"; w="$d.wt/E07-US-103-one"
+  wt "$d" start E07-US-103
+  expect_rc 0 "start E07-US-103"
+  wt "$d" remove US-103
+  expect_rc 1 "remove US-103 (two epic packets, one branch)"
+  expect_out "several packets carry US-103 on origin/main" "remove US-103"
+  expect_out "E07-US-103" "remove US-103 names the qualified ids"
+  [ -f "$w/README.md" ] || case_fail "remove US-103: the epic story's worktree is gone"
+  git -C "$d" rev-parse --verify -q story/E07-US-103-one >/dev/null || case_fail "remove US-103: the branch is gone"
+  wt "$d" remove E07-US-103
+  expect_rc 0 "remove E07-US-103"
+  # A top-level story has no other name than the bare ID.
+  mk_scan_packet "$d/docs/stories/US-007-top.md" todo
+  git -C "$d" add -A
+  gcommit "$d" top
+  git -C "$d" push -q origin main
+  git -C "$d" branch -q story/US-007-top origin/main
+  wt "$d" start US-007
+  expect_rc 1 "start US-007 (a top-level and an epic packet)"
+  wt "$d" remove US-007
+  expect_rc 0 "remove US-007 (the top-level story's branch)"
+  expect_out "branch story/US-007-top" "remove US-007 (the top-level story's branch)"
+}
+
+# A fetch does not move origin/HEAD, so `start` says when it is unset or is not
+# the remote's default branch.
+case_story_worktree_start_origin_head() {
+  local d; d="$(mk_wt_repo)"
+  git -C "$d.origin" symbolic-ref HEAD refs/heads/main
+  git -C "$d" config remote.origin.followRemoteHEAD never   # git 2.48+ sets it on fetch
+  wt "$d" start US-101
+  expect_rc 0 "start US-101 (origin/HEAD agrees)"
+  expect_no_out "warn:" "start US-101 (origin/HEAD agrees)"
+  git -C "$d.origin" branch trunk main
+  git -C "$d.origin" symbolic-ref HEAD refs/heads/trunk
+  wt "$d" start US-102
+  expect_rc 0 "start US-102 (origin/HEAD is stale)"
+  expect_out "warn: origin/HEAD is origin/main, but the remote's default branch is trunk" "start US-102 (stale)"
+  expect_out "git remote set-head origin -a" "start US-102 (stale) names the fix"
+  git -C "$d" symbolic-ref -d refs/remotes/origin/HEAD
+  wt "$d" start US-007
+  expect_rc 0 "start US-007 (origin/HEAD is unset)"
+  expect_out "warn: origin/HEAD is not set, so origin/main is taken as the main branch" "start US-007 (unset)"
+  expect_out "git remote set-head origin -a" "start US-007 (unset) names the fix"
+  run env -C "$d" STORY_WORKTREE_DIR="$d.wt" DEVIATION_MAIN=origin/main bash scripts/story-worktree.sh start US-007
+  expect_rc 0 "start US-007 (DEVIATION_MAIN)"
+  expect_no_out "warn:" "start US-007 (DEVIATION_MAIN names the main branch)"
+  git -C "$d" remote set-head origin -a >/dev/null
+  wt "$d" start US-007
+  expect_rc 0 "start US-007 (after set-head)"
+  expect_no_out "warn:" "start US-007 (after set-head)"
+}
+
+# The branch is deleted only at the commit that was checked to be on main.
+case_story_worktree_remove_late_commit() {
+  local d w s; d="$(mk_started_repo)"; w="$d.wt/US-101-alpha"; s="$d.late"
+  # A git that commits to the story branch just before it removes the worktree.
+  mkdir "$s"
+  printf '#!/bin/sh\ncase "$*" in "worktree remove"*) "%s" -C "%s" commit -q --allow-empty -m late ;; esac\nexec "%s" "$@"\n' \
+    "$(command -v git)" "$w" "$(command -v git)" > "$s/git"
+  chmod +x "$s/git"
+  PATH="$s:$PATH" wt "$d" remove US-101
+  expect_rc 1 "remove (a commit made during the removal)"
+  expect_out "could not delete story/US-101-alpha" "remove (a commit made during the removal)"
+  [ "$(git -C "$d" log -1 --format=%s story/US-101-alpha 2>/dev/null)" = late ] \
+    || case_fail "remove: the commit made during the removal lost its branch"
+  wt "$d" remove US-101
+  expect_rc 1 "remove (the late commit is not landed)"
+  expect_out "not on origin/main" "remove (the late commit is not landed)"
+  git -C "$d" push -q origin story/US-101-alpha:main
+  # A bisect in another worktree still needs the branch; update-ref does not look.
+  git -C "$d" worktree add -q "$d.bisect" story/US-101-alpha
+  git -C "$d.bisect" bisect start HEAD HEAD~2 >/dev/null 2>&1
+  [ "$(git -C "$d.bisect" rev-parse --abbrev-ref HEAD)" = HEAD ] || case_fail "fixture: the bisect should detach HEAD"
+  wt "$d" remove US-101
+  expect_rc 1 "remove (the story branch is being bisected)"
+  expect_out "story/US-101-alpha is in use" "remove (the story branch is being bisected)"
+  git -C "$d" rev-parse --verify -q story/US-101-alpha >/dev/null || case_fail "remove (bisect): the branch is gone"
+  git -C "$d.bisect" bisect reset >/dev/null 2>&1
+  git -C "$d.bisect" checkout -q --detach
+  wt "$d" remove US-101
+  expect_rc 0 "remove (the bisect is over)"
+  [ -z "$(git -C "$d" config --get-regexp '^branch\.story/')" ] \
+    || case_fail "remove: the deleted branch's config section is left"
+}
+
+# A worktree moved to a folder without the story's name and switched away is
+# still the story's: git keeps the name of its first folder.
+case_story_worktree_remove_moved_away() {
+  local d w; d="$(mk_wt_repo)"; w="$d.else/plain"
+  # An older folder of the same name makes git number the story's: US-101-alpha1.
+  git -C "$d" worktree add -q --detach "$d.other/US-101-alpha" origin/main
+  git -C "$d" worktree move "$d.other/US-101-alpha" "$d.other/old"
+  wt "$d" start US-101
+  expect_rc 0 "start US-101"
+  git -C "$d" worktree remove "$d.other/old"
+  [ -d "$d/.git/worktrees/US-101-alpha1" ] || case_fail "fixture: git should number the worktree US-101-alpha1"
+  mkdir -p "$d.else"
+  git -C "$d" worktree move "$d.wt/US-101-alpha" "$w"
+  git -C "$w" checkout -q -b fix
+  wt "$d" remove US-101
+  expect_rc 1 "remove (the worktree was moved and switched)"
+  expect_out ".else/plain was moved and is not on story/US-101-alpha" "remove (moved and switched) names the folder"
+  git -C "$d" rev-parse --verify -q story/US-101-alpha >/dev/null || case_fail "remove (moved and switched): the branch is gone"
+  mv "$w" "$d.away"
+  wt "$d" remove US-101
+  expect_rc 1 "remove (the moved folder is missing)"
+  expect_out "git worktree repair" "remove (the moved folder is missing)"
+  git -C "$d" rev-parse --verify -q story/US-101-alpha >/dev/null || case_fail "remove (missing folder): the branch is gone"
+  mv "$d.away" "$w"
+  # To keep that folder: give the story a worktree again, then remove that one.
+  wt "$d" start US-101
+  expect_rc 0 "start US-101 (a second worktree)"
+  wt "$d" remove US-101
+  expect_rc 0 "remove (the story has its own worktree again)"
+  [ -f "$w/README.md" ] || case_fail "remove: the moved worktree is gone"
+  [ "$(git -C "$w" rev-parse --abbrev-ref HEAD)" = fix ] || case_fail "remove: the moved worktree lost its branch"
+}
+
 # --- Runner --------------------------------------------------------------------------
 
 # US-038 (ledger presented-story-evidence-goes-stale): code of a story in
@@ -3625,7 +3748,7 @@ case_story_worktree_rare_messages() {
   expect_rc 1 "remove US-101 (git config cannot be written)"
   expect_out "Error: could not write to the git config" "remove US-101 (git config cannot be written)"
   [ -d "$w" ] || case_fail "remove US-101 (git config cannot be written): the worktree is gone"
-  run env -C "$d" STORY_WORKTREE_DIR="$d.wt" PATH="$s:$PATH" GIT_FAIL_ON='* branch -q -D *' bash scripts/story-worktree.sh remove US-101
+  run env -C "$d" STORY_WORKTREE_DIR="$d.wt" PATH="$s:$PATH" GIT_FAIL_ON='* update-ref -d *' bash scripts/story-worktree.sh remove US-101
   expect_rc 1 "remove US-101 (the branch cannot be deleted)"
   expect_out "Error: could not delete story/US-101-alpha." "remove US-101 (the branch cannot be deleted)"
   wt "$d" remove US-101
@@ -4520,6 +4643,10 @@ ALL_CASES=(
   story_worktree_remove_lists_ignored
   story_worktree_remove_checks_first
   story_worktree_remove_scan_fails
+  story_worktree_remove_ambiguous_id
+  story_worktree_start_origin_head
+  story_worktree_remove_late_commit
+  story_worktree_remove_moved_away
   harness_check_rare_messages
   deviation_scan_rare_messages
   new_story_refusals

@@ -41,6 +41,11 @@ never share a working tree, and a push never carries another story's commits.
    or ask the human before taking it off the list. Both packets are read from
    the main branch, so an edit counts once it is pushed.
 
+   A `warn:` line about `origin/HEAD` means it is unset or is not the remote's
+   default branch, so the story branch may start from an old one. Run the
+   command it names; `harness-git-pull` (step 4) then rebases onto the right
+   branch.
+
 2. Work only in that path from here on: `cd <path>`, and use absolute paths
    under it for file edits. Leave the main working tree alone.
 
@@ -68,8 +73,11 @@ Commit on the story branch. Do not push it before `merging`; then
    branch has a commit that is not on the remote main branch, and when it
    cannot tell. It also refuses an unfinished rebase, `git am` or merge that
    holds work, another worktree inside this one, a git repository in a folder
-   git tracks, and a folder of the story that is on another branch or left from
-   a delete that failed. Follow the fix in its message; never run `git worktree remove`
+   git tracks, and a folder of the story that is on another branch (also a
+   worktree moved elsewhere) or left from a delete that failed. An `<ID>` that
+   several packets carry needs its epic (`E07-US-007`) to remove an epic story.
+   The branch is deleted only at the commit that was checked, so a later commit
+   stays. Follow the fix in its message; never run `git worktree remove`
    yourself, with or without `--force`: on Windows it follows junctions, such as
    a linked `node_modules`, and empties the folder they point to. `remove`
    unlinks them first.

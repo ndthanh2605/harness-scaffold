@@ -11,10 +11,14 @@
 # names .harness/deviation-scan reads the active story from.
 #
 # `start` branches from the main branch and needs the packet to be there, so
-# commit and push the packet first. `remove` refuses when the worktree has
+# commit and push the packet first. It warns when origin/HEAD is unset or is not
+# the remote's default branch. `remove` refuses when the worktree has
 # uncommitted changes, when the branch has a commit that is not on the
 # remote main branch, when run from inside the worktree, and whenever it cannot
-# tell (folder missing, HEAD not on the story branch, hidden changes).
+# tell (folder missing, HEAD not on the story branch, hidden changes, the
+# story's worktree moved and switched away, a bare ID that several packets
+# carry and that found an epic story's branch). It deletes the branch only at
+# the commit it checked.
 #
 # `start` also refuses while a story listed in the packet's "## Blocked By" is
 # not `done` on the main branch.
@@ -91,6 +95,22 @@ resolve_main() {
   fi
 }
 
+# MAIN comes from origin/HEAD, which a fetch does not move. Say so when it is
+# unset or is not the remote's default branch: MAIN may then be an old branch.
+warn_origin_head() {
+  local a b c head default=""
+  if [ "$HAS_ORIGIN" -eq 0 ] || [ -n "${DEVIATION_MAIN:-}" ]; then return 0; fi
+  head="$(git symbolic-ref --quiet refs/remotes/origin/HEAD || true)"
+  while read -r a b c; do
+    if [ "$a $c" = "ref: HEAD" ]; then default="${b#refs/heads/}"; fi
+  done < <(git ls-remote --symref origin HEAD 2>/dev/null || true)
+  if [ -z "$head" ]; then
+    log "warn: origin/HEAD is not set, so $MAIN is taken as the main branch (the remote's default: ${default:-unknown}) — run: git remote set-head origin -a"
+  elif [ -n "$default" ] && [ "$head" != "refs/remotes/origin/$default" ]; then
+    log "warn: origin/HEAD is ${head#refs/remotes/}, but the remote's default branch is $default — run: git remote set-head origin -a"
+  fi
+}
+
 # The worktree of story branch $1, into WT (empty if none) and WT_STATE:
 # ok; detached (mid-rebase, or HEAD moved off the branch); missing (git knows
 # the worktree, but its folder is gone or moved).
@@ -141,7 +161,8 @@ find_branch() {
 }
 
 # The name of the story's packet on MAIN, into NAME: <ID>-<slug>, with the epic
-# in front for a packet in an epic folder, and its file into PACKET.
+# in front for a packet in an epic folder, and its file into PACKET. Refuses
+# when several packets carry the ID, and when none does unless $1 is remove.
 find_packet() {
   local p src name epic epic_re='^docs/stories/epics/(E[0-9]+)-' found="" n=0
   while IFS= read -r p; do
@@ -162,8 +183,8 @@ find_packet() {
     NAME="${epic:+$epic-}$name" NAME_EPIC="$epic" PACKET="$src"
     found="${found:+$found, }$NAME"; n=$((n + 1))
   done < <(git -c core.quotePath=false ls-tree -r --name-only "$MAIN" -- docs/stories)
-  [ "$n" -gt 0 ] || fail "no packet for ${EPIC:+$EPIC-}$ID on $MAIN — commit the packet there and push it first."
-  [ "$n" -eq 1 ] || fail "several packets carry ${EPIC:+$EPIC-}$ID on $MAIN: $found — use the epic-qualified id (e.g. E07-$ID)."
+  [ "$n" -gt 0 ] || [ "${1:-}" = remove ] || fail "no packet for ${EPIC:+$EPIC-}$ID on $MAIN — commit the packet there and push it first."
+  [ "$n" -le 1 ] || fail "several packets carry ${EPIC:+$EPIC-}$ID on $MAIN: $found — use the epic-qualified id (e.g. E07-$ID)."
 }
 
 # The '## Status' value of story $1 on MAIN. A subshell: find_packet sets globals.
@@ -242,6 +263,7 @@ worktree_root() { printf '%s\n' "${STORY_WORKTREE_DIR:-$MAIN_TREE.worktrees}"; }
 cmd_start() {
   local root path
   resolve_main
+  warn_origin_head
   find_packet
   check_blockers
   EPIC="$NAME_EPIC"
@@ -294,7 +316,7 @@ find_hidden() {
 # Refuse while a folder of this story other than WT exists: a worktree with the
 # story's name on another branch, or what a delete that failed left behind.
 refuse_leftover() {
-  local line p b name="${BRANCH#story/}"
+  local line p b admin name="${BRANCH#story/}"
   while IFS= read -r line; do
     case "$line" in
       "worktree "*) p="${line#worktree }" b="" ;;
@@ -311,6 +333,19 @@ refuse_leftover() {
     else names_story "${p##*/}" || continue; fi
     fail "the story's worktree $p is not on the story branch — check out story/${p##*/} there (git checkout -b if it is gone), then run this again."
   done < <(git worktree list --porcelain)
+  # git keeps the name of a worktree's first folder, also after a move. With no
+  # worktree on the branch, remove would delete it and leave a moved one behind.
+  if [ -n "$BRANCH" ] && [ -z "$WT" ]; then
+    for admin in "$(git rev-parse --git-common-dir)/worktrees/$name"*; do
+      # git adds digits when the name is taken.
+      [[ "${admin##*/}" =~ ^"$name"[0-9]*$ ]] || continue
+      p="$(cat "$admin/gitdir" 2>/dev/null || true)"; p="${p%/.git}"
+      [ -n "$p" ] || continue
+      case "$p" in /*|?:*) ;; *) p="$admin/$p" ;; esac   # git can store it relative
+      [ -e "$p" ] || { WT="$p" WT_STATE=missing; refuse_missing; }
+      fail "the story's worktree $p was moved and is not on $BRANCH — check that branch out there, or keep the folder and run start $WANT; then run remove again."
+    done
+  fi
   while IFS= read -r p; do
     if [ ! -e "$p" ] || [ "$p" -ef "$WT" ]; then continue; fi
     # A shared STORY_WORKTREE_DIR can hold another repository's worktree.
@@ -413,12 +448,35 @@ find_links() {
   [ "$ended" -eq 1 ] || fail "could not compare the links in $1 with the files git tracks."
 }
 
+# Delete the story branch only while it is commit $1, the one found on MAIN: a
+# later commit keeps the branch. Unlike branch -D, update-ref does not look at
+# the worktrees, so refuse while one has the branch checked out, or is rebasing
+# or bisecting it.
+delete_branch() {
+  local common trees
+  common="$(git rev-parse --git-common-dir)"
+  trees="$(git worktree list --porcelain)"
+  if grep -qxF "branch refs/heads/$BRANCH" <<< "$trees" \
+    || grep -qxF -e "$BRANCH" -e "refs/heads/$BRANCH" \
+      "$common"/{BISECT_START,rebase-*/head-name,rebase-merge/update-refs} \
+      "$common"/worktrees/*/{BISECT_START,rebase-*/head-name,rebase-merge/update-refs} 2>/dev/null; then
+    fail "$BRANCH is in use by a worktree (checked out, being rebased or bisected) — free it there, then run this again."
+  fi
+  git update-ref -d "refs/heads/$BRANCH" "$1" \
+    || fail "could not delete $BRANCH. A commit made while this ran stays on it; run this again."
+  # branch -D also drops the branch's config section, the note included.
+  git config --remove-section "branch.$BRANCH" 2>/dev/null || true
+}
+
 cmd_remove() {
-  local status gitdir ignored p
+  local status gitdir ignored p tip
   find_branch
   WT=""
   if [ -z "$BRANCH" ]; then refuse_leftover; log "skip: no story branch for $WANT, nothing to remove."; exit 0; fi
   resolve_main
+  # A bare ID that `start` refuses must not pick an epic story. A branch without
+  # an epic has no other name, so the bare ID still removes it.
+  if [[ "$BRANCH" =~ ^story/E[0-9]+- ]]; then find_packet remove; fi
   find_worktree "$BRANCH"
   refuse_missing
   refuse_leftover
@@ -447,7 +505,8 @@ cmd_remove() {
       fail "an unfinished notes merge in $WT holds its conflicts — run: git notes merge --commit (or --abort)"
     fi
   fi
-  git merge-base --is-ancestor "refs/heads/$BRANCH" "$MAIN" \
+  tip="$(git rev-parse --verify "refs/heads/$BRANCH")"
+  git merge-base --is-ancestor "$tip" "$MAIN" \
     || fail "$BRANCH has commits that are not on $MAIN — land them first (harness-git-push), or delete the branch yourself to abandon them."
   if [ -n "$WT" ]; then
     # What git worktree remove refuses, refused here before anything is unlinked.
@@ -477,7 +536,7 @@ cmd_remove() {
       fail "git could not delete all of $WT — close programs that use the folder and run this again; it says what to do if a part is left."
     fi
   fi
-  git branch -q -D "$BRANCH" || fail "could not delete $BRANCH."
+  delete_branch "$tip"
   log "removed: ${WT:-no worktree}, branch $BRANCH"
 }
 
