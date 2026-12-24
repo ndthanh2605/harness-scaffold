@@ -93,3 +93,20 @@ None.
      wider scope. Save its raw report in the scratchpad; quote key lines in
      `## Evidence`.
   3. `bash scripts/harness-check.sh`; keep `human_review`; commit; clean tree.
+- 2026-12-24: After the reboot: evidence correction committed; rebased onto
+  `story/US-050-supervise-checks-acceptance-criteria` (`c73dc0e`), conflict only
+  in `docs/TEST_MATRIX.md`, rows kept in order US-048, US-050, US-051. HEAD
+  `fa4f587` (`bee6096` is now `b156a9a`).
+- 2026-12-24: Third cold start, blind, on a `git archive` copy of `fa4f587` with
+  the US-051 packet and workpad, the backlog item, the ROADMAP US-051 line, the
+  TEST_MATRIX US-051 row and the US-050 workpad mention removed; greps for
+  "US-051" and the backlog title found nothing. Round 1: five numbered questions
+  with recommendations, and "If any answer widens the scope ..., I will run the
+  risk classification again before writing the packet." After the answer "it
+  should also block `done`, and also check docs/ROADMAP.md": "Lane: normal, with
+  stronger validation (Step 3 run again on the wider scope)", flags recounted
+  (still 2), hard gate rechecked, new facts looked up, "2 settled with the human
+  ..., 4 waiting for answers", second numbered round. PASS. It only noticed the
+  ID gap at US-051. Summary of both rounds kept in the session scratchpad
+  (`us051-coldstart-round1.md`), not in the repo. `harness-check.sh`: passed.
+  Status stays human_review.

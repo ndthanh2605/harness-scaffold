@@ -145,10 +145,32 @@ Execution state lives in `docs/stories/US-051-intake-settles-open-decisions.work
   - Where they guessed or found the text unclear: one agent read "these
     questions never change the lane" as conflicting with a lane that depends on
     the answer. Fixed in `bee6096` (an answer that changes the scope reruns
-    Step 3); that wording was not run through a third cold start. Outside this
+    Step 3); the third run below checks that wording. Outside this
     story: no path for a request that is already done, Step 1 does not point to
     the backlog or the code, and the order of question round, proposal and report
     in one message is not stated (reported to the orchestrator, not filed).
+  - Third run, blind: a fresh general-purpose agent on a `git archive` copy of
+    `fa4f587` (the rebased branch with the final wording; `bee6096` became
+    `b156a9a`) with the US-051 packet and workpad, the backlog item, the ROADMAP
+    US-051 line, the TEST_MATRIX US-051 row and one US-051 mention in the US-050
+    workpad removed; `grep -rn US-051` and a grep for the backlog title found
+    nothing. Request: "Add a check that flags a story whose workpad hasn't been
+    updated for a while." Round 1: normal lane, 2 flags, no hard gate, facts
+    looked up (the US-038 precedent, worktrees making workpads on `main` look
+    stale), five numbered questions with a recommendation each, "Open decisions:
+    5 waiting for answers", "Cleared to proceed: no", and "If any answer widens
+    the scope (for example "fail" instead of "warn", or covering `done`
+    stories), I will run the risk classification again before writing the
+    packet." Answer given: "it should also block `done`, and also check
+    docs/ROADMAP.md". Round 2: "Lane: normal, with stronger validation (Step 3
+    run again on the wider scope)", "Risk flags: 2 ... The scope is wider (it
+    blocks and covers `done`), but the count is still 2", "Hard gate: no", new
+    facts looked up (ROADMAP is not installed, so the rule must skip a missing
+    file; the existing ROADMAP rule in `harness-check.sh`), "2 settled with the
+    human ..., 4 waiting for answers", and a second numbered round with
+    recommendations. Verdict: PASS, it reran Step 3 on the wider scope. Where it
+    guessed: it noticed the unused ID US-051 and proposed US-055; nothing else
+    about this story reached it. No file created.
 - AC5: one rework in 48 workpads traces to an unsettled decision: US-042, where
   the packet took "integration proof deferred" without asking and the human chose
   "prove now" at the rework gate (its workpad D2). Search and the four other
@@ -157,4 +179,10 @@ Execution state lives in `docs/stories/US-051-intake-settles-open-decisions.work
   scripts/validate.sh quick`: 54 packets, shellcheck clean, all 133 cases passed,
   `=== validate:quick passed ===`, 2444 s on a machine running other stories'
   gates. `bash .harness/deviation-scan.example`: clean.
-- Not done: no independent `harness-supervise` pass yet; no consumer-repo run.
+- Rebased onto `story/US-050-supervise-checks-acceptance-criteria`
+  (`c73dc0e`); only conflict `docs/TEST_MATRIX.md`, all rows kept. After the
+  rebase only `bash scripts/harness-check.sh` was run here (54 packets, no
+  violations); the quick gate on the rebased branch is left to the
+  orchestrator's combined run.
+- Supervise (orchestrator) found two evidence gaps, no code defect; both are
+  closed above. Not done: no consumer-repo run.
