@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+human_review
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -129,4 +129,29 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-Add commands, reports, screenshots, or links after validation exists.
+- AC1–AC3: `.claude/skills/harness-supervise/SKILL.md` Step 5 "Acceptance
+  criteria" (`0753282`, clarified in `280e649`); L3 scan, ledger and report
+  renumbered 6–8; the ledger feed names "a criterion missing, partial or wrong";
+  the report keeps two sections.
+- AC4: SKILL.md is 169 lines (budget 200); the quick run printed no `warn:`.
+- AC5, cold start (`docs/EVIDENCE.md`), two rounds of two fresh agents, each given
+  only the skill text, a throwaway checkout, the packet path and the range, told
+  to run Steps 1 and 5 and report (no reruns, no writes). Fixture: the real
+  US-045 diff with three seeds (workpad Notes). Final text, seeded: the dropped
+  `merging` status under Missing or partial quoting AC1, the added `in_progress`
+  under Wrong quoting AC2, the raised skill budget under Not asked for (nearest
+  criterion `none`) and sent to the L3 scan; AC3 listed as met. Control (real
+  US-045 range `b45326d..HEAD`): Missing or partial and Not asked for `none`.
+  Round 1 showed two places where the agents guessed (a rerun-only part listed as
+  missing; whether a loosened check also goes to L3); `280e649` settles both and
+  round 2 no longer guesses there.
+- Limits: the trial skipped Steps 2–4, 6 and 7, so it does not show the step
+  inside a full supervise run or the ledger rows it would write; one fixture, one
+  story kind (shell check + tests). The control's one Wrong item (the `merging`
+  fix hint names a transition the State Machine lacks) is a true reading of
+  US-045's code, not a false positive, and is left for the orchestrator.
+- `bash scripts/validate.sh quick` (`TESTS_JOBS=4`, shellcheck 0.12.0 on PATH,
+  Git Bash) at `280e649`: harness-check 54 packets, shellcheck clean, 133 cases
+  passed, `=== validate:quick passed ===` (2428 s on a loaded machine).
+- `bash .harness/deviation-scan.example`: clean.
+- `docs/TEST_MATRIX.md` row US-050 added (implemented).
