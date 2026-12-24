@@ -11,7 +11,7 @@
 - [x] 2 Add it to the main manifest and to the fresh-install case in `tests/run.sh` (AC3)
 - [x] 3 Two no-hook `claude -p` runs in a DienChan clone, graded (AC4)
 - [x] 4 README, CLAUDE.md, ADOPTION, ROADMAP, backlog archive, TEST_MATRIX (AC5)
-- [ ] 5 `validate.sh quick`, then `harness-supervise`, then human_review
+- [x] 5 `validate.sh quick`, then `harness-supervise`, then human_review
 
 ## Acceptance Criteria
 
@@ -28,7 +28,14 @@
 
 ## Deviations
 
-None.
+### D1 — AC5's ROADMAP tick lands in the `done` commit  (status: open)
+- Planned: AC5 lists "`docs/ROADMAP.md` 6e is ticked" among the docs done before review.
+- Actual / proposed: 6e stays `[ ]` with an "in review" note until the `done` commit,
+  which ticks it.
+- Crosses invariant: the AC5 proof method (unmarked, so an invariant by default).
+- Why: `scripts/harness-check.sh`'s closure-claim rule fails an `[x]` that names a
+  story not yet `done`; the gate cannot be green with the tick before then.
+- Resolution: needs the human's ratification at human_review.
 
 ## Notes
 
@@ -52,3 +59,13 @@ None.
   "Also worth doing" `scripts/` manifest check became its own proposed item so it is
   not lost with the archive.
 - 2026-12-24: `validate.sh quick` on `7ba5f50`: 133/133 passed. Evidence filled in.
+- 2026-12-24: supervise (fresh context) on `599e86f`: Declared Files, Deviations,
+  quick rerun (133/133), AC1–AC4 pass; AC4 regraded from the raw streams. It raised:
+  no cold start of the skill (`docs/EVIDENCE.md`, new on main), the AC5 tick deferred
+  without a Deviation (now D1), and a rebase. Proposed ledger rows
+  `skill-cold-start-missing`, `ac-conflicts-closure-rule`.
+- 2026-12-24: rebased onto origin/main `0151936` (US-049..051 landed); four docs
+  conflicts, all keep-both. harness-check green with US-049's frontmatter checks.
+- 2026-12-24: cold start in a story-free clone of this branch: right; two guesses led
+  to two clarifying sentences in the skill. `US-055-artifacts/cold-start.md`.
+- 2026-12-24: quick on rebased `b09b760` green; status `in_progress → human_review`.

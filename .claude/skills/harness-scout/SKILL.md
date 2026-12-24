@@ -27,7 +27,8 @@ Search yourself when you already know the file, or one search answers it.
 ## The Prompt
 
 Give the subagent the question, where to look (folders, file types, names you
-already know), and this text:
+already know; leave it out when you know none), and this text. It works whether
+or not the scout hook is installed, so there is nothing to check first.
 
 ```text
 How to search in this repository:
