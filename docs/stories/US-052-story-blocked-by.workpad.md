@@ -12,13 +12,13 @@
 - [x] 3. Template sections, skill text, `scripts/README.md`
 - [x] 4. Mutations of the new rules on copies
 - [x] 5. `validate.sh quick` with shellcheck, message trace clean
-- [ ] 6. Rework from the supervise pass: edited (Notes), not yet rebased, run or committed
+- [x] 6. Rework from the supervise pass: committed, rebased, cases and mutations run (Notes)
 
 ## Acceptance Criteria
 
 - [x] AC1: refuse while a blocker is not done on the remote main
 - [x] AC2: ID resolution, unknown and ambiguous IDs, high-risk bundles
-- [ ] AC3: unreadable lines refused; what blocks nothing (changed by D1, not yet run)
+- [x] AC3: unreadable lines refused; what blocks nothing; exact heading, open fence refused (D1)
 - [x] AC4: templates, skill, message coverage
 
 ## Validation
@@ -97,3 +97,11 @@ empty.
      `END` rule; drop the "Ask the human" sentence.
   4. Put the results in the packet `## Evidence` (drop "have not been run yet"),
      tick Plan 6 and AC3, commit, leave the tree clean, do not push.
+- 2026-12-24 (after the reboot): steps 1–4 above done. The rework is committed
+  as `098db32`, rebased onto `origin/main` at `a120e3d`; `docs/TEST_MATRIX.md`
+  conflicted twice, resolved with both rows, US-048 first. 24 of 24
+  `story_worktree_*` cases before and after the rebase; shellcheck and
+  `harness-check.sh` clean. Mutations were applied in the worktree to a saved
+  copy of the script and restored with `cmp` after each (not a throwaway
+  clone): 4 of 4 caught. The US-052 `TEST_MATRIX.md` row is renewed for the
+  exact heading and the open fence. Status back to `human_review`; not pushed.

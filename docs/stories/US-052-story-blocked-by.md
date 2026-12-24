@@ -142,9 +142,15 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-The results below are for `d6181a7`, before the rework from the supervise pass.
-The reworked script and cases have not been run yet; the full
-`validate.sh quick` for them is run at landing, on the rebased head.
+Rework from the supervise pass (D1), `098db32`, rebased onto `origin/main` at
+`a120e3d`:
+
+- All 24 `story_worktree_*` cases by `TESTS_ONLY`, before and after the rebase → 24 of 24.
+- Mutations of the reworked rules in `scripts/story-worktree.sh`, each checked applied and reverted (`cmp` with a saved copy), run against `story_worktree_start_blocked` and `story_worktree_blocked_by_format`, 4 of 4 caught: heading widened to `/^## blocked by/` (fails `## Blocked by upstream vendor`); `!listed &&` put back on the fence rule (fails `fenced block inside the section`); the `END` rule deleted (fails `fence left open`); the "Ask the human" sentence dropped (fails `removing a blocker needs the human`).
+- `shellcheck` 0.12.0 on `scripts/story-worktree.sh` and `tests/run.sh`: clean. `bash scripts/harness-check.sh`: passed.
+- Not run for the rework: the full `validate.sh quick` (a load limit after a kernel handle leak on this machine; the orchestrator runs it at landing on this head) and the Linux (WSL) cases.
+
+Before the rework, at `12c7778` (`d6181a7` before the rebase):
 
 - Red on the unchanged script: `TESTS_ONLY="story_worktree_start_blocked story_worktree_blocked_by_ids story_worktree_blocked_by_format" bash tests/run.sh` → 3 of 3 failed (`start US-105` exit 0 where 1 is expected).
 - Green: the three cases, then all `story_worktree_*` with `new_story_paths`, `new_story_refusals` and `skills_call_scripts` → 27 of 27.
@@ -152,7 +158,7 @@ The reworked script and cases have not been run yet; the full
 - Linux (WSL, mawk 1.3.4, bash 5.2): 7 of 7 cases run there (the `start` cases, the three new ones included, and `story_worktree_rare_messages`).
 - `TESTS_JOBS=4 bash scripts/validate.sh quick` with shellcheck 0.12.0 on Git Bash at `d6181a7`: harness-check clean, `shellcheck: shell gates clean`, 136 of 136 cases, message trace clean, `=== validate:quick passed ===` (2448 s, with other validation runs on the machine).
 - `bash .harness/deviation-scan.example`: clean.
-- Not covered: Linux CI on the pushed range (the branch is not pushed); a cold start of the changed skill text; no `harness-supervise` run (left to the orchestrator); not rebased onto the US-048 commits that reached `origin/main` during the run.
+- Not covered: Linux CI on the pushed range (the branch is not pushed); a cold start of the changed skill text; the `harness-supervise` findings are fixed by the rework above.
 
 Optional: when text cannot carry the proof (a visual or device check), keep the
 files in a `US-052-artifacts/` folder next to this story and link them by
