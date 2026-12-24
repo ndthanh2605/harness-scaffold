@@ -137,4 +137,20 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-None yet.
+2026-12-24, Windows (Git Bash).
+
+- AC1, AC2: `.claude/skills/harness-scout/SKILL.md` (`de3a952`). Its fenced prompt keeps
+  the US-048 search text and adds the fallback: when no `scout-enrich` block names a
+  definition, read about 20 lines each side of the hit and widen until the definition
+  is whole.
+- AC3: the line in the main manifest of `scripts/install-harness.sh` and a check in
+  `install_fresh_and_idempotent` (`tests/run.sh`). With the manifest line removed the
+  case fails with "harness-scout skill not installed"; restored it passes.
+  `bash scripts/validate.sh quick` on `7ba5f50`: harness-check passed, 133/133 cases.
+- AC4: `US-055-artifacts/run.sh` in a DienChan clone without the hook; Q2 7/7 and Q4
+  6/6 right, every read a 12–42 line window, 0.28 USD in all;
+  `US-055-artifacts/results.md` and `runs/`. The real DienChan was only cloned from.
+- AC5: `README.md` and `CLAUDE.md` skill lists, `docs/ADOPTION.md` scout section,
+  backlog item archived (the `scripts/` manifest check split off as a proposed item),
+  `docs/TEST_MATRIX.md` row US-055. `docs/ROADMAP.md` 6e is ticked in the `done`
+  commit: harness-check refuses the tick while the story is unfinished.

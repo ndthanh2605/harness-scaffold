@@ -23,7 +23,7 @@
 
 ## Validation
 
-- [ ] `bash scripts/validate.sh quick` — the harness gate, including the fresh-install case
+- [x] `bash scripts/validate.sh quick` — the harness gate, including the fresh-install case
 - [x] AC4 runs — the skill works without the hook
 
 ## Deviations
@@ -51,3 +51,4 @@ None.
   now (its status reads `done (US-055 ...)`, which the rule does not inspect); the
   "Also worth doing" `scripts/` manifest check became its own proposed item so it is
   not lost with the archive.
+- 2026-12-24: `validate.sh quick` on `7ba5f50`: 133/133 passed. Evidence filled in.
