@@ -87,3 +87,4 @@ None.
   reading stdin, a late `sed` payload writer gets SIGPIPE and `pipefail` reports it.
   Fixed on `main` as tiny work (`0c86ca3`, made in a separate clone because another
   session was committing in the main working tree); story rebased onto it.
+- 2026-12-24: Pushed `0c86ca3..e53b928` (gate 133/133 after the rebase). Status → done.

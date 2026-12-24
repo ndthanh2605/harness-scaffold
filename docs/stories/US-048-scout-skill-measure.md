@@ -2,7 +2,7 @@
 
 ## Status
 
-merging
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -146,3 +146,5 @@ embed execution state in this packet — keep the packet a stable contract.
 - `tally.py` on a real pilot stream checked by hand (one Read with `offset 289 limit 11`): 1 read,
   11 lines, 1 search, 1 enrichment notice.
 - `bash scripts/validate.sh quick`: passed, all 133 cases, on the story branch.
+- Pushed: 0c86ca3..e53b928 to origin/main on 2026-12-24. `0c86ca3` itself is the tiny
+  `tests/run.sh` fix made for the push gate, landed just before.
