@@ -35,11 +35,13 @@ Cannot Say Which Stories Block It".
   `E07-US-007`). An ID with no packet, or with several, is refused, naming the
   story, the ID and the fix. A high-risk story is read from its `execplan.md`,
   both as the blocked story and as the blocker.
-- AC3: only a heading line that is exactly `## Blocked By` (any case, trailing
-  blanks allowed) opens the section. A line of it that cannot be read is
-  refused. Notes after the ID, `None`, continuation lines, HTML comments and
-  fenced blocks, inside the section or not, block nothing. Packets without the
-  section, and packets from the templates as shipped, start as before.
+- AC3: only a heading line that is `## Blocked By` (any case; blanks or tabs
+  between and after the words) opens the section. A line of it that cannot be
+  read is refused, and so is a packet that has that heading anywhere and leaves
+  a fenced block open. Notes after the ID, `None`, continuation lines, HTML
+  comments and closed fenced blocks, inside the section or not, block nothing.
+  Packets without the section, and packets from the templates as shipped, start
+  as before.
 - AC4: `docs/templates/story.md` and the high-risk `execplan.md` carry the
   optional section, the `harness-git-worktree` skill states the refusal, and
   every new message is printed by a `tests/run.sh` case.
@@ -57,11 +59,19 @@ Cannot Say Which Stories Block It".
     count, so a note may name other stories.
   - Every other line is refused. A blocker written in a form the script does not
     know is then reported, not skipped.
-  - The heading is `## Blocked By` in any case (`## Blocked by`). A longer
-    heading (`## Blocked by upstream vendor`, `## Blocked By (optional)`) is
-    another section, so a consumer's own headings are left alone.
-  - A fenced block is an example. One that the section opens and never closes
-    would hide the lines after it, so it is refused.
+  - The heading is `## Blocked By` in any case, with any blanks or tabs between
+    and after the words (`## Blocked by`, `##  Blocked By`). A longer heading
+    (`## Blocked by upstream vendor`, `## Blocked By (optional)`) is another
+    section, so a consumer's own headings are left alone.
+  - A fenced block is an example. One left open to the end of the packet would
+    hide the lines after it, so it is refused when the packet has the heading
+    anywhere, before the fence or after it. Without the heading it blocks
+    nothing.
+  - Fence matching is simpler than CommonMark: any line opening with three
+    backticks or `~~~` opens or closes a fence, so a longer fence that holds
+    three backticks, or three backticks closed by `~~~`, is read wrongly. Each
+    such misreading ends a fence early or keeps it open, so at worst a line is
+    read or a fence is refused: it errs on the blocking side.
   - The refusal of an unfinished blocker says to ask the human before removing
     it from the list, as the skill does.
   - An ambiguous ID (`US-103` in two epics) is refused even when one of the two

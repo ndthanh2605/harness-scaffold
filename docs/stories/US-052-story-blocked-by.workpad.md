@@ -48,6 +48,21 @@ empty.
 - Resolution: ratified by orchestrator, to be confirmed by the human at review
   (2026-12-24).
 
+### D2 — AC3 refuses a hidden section and reads blanks in the heading  (status: ratified)
+- Planned: AC3 as rewritten by D1; the heading had exactly one space between
+  the words, and an open fence was refused only when the section opened it.
+- Actual / proposed: the heading allows blanks or tabs between and after the
+  words (`##  Blocked By`); a packet that has the heading anywhere and leaves a
+  fenced block open is refused (an open fence before the section hid it, and
+  `start` went on); with no heading, an open fence blocks nothing. Fence
+  matching stays simpler than CommonMark, recorded in Design Notes.
+- Crosses invariant: AC3 (unmarked parts of the packet count as invariants).
+- Why: fresh re-supervise findings: three parser gaps (hidden section, heading
+  whitespace silently ignored, a surviving mutant `inside = listed` → `inside = 1`
+  with no case).
+- Resolution: ratified by orchestrator under the human's 2026-12-24 go-ahead to
+  settle decisions (2026-12-24).
+
 <!-- Template for each entry — copy below "None." (and remove "None.") when one occurs:
 ### D1 — <short title>  (status: open | ratified)
 - Planned: <what the plan said>

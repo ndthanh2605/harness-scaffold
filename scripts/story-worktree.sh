@@ -180,10 +180,11 @@ status_on_main() (
 )
 
 # Refuses a story whose packet lists a blocker that is not done on MAIN. Only the
-# heading "## Blocked By" (any case) opens the section. A line of it is one or
-# more story IDs, then an optional note; "None"; or an indented continuation.
-# HTML comments and fenced blocks are skipped, but a fence the section leaves
-# open is refused, as is any other line, so no blocker is passed over unread.
+# heading "## Blocked By" (any case and blanks) opens the section. A line of it is
+# one or more story IDs, then an optional note; "None"; or an indented
+# continuation. HTML comments and fenced blocks are skipped, but a fence left
+# open in a packet that has the heading anywhere is refused, as is any other
+# line, so no blocker is passed over unread.
 check_blockers() {
   local section line rest b st blockers="" open="" items=0
   # Groups 2 and 5: the ID, and what follows it (and its slug, if written).
@@ -192,15 +193,16 @@ check_blockers() {
   local more="^([[:space:],&+/]|and[[:space:]])*$id"
   local none='^[[:space:]]*([-*+]|[0-9]+[.)])?[[:space:]]*[Nn]one\.?[[:space:]]*$'
   section="$(git show "$MAIN:$PACKET" | awk '
-    { sub(/\r$/, "") }
+    { sub(/\r$/, ""); r = tolower($0); gsub(/<!--.*-->/, "", r) }
+    r ~ /^##[ \t]+blocked[ \t]+by[ \t]*$/ { heading = 1 }
     comment { i = index($0, "-->"); if (!i) next; $0 = substr($0, i + 3); comment = 0 }
     fence   { if ($0 ~ /^[ \t]*(\140\140\140|~~~)/) fence = 0; next }
     { while ((i = index($0, "<!--")) && (j = index(substr($0, i), "-->"))) $0 = substr($0, 1, i - 1) substr($0, i + j + 2) }
     /^[ \t]*<!--/ { comment = 1; next }
     /^[ \t]*(\140\140\140|~~~)/ { fence = 1; inside = listed; next }
-    /^##?[ \t]/ { listed = (tolower($0) ~ /^## blocked by[ \t]*$/); next }
+    /^##?[ \t]/ { listed = (tolower($0) ~ /^##[ \t]+blocked[ \t]+by[ \t]*$/); next }
     listed && NF { gsub(/\]\([^)]*\)/, ""); gsub(/[][\140]|\*\*|__/, ""); print }
-    END { if (fence && inside) print "a fenced block that is never closed" }
+    END { if (fence && (inside || heading)) print "a fenced block that is never closed" }
   ')" || fail "could not read $PACKET on $MAIN — run: git fetch origin, then start again."
   while IFS= read -r line; do
     [ -n "$line" ] || continue

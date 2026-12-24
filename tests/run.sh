@@ -2138,6 +2138,32 @@ case_story_worktree_blocked_by_format() {
   wt "$d" start US-105
   expect_rc 1 "start US-105 (fence left open)"
   expect_out "'a fenced block that is never closed'" "start US-105 (fence left open)"
+  # A fence left open before the section would hide it, so it is refused too.
+  mk_scan_packet "$f" todo
+  printf '\n%s\n\n## Blocked By\n\n- US-101\n' "$bt$bt$bt" >> "$f"
+  git -C "$d" add "$f"; gcommit "$d" "hidden section"; git -C "$d" push -q origin main
+  wt "$d" start US-105
+  expect_rc 1 "start US-105 (fence left open before the section)"
+  expect_out "'a fenced block that is never closed'" "start US-105 (fence left open before the section)"
+  # With no Blocked By heading in the packet, a fence left open blocks nothing.
+  mk_scan_packet "$f" todo
+  printf '\n## Notes\n\n%s\n- US-101\n' "$bt$bt$bt" >> "$f"
+  git -C "$d" add "$f"; gcommit "$d" "open fence, no section"; git -C "$d" push -q origin main
+  wt "$d" start US-105
+  expect_rc 0 "start US-105 (fence left open, no ## Blocked By)"
+  # Two spaces or tabs in the heading still open the section.
+  mk_scan_packet "$f" todo
+  printf '\n##  Blocked By\n\n- US-101\n' >> "$f"
+  git -C "$d" add "$f"; gcommit "$d" "two spaces"; git -C "$d" push -q origin main
+  wt "$d" start US-105
+  expect_rc 1 "start US-105 (##  Blocked By)"
+  expect_out "is blocked by US-101 (in_progress)" "start US-105 (##  Blocked By)"
+  mk_scan_packet "$f" todo
+  printf '\n##\tBlocked\tBy\t\n\n- US-101\n' >> "$f"
+  git -C "$d" add "$f"; gcommit "$d" "tabs"; git -C "$d" push -q origin main
+  wt "$d" start US-105
+  expect_rc 1 "start US-105 (heading with tabs)"
+  expect_out "is blocked by US-101 (in_progress)" "start US-105 (heading with tabs)"
 }
 
 case_story_worktree_remove() {
