@@ -93,8 +93,8 @@ Before you propose a new packet or fill in a draft one, settle its open decision
    numbered round, each with your recommended answer and a one-line reason.
 4. Apply the answers and repeat for the decisions they unblock until none is open.
 
-Skip the round when nothing is open. These questions never change the lane,
-a gate or a risk flag; Step 3 decides those.
+Skip the round when nothing is open. The questions add no lane, gate or risk
+rule; if an answer changes the scope, run Step 3 again on the new scope.
 
 ---
 
