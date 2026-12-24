@@ -1991,6 +1991,140 @@ case_story_worktree_start_errors() {
   fi
 }
 
+# --- US-052: a story names the stories that block it ----------------------------
+
+# Writes packet $2 of repo $1 with status $3 and, when lines follow, a
+# ## Blocked By section holding them; then puts main on the remote.
+push_packet() {
+  local d="$1" f="$1/docs/stories/$2"
+  mk_scan_packet "$f" "$3"
+  if [ "$#" -gt 3 ]; then
+    { printf '\n## Blocked By\n\n'; printf '%s\n' "${@:4}"; } >> "$f"
+  fi
+  git -C "$d" add -A
+  gcommit "$d" "$2 $3"
+  git -C "$d" push -q origin main
+}
+
+case_story_worktree_start_blocked() {
+  local d epic=epics/E07-x/US-007-big.md
+  d="$(mk_wt_repo)"
+  push_packet "$d" US-105-eta.md todo '- US-101' '- E07-US-007: the schema'
+  wt "$d" start US-105
+  expect_rc 1 "start US-105 (two blockers not done)"
+  expect_out "US-105-eta is blocked by US-101 (in_progress), E07-US-007 (todo)" "start US-105 (two blockers)"
+  expect_out "status done on origin/main" "start US-105 names the fix"
+  [ "$(wt_count "$d")" -eq 1 ] || case_fail "start US-105 (blocked): made a worktree"
+  if git -C "$d" rev-parse --verify -q story/US-105-eta >/dev/null; then
+    case_fail "start US-105 (blocked): made a branch"
+  fi
+  push_packet "$d" US-101-alpha.md "done"
+  # done on the local main only is not landed.
+  mk_scan_packet "$d/docs/stories/$epic" "done"
+  git -C "$d" add -A
+  gcommit "$d" "US-007 done, not pushed"
+  wt "$d" start US-105
+  expect_rc 1 "start US-105 (one blocker done, one done only on local main)"
+  expect_out "is blocked by E07-US-007 (todo)" "start US-105 (one blocker left)"
+  expect_no_out "US-101" "start US-105 (a done blocker is not named)"
+  git -C "$d" push -q origin main
+  wt "$d" start US-105
+  expect_rc 0 "start US-105 (all blockers done)"
+  expect_out "branch: story/US-105-eta" "start US-105 (all blockers done)"
+  # A blocker added after the start stops the next start as well.
+  push_packet "$d" US-105-eta.md todo '- E07-US-007' '- US-102'
+  wt "$d" start US-105
+  expect_rc 1 "start US-105 (blocker added after the start)"
+  expect_out "is blocked by US-102 (in_progress)" "start US-105 (blocker added after the start)"
+}
+
+case_story_worktree_blocked_by_ids() {
+  local d bundle
+  d="$(mk_wt_repo)"
+  push_packet "$d" US-105-eta.md todo '- US-999'
+  wt "$d" start US-105
+  expect_rc 1 "start US-105 (unknown blocker)"
+  expect_out "## Blocked By of US-105-eta on origin/main lists US-999" "start US-105 (unknown blocker)"
+  expect_out "no packet for US-999 on origin/main" "start US-105 (unknown blocker)"
+  mk_git_shim "$d.shim"
+  run env -C "$d" STORY_WORKTREE_DIR="$d.wt" PATH="$d.shim:$PATH" GIT_FAIL_ON='* show *' bash scripts/story-worktree.sh start US-105
+  expect_rc 1 "start US-105 (the packet cannot be read)"
+  expect_out "Error: could not read docs/stories/US-105-eta.md on origin/main" "start US-105 (the packet cannot be read)"
+  push_packet "$d" US-105-eta.md todo '- US-103'
+  wt "$d" start US-105
+  expect_rc 1 "start US-105 (ambiguous blocker)"
+  expect_out "use the epic-qualified id" "start US-105 (ambiguous blocker names the fix)"
+  # The epic form picks one of the two; a high-risk blocker's status is in its
+  # execplan.md.
+  push_packet "$d" epics/E02-y/US-103-two.md "done"
+  push_packet "$d" US-105-eta.md todo '- E02-US-103' '- US-102'
+  wt "$d" start US-105
+  expect_rc 1 "start US-105 (bundle blocker not done)"
+  expect_out "is blocked by US-102 (in_progress) —" "start US-105 (bundle blocker)"
+  push_packet "$d" US-102-beta/execplan.md "done"
+  wt "$d" start US-105
+  expect_rc 0 "start US-105 (epic-qualified and bundle blockers done)"
+  # A high-risk story lists its blockers in execplan.md.
+  bundle=US-106-theta/execplan.md
+  mkdir -p "$d/docs/stories/US-106-theta"
+  push_packet "$d" "$bundle" todo '- US-101'
+  wt "$d" start US-106
+  expect_rc 1 "start US-106 (blocked high-risk story)"
+  expect_out "US-106-theta is blocked by US-101 (in_progress)" "start US-106"
+}
+
+case_story_worktree_blocked_by_format() {
+  local d f bt
+  d="$(mk_wt_repo)"; f="$d/docs/stories/US-105-eta.md"; bt="$(printf '\140')"
+  # Every way to write a blocker; US-999 is only a note and never looked up.
+  push_packet "$d" US-105-eta.md todo \
+    "- **US-101**, [US-007](epics/E07-x/US-007-big.md) and ${bt}E02-US-103$bt - after US-999" \
+    '  the note goes on here, with UTF-8' \
+    '  - and in a sub-bullet' \
+    'US-102-beta'
+  wt "$d" start US-105
+  expect_rc 1 "start US-105 (bold, link, code, several IDs, a bare line)"
+  expect_out "is blocked by US-101 (in_progress), US-007 (todo), E02-US-103 (todo), US-102 (in_progress) —" "start US-105 (every ID is read)"
+  push_packet "$d" US-105-eta.md todo '- after US-101'
+  wt "$d" start US-105
+  expect_rc 1 "start US-105 (ID not first)"
+  expect_out "cannot read this line of ## Blocked By in US-105-eta on origin/main: '- after US-101'" "start US-105 (ID not first)"
+  push_packet "$d" US-105-eta.md todo '- US-101' 'and the schema story'
+  wt "$d" start US-105
+  expect_rc 1 "start US-105 (a line of prose)"
+  expect_out ": 'and the schema story' — start each bullet with a story ID" "start US-105 (a line of prose)"
+  # "Blocked by" in lower case is the same section.
+  mk_scan_packet "$f" todo
+  printf '\n## Blocked by\n\n- US-101\n' >> "$f"
+  git -C "$d" add -A; gcommit "$d" "lower case"; git -C "$d" push -q origin main
+  wt "$d" start US-105
+  expect_rc 1 "start US-105 (## Blocked by)"
+  # The templates as shipped block nothing, and a bullet under their heading does.
+  local t
+  for t in story.md high-risk-story/execplan.md; do
+    grep -q '^## Blocked By' "$BASE/docs/templates/$t" || case_fail "template $t: no ## Blocked By section"
+    sed 's/US-XXX/US-105/g' "$BASE/docs/templates/$t" > "$f"
+    awk '{print} /^## Blocked By/ {print "\n- US-101"}' "$f" > "$f.blocked"
+    git -C "$d" add "$f"; gcommit "$d" "$t as shipped"; git -C "$d" push -q origin main
+    wt "$d" start US-105
+    expect_rc 0 "start US-105 ($t as shipped)"
+    mv "$f.blocked" "$f"
+    git -C "$d" add "$f"; gcommit "$d" "$t blocked"; git -C "$d" push -q origin main
+    wt "$d" start US-105
+    expect_rc 1 "start US-105 ($t with a blocker)"
+    expect_out "is blocked by US-101 (in_progress)" "start US-105 ($t with a blocker)"
+  done
+  # None, comments and fenced examples block nothing; neither does a later section.
+  mk_scan_packet "$f" todo
+  { printf '\n<!--\n## Blocked By\n\n- US-101\n-->\n\n%s\n## Blocked By\n- US-101\n%s\n' "$bt$bt$bt" "$bt$bt$bt"
+    printf '\n## Blocked By <!-- optional -->\n\n<!-- one per bullet:\n- US-101\n-->\n- None.\n'
+    printf '\n## Design Notes\n\n- US-101 is a neighbour.\n'
+  } >> "$f"
+  git -C "$d" add "$f"; gcommit "$d" "nothing blocks"; git -C "$d" push -q origin main
+  wt "$d" start US-105
+  expect_rc 0 "start US-105 (None, comments, fenced example)"
+}
+
 case_story_worktree_remove() {
   local d w; d="$(mk_wt_repo)"; w="$d.wt/US-101-alpha"
   wt "$d" remove US-101
@@ -4285,6 +4419,9 @@ ALL_CASES=(
   story_worktree_start
   story_worktree_start_epic
   story_worktree_start_errors
+  story_worktree_start_blocked
+  story_worktree_blocked_by_ids
+  story_worktree_blocked_by_format
   story_worktree_remove
   story_worktree_scan_parallel
   story_worktree_remove_hidden_work

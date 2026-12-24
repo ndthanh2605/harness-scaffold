@@ -16,6 +16,9 @@
 # remote main branch, when run from inside the worktree, and whenever it cannot
 # tell (folder missing, HEAD not on the story branch, hidden changes).
 #
+# `start` also refuses while a story listed in the packet's "## Blocked By" is
+# not `done` on the main branch.
+#
 # git worktree remove follows NTFS junctions, so `remove` unlinks the links git
 # does not track first. It refuses another worktree inside this one, and a
 # repository in a folder git tracks. Ignored files are deleted, but named. A
@@ -138,10 +141,11 @@ find_branch() {
 }
 
 # The name of the story's packet on MAIN, into NAME: <ID>-<slug>, with the epic
-# in front for a packet in an epic folder.
+# in front for a packet in an epic folder, and its file into PACKET.
 find_packet() {
-  local p name epic epic_re='^docs/stories/epics/(E[0-9]+)-' found="" n=0
+  local p src name epic epic_re='^docs/stories/epics/(E[0-9]+)-' found="" n=0
   while IFS= read -r p; do
+    src="$p"
     case "$p" in
       */execplan.md)   p="${p%/execplan.md}"; name="${p##*/}" ;;
       *.workpad.md)    continue ;;
@@ -155,11 +159,65 @@ find_packet() {
     epic=""
     if [[ "$p" =~ $epic_re ]]; then epic="${BASH_REMATCH[1]}"; fi
     if [ -n "$EPIC" ] && [ "$epic" != "$EPIC" ]; then continue; fi
-    NAME="${epic:+$epic-}$name" NAME_EPIC="$epic"
+    NAME="${epic:+$epic-}$name" NAME_EPIC="$epic" PACKET="$src"
     found="${found:+$found, }$NAME"; n=$((n + 1))
   done < <(git -c core.quotePath=false ls-tree -r --name-only "$MAIN" -- docs/stories)
   [ "$n" -gt 0 ] || fail "no packet for $WANT on $MAIN — commit the packet there and push it first."
   [ "$n" -eq 1 ] || fail "several packets carry $WANT on $MAIN: $found — use the epic-qualified id (e.g. E07-$ID)."
+}
+
+# The '## Status' value of story $1 on MAIN. A subshell: find_packet sets globals.
+status_on_main() (
+  WANT="$1"
+  [[ "$WANT" =~ $re ]]
+  EPIC="${BASH_REMATCH[2]}" ID="${BASH_REMATCH[3]}"
+  find_packet
+  git show "$MAIN:$PACKET" | awk '
+    { sub(/\r$/, "") }
+    want && NF { gsub(/[[:space:]]/, ""); print; want = 0; seen = 1 }
+    !seen && /^## Status/ { want = 1 }
+  '
+)
+
+# Refuses a story whose packet lists a blocker that is not done on MAIN. A line
+# of "## Blocked By" is one or more story IDs, then an optional note; "None"; or
+# an indented continuation. HTML comments, and fenced blocks elsewhere, are
+# skipped. Any other line is refused, so no blocker is passed over unread.
+check_blockers() {
+  local section line rest b st blockers="" open="" items=0
+  # Groups 2 and 5: the ID, and what follows it (and its slug, if written).
+  local id='((E[0-9]+-)?[A-Za-z]+-[0-9]+)(-[A-Za-z0-9_-]*)?([^A-Za-z0-9].*)?$'
+  local first="^[[:space:]]*([-*+]|[0-9]+[.)])?[[:space:]]*$id"
+  local more="^([[:space:],&+/]|and[[:space:]])*$id"
+  local none='^[[:space:]]*([-*+]|[0-9]+[.)])?[[:space:]]*[Nn]one\.?[[:space:]]*$'
+  section="$(git show "$MAIN:$PACKET" | awk '
+    { sub(/\r$/, "") }
+    comment { i = index($0, "-->"); if (!i) next; $0 = substr($0, i + 3); comment = 0 }
+    fence   { if ($0 ~ /^[ \t]*(\140\140\140|~~~)/) fence = 0; next }
+    { while ((i = index($0, "<!--")) && (j = index(substr($0, i), "-->"))) $0 = substr($0, 1, i - 1) substr($0, i + j + 2) }
+    /^[ \t]*<!--/ { comment = 1; next }
+    !listed && /^[ \t]*(\140\140\140|~~~)/ { fence = 1; next }
+    /^##?[ \t]/ { listed = (tolower($0) ~ /^##[ \t]+blocked[ \t]+by([^a-z0-9]|$)/); next }
+    listed && NF { gsub(/\]\([^)]*\)/, ""); gsub(/[][\140]|\*\*|__/, ""); print }
+  ')" || fail "could not read $PACKET on $MAIN — run: git fetch origin, then start again."
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    if [[ "$line" =~ $first ]]; then
+      blockers+=" ${BASH_REMATCH[2]}" rest="${BASH_REMATCH[5]}" items=1
+      while [[ "$rest" =~ $more ]]; do blockers+=" ${BASH_REMATCH[2]}" rest="${BASH_REMATCH[5]}"; done
+    elif [[ "$line" =~ $none ]]; then
+      items=1
+    elif [ "$items" -eq 0 ] || [[ "$line" != [[:space:]]* ]]; then
+      fail "cannot read this line of ## Blocked By in $NAME on $MAIN: '$line' — start each bullet with a story ID (- US-007, or - E07-US-007), or write None."
+    fi
+  done <<< "$section"
+  for b in $blockers; do
+    if ! st="$(status_on_main "$b" 2>&1)"; then
+      fail "## Blocked By of $NAME on $MAIN lists $b (fix it there if the ID is wrong): ${st#Error: }"
+    fi
+    [ "$st" = "done" ] || open="${open:+$open, }$b (${st:-no status})"
+  done
+  [ -z "$open" ] || fail "$NAME is blocked by $open — land each with status done on $MAIN, or take it out of ## Blocked By in the packet there."
 }
 
 worktree_root() { printf '%s\n' "${STORY_WORKTREE_DIR:-$MAIN_TREE.worktrees}"; }
@@ -168,6 +226,7 @@ cmd_start() {
   local root path
   resolve_main
   find_packet
+  check_blockers
   EPIC="$NAME_EPIC"
   find_branch
   [ -z "$BRANCH" ] || [ "$BRANCH" = "story/$NAME" ] \

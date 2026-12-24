@@ -13,6 +13,14 @@ Execution state lives in `docs/stories/US-XXX/workpad.md`.
 `scripts/new-story.sh` creates it from `docs/templates/high-risk-story/workpad.md`
 with this bundle; the agent fills it in at the `todo → in_progress` transition.
 
+## Blocked By
+
+<!-- Optional. Stories that must be `done` on the main branch before this one
+     starts, one per bullet with an optional note after the ID:
+     `- US-007`, or `- E07-US-007` when the ID repeats across epics.
+     `story-worktree.sh start` refuses until they are. Write None, or delete
+     this section, when there are none. -->
+
 ## Goal
 
 What outcome are we trying to produce?

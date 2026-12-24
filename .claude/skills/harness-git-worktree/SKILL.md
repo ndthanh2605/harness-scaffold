@@ -34,6 +34,13 @@ never share a working tree, and a push never carries another story's commits.
    reused when it is on that branch. `start` refuses when the branch is checked
    out in the main working tree.
 
+   It also refuses while a story listed in the packet's optional
+   `## Blocked By` section (in `execplan.md` for a high-risk story) is not
+   `done` on the main branch. One blocker per bullet, the ID first; an ID that
+   matches no packet, or more than one, is refused too. Do the blocker first,
+   or ask the human before taking it off the list. Both packets are read from
+   the main branch, so an edit counts once it is pushed.
+
 2. Work only in that path from here on: `cd <path>`, and use absolute paths
    under it for file edits. Leave the main working tree alone.
 

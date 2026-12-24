@@ -11,6 +11,14 @@ todo
 
 tiny | normal | high-risk
 
+## Blocked By
+
+<!-- Optional. Stories that must be `done` on the main branch before this one
+     starts, one per bullet with an optional note after the ID:
+     `- US-007`, or `- E07-US-007` when the ID repeats across epics.
+     `story-worktree.sh start` refuses until they are. Write None, or delete
+     this section, when there are none. -->
+
 ## Product Contract
 
 Describe the behavior this story must make true.
