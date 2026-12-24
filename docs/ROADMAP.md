@@ -371,6 +371,28 @@ proposal for the open item is in the backlog, "Scout Enrichment Has No Skill")
   (tiny): `const f = () => {...}` is the common form there. Done 2026-12-23. A function
   passed to a call, as in `const f = useCallback(() => {...})`, still has no name.
 
+## Phase 7 — Backlog proposals, run in parallel (added 2026-12-24)
+
+The human picked these `proposed` backlog items on 2026-12-24 to finish the overlay
+while US-048 runs in another session. Each story has its own worktree; none touches
+the files US-048 declares. They land one at a time as fast-forwards.
+
+- [ ] **US-049 Skill frontmatter and hook mode checks** (normal). Backlog: "Skill
+  Frontmatter Is Not Checked", "Hook Exec-Bit Check Misses a Symlinked Hook and a
+  Pre-Commit Run".
+- [ ] **US-050 Supervise checks the acceptance criteria** (normal). Backlog:
+  "Supervise Does Not Compare the Diff With the Acceptance Criteria".
+- [ ] **US-051 Intake settles open decisions** (normal). Backlog: "Intake Does Not
+  Settle Open Decisions Before the Story Is Written".
+- [ ] **US-052 A story says which stories block it** (normal). Backlog: "A Story
+  Cannot Say Which Stories Block It".
+- [ ] **US-053 Story worktree edge cases** (normal). Backlog: "Story Worktree Script
+  Edge Cases Left After US-034", without its two data-loss entries (mount point,
+  `refs/worktree/*`), which need a later high-risk story.
+- [ ] **Faked data and ablation reads** (tiny, no story). Backlog: "Evidence Rules
+  Do Not Say Where Faked Data May Come From", "Rule Ablation Does Not Check That the
+  Rule Was Read".
+
 ## Working Notes (gotchas hit in earlier sessions)
 
 - shellcheck versions disagree. On 2026-12-23 CI failed on three SC2016 findings that
