@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+human_review
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -158,8 +158,9 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-- Commits: `ea1207a` (packet, profile), `847c474` (suite and hook cuts,
-  `TESTS_TIMES`).
+- Commits: `d800861` (packet, profile), `e6985e6` (suite and hook cuts,
+  `TESTS_TIMES`), `6455ece` (profile, first A/B, matrix row), rebased onto
+  `origin/main` `d3b1a6a` (round 1 below ran on the pre-rebase `847c474`).
 - AC1: profile in the workpad `## Profile (AC1)`: per-case and per-group
   wall times of a full run, `harness-check.sh` 3.4 s and shellcheck 9.7 s
   alone, about 18k processes per full run by source and line.
@@ -182,24 +183,40 @@ embed execution state in this packet — keep the packet a stable contract.
   suite's code. One output change: a failing suite no longer adds the
   hook's own `quick: FAIL — line N exited 1 with no message` line (the
   suite's `FAIL:` lines and validate.sh's `hook exit 1` remain).
-- AC5: before/after under the same load (12 CPUs at about 94% from other
-  agents' suites):
+  After the rebase onto `d3b1a6a` (143 cases, including US-049, US-052,
+  US-053 and US-055): `bash scripts/validate.sh quick` with shellcheck on
+  `PATH` ends `ok: shellcheck: shell gates clean`, `all 143 case(s)
+  passed.`, `=== validate:quick passed ===` (real 7m38.4s, user 4m09.9s,
+  sys 14m11.9s, idle machine); shellcheck 0.9.0 in WSL with
+  `--exclude=SC2015` on `scripts/*.sh .harness/*.example .harness/quick
+  tests/run.sh` prints nothing and exits 0.
+- AC5: two A/B rounds after the rebase (deviation D1 in the workpad,
+  ratified: sequential, not at the same time), base `origin/main` `d3b1a6a`
+  and the branch, each `bash tests/run.sh` with `TESTS_JOBS=8` from a `git
+  archive` snapshot, one run at a time on an otherwise idle machine (12
+  CPUs). All four runs: `all 143 case(s) passed.`
 
-  | Run (same time) | real | user | sys | user+sys |
+  | Run (in order) | real | user | sys | user+sys |
   | --- | --- | --- | --- | --- |
-  | base `0c86ca3`, round 1 | 15m44.3s | 4m15.6s | 17m40.9s | 21m56.5s |
-  | branch `847c474`, round 1 | 15m10.6s | 3m59.8s | 16m32.6s | 20m32.4s |
+  | round 1: base `d3b1a6a` | 8m49.5s | 4m29.9s | 15m07.5s | 19m37.4s |
+  | round 1: branch | 8m00.4s | 4m10.0s | 14m00.2s | 18m10.2s |
+  | round 2: branch | 8m00.4s | 4m11.8s | 14m28.8s | 18m40.6s |
+  | round 2: base `d3b1a6a` | 7m58.5s | 4m27.1s | 15m05.0s | 19m32.1s |
 
-  CPU −6.4%, wall −3.6%. Round 2 (order swapped) is void: the machine ran
-  out of kernel resources (non-paged pool 4.8 GB, `git.exe` failing with
-  0xC000009A), both runs failed 7 cases with exit 127 and download errors,
-  and later every `git` call failed. The profile predicted about 1.6k fewer
-  processes of 18k (−9%), which matches the CPU drop.
-- Target: the 2m00s target of US-027 is not reachable by the suite-side
-  cuts alone. At about 18k processes per run and about 80 ms of CPU each
-  under load, a run needs about 20 CPU-minutes; it is reachable only if the
-  shipped scripts lose about half their processes (Harness Delta) and the
-  machine is not shared. An unloaded measurement was not possible today.
+  CPU (user+sys): −7.4% in round 1 and −4.4% in round 2, mean −5.9%; both
+  orders agree, so the CPU drop is real but small. Wall: −9.3% in round 1
+  and +0.4% in round 2; the second run of each round was the faster one, so
+  the wall gain is within the order effect and cannot be claimed. The
+  pre-rebase round 1 (both sides at the same time on a machine loaded by
+  other suites, `validate.sh quick`) gave CPU −6.4% and wall −3.6%, in line.
+  The profile predicted about 1.6k fewer processes of 18k (−9%).
+- Target: the 2m00s target of US-027 is not reachable by suite-side cuts.
+  On an idle machine the suite alone takes about 8m wall and about 19 CPU
+  minutes for 143 cases; the cuts here save about 1 CPU minute. Reaching
+  2m00s needs the shipped scripts to create far fewer processes (Harness
+  Delta: `install-harness.sh`, `harness-check.sh`, `story-worktree.sh`
+  create about 55% of the suite's processes), which this story's
+  invariants exclude, and likely fewer or cheaper cases on top.
 
 Optional: when text cannot carry the proof (a visual or device check), keep the
 files in a `US-054-artifacts/` folder next to this story and link them by

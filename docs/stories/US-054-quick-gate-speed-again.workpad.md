@@ -18,7 +18,7 @@
   seeded failing expectation, a seeded shellcheck finding.
 - [x] 5. A/B (AC5): base `0c86ca3` clone and this branch, `validate.sh quick`
   at the same time, two rounds, order swapped.
-- [ ] 6. Evidence, TEST_MATRIX row, `human_review`.
+- [x] 6. Evidence, TEST_MATRIX row, `human_review`.
 
 ## Acceptance Criteria
 
@@ -96,7 +96,25 @@ Hottest lines:
 
 ## Deviations
 
-None.
+### D1 — AC5 A/B runs sequentially, not at the same time  (status: ratified)
+
+- Planned: base and branch run at the same time, twice, order swapped
+  (AC5 proof method, `[INVARIANT]`); base `0c86ca3`.
+- Actual: after the rebase, base `origin/main` `d3b1a6a` and the branch
+  each run `bash tests/run.sh` (`TESTS_JOBS=8`) from a `git archive`
+  snapshot, one after the other: round 1 base then branch, round 2 branch
+  then base. Nothing else heavy ran on the machine.
+- Crosses invariant: AC5 proof method ("at the same time"); the base commit.
+- Why: parallel full runs on this machine leaked kernel handles until `git`
+  failed (round 2 of the first A/B, see Notes). Sequential runs on an
+  otherwise idle machine give the same load to both sides without that risk;
+  swapping the order controls for drift between the runs. The base moved
+  because main gained cases (US-049, US-052, US-053, US-055) that the
+  rebased branch also runs.
+- Resolution: ratified by the orchestrator on 2026-12-24 in the instructions
+  for this step ("run full runs ONE AT A TIME, never in parallel";
+  "A/B rerun on the rebased branch vs origin/main, twice, with the order
+  swapped ... sequentially").
 
 ## Notes
 
@@ -115,16 +133,24 @@ None.
   Evidence was taken while the leak grew, so the absolute numbers, the
   ~80 ms per process, and maybe the A/B ratio are skewed. The process
   counts come from traces, not timing, so they still hold.
-- State: `ea1207a` and `847c474` are committed. The packet's Harness Delta
-  and Evidence, this workpad, and the `docs/TEST_MATRIX.md` row are edited
-  but not committed (git cannot run). No background runs are left.
-- Next steps after the reboot:
-  1. Commit the docs edits.
-  2. Rerun the A/B: two rounds, order swapped, from clones of `0c86ca3` and
-     the branch, on an idle machine if possible. Replace the AC5 table and
-     the target statement with the new numbers.
-  3. Run `bash scripts/validate.sh quick` with shellcheck on `PATH`.
-  4. Set Status `human_review` and commit.
+- 2026-12-24 (after the reboot): the docs edits were committed as
+  `7990f5c`. Rebased onto `origin/main` `d3b1a6a` (US-049, US-052, US-053,
+  US-055 landed meanwhile): only `docs/TEST_MATRIX.md` conflicted (US-054
+  row placed between US-053 and US-055); `tests/run.sh` applied cleanly,
+  `bash -n` clean. New commits `d800861`, `e6985e6`, `6455ece`.
+- 2026-12-24: A/B after the rebase, sequential (deviation D1), base
+  `d3b1a6a` vs branch, `bash tests/run.sh` with `TESTS_JOBS=8` from `git
+  archive` snapshots, idle machine, all 143 cases green in all four runs.
+  Round 1 (base first): base 8m49.5s u4m29.9s s15m07.5s; branch 8m00.4s
+  u4m10.0s s14m00.2s. Round 2 (branch first): branch 8m00.4s u4m11.8s
+  s14m28.8s; base 7m58.5s u4m27.1s s15m05.0s. CPU −7.4% / −4.4%; wall
+  −9.3% / +0.4% (order effect, not a claimed gain). Packet AC5 table and
+  target statement replaced.
+- 2026-12-24: `bash scripts/validate.sh quick` with shellcheck on `PATH`:
+  passed, 143 cases, real 7m38.4s. shellcheck 0.9.0 (WSL) clean.
+- 2026-12-24: Status `in_progress → human_review`: no open deviation (D1
+  ratified), Evidence holds the proof, the rung is green. Follow-up for the
+  shipped-script process cuts is in the packet's Harness Delta.
 
 ## Confusions
 
