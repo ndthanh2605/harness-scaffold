@@ -188,11 +188,13 @@ backup_file() {
 # Sets REPLY to the text of file $1 with every CR taken out, read by bash
 # instead of a tr process. Fails for a file bash cannot hold whole (one with a
 # NUL byte) or cannot read; the caller then starts the processes as before.
+# READ_CR: 1 when the file held a CR.
+READ_CR=0
 read_text() {
-  REPLY=""
+  REPLY="" READ_CR=0
   [ -f "$1" ] && [ -r "$1" ] || return 1
   ! IFS= read -r -d '' REPLY < "$1" || return 1  # read stopped at a NUL byte
-  REPLY="${REPLY//$'\r'/}"
+  case "$REPLY" in *$'\r'*) READ_CR=1; REPLY="${REPLY//$'\r'/}" ;; esac
 }
 
 # --- What --update takes out of use -------------------------------------------
@@ -204,7 +206,11 @@ read_text() {
 # Every git below runs as `git -C "$SOURCE_ROOT" … 2>/dev/null`, written out and
 # not wrapped in a function: a function in $( ) or in a pipe costs one more
 # process each call.
-HISTORY=""  # "<blob> <path>" lines, one per committed version of each file
+# HISTORY: git's raw lines (":<mode> <mode> <blob> <blob> <status>\t<path>"), one
+# per file a commit changed, so the blob after the status's space is a committed
+# version of that path. Taken as git prints it: one process, where an awk and a
+# sort cost three more (a blob is looked for, never listed in order).
+HISTORY=""
 EDITED=""   # the replaced files that held edits, one per line
 load_history() {
   [ "$SOURCE_MODE" = "local" ] || return 0
@@ -216,25 +222,32 @@ load_history() {
   # Fails outside a git repository; the prefix is a path inside some other one.
   probe="$(exec git -C "$SOURCE_ROOT" rev-parse --show-prefix --is-shallow-repository 2>/dev/null)" || return 0
   [ "$probe" = $'\nfalse' ] || return 0
-  HISTORY="$(git -C "$SOURCE_ROOT" -c log.showRoot=true -c core.quotePath=false \
-    log --all -m --raw --no-abbrev --no-renames --no-color --format= 2>/dev/null \
-    | awk -F '\t' '{ split($1, m, " "); if (m[4] !~ /^0+$/) print m[4], $2 }' | LC_ALL=C sort -u)" || HISTORY=""
+  HISTORY="$(exec git -C "$SOURCE_ROOT" -c log.showRoot=true -c core.quotePath=false \
+    log --all -m --raw --no-abbrev --no-renames --no-color --format= 2>/dev/null)" || HISTORY=""
 }
 
 was_shipped() {  # $1 = path; true if the target's file, CRs taken out, is a committed version of it
   local blob
   if read_text "$TARGET_DIR/$1" && [ "${REPLY%$'\n'}" != "$REPLY" ]; then
-    # The here-string adds back the final newline taken off here.
-    blob="$(exec git -C "$SOURCE_ROOT" hash-object --stdin 2>/dev/null <<< "${REPLY%$'\n'}")" || return 1
+    case "$READ_CR$TARGET_BLOBS" in
+      0*$'\n'"$1"$'\t'*)
+        # Without a CR the text is the file's bytes, which load_same_as_source
+        # has hashed already, and nothing has written the file since.
+        blob="${TARGET_BLOBS#*$'\n'"$1"$'\t'}"; blob="${blob%%$'\n'*}" ;;
+      *)  # The here-string adds back the final newline taken off here.
+        blob="$(exec git -C "$SOURCE_ROOT" hash-object --stdin 2>/dev/null <<< "${REPLY%$'\n'}")" || return 1 ;;
+    esac
   else  # a NUL byte, or no final newline, which a here-string cannot give
     blob="$(tr -d '\r' < "$TARGET_DIR/$1" | git -C "$SOURCE_ROOT" hash-object --stdin 2>/dev/null)" || return 1
   fi
-  case $'\n'"$HISTORY"$'\n' in *$'\n'"$blob $1"$'\n'*) return 0 ;; esac
+  # Only the new blob is followed by a space, one status letter and a tab; a
+  # deleted file's new blob is all zeros, which no file hashes to.
+  case "$HISTORY"$'\n' in *" $blob "?$'\t'"$1"$'\n'*) return 0 ;; esac
   return 1
 }
 
 history_of() {  # $1 = path; prints every committed version of it, one after the other
-  awk -v p="$1" 'substr($0, index($0, " ") + 1) == p { print $1 }' <<< "$HISTORY" \
+  awk -F '\t' -v p="$1" '$2 == p { split($1, m, " "); if (m[4] !~ /^0+$/ && !seen[m[4]]++) print m[4] }' <<< "$HISTORY" \
     | git -C "$SOURCE_ROOT" cat-file --batch 2>/dev/null
 }
 
@@ -264,22 +277,39 @@ claude_block_was_shipped() {
 # Files an older manifest named and this one does not, still in the target. A
 # file outside .claude/skills/ that differs from what was shipped is the
 # project's own now (its README.md, for example) and is not named.
+# Sets REPLY to the lines. The names come from one pipeline that also sorts them
+# (as LC_ALL=C sort: byte order), and the loop runs in this shell.
 retired_files() {
-  local path
-  history_of scripts/install-harness.sh | awk -v current="$MANIFEST_TARGETS" '
+  local path list out=""
+  list="$(history_of scripts/install-harness.sh | LC_ALL=C awk -v current="$MANIFEST_TARGETS" '
     BEGIN { n = split(current, c, "\n"); for (i = 1; i <= n; i++) seen[c[i]]; seen["CLAUDE.md"]; seen[""] }
     { sub(/\r$/, "") }
     /^done <<.EOF.$/ { list = 1; next }
     $0 == "EOF" { list = 0 }
-    list { sub(/^.*:/, ""); if (!($0 in seen)) { seen[$0]; print } }
-  ' | LC_ALL=C sort | while IFS= read -r path; do
+    list { sub(/^.*:/, ""); if (!($0 in seen)) { seen[$0]; name[++k] = $0 } }
+    END {
+      for (i = 2; i <= k; i++) {  # insertion sort, compared as strings
+        v = name[i]
+        for (j = i - 1; j > 0 && (name[j] "") > (v ""); j--) name[j + 1] = name[j]
+        name[j + 1] = v
+      }
+      for (i = 1; i <= k; i++) print name[i]
+    }
+  ')"
+  REPLY=""
+  [ -n "$list" ] || return 0
+  # was_shipped sets REPLY too, so the lines gather in out. The files may have
+  # been replaced since load_same_as_source hashed them.
+  TARGET_BLOBS=$'\n'
+  while IFS= read -r path; do
     [ -f "$TARGET_DIR/$path" ] || continue
     if was_shipped "$path"; then
-      printf '%s\n' "$path"
+      out="$out$path"$'\n'
     else
-      case "$path" in .claude/skills/*) printf '%s (edited by the project)\n' "$path" ;; esac
+      case "$path" in .claude/skills/*) out="$out$path (edited by the project)"$'\n' ;; esac
     fi
-  done
+  done <<< "$list"
+  REPLY="${out%$'\n'}"
 }
 
 report_update() {
@@ -296,7 +326,8 @@ report_update() {
     log "Warning: ${#count} file(s) below held edits of this project, which the new version does not have. Move what you still need to a file the harness does not manage$from."
     while IFS= read -r line; do printf 'edited   %s\n' "$line"; done <<< "${EDITED%$'\n'}"
   fi
-  retired="$(retired_files)"
+  retired_files
+  retired="$REPLY"
   if [ -n "$retired" ]; then
     log ""
     log "Note: the harness no longer ships the file(s) below. They were left in place; delete those the project does not use."
@@ -411,6 +442,7 @@ precopy_new_files() {
 # by one git hash-object over every pair instead of a cmp per file. A pair missing
 # here is compared by same_ignoring_cr as before.
 SAME_AS_SOURCE=$'\n'
+TARGET_BLOBS=$'\n'  # "<path>\t<blob>" lines: the target files that hash-object read
 load_same_as_source() {
   [ "$SOURCE_MODE" = "local" ] && [ "$CONFLICT_ACTION" = "update" ] || return 0
   command -v git >/dev/null 2>&1 || return 0
@@ -426,6 +458,7 @@ load_same_as_source() {
   [ "${#ids[@]}" -eq "${#files[@]}" ] || return 0
   for i in "${!rel[@]}"; do
     [ "${ids[2*i]}" != "${ids[2*i+1]}" ] || SAME_AS_SOURCE="$SAME_AS_SOURCE${rel[i]}"$'\n'
+    TARGET_BLOBS="$TARGET_BLOBS${rel[i]}"$'\t'"${ids[2*i+1]}"$'\n'
   done
 }
 
@@ -781,47 +814,63 @@ SCOUT_PYTHON=""
 # Without a Python, `py` on Windows would download and install one.
 export PYTHON_MANAGER_AUTOMATIC_INSTALL=false
 
-# Sets REPLY to the real interpreter behind the first name that works, in the
-# order scripts/scout-hook.sh tries them. The Windows aliases fail now and then,
-# so each name gets three tries.
-find_python() {
-  local name exe names="python3 python py"
+# The program in SCOUT_SETTINGS_PY, run as `python -c "$SCOUT_SETTINGS_PY"
+# <settings.json>`, finds the interpreter and reads the file in one start of
+# Python, which is slow on Windows. It prints "old" below Python 3.9. Otherwise
+# it prints the real interpreter (in UTF-8, not in the code page of Windows), a
+# \037, and then "present", or "add", a \037, the new text of the file and a
+# "." that keeps its last newline through $( ). The entry is put into the text,
+# so every other byte of the file stays as it is, and the result is parsed and
+# compared before it counts. Exit 3: the file cannot be merged; the reason is
+# printed after the \037. The stderr of the interpreter is hidden until it has
+# printed its path, as a name that starts nothing prints there; after that it
+# goes to fd 3, the installer's stderr, where the system passes fd 3 on.
+SCOUT_SETTINGS_PY=""
+SCOUT_STATE=""  # present or add, from check_scout
+SCOUT_TEXT=""   # with add: the bytes register_scout writes
+# scout_probe <settings.json>: runs the program with the first name that starts
+# a Python 3.9+, in the order scripts/scout-hook.sh tries them. The Windows
+# aliases fail now and then, so each name gets three tries. Sets SCOUT_PYTHON,
+# SCOUT_RC to the program's exit code and REPLY to what it printed after the
+# path. Each run is `$(exec ...)`: one process.
+scout_probe() {
+  local name out exe rc names="python3 python py"
   case "${OSTYPE:-}" in msys*|cygwin*) names="py python3 python" ;; esac
   for name in $names; do
     command -v "$name" >/dev/null 2>&1 || continue
     for _ in 1 2 3; do
-      # fsencode: a path in UTF-8, not in the code page of Windows.
-      exe="$(exec "$name" -c 'import os, sys
-sys.stdout.buffer.write(os.fsencode(sys.executable) if sys.version_info >= (3, 9) else b"old")' 2>/dev/null)" || exe=""
-      [ -z "$exe" ] || break
+      rc=0
+      out="$(exec "$name" -c "$SCOUT_SETTINGS_PY" "$1" 3>&2 2>/dev/null)" || rc=$?
+      if [ "$rc" -eq 0 ] && [ "$out" = old ]; then continue 2; fi
+      exe="${out%%$'\037'*}"
+      if [ "$exe" != "$out" ] && [ -n "$exe" ]; then
+        SCOUT_PYTHON="$exe" SCOUT_RC="$rc" REPLY="${out#*$'\037'}"
+        return 0
+      fi
     done
-    case "$exe" in ""|old) continue ;; esac
-    REPLY="$exe"
-    return 0
   done
   return 1
-}
-
-# scout_settings check|write <settings.json>: prints "present" or "add"; with
-# write, also adds the entry. The entry is put into the text, so every other byte
-# of the file stays as it is, and the result is parsed and compared before it
-# counts. Exit 3: the file cannot be merged; the reason is printed.
-# The program is read into SCOUT_SETTINGS_PY by load_scout_settings, once, so a
-# check in $( ) can exec Python: one process instead of two. The here-strings add
-# back the final newline taken off.
-SCOUT_SETTINGS_PY=""
-scout_settings() {
-  "$SCOUT_PYTHON" - "$1" "$2" <<< "${SCOUT_SETTINGS_PY%$'\n'}"
 }
 load_scout_settings() {
   IFS= read -r -d '' SCOUT_SETTINGS_PY <<'PY' || true
 import os, sys
 
+out = sys.stdout.buffer
+if sys.version_info < (3, 9):
+    out.write(b"old")
+    sys.exit(0)
+out.write(os.fsencode(sys.executable) + b"\x1f")
+out.flush()
+try:
+    os.dup2(3, 2)
+except OSError:
+    pass
+
 # Not from the current folder: a json.py of the project would run.
 sys.path[:] = [p for p in sys.path if p and os.path.abspath(p) != os.getcwd()]
 import json, re
 
-mode, path = sys.argv[1:]
+path = sys.argv[1]
 HOOK = "scripts/scout-hook.sh"
 ENTRY = {
     "matcher": "Grep|Bash",
@@ -835,7 +884,7 @@ ENTRY = {
 
 
 def refuse(reason):
-    sys.stdout.write(reason)
+    out.write(reason.encode("ascii"))
     sys.exit(3)
 
 
@@ -901,7 +950,7 @@ for group in groups:
     handlers = group.get("hooks") if isinstance(group, dict) else None
     for handler in handlers if isinstance(handlers, list) else []:
         if isinstance(handler, dict) and HOOK in str(handler.get("command", "")):
-            sys.stdout.write("present")
+            out.write(b"present")
             sys.exit(0)
 
 nl = "\r\n" if "\r\n" in text else "\n"
@@ -932,32 +981,35 @@ expected = parse(text)
 expected.setdefault("hooks", {}).setdefault("PostToolUse", []).append(ENTRY)
 if parse(result) != expected:
     refuse("the entry could not be added without changing something else")
-if mode == "write":
-    with open(path, "wb") as f:
-        f.write(bom + result.encode("utf-8"))
-sys.stdout.write("add")
+out.write(b"add\x1f" + bom + result.encode("utf-8") + b".")
 PY
 }
 
 # Runs before the first write, so a refusal leaves the target as it was.
 check_scout() {
-  local folder="$TARGET_DIR/.claude" reason
+  local folder="$TARGET_DIR/.claude"
   local settings="$folder/settings.json"
-  find_python \
+  load_scout_settings
+  # It reads the file before the checks below; their messages still come first.
+  scout_probe "$settings" \
     || fail "--with-scout needs Python 3.9 or newer, and none of python3, python and py starts one. Install Python, or run again without --with-scout. Nothing was written."
-  SCOUT_PYTHON="$REPLY"
   [ ! -L "$settings" ] && [ ! -L "$folder" ] \
     || fail ".claude or .claude/settings.json is a link, so --with-scout does not change it. Replace the link with a regular folder or file, or run again without --with-scout. Nothing was written."
   [ ! -e "$folder" ] || { [ -d "$folder" ] && [ -w "$folder" ]; } \
     || fail ".claude in the target is not a folder that can be written, and --with-scout needs to. Nothing was written."
-  load_scout_settings
-  reason="$(exec "$SCOUT_PYTHON" - check "$settings" <<< "${SCOUT_SETTINGS_PY%$'\n'}")" \
-    || fail "--with-scout cannot add its entry to .claude/settings.json: ${reason:-Python failed}. Fix the file, or run again without --with-scout. Nothing was written."
+  [ "$SCOUT_RC" -eq 0 ] \
+    || fail "--with-scout cannot add its entry to .claude/settings.json: ${REPLY:-Python failed}. Fix the file, or run again without --with-scout. Nothing was written."
+  SCOUT_STATE="${REPLY%%$'\037'*}"
+  if [ "$SCOUT_STATE" = add ]; then
+    SCOUT_TEXT="${REPLY#*$'\037'}"
+    SCOUT_TEXT="${SCOUT_TEXT%.}"
+  fi
 }
 
 register_scout() {
   local settings="$TARGET_DIR/.claude/settings.json" shown
-  if [ "$(exec "$SCOUT_PYTHON" - check "$settings" <<< "${SCOUT_SETTINGS_PY%$'\n'}")" = "present" ]; then
+  # As check_scout found it: nothing since has written settings.json.
+  if [ "$SCOUT_STATE" = "present" ]; then
     log "skip     .claude/settings.json (scout hook already registered)"
     SKIPPED=$((SKIPPED + 1))
   elif [ -e "$settings" ]; then
@@ -966,7 +1018,7 @@ register_scout() {
     else
       backup_file .claude/settings.json
       shown="$REPLY"
-      scout_settings write "$settings" >/dev/null
+      printf '%s' "$SCOUT_TEXT" > "$settings"
       log "merged   .claude/settings.json (added the scout hook, backup: $shown)"
     fi
     UPDATED=$((UPDATED + 1))
@@ -975,7 +1027,7 @@ register_scout() {
       log "create   .claude/settings.json"
     else
       make_parent "$settings"
-      scout_settings write "$settings" >/dev/null
+      printf '%s' "$SCOUT_TEXT" > "$settings"
       log "created  .claude/settings.json (with the scout hook)"
     fi
     CREATED=$((CREATED + 1))
