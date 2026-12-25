@@ -17,7 +17,9 @@ never share a working tree, and a push never carries another story's commits.
 
 ## Inputs
 
-- The story ID (`US-007`), or `E07-US-007` when the ID repeats across epics.
+- The story ID (`US-007`), or `E07-US-007` when the ID repeats across epics,
+  or `top-US-007` for the packet outside `docs/stories/epics/` when an epic
+  packet shares its ID (its branch is still `story/US-007-<slug>`).
 - The story packet, committed and pushed on the main branch with `## Status`
   `todo`. `start` refuses a packet that is not there yet.
 
@@ -75,7 +77,7 @@ Commit on the story branch. Do not push it before `merging`; then
    holds work, another worktree inside this one, a git repository in a folder
    git tracks, and a folder of the story that is on another branch (also a
    worktree moved elsewhere) or left from a delete that failed. An `<ID>` that
-   several packets carry needs its epic (`E07-US-007`) to remove an epic story.
+   several packets carry needs its qualified form (`E07-US-007`, `top-US-007`).
    The branch is deleted only at the commit that was checked, so a later commit
    stays. Follow the fix in its message; never run `git worktree remove`
    yourself, with or without `--force`: on Windows it follows junctions, such as

@@ -743,6 +743,35 @@ case_deviation_scan_epic_branch() {
   expect_out "story packet = docs/stories/US-011-solo.md" "deviation-scan (unique unqualified id)"
 }
 
+# US-064: a branch without an epic takes the one packet outside the epics, since
+# an epic story's branch always names its epic. Two such packets stay ambiguous.
+case_deviation_scan_top_level_shared_id() {
+  local d e; d="$(mk_scan_repo)"; e="$d/docs/stories/epics"
+  mkdir -p "$e/E07-auth" "$e/E08-pay"
+  mk_scan_packet "$e/E07-auth/US-007-login.md" in_progress src/login.js
+  mk_scan_packet "$e/E08-pay/US-007-pay.md" in_progress src/pay.js
+  mk_scan_packet "$d/docs/stories/US-007-root.md" in_progress src/root.js
+  git -C "$d" add -A
+  gcommit "$d" packets
+  git -C "$d" checkout -q -b story/US-007-root
+  printf 'const root = 1;\n' > "$d/src/root.js"
+  git -C "$d" add -A
+  gcommit "$d" work
+  run bash "$d/.harness/deviation-scan"
+  expect_rc 0 "deviation-scan (story/US-007-root, epic packets share the id)"
+  expect_out "story packet = docs/stories/US-007-root.md" "deviation-scan (the top-level packet)"
+  expect_no_out "Declared Files: src/root.js" "deviation-scan (src/root.js is declared in the top-level packet)"
+  git -C "$d" checkout -q main
+  mkdir -p "$d/docs/stories/US-007-bundle"
+  mk_scan_packet "$d/docs/stories/US-007-bundle/execplan.md" in_progress
+  git -C "$d" add -A
+  gcommit "$d" bundle
+  git -C "$d" checkout -q -b story/US-007-two
+  run bash "$d/.harness/deviation-scan"
+  expect_rc 1 "deviation-scan (story/US-007-two, two top-level packets)"
+  expect_out "several packets carry id US-007" "deviation-scan (two top-level packets)"
+}
+
 # 26c95be: a retired skill could ship again; a new skill could miss the manifest.
 case_manifest_local_only_and_missing() {
   local d m; d="$(new_fixture)"
@@ -2245,7 +2274,7 @@ case_story_worktree_blocked_by_ids() {
   push_packet "$d" US-105-eta.md todo '- US-103'
   wt "$d" start US-105
   expect_rc 1 "start US-105 (ambiguous blocker)"
-  expect_out "use the epic-qualified id" "start US-105 (ambiguous blocker names the fix)"
+  expect_out "name one: E02-US-103, E07-US-103" "start US-105 (ambiguous blocker names the fix)"
   # The epic form picks one of the two; a high-risk blocker's status is in its
   # execplan.md.
   push_packet "$d" epics/E02-y/US-103-two.md "done"
@@ -3546,17 +3575,53 @@ case_story_worktree_remove_ambiguous_id() {
   git -C "$d" rev-parse --verify -q story/E07-US-103-one >/dev/null || case_fail "remove US-103: the branch is gone"
   wt "$d" remove E07-US-103
   expect_rc 0 "remove E07-US-103"
-  # A top-level story has no other name than the bare ID.
-  mk_scan_packet "$d/docs/stories/US-007-top.md" todo
-  git -C "$d" add -A
-  gcommit "$d" top
-  git -C "$d" push -q origin main
-  git -C "$d" branch -q story/US-007-top origin/main
+}
+
+# US-064: top-<ID> names the packet outside the epics when an epic packet shares
+# its ID, in every command; `remove` refuses the bare ID also for a top-level
+# story's branch.
+case_story_worktree_top_level_shared_id() {
+  local d w; d="$(mk_wt_repo)"; w="$d.wt/US-007-top"
+  push_packet "$d" US-007-top.md todo
   wt "$d" start US-007
   expect_rc 1 "start US-007 (a top-level and an epic packet)"
+  expect_out "name one: top-US-007, E07-US-007" "start US-007 names both qualified ids"
+  wt "$d" start top-US-007
+  expect_rc 0 "start top-US-007"
+  expect_out "branch: story/US-007-top" "start top-US-007 (the branch has no qualifier)"
+  [ -f "$w/README.md" ] || case_fail "start top-US-007: no worktree at $w"
+  wt "$d" start E07-US-007
+  expect_rc 0 "start E07-US-007 (beside the top-level story)"
+  expect_out "branch: story/E07-US-007-big" "start E07-US-007"
+  wt "$d" path top-US-007
+  expect_rc 0 "path top-US-007"
+  expect_out "US-007-top" "path top-US-007"
+  expect_no_out "E07-US-007-big" "path top-US-007 (not the epic story's worktree)"
+  wt "$d" path US-007
+  expect_rc 1 "path US-007 (two branches)"
+  expect_out "top-US-007" "path US-007 names top-US-007"
+  wt "$d" remove E07-US-007
+  expect_rc 0 "remove E07-US-007"
   wt "$d" remove US-007
-  expect_rc 0 "remove US-007 (the top-level story's branch)"
-  expect_out "branch story/US-007-top" "remove US-007 (the top-level story's branch)"
+  expect_rc 1 "remove US-007 (the top-level story's branch, an epic packet shares the id)"
+  expect_out "several packets carry US-007 on origin/main" "remove US-007"
+  [ -f "$w/README.md" ] || case_fail "remove US-007: the top-level story's worktree is gone"
+  git -C "$d" rev-parse --verify -q story/US-007-top >/dev/null || case_fail "remove US-007: the branch is gone"
+  wt "$d" remove top-US-007
+  expect_rc 0 "remove top-US-007"
+  expect_out "branch story/US-007-top" "remove top-US-007"
+  # A blocker can name the top-level story the same way.
+  push_packet "$d" US-105-eta.md todo '- top-US-007'
+  wt "$d" start US-105
+  expect_rc 1 "start US-105 (blocked by top-US-007)"
+  expect_out "is blocked by top-US-007 (todo)" "start US-105 (blocked by top-US-007)"
+  # Two packets outside the epics: the qualified id does not tell them apart.
+  mkdir -p "$d/docs/stories/US-007-dup"
+  push_packet "$d" US-007-dup/execplan.md todo
+  wt "$d" start top-US-007
+  expect_rc 1 "start top-US-007 (two top-level packets)"
+  expect_out "several packets carry top-US-007 on origin/main" "start top-US-007 (two top-level packets)"
+  expect_out "rename or delete all but one" "start top-US-007 (two top-level packets)"
 }
 
 # A fetch does not move origin/HEAD, so `start` says when it is unset or is not
@@ -3943,7 +4008,7 @@ case_story_worktree_rare_messages() {
   expect_out "usage: story-worktree.sh start|path|remove <ID>" "story-worktree.sh begin"
   wt "$d" start US101
   expect_rc 1 "start US101"
-  expect_out "Error: ID 'US101' should look like US-007 or E07-US-007" "start US101"
+  expect_out "Error: ID 'US101' should look like US-007, E07-US-007 or top-US-007" "start US101"
   run env -C "$d" STORY_WORKTREE_DIR="$d.wt" DEVIATION_MAIN=nope bash scripts/story-worktree.sh start US-102
   expect_rc 1 "start US-102 with DEVIATION_MAIN=nope"
   expect_out "Error: DEVIATION_MAIN 'nope' is not a commit" "start US-102 with DEVIATION_MAIN=nope"
@@ -4808,6 +4873,7 @@ ALL_CASES=(
   deviation_scan_untracked_markers
   deviation_scan_fallback_base
   deviation_scan_epic_branch
+  deviation_scan_top_level_shared_id
   manifest_local_only_and_missing
   manifest_skill_file_missing
   manifest_script_not_shipped
@@ -4895,6 +4961,7 @@ ALL_CASES=(
   story_worktree_remove_checks_first
   story_worktree_remove_scan_fails
   story_worktree_remove_ambiguous_id
+  story_worktree_top_level_shared_id
   story_worktree_start_origin_head
   story_worktree_remove_late_commit
   story_worktree_remove_moved_away

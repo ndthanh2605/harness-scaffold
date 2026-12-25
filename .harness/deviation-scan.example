@@ -13,7 +13,8 @@
 # Copy to `.harness/deviation-scan`, `chmod +x`, set SOURCE_RE/EXT_RE for your
 # layout, and call it from `.harness/quick`.
 #
-# Active story: on a `story/<ID>-<slug>` branch, the packet with that exact ID;
+# Active story: on a `story/<ID>-<slug>` branch, the packet with that exact ID
+# (when epic packets share the ID, the single one outside docs/stories/epics/);
 # on `story/<epic>-<ID>-<slug>` (e.g. story/E07-US-007-login, for epics that
 # each restart at US-001), the packet with that ID under
 # docs/stories/epics/<epic>-*/ (two-digit epics, as harness-check.sh finds
@@ -99,6 +100,15 @@ elif [[ "$branch" == story/* ]]; then
     if [ -n "$epic" ]; then packet_epic "$p"; [ "$REPLY" = "$epic" ] || continue; fi
     PACKET="${PACKET:+$PACKET$'\n'}$p"; n=$((n + 1))
   done < <(all_packets)
+  # An epic story's branch always names its epic, so a branch without one means
+  # the single packet outside docs/stories/epics/, when there is exactly one.
+  if [ "$n" -gt 1 ] && [ -z "$epic" ]; then
+    top="" t=0
+    while IFS= read -r p; do
+      case "$p" in docs/stories/epics/*) ;; *) top="$p"; t=$((t + 1)) ;; esac
+    done <<< "$PACKET"
+    if [ "$t" -eq 1 ]; then PACKET="$top" n=1; fi
+  fi
   if [ -z "$PACKET" ] && [ -n "$epic" ]; then
     note "deviation-scan: no packet for $id in epic $epic (docs/stories/epics/$epic-*/; branch $branch) — fix the branch name or add the packet."; exit 1
   fi

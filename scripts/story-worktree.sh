@@ -6,9 +6,10 @@
 #        story-worktree.sh path <ID>     print the worktree path; exit 1 if none
 #        story-worktree.sh remove <ID>   delete the worktree and its landed branch
 #
-# <ID> is US-007, or E07-US-007 when the id repeats across epics. The branch is
-# story/<ID>-<slug>, or story/<epic>-<ID>-<slug> for a packet in an epic: the
-# names .harness/deviation-scan reads the active story from.
+# <ID> is US-007; E07-US-007 when the id repeats across epics; top-US-007 for
+# the packet outside docs/stories/epics/ when epic packets share its id. The
+# branch is story/<ID>-<slug>, or story/<epic>-<ID>-<slug> for a packet in an
+# epic: the names .harness/deviation-scan reads the active story from.
 #
 # `start` branches from the main branch and needs the packet to be there, so
 # commit and push the packet first. It warns when origin/HEAD is unset or is not
@@ -17,8 +18,7 @@
 # remote main branch, when run from inside the worktree, and whenever it cannot
 # tell (folder missing, HEAD not on the story branch, hidden changes, the
 # story's worktree moved and switched away, a bare ID that several packets
-# carry and that found an epic story's branch). It deletes the branch only at
-# the commit it checked.
+# carry). It deletes the branch only at the commit it checked.
 #
 # `start` also refuses while a story listed in the packet's "## Blocked By" is
 # not `done` on the main branch.
@@ -41,7 +41,7 @@ set -euo pipefail
 log()  { printf '%s\n' "$*"; }
 fail() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 usage() {
-  printf 'usage: story-worktree.sh start|path|remove <ID>   (US-007 or E07-US-007)\n' >&2
+  printf 'usage: story-worktree.sh start|path|remove <ID>   (US-007, E07-US-007 or top-US-007)\n' >&2
   exit 2
 }
 
@@ -49,9 +49,15 @@ usage() {
 CMD="$1" WANT="$2"
 case "$CMD" in start|path|remove) ;; *) usage ;; esac
 
-re='^((E[0-9]+)-)?([A-Za-z]+-[0-9]+)$'
-[[ "$WANT" =~ $re ]] || fail "ID '$WANT' should look like US-007 or E07-US-007"
-EPIC="${BASH_REMATCH[2]}" ID="${BASH_REMATCH[3]}"
+# Splits story ID $1 into ID, EPIC (E07, or empty) and TOP (1 for top-<ID>: the
+# packet outside docs/stories/epics/). QUAL is E07, top or empty.
+re='^((E[0-9]+|top)-)?([A-Za-z]+-[0-9]+)$'
+parse_id() {
+  [[ "$1" =~ $re ]] || return 1
+  QUAL="${BASH_REMATCH[2]}" ID="${BASH_REMATCH[3]}" EPIC="" TOP=""
+  case "$QUAL" in top) TOP=1 ;; ?*) EPIC="$QUAL" ;; esac
+}
+parse_id "$WANT" || fail "ID '$WANT' should look like US-007, E07-US-007 or top-US-007"
 
 CALLER_TOP="$(git rev-parse --show-toplevel 2>/dev/null || true)"
 cd "$(dirname "$0")/.."
@@ -142,6 +148,7 @@ refuse_missing() {
 names_story() {
   local rest="$1" epic_re='^(E[0-9]+)-(.*)$'
   if [[ "$rest" =~ $epic_re ]]; then
+    if [ -n "$TOP" ]; then return 1; fi
     if [ -n "$EPIC" ] && [ "${BASH_REMATCH[1]}" != "$EPIC" ]; then return 1; fi
     rest="${BASH_REMATCH[2]}"
   elif [ -n "$EPIC" ]; then
@@ -156,7 +163,7 @@ find_branch() {
   while IFS= read -r b; do
     if names_story "${b#story/}"; then found="${found:+$found }$b"; n=$((n + 1)); fi
   done < <(git for-each-ref --format='%(refname:short)' refs/heads/story/)
-  [ "$n" -le 1 ] || fail "several branches carry $WANT: $found — name the epic (E07-$ID), or delete the stale branch."
+  [ "$n" -le 1 ] || fail "several branches carry $WANT: $found — name the epic (E07-$ID) or top-$ID (the story outside an epic), or delete the stale branch."
   BRANCH="$found"
 }
 
@@ -164,7 +171,7 @@ find_branch() {
 # in front for a packet in an epic folder, and its file into PACKET. Refuses
 # when several packets carry the ID, and when none does unless $1 is remove.
 find_packet() {
-  local p src name epic epic_re='^docs/stories/epics/(E[0-9]+)-' found="" n=0
+  local p src name epic epic_re='^docs/stories/epics/(E[0-9]+)-' found="" ids="" n=0
   while IFS= read -r p; do
     src="$p"
     case "$p" in
@@ -180,17 +187,19 @@ find_packet() {
     epic=""
     if [[ "$p" =~ $epic_re ]]; then epic="${BASH_REMATCH[1]}"; fi
     if [ -n "$EPIC" ] && [ "$epic" != "$EPIC" ]; then continue; fi
+    if [ -n "$TOP" ] && [ -n "$epic" ]; then continue; fi
     NAME="${epic:+$epic-}$name" NAME_EPIC="$epic" PACKET="$src"
-    found="${found:+$found, }$NAME"; n=$((n + 1))
+    found="${found:+$found, }$NAME" ids="${ids:+$ids, }${epic:-top}-$ID"; n=$((n + 1))
   done < <(git -c core.quotePath=false ls-tree -r --name-only "$MAIN" -- docs/stories)
-  [ "$n" -gt 0 ] || [ "${1:-}" = remove ] || fail "no packet for ${EPIC:+$EPIC-}$ID on $MAIN — commit the packet there and push it first."
-  [ "$n" -le 1 ] || fail "several packets carry ${EPIC:+$EPIC-}$ID on $MAIN: $found — use the epic-qualified id (e.g. E07-$ID)."
+  [ "$n" -gt 0 ] || [ "${1:-}" = remove ] || fail "no packet for ${QUAL:+$QUAL-}$ID on $MAIN — commit the packet there and push it first."
+  [ "$n" -le 1 ] || [ -z "$QUAL" ] \
+    || fail "several packets carry ${QUAL}-$ID on $MAIN: $found — rename or delete all but one there."
+  [ "$n" -le 1 ] || fail "several packets carry $ID on $MAIN: $found — name one: $ids."
 }
 
 # The '## Status' value of story $1 on MAIN. A subshell: find_packet sets globals.
 status_on_main() (
-  [[ "$1" =~ $re ]]
-  EPIC="${BASH_REMATCH[2]}" ID="${BASH_REMATCH[3]}"
+  parse_id "$1"
   find_packet
   git show "$MAIN:$PACKET" | awk '
     { sub(/\r$/, "") }
@@ -210,7 +219,7 @@ status_on_main() (
 check_blockers() {
   local section line rest b st blockers="" open="" items=0
   # Groups 2 and 5: the ID, and what follows it (and its slug, if written).
-  local id='((E[0-9]+-)?[A-Za-z]+-[0-9]+)(-[A-Za-z0-9_-]*)?([^A-Za-z0-9].*)?$'
+  local id='((E[0-9]+-|top-)?[A-Za-z]+-[0-9]+)(-[A-Za-z0-9_-]*)?([^A-Za-z0-9].*)?$'
   local first="^[[:space:]]*([-*+]|[0-9]+[.)])?[[:space:]]*$id"
   local more="^([[:space:],;&+/]|and[[:space:]])*$id"
   local none='^[[:space:]]*([-*+]|[0-9]+[.)])?[[:space:]]*[Nn]one\.?[[:space:]]*$'
@@ -474,9 +483,9 @@ cmd_remove() {
   WT=""
   if [ -z "$BRANCH" ]; then refuse_leftover; log "skip: no story branch for $WANT, nothing to remove."; exit 0; fi
   resolve_main
-  # A bare ID that `start` refuses must not pick an epic story. A branch without
-  # an epic has no other name, so the bare ID still removes it.
-  if [[ "$BRANCH" =~ ^story/E[0-9]+- ]]; then find_packet remove; fi
+  # A bare ID that `start` refuses is refused here too: each of its stories has a
+  # qualified name (E07-<ID>, top-<ID>), and the branch found may be another's.
+  find_packet remove
   find_worktree "$BRANCH"
   refuse_missing
   refuse_leftover
