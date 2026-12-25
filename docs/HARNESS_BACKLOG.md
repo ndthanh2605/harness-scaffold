@@ -144,6 +144,141 @@ Normal (test suite only for step 1; step 2 needs the human if any case goes).
 
 accepted (2026-12-25 review): placed in docs/ROADMAP.md as US-085 (Phase 17, blocked by US-068).
 
+## Missing Harness Capability
+
+### Title
+
+Story-ID Shape Is Defined in Six Places
+
+### Discovered While
+
+Garden sweep 04aa608..4093cca (Phase 16, US-082), 2026-12-25; filed by the
+Phase 16 backfill fix pass as the promotion of the ledger row.
+
+### Current Pain
+
+The story-ID shape `[A-Za-z]+-[0-9]+` and the epic shape are written out by
+hand in six shipped files. Widening one shape (US-082) meant touching four of
+them, and the copies already disagree at the edges, so the next change to the
+shape will miss one.
+
+### Evidence
+
+`docs/GARDEN_LEDGER.md` row `story-id-shape-duplicated` (count 6, `proposed`):
+11 places in `scripts/harness-check.sh` (`STORY_ID_RE` and the same regex as an
+awk literal in `ev_declared`), `scripts/list-packets.sh`, `scripts/new-story.sh`,
+`scripts/story-worktree.sh`, `scripts/deviations.sh` and
+`.harness/deviation-scan.example`. The copies differ: `scripts/deviations.sh`
+accepts a lowercase epic (`[Ee][0-9]+-`) where every other reader takes only
+`E`. `story_cite_re` in `scripts/harness-check.sh` stays `US-[0-9]+` on purpose
+(it names this repository's own prefix for the shipped-file citation rule), but
+nothing beside `STORY_ID_RE` says so. The comments in `harness-check.sh` and
+`deviation-scan.example` point at `list-packets.sh` as the source while each
+file keeps its own copy.
+
+### Suggested Improvement
+
+Structure first: `scripts/list-packets.sh` prints the ID (and epic) of each
+packet it lists, so callers stop parsing file names; inside `harness-check.sh`
+pass `STORY_ID_RE` to the awk with `-v`. Decide the epic case (`E` only, or
+`[Ee]`) once. Say beside `STORY_ID_RE` why `story_cite_re` is US-only. If the
+shared lister cannot serve `new-story.sh` and `story-worktree.sh`, add an L1
+`tests/run.sh` case that greps every story-ID literal in `scripts/*.sh` and
+`.harness/*.example` and fails unless it is the one shape.
+
+### Risk
+
+Normal (shipped gate scripts; no change to which packets count as stories).
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+ev_declared Guesses a Normal Packet From the File Name
+
+### Discovered While
+
+Phase 16 backfill review of US-082, 2026-12-25 (nit 1).
+
+### Current Pain
+
+`ev_declared` in `scripts/harness-check.sh` decides whether a file is a normal
+packet or a document of a high-risk bundle from its name: since US-082 any
+`<letters>-<digits>` name counts as a packet. A bundle document named like
+`phase-2.md` or `rollout-1.md` that holds a ```files block is then attributed
+to itself instead of the bundle's `execplan.md`, so the bundle story's
+evidence warning misses those declared files.
+
+### Evidence
+
+US-082 workpad, `## Backfill review (2026-12-25)`: the bundle test widened from
+a name starting `US-<digits>` to any `<letters>-<digits>` name. The template
+names (design, overview, validation, workpad) are unaffected, so no current
+packet trips it; a consumer bundle with such a document name would.
+
+### Suggested Improvement
+
+Tell the awk which files are normal packets (pass the `normal_stories` list, or
+a marker per file) instead of deciding from the file name; add a case with a
+bundle document named `phase-2.md` that declares a file.
+
+### Risk
+
+Normal (shipped gate; warning only).
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+script-conventions.sh Still Misses Some Forms
+
+### Discovered While
+
+Phase 16 backfill review of US-083, 2026-12-25 (nits 4 and 5).
+
+### Current Pain
+
+`tests/script-conventions.sh` is the only check of the shell conventions in
+`scripts/README.md`, and hand probes found forms it lets through and forms it
+flags wrongly, so a shipped script can drift with a green rung or a clean line
+can fail it.
+
+### Evidence
+
+US-083 workpad, `## Backfill review (2026-12-25)`, hand probes:
+
+- Root `cd` rule not flagged: `cd -P -- "${0%/*}/.."`, `pushd "${0%/*}/.."`,
+  `cd "${BASH_SOURCE[0]%/*}/.."` (no shipped script uses them today).
+- bash 3.2 rule not flagged: `[ ! -v x ]`, `[[ -n a && -v b ]]`, and other
+  bash 4 forms the list does not name: `read -t 0.5` (fractional timeout),
+  `{01..10}` (zero-padded range), `${x:0:-1}` (negative length).
+- bash 3.2 rule flagged though clean: `read -r line # see -i` (`-i` in a
+  trailing comment) and `echo "read -r then -i flag"` (text in a string).
+
+### Suggested Improvement
+
+Allow options before `--` in the cd rule and add `pushd` and `BASH_SOURCE`
+lookups; let the `-v` rule see `!` and `&&`/`||` before `-v`; strip trailing
+comments (and, where cheap, quoted strings) before the `read` rule; add the
+three missing bash 4 forms. One fixture line per form in
+`case_script_conventions_more`.
+
+### Risk
+
+Tiny (repo-local checker; nothing ships).
+
+### Status
+
+proposed
+
 ## Archived
 
 Closed items (implemented, done, rejected) are kept verbatim, in their
