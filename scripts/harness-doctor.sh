@@ -70,6 +70,8 @@ done
 # A relative --source is read from the folder the command was run in, so it is
 # made absolute before the root lookup changes folder.
 if [ -n "$source_dir" ]; then
+  # cd -- - would mean $OLDPWD, so a leading - is read as a folder name.
+  case "$source_dir" in -*) source_dir="./$source_dir" ;; esac
   [ -d "$source_dir" ] || die "--source '$source_dir' is not a directory"
   source_dir="$(CDPATH='' cd -- "$source_dir" && pwd)" || die "cannot enter --source '$source_dir'"
 fi

@@ -3719,7 +3719,13 @@ case_doctor_drift_from_source() {
   expect_rc 1 "$w"
   expect_out "problem: docs/HARNESS.md holds edits of this project" "$w"
   expect_out "problem: scripts/validate.sh is out of date with the harness" "$w"
-  cd "$WORK"
+  # A source folder named - is that folder, not cd's $OLDPWD.
+  w="harness-doctor.sh --source - (a folder named -)"
+  mkdir "$D.dash"; mv "$D" "$D.dash/-"; cd "$D.dash"
+  run bash "$T/scripts/harness-doctor.sh" --source -
+  cd "$WORK"; mv "$D.dash/-" "$D"
+  expect_rc 1 "$w"
+  expect_out "problem: scripts/validate.sh is out of date with the harness" "$w"
   rm "$T/scripts/validate.sh"
   run bash "$T/scripts/harness-doctor.sh" --source "$D"
   expect_rc 1 "harness-doctor.sh --source (a managed file deleted)"
@@ -3769,7 +3775,9 @@ mk_started_repo() {
   # For the git commands that commit on their own (stash, rebase --quit, notes):
   # a CI machine has no global identity.
   git -C "$d" config user.name tests; git -C "$d" config user.email tests@example.invalid
-  (wt "$d" start US-101; expect_rc 0 "start US-101")
+  # No ( ) around the start: case_fail must leave the $( ) of every caller, so a
+  # failing start fails the template build or the case instead of being dropped.
+  wt "$d" start US-101; expect_rc 0 "start US-101"
   printf '%s\n' "$d"
 }
 expect_file() {  # $1 = file that must hold "precious", $2 = after what
