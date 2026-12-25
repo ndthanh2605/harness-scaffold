@@ -658,6 +658,17 @@ US-082 the ID and epic patterns); US-084 lands after US-082, both edit
   most two full `validate.sh quick` at a time: several full suites in parallel
   exhausted kernel resources on 2026-12-24 (`git` failed with 0xC000009A, the
   System process held about 8.4M handles, and only a reboot cleared it).
+- On the maintainer's Windows machine, every Windows process (Git Bash or `cmd.exe`)
+  leaks about 1 to 2 kernel handles into the System process until a reboot, and a
+  Git Bash command takes about 150 ms to start; one quick rung leaks about 80,000
+  (US-068). `bash scripts/wsl-gate.sh [rung]` runs the rung in WSL on a copy of the
+  checkout, with no leak and processes about 18 times faster: use it while
+  iterating and for the gate. Run the rung in Git Bash too when a change touches
+  Windows behaviour (CRLF, `cygpath`, NTFS paths, `.exe` aliases), and before
+  `wsl-gate.sh` itself has passed once after a reboot. When WSL refuses to start
+  (HCS 0x800705aa), the handle count is already high: the machine needs a reboot.
+  Measure the leak only when no other suite runs: a running suite adds about 90
+  handles per second to the counter.
 
 ## Open Decisions
 

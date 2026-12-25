@@ -414,6 +414,7 @@ if [ -f scripts/install-harness.sh ]; then
   # Proven by tests/run.sh case_manifest_script_not_shipped.
   local_only_scripts=(
     scripts/install-harness.sh   # runs from this repository; it does not install itself
+    scripts/wsl-gate.sh          # works around one Windows machine's handle leak (US-068)
   )
   mapfile -t scout_files < <(awk '
     { sub(/\r$/, "") }

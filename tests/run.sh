@@ -993,6 +993,65 @@ case_manifest_script_not_shipped() {
   expect_out "'scripts/__pycache__/a.pyc' is not installed downstream" "harness-check (no git: every file counts)"
 }
 
+# US-068: scripts/wsl-gate.sh runs a rung inside WSL on a copy of the checkout.
+# Stub wsl.exe and wslpath run the WSL side locally, so this runs without WSL.
+case_wsl_gate_copy_and_exit_codes() {
+  local r b; r="$(new_repo)"; b="$WORK/wslbin.$BASHPID"
+  mkdir -p "$b" "$r/scripts"
+  cat > "$b/wsl.exe" <<'EOF'
+#!/usr/bin/env bash
+unset MSYS_NO_PATHCONV
+[ -z "${STUB_WSL_FAIL:-}" ] || { echo "stub: WSL failed to start"; exit 7; }
+[ "$1" != -d ] || shift 2
+[ "$1" != -e ] || shift
+exec "$@"
+EOF
+  cat > "$b/wslpath" <<'EOF'
+#!/usr/bin/env bash
+p="${*: -1}"
+if command -v cygpath >/dev/null 2>&1; then cygpath -u "$p"; else printf '%s\n' "$p"; fi
+EOF
+  chmod +x "$b/wsl.exe" "$b/wslpath"
+  wg() {  # runs wsl-gate.sh from inside the repo with the stubs first on PATH
+    PATH="$b:$PATH" WG_PWD="$r.pwd" run bash -c 'cd "$1" && exec bash scripts/wsl-gate.sh "${@:2}"' wsl-gate-case "$r" "$@"
+  }
+  cp "$ROOT/scripts/wsl-gate.sh" "$r/scripts/"
+  # The rung reports what the copy holds and where it ran, then exits with rc's content.
+  cat > "$r/scripts/validate.sh" <<'EOF'
+#!/usr/bin/env bash
+echo "rung=$1 jobs=${TESTS_JOBS:-} branch=$(git symbolic-ref -q --short HEAD)"
+for f in mod staged untracked deleted ignored.log; do
+  if [ -e "$f" ]; then echo "has $f=$(cat "$f")"; else echo "no $f"; fi
+done
+printf '%s\n' "$PWD" > "$WG_PWD"
+exit "$(cat rc)"
+EOF
+  printf 'old\n' > "$r/mod"; printf 'old\n' > "$r/staged"; printf 'x\n' > "$r/deleted"
+  printf '*.log\n' > "$r/.gitignore"; printf '0\n' > "$r/rc"
+  git -C "$r" checkout -q -b story/US-1-x
+  git -C "$r" add -A; gcommit "$r" init
+  printf 'new\n' > "$r/mod"; printf 'new\n' > "$r/staged"; git -C "$r" add staged
+  printf 'u\n' > "$r/untracked"; rm "$r/deleted"; printf 'i\n' > "$r/ignored.log"
+  printf '5\n' > "$r/rc"
+  TESTS_JOBS=3 wg integration
+  expect_rc 5 "wsl-gate (a failing rung's exit code passes through)"
+  expect_out "rung=integration jobs=3 branch=story/US-1-x" "wsl-gate (rung, TESTS_JOBS and branch reach the copy)"
+  expect_out "has mod=new" "wsl-gate (an unstaged change reaches the copy)"
+  expect_out "has staged=new" "wsl-gate (a staged change reaches the copy)"
+  expect_out "has untracked=u" "wsl-gate (an untracked file reaches the copy)"
+  expect_out "no deleted" "wsl-gate (a deleted file is deleted in the copy)"
+  expect_out "no ignored.log" "wsl-gate (an ignored file stays out of the copy)"
+  [ ! -e "$(cat "$r.pwd")" ] || case_fail "wsl-gate: the copy at $(cat "$r.pwd") was not removed"
+  printf '0\n' > "$r/rc"
+  wg
+  expect_rc 0 "wsl-gate (a passing rung)"
+  expect_out "rung=quick" "wsl-gate (the rung defaults to quick)"
+  STUB_WSL_FAIL=1 wg
+  expect_rc 2 "wsl-gate (WSL fails to start)"
+  expect_out "stub: WSL failed to start" "wsl-gate (wsl.exe's own error is shown)"
+  expect_out "The rung did not run; run it in Git Bash instead: bash scripts/validate.sh quick" "wsl-gate (WSL fails to start)"
+}
+
 # US-049: a skill with broken or incomplete frontmatter may never be offered to
 # an agent, and no gate said so. A missing block or 'description' fails; a
 # missing or other 'name', which Claude Code accepts, only warns.
@@ -5644,7 +5703,7 @@ ALL_CASES=(
   deviation_scan_top_level_shared_id
   manifest_local_only_and_missing
   manifest_skill_file_missing
-  manifest_script_not_shipped
+  manifest_script_not_shipped wsl_gate_copy_and_exit_codes
   seed_list_matches_manifest
   install_fresh_and_idempotent
   install_merge_keeps_own_content
