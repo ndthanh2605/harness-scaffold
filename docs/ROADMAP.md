@@ -488,6 +488,23 @@ items share one replay setup.
   whether the two workpad and validation questions leave `CLAUDE.md`; deleting them
   stays the human's call (see Open Decisions).
 
+### Phase 13 — Items from the Impeccable comparison (added 2026-12-25)
+
+The human asked on 2026-12-25 to review the four backlog items added from the
+pbakaus/impeccable comparison. All four fit the overlay. Two touch no file of
+US-063 and ran in parallel; the other two change `scripts/harness-check.sh` or the
+install manifest in `scripts/install-harness.sh`, so they wait for US-063.
+
+- [ ] **US-069 A skipped rung states a reason and is listed** (normal). Backlog:
+  "A Rung Opted Out With `skip` Is Never Asked Again".
+- [x] **US-070 Skills say how to run without subagents or hooks** (normal). Backlog:
+  "Skills Do Not Say How to Run Without Subagents or Hooks".
+- [ ] **US-071 A distinct exit code for "could not run"** (normal). Backlog: "Checks
+  Use One Exit Code for "Found Problems" and "Could Not Run"". After US-063 and US-069
+  (both change files it touches).
+- [ ] **US-072 A read-only doctor for a broken or stale install** (normal). Backlog:
+  "No Doctor Command for a Broken or Stale Install". After US-063 (install manifest).
+
 ### Parked or waiting for a decision
 
 - **Justification-comment detection**: stays parked in Phase 4 (ledger count 0).

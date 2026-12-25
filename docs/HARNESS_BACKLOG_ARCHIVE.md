@@ -2688,3 +2688,44 @@ Normal.
 ### Status
 
 implemented (US-062, 2026-12-25)
+
+## Missing Harness Capability
+
+### Title
+
+Skills Do Not Say How to Run Without Subagents or Hooks
+
+### Discovered While
+
+Comparing the harness with pbakaus/impeccable (`dfc1d23`, 2026-12-25), which installs
+into about 19 agent tools and, where a tool has no hooks or subagents, runs the agent
+roles inline from a `reference/degraded/` folder.
+
+### Current Pain
+
+`harness-supervise` needs a fresh agent with no shared context, and `harness-scout`
+hands work to an Explore subagent. Only `harness-scout`, `principle-default-posture`
+and the pstack routing reference mention a fallback. In a tool without subagents
+(or without Claude Code hooks for `scout-hook.sh`), an agent has no written way to
+keep the independence `harness-supervise` depends on.
+
+### Evidence
+
+`grep -rln -i 'fallback|without subagent|no subagent' .claude/skills`, 2026-12-25:
+three files. The harness has not yet been installed into a non-Claude-Code agent, so
+the pain is expected, not observed.
+
+### Suggested Improvement
+
+Before the first install into another agent tool, add a short "Without subagents"
+section to each skill that spawns one, saying what to do instead and what assurance
+is lost (for `harness-supervise`: the rerun is no longer independent, so say so in
+the report).
+
+### Risk
+
+Normal.
+
+### Status
+
+implemented (US-070, 2026-12-25)
