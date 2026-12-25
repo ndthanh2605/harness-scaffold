@@ -515,6 +515,18 @@ install manifest in `scripts/install-harness.sh`, so they wait for US-063.
   2026-12-25 when the full suite, run from `wsl.exe` with a terminal, hung in
   `harness-doctor.sh`: its `--update --dry-run` installer call has no `--yes`.
 
+### Phase 14 — Decisions from the post-landing sweep (added 2026-12-25)
+
+The human settled the two L3 questions of the 2026-12-25 gardener sweep. The two
+stories touch `.harness/deviation-scan.example` both, so the second to land rebases.
+
+- [ ] **US-074 A missing tool means `skip:`** (normal). Backlog: "Rung Hooks and
+  Shipped Scripts Disagree on the Exit-2 Contract". Human decision: a missing tool
+  prints `skip: <reason>` and exits 0; exit 2 only when a script cannot run at all.
+- [ ] **US-075 One shared script lists story packets** (normal). Backlog: "Five
+  Scripts Each Find Story Packets Their Own Way". Human decision: one shipped script,
+  used by the five that list packets today.
+
 ### Parked or waiting for a decision
 
 - **Justification-comment detection**: stays parked in Phase 4 (ledger count 0).

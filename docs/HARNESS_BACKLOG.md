@@ -172,7 +172,7 @@ Normal (changes the contract every hook relies on).
 
 ### Status
 
-proposed
+proposed — decided 2026-12-25 (human, L3): a missing tool means `skip:` (exit 0 with a `skip: <reason>` line), not exit 2. Exit 2 stays for a script or hook that cannot run at all for another reason (bad usage, cannot enter the repo). Story US-074.
 
 ## Missing Harness Capability
 
@@ -202,7 +202,7 @@ Normal.
 
 ### Status
 
-proposed
+proposed — decided 2026-12-25 (human, L3): one shared shipped script lists story packets, and every other script uses it. Story US-075.
 
 ## Missing Harness Capability
 
