@@ -269,44 +269,6 @@ Normal (shipped scripts).
 
 proposed
 
-## Missing Harness Capability
-
-### Title
-
-No Doctor Command for a Broken or Stale Install
-
-### Discovered While
-
-Comparing the harness with pbakaus/impeccable (`dfc1d23`, 2026-12-25), whose
-`/impeccable doctor` finds stale context files, unused settings and broken hooks.
-
-### Current Pain
-
-`harness-check.sh` checks story records and the manifest, but nothing answers "is
-this install healthy?" in one place: a `.harness/<rung>` hook that is missing or not
-executable, a workpad with no story, a skill that names a file that no longer exists,
-or managed files that drifted from the installed version. Each surfaces only when the
-rung or story that needs it fails.
-
-### Evidence
-
-Comparison only, 2026-12-25. Partly overlaps the gardener's `audit` mode, which
-measures the harness once rather than checking an install on demand.
-
-### Suggested Improvement
-
-A read-only `scripts/harness-doctor.sh` (or an `install-harness.sh --check` mode)
-that lists install problems with a fix hint each, and exits non-zero when any is
-found. Decide first whether it belongs in `harness-check.sh` instead of a new script.
-
-### Risk
-
-Normal.
-
-### Status
-
-proposed
-
 ## Archived
 
 Closed items (implemented, done, rejected) are kept verbatim, in their
@@ -382,3 +344,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - A Rung Opted Out With `skip` Is Never Asked Again (implemented)
 - Checks Use One Exit Code for "Found Problems" and "Could Not Run" (implemented)
 - A Top-Level Packet That Shares Its ID With an Epic Packet Cannot Be Started (implemented)
+- No Doctor Command for a Broken or Stale Install (implemented)

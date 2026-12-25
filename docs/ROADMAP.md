@@ -502,7 +502,7 @@ install manifest in `scripts/install-harness.sh`, so they wait for US-063.
 - [x] **US-071 A distinct exit code for "could not run"** (normal). Backlog: "Checks
   Use One Exit Code for "Found Problems" and "Could Not Run"". After US-063 and US-069
   (both change files it touches).
-- [ ] **US-072 A read-only doctor for a broken or stale install** (normal). Backlog:
+- [x] **US-072 A read-only doctor for a broken or stale install** (normal). Backlog:
   "No Doctor Command for a Broken or Stale Install". After US-063 (install manifest).
 
 ### Parked or waiting for a decision
