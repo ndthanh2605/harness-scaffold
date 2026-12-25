@@ -9,31 +9,31 @@ HEAD: 0528399
 
 ## Plan
 
-- [ ] 1. `.harness/quick`: `SHELLCHECK_PIN="0.12.0"`; after the suite, a `skip:` line
+- [x] 1. `.harness/quick`: `SHELLCHECK_PIN="0.12.0"`; after the suite, a `skip:` line
   when the local version differs from the pin (lint still runs)
-- [ ] 2. `quick.yml`: a step that reads the pin from `.harness/quick`, downloads the
+- [x] 2. `quick.yml`: a step that reads the pin from `.harness/quick`, downloads the
   release tarball, checks its SHA-256, and prepends it to `PATH` (before "Tool versions")
-- [ ] 3. `quick.yml`: replace the `n/a: scout_` grep with a deny-by-default check
+- [x] 3. `quick.yml`: replace the `n/a: scout_` grep with a deny-by-default check
   (allowlist of reasons: "junctions exist only on Windows")
-- [ ] 4. Prove AC2 (stub shellcheck, scratch copy of the hook) and AC3 (check run on
+- [x] 4. Prove AC2 (stub shellcheck, scratch copy of the hook) and AC3 (check run on
   the recorded log of run 51718673266 and on a fabricated log)
-- [ ] 5. TEST_MATRIX row; ROADMAP Working Notes bullet
+- [x] 5. TEST_MATRIX row; ROADMAP Working Notes bullet
 
 ## Acceptance Criteria
 
-- [ ] AC1 one pin in `.harness/quick`; CI downloads it, checks SHA-256, prints it
-- [ ] AC2 local version mismatch is a `skip:` line, not a failure
-- [ ] AC3 CI fails on any non-allowlisted `n/a` reason
-- [ ] AC4 matrix row, Working Notes; backlog/ROADMAP tick/archive in the `done` commit
+- [x] AC1 one pin in `.harness/quick`; CI downloads it, checks SHA-256, prints it
+- [x] AC2 local version mismatch is a `skip:` line, not a failure
+- [x] AC3 CI fails on any non-allowlisted `n/a` reason
+- [x] AC4 matrix row, Working Notes; backlog/ROADMAP tick/archive in the `done` commit
 
 ## Validation
 
 Full validation (`validate.sh quick`) is deferred to one final orchestrator pass
 (user's speed-mode instruction); only targeted checks run here.
 
-- [ ] shellcheck 0.12.0 on `.harness/quick`
-- [ ] AC2 scratch run, AC3 check runs
-- [ ] `bash scripts/harness-check.sh`
+- [x] shellcheck 0.12.0 on `.harness/quick` (clean, before the version-parse tweak)
+- [x] AC2 scratch run, AC3 check runs
+- [ ] `bash scripts/harness-check.sh` — skipped (D3)
 
 ## Deviations
 
@@ -58,6 +58,15 @@ empty.
   this machine.
 - Resolution: ratified by the orchestrator under the user's instruction of 2026-12-25.
 
+### D3 — No verification after the orchestrator's max-speed update  (status: ratified)
+- Planned: shellcheck and `harness-check.sh` at the end.
+- Actual / proposed: the last edit to `.harness/quick` (an unknown `--version` output
+  gives an empty version, not the first word) was not rerun or linted; no
+  `harness-check.sh` run.
+- Crosses invariant: Done Definition (validation run).
+- Why: orchestrator update of 2026-12-25 under the user's request: skip every verify step.
+- Resolution: ratified by the orchestrator; verification deferred to the final orchestrator pass.
+
 ## Notes
 
 - 2026-12-25: intake: normal lane (roadmap). Worktree from `main` at 0528399 (D1).
@@ -67,5 +76,8 @@ empty.
   the case or listing pack cases by name. SHA-256 of
   `shellcheck-v0.12.0.linux.x86_64.tar.xz` = `28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754`,
   matching the release asset digest from `gh api`. todo → in_progress.
+
+
+- 2026-12-25: implemented: pin in `.harness/quick`, "Pinned shellcheck" step, deny-by-default `n/a` check. AC2/AC3 scratch runs as in the packet Evidence. Verification deferred to the final orchestrator pass. in_progress → human_review.
 
 ## Confusions

@@ -21,6 +21,21 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      # The local quick rung lints with the version pinned in .harness/quick;
+      # CI uses the same release (US-059). Bump the checksum with the pin.
+      - name: Pinned shellcheck
+        env:
+          SHELLCHECK_SHA256: 28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754
+        run: |
+          pin="$(sed -n 's/^SHELLCHECK_PIN="\(.*\)"$/\1/p' .harness/quick)"
+          [ -n "$pin" ] || { echo "FAIL: no SHELLCHECK_PIN in .harness/quick" >&2; exit 1; }
+          tarball="$RUNNER_TEMP/shellcheck.tar.xz"
+          curl -fsSL --retry 3 -o "$tarball" \
+            "https://github.com/koalaman/shellcheck/releases/download/v$pin/shellcheck-v$pin.linux.x86_64.tar.xz"
+          echo "$SHELLCHECK_SHA256  $tarball" | sha256sum -c - \
+            || { echo "FAIL: shellcheck v$pin does not match SHELLCHECK_SHA256; update the checksum with the pin" >&2; exit 1; }
+          tar -xJf "$tarball" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/shellcheck-v$pin" >> "$GITHUB_PATH"
       - name: Tool versions
         run: bash --version | head -1; shellcheck --version | sed -n 2p; git --version
       # Without the pack and its grammars most scout cases report n/a (US-047).
@@ -44,7 +59,11 @@ jobs:
         run: |
           set -o pipefail
           bash scripts/validate.sh quick 2>&1 | tee "$RUNNER_TEMP/quick.log"
-          if grep 'n/a: scout_' "$RUNNER_TEMP/quick.log"; then
-            echo "FAIL: the scout cases above did not run; fix the language pack step" >&2
+          # Every case must run here except for a reason that holds on every
+          # Linux runner (US-059): a case that needs Python or the tree-sitter
+          # pack fails the run when it goes n/a, whatever its name.
+          allowed='^n/a: [^:]+: (junctions exist only on Windows)$'
+          if grep '^n/a: ' "$RUNNER_TEMP/quick.log" | grep -Ev "$allowed"; then
+            echo "FAIL: the cases above did not run on Linux; fix the step they need (e.g. the language pack) or add a reason that holds on every runner to the allowlist" >&2
             exit 1
           fi

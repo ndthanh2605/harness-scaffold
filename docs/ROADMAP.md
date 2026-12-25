@@ -503,8 +503,9 @@ items share one replay setup.
 ## Working Notes (gotchas hit in earlier sessions)
 
 - shellcheck versions disagree. On 2026-12-23 CI failed on three SC2016 findings that
-  0.11 reports and 0.12 does not. Before a push, lint with the version that the "Tool
-  versions" step of the last CI run shows.
+  0.11 reports and 0.12 does not. Since US-059, CI downloads the version pinned in
+  `.harness/quick` (`SHELLCHECK_PIN`, 0.12.0); lint locally with that version (the
+  quick rung prints a `skip:` line when yours differs).
 - Prove `.harness/deviation-scan.example` changes in a temp clone, never in
   this repo: `git clone` into `mktemp -d`, `git config core.autocrlf false`
   (otherwise every commit prints CRLF warnings), copy the hook to

@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+human_review
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -130,4 +130,21 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-Pending.
+2026-12-25, Windows (Git Bash), local shellcheck 0.12.0. Verification beyond these
+scratch runs is deferred to the final orchestrator pass (workpad D2, D3).
+
+- AC1: `.harness/quick` sets `SHELLCHECK_PIN="0.12.0"`; `quick.yml` step "Pinned
+  shellcheck" reads it with `sed`, downloads the `.linux.x86_64.tar.xz` asset, checks
+  SHA-256 `28827970...dc754` (equal to the asset `digest` from `gh api`), and appends
+  its folder to `GITHUB_PATH` before "Tool versions". The pin extraction prints
+  `0.12.0`; `sha256sum -c` passes on the downloaded asset and fails on a wrong sum.
+  The Linux half (`version: 0.12.0` in a green CI run) comes after the push.
+- AC2: scratch copy of the hook with a stub suite and a stub shellcheck: 0.11.0 prints
+  `skip: shellcheck 0.11.0 is not the pinned 0.12.0 (CI lints with 0.12.0)` then
+  `ok: shellcheck: shell gates clean`, exit 0; 0.12.0 (stub and real) prints no skip.
+- AC3: the step's check passes on the log of run 51718673266 (two junction `n/a`
+  lines) and on a log with only a `skipped: n/a:` summary line; it prints the line
+  and fails on a log with `n/a: python_streams_code_page: tree-sitter-language-pack
+  not installed`.
+- AC4: matrix row US-059; ROADMAP Working Notes bullet names the pin. Backlog items,
+  ROADMAP tick and archive move are left for the `done` commit.

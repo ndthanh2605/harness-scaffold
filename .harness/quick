@@ -9,11 +9,21 @@ trap 'echo "quick: FAIL — line $LINENO exited $? with no message; fix that com
 
 cd "$(dirname "$0")/.." || exit 1
 
+# The one shellcheck version this repo lints with (US-059): CI
+# (.github/workflows/quick.yml) downloads this release; a local shellcheck of
+# another version still lints, and the rung reports the difference as a skip.
+SHELLCHECK_PIN="0.12.0"
+
 # A missing shellcheck is reported, never silent, and never fails the rung.
 # The suite's output always comes first, so this line is never the hook's only
 # output (a lone `skip` would read as a rung opt-out in scripts/validate.sh).
-lint_pid=""
+lint_pid="" lint_version=""
 if command -v shellcheck >/dev/null 2>&1; then
+  lint_version="$(shellcheck --version 2>/dev/null || true)"
+  case "$lint_version" in
+    *"version: "*) lint_version="${lint_version#*version: }"; lint_version="${lint_version%%[[:space:]]*}" ;;
+    *) lint_version="" ;;
+  esac
   lint_out="$(mktemp)"
   trap 'rm -f "$lint_out"' EXIT
   shellcheck scripts/*.sh .harness/*.example .harness/quick tests/run.sh > "$lint_out" 2>&1 &
@@ -26,6 +36,9 @@ unset TESTS_ONLY
 suite_rc=0
 bash tests/run.sh || suite_rc=$?
 
+if [ -n "$lint_pid" ] && [ "$lint_version" != "$SHELLCHECK_PIN" ]; then
+  echo "skip: shellcheck ${lint_version:-of unknown version} is not the pinned $SHELLCHECK_PIN (CI lints with $SHELLCHECK_PIN)"
+fi
 if [ -z "$lint_pid" ]; then
   echo "skip: shellcheck not installed (install it to lint shell gates)"
 elif wait "$lint_pid"; then
