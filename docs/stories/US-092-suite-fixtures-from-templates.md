@@ -137,7 +137,7 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-Add commands, reports, screenshots, or links after validation exists.
+WSL strace of a full `bash tests/run.sh`, main 176ec85 vs this branch: 9,608 -> 8,950 process creations, 8,790 -> 8,352 execs, 0 `git maintenance` launches (was 19); suite 167 passed, 12 n/a both. Message trace phase in WSL ~4 s -> ~0.5 s. Details and old-vs-new comparisons: workpad `## Validation`.
 
 Optional: when text cannot carry the proof (a visual or device check), keep the
 files in a `US-092-artifacts/` folder next to this story and link them by
