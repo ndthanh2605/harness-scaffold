@@ -6,8 +6,9 @@
 #
 # Exit codes (the rule: docs/HARNESS.md -> Validation Ladder, Exit codes):
 # 0 passed, 1 found problems, 2 could not run. A missing tool is not a failure:
-# print `skip: <tool> not installed — <how to get it>` and go on. GNU make, diff
-# and grep exit 2 on findings, which would read as "could not run"; map it to 1:
+# print `skip: <tool> not installed — <how to get it>` and go on. GNU make exits
+# 2 when a recipe fails, which would read as "could not run"; map it to 1 (diff
+# and grep need no mapping: 1 is a difference or no match, 2 is real trouble):
 #   make check || { rc=$?; [ "$rc" -ne 2 ] || rc=1; exit "$rc"; }
 # Until you edit it, this hook is "not configured" and exits 2, like a missing hook.
 #

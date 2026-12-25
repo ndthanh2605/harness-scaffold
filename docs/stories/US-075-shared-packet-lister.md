@@ -130,7 +130,10 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-2026-12-25, Windows (Git Bash). Not run in this session: the orchestrator's speed
-mode puts all verification (red-before and green of `packet_listers_agree`, the
-callers' existing cases, shellcheck, harness-check, the quick rung) in one final
-pass. Written, not yet run: `packet_listers_agree`. Matrix row US-075.
+2026-12-25, Windows (Git Bash). Not run in the authoring session (speed mode);
+the final `validate.sh quick` pass ran the new code. Red-before (post-landing
+review): `packet_listers_agree` fails with the parent's five callers and passes on
+`main`. The review also found that non-`US-` IDs were no longer listed; fixed
+afterwards, with the case extended to a `BUG-` packet. Details:
+`docs/stories/US-075-shared-packet-lister.workpad.md` → `## Backfill review (2026-12-25)`.
+Matrix row US-075.

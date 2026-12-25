@@ -113,3 +113,9 @@ maintainer-only and not installed by the manifest, so it is out of scope.
    `en-US-2024`. Neither occurs today; by design per Design Notes.
 
 Recommendation: 1 and 2 fix now (test-only and docs-only); 3 and 4 accept.
+
+### Decisions
+
+- Finding 1 — decided by the orchestrator: fix now; `story_id_citation` plants `US-048` in `scripts/scout-hook.sh` and expects exit 1 (it fails when the rule drops `scout_files`).
+- Finding 2 — decided by the orchestrator: fix now; `## Evidence` and the matrix row point at this section.
+- Finding 3 — decided by the orchestrator: backlog ("Small Edges Left by the Phase 14–15 Backfill Review").

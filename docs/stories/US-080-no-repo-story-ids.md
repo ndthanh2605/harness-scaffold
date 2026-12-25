@@ -127,4 +127,8 @@ embed execution state in this packet — keep the packet a stable contract.
 
 - Rule in `scripts/harness-check.sh`; citations cleaned in the shipped files;
   case `story_id_citation` written in `tests/run.sh` and listed in `ALL_CASES`.
-  Not run here: verification deferred to the final pass (speed mode).
+  Not run in the authoring session (speed mode). Red-before (post-landing
+  review): the case fails on the parent's `harness-check.sh` and passes on `main`.
+  A scout-file step was added after the review (it fails when the rule skips
+  `SCOUT_FILES`). Details: `docs/stories/US-080-no-repo-story-ids.workpad.md` →
+  `## Backfill review (2026-12-25)`.

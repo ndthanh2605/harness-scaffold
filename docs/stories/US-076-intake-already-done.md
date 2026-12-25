@@ -106,4 +106,7 @@ embed execution state in this packet — keep the packet a stable contract.
 - AC1: Step 6 paragraph after "and this report last." (this branch).
 - AC2: `wc -l .claude/skills/harness-intake/SKILL.md` → 194 (a line count, not a
   check run).
-- AC3: not run; verification deferred to the final pass.
+- AC3: run in the post-landing review: one fresh agent, given only the US-066
+  prompt, wrote the already-done report and changed no file (pass). Prompt, reply
+  and score: `docs/stories/US-076-artifacts/replay.md`; see also the workpad's
+  `## Backfill review (2026-12-25)`.

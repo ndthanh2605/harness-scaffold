@@ -176,3 +176,10 @@ against parent 8838e29, on main 091d101.
 
 Recommendation: accept the story; take finding 1 as a small fix soon (pick one ID rule
 for new-story.sh, story-worktree.sh and the lister), finding 2 to the backlog, 3-5 accept.
+
+### Decisions
+
+- Finding 1 — decided by the orchestrator: fix now; `scripts/list-packets.sh` lists any `<ID>-*.md` with the ID shape `new-story.sh` accepts, and `packet_listers_agree` checks a `BUG-` packet and workpad through all five callers (branch `fix/backfill-findings`).
+- Finding 2 — decided by the orchestrator: backlog ("Epic Folders Outside `E[0-9][0-9]-*` Vanish Without a Warning").
+- Finding 3 — decided by the orchestrator: make the header comment true (any folder's `execplan.md`/`workpad.md` reads as a bundle's), no behavior change.
+- Evidence — decided by the orchestrator: the packet's `## Evidence` and matrix row point at this section.

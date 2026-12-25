@@ -138,3 +138,9 @@ the declared `.harness/quick.example` for this story. Deviations D1, D2: ratifie
    dead code.
 
 Recommendation: 1 fix now (doc-only, small); 2 fix now with the packet note; 3 and 4 backlog.
+
+### Decisions
+
+- Finding 1 — decided by the orchestrator: fix now; `docs/HARNESS.md`, the five `.harness/*.example` headers and `.harness/README.md` now name only `make` for the 2→1 mapping (branch `fix/backfill-findings`).
+- Finding 2 — decided by the orchestrator: fix now; `## Evidence` and the matrix row point at this section.
+- Finding 4 — decided by the orchestrator: fix now; the `exits 1` comment is corrected and the dead `dirname` stub removed from `deviation_scan_without_git`.

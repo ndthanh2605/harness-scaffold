@@ -127,4 +127,10 @@ embed execution state in this packet — keep the packet a stable contract.
 - Cases `install_precopy_tar_fails`, `install_update_hash_object_fails`,
   `harness_check_linked_epics`, `story_worktree_remove_mount_fallback` and
   `doctor_drift_cannot_run` written in `tests/run.sh` and listed in `ALL_CASES`;
-  not run here: verification deferred to the final pass (speed mode).
+  not run in the authoring session (speed mode).
+- Red-before by mutation (post-landing review): one mutation per fallback branch;
+  each of the four cases that run on Windows fails on its own mutation (4 of 5;
+  the mount case is n/a on Windows).
+- The mount case first failed on Linux (CI run 51754730515, `/dev/fd/63: No such
+  file or directory`) and passed after 091d101 (CI run 51755017293, all five `ok:`).
+- Details: `docs/stories/US-078-fallback-cases.workpad.md` → `## Backfill review (2026-12-25)`.

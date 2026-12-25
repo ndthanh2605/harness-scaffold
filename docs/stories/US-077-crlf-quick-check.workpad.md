@@ -85,3 +85,8 @@ commit is caught before it is pushed.
    says to convert it to LF, which would destroy the fixture. None exists today.
 
 Recommendation: 1 fix now with the packet note; 2 and 3 backlog or accept.
+
+### Decisions
+
+- Finding 1 — decided by the orchestrator: fix now; `## Evidence` and the matrix row point at this section.
+- Finding 2 — decided by the orchestrator: backlog ("Small Edges Left by the Phase 14–15 Backfill Review").

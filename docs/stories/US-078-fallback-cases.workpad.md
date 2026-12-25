@@ -160,3 +160,9 @@ Findings:
 - F4 nit — the workpad's Plan step 6 and both `## Validation` boxes are still
   unticked although the final pass ran. Recommendation: accept (history), or tick with
   the CI run when F1 is fixed.
+
+### Decisions
+
+- F1 — decided by the orchestrator: fix now; `## Evidence` and the matrix row cite the mutation results, CI run 51754730515 (red) and CI run 51755017293 (green after 091d101).
+- F2 — decided by the orchestrator: fix now; the `harness_check_linked_epics` comment and the matrix row say the case checks that a linked `docs/stories/epics` is followed.
+- F3 — decided by the orchestrator: backlog ("Small Edges Left by the Phase 14–15 Backfill Review").

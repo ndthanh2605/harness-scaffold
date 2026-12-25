@@ -436,9 +436,11 @@ This is the one statement of the rule; other files link here.
   for the branch, no diff base).
 - **Map a wrapped tool's own `2` to `1`.** `validate.sh` reports a hook's `2`, `126`
   or `127` as "could not run" and exits `2`, and any other non-zero code as a
-  finding. GNU `make`, `diff` and `grep` exit `2` on real findings or errors, so a
-  hook that ends on one of them maps the `2` itself:
-  `make check || { rc=$?; [ "$rc" -ne 2 ] || rc=1; exit "$rc"; }`.
+  finding. Only a tool that uses `2` for a finding needs this: GNU `make` exits `2`
+  when a recipe fails, so a hook that ends on it maps the `2` itself:
+  `make check || { rc=$?; [ "$rc" -ne 2 ] || rc=1; exit "$rc"; }`. `diff` and
+  `grep` already exit `1` on a difference or no match and `2` on trouble (a
+  missing file), so leave their `2` as "could not run".
 
 When one part of `quick` found problems and another could not run, the rung exits
 `1`. A caller that tests only for non-zero is unaffected; one that tells the two

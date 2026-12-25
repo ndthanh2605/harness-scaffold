@@ -83,3 +83,8 @@ Findings:
   own value set. Recommendation: backlog (one clause, "the other fields read none/no";
   the skill has 6 lines of budget left).
 - F3 nit — one run only (as US-066). Recommendation: accept.
+
+### Decisions
+
+- F1 — decided by the orchestrator: fix now; the packet's AC3 line and the matrix row cite `docs/stories/US-076-artifacts/replay.md`.
+- F2 — decided by the orchestrator: backlog ("harness-intake Leaves Some Fields Open on the Already-Done Path").

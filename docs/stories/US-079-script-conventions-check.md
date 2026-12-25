@@ -140,5 +140,7 @@ embed execution state in this packet — keep the packet a stable contract.
 ## Evidence
 
 - `tests/script-conventions.sh` and case `script_conventions` written, the case
-  listed in `ALL_CASES`; not run here: verification deferred to the final pass
-  (speed mode).
+  listed in `ALL_CASES`; not run in the authoring session (speed mode).
+  Red-before (post-landing review): the case fails on the parent's scripts (5
+  findings) and passes on `main`. Details:
+  `docs/stories/US-079-script-conventions-check.workpad.md` → `## Backfill review (2026-12-25)`.

@@ -123,3 +123,9 @@ parent 656507d, on main 091d101.
 
 Recommendation: accept the story; findings 1-2 to the backlog (one small change each),
 3 accept or claim the five clean scripts in a follow-up.
+
+### Decisions
+
+- Finding 1 — decided by the orchestrator: backlog ("An Exported CDPATH Breaks the Root Lookup in Every Shipped Script").
+- Findings 2 and 3 — decided by the orchestrator: backlog ("script-conventions.sh Misses Some Forms It Is Meant to Stop").
+- Evidence — decided by the orchestrator: the packet's `## Evidence` and matrix row point at this section.

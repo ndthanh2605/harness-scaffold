@@ -138,11 +138,10 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-2026-12-25, Windows (Git Bash). Nothing was run here (the orchestrator asked for
-maximum speed); every check, including the red-before runs, is deferred to the
-orchestrator's final pass:
-`TESTS_JOBS=1 TESTS_ONLY="validate_unedited_examples validate_hook_maps_tool_exit2 deviation_scan_without_git deviation_scan_rare_messages deviation_scan_main_workpad_base deviation_scan_fallback_base deviation_scan_epic_branch deviation_scan_top_level_shared_id story_worktree_scan_parallel validate_could_not_run_exit_code" bash tests/run.sh`,
-the same three new cases against `main`'s `.harness/*.example` and
-`scripts/validate.sh` (expected red), shellcheck on the changed shell files,
-`bash scripts/harness-check.sh` and a full `bash tests/run.sh` (message trace).
+2026-12-25, Windows (Git Bash). Nothing was run in the authoring session (speed
+mode). The final `validate.sh quick` pass ran the new code; the red-before ran in
+the post-landing review: `validate_unedited_examples`,
+`validate_hook_maps_tool_exit2` and `deviation_scan_without_git` fail on the
+parent's code (3 of 3) and pass on `main`. Commands and output:
+`docs/stories/US-074-missing-tool-skip.workpad.md` → `## Backfill review (2026-12-25)`.
 Matrix row US-074.

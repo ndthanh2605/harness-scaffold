@@ -10,7 +10,7 @@ Rust, Go, …) without editing harness scripts.
 `scripts/validate.sh <rung>` runs `.harness/<rung>` if it exists and is
 executable; the hook's exit code is the rung's result. What each code means, why a
 missing tool prints `skip:` instead of failing, and how to map a wrapped tool's own
-exit 2 (GNU make, diff, grep) to 1 are stated once in `docs/HARNESS.md` →
+exit 2 for a finding (GNU make's failed recipe) to 1 are stated once in `docs/HARNESS.md` →
 Validation Ladder, **Exit codes**. Rungs:
 
 | Rung | Meaning |

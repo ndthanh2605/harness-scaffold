@@ -144,6 +144,201 @@ Normal (test suite only for step 1; step 2 needs the human if any case goes).
 
 proposed
 
+## Missing Harness Capability
+
+### Title
+
+Epic Folders Outside `E[0-9][0-9]-*` Vanish Without a Warning
+
+### Discovered While
+
+US-075 backfill review (finding 2), 2026-12-25.
+
+### Current Pain
+
+`scripts/list-packets.sh` lists epic packets only in `docs/stories/epics/E[0-9][0-9]-*/`,
+while `scripts/story-worktree.sh`, `scripts/harness-check.sh` and
+`scripts/deviations.sh` read an epic as `E[0-9]+`. The 100th epic
+(`docs/stories/epics/E100-big/`) and a folder such as `E7-old` drop out of the
+doctor, deviations.sh, deviation-scan and story-worktree, and nothing says so.
+
+### Evidence
+
+Probe in the US-075 workpad (`## Backfill review (2026-12-25)`, finding 2): the
+parent's `deviations.sh` prints `E100-US-500 D1 open ...`; `main` prints nothing.
+`packet_listers_agree` pins `E7-old` and `E070-misc` as skipped on purpose.
+
+### Suggested Improvement
+
+Either one shared epic rule (the lister and the three scripts agree on one
+pattern), or a harness-check `warn:` for a `docs/stories/**/*.md` that looks like a
+packet (ID-shaped name, or `execplan.md`) but is not listed, naming the rule.
+
+### Risk
+
+Normal (packet discovery is used by every gate).
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+An Exported CDPATH Breaks the Root Lookup in Every Shipped Script
+
+### Discovered While
+
+US-079 backfill review (finding 1), 2026-12-25.
+
+### Current Pain
+
+Every shipped script finds the repository root with
+`case "$0" in */*) cd "${0%/*}/.." ;; *) cd .. ;; esac`. With `CDPATH` exported,
+`cd scripts/..` searches CDPATH first, may enter another directory and prints it.
+`list-packets.sh` then prints that directory as its first "packet", and
+`harness-check.sh` exits 2 ("could not list the story packets"). The old
+`$(dirname "$0")` form failed the same way, so this is not a regression.
+
+### Evidence
+
+Repro in the US-079 workpad (`## Backfill review (2026-12-25)`, finding 1):
+`CDPATH=<a dir with a scripts/ folder> bash scripts/list-packets.sh`.
+
+### Suggested Improvement
+
+Use `CDPATH= cd -- "${0%/*}/.."` (or `unset CDPATH` once) in every script and
+`.harness/*.example`, and add the bare form to `tests/script-conventions.sh`.
+
+### Risk
+
+Tiny (one line per script, plus one convention rule).
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+script-conventions.sh Misses Some Forms It Is Meant to Stop
+
+### Discovered While
+
+US-079 backfill review (findings 2 and 3), 2026-12-25.
+
+### Current Pain
+
+`tests/script-conventions.sh` passes `a=$( dirname "$0")` (space after `$(`), a
+backtick `` `dirname "$0"` ``, `[[ -v a ]]` (bash 4.2), `read -N 1 c` (bash 4) and
+`shopt -s lastpipe` (bash 4.2). The bash 3.2 claim is opt-in, so five scripts that
+are 3.2-clean today (`commit-lint.sh`, `new-story.sh`, `scout-hook.sh`,
+`story-worktree.sh`, `validate.sh`) are not guarded against bash 4 syntax added
+later.
+
+### Evidence
+
+Probe in the US-079 workpad (`## Backfill review (2026-12-25)`): with the claim
+line, all five forms pass; with the claim added to every script, only
+`harness-check.sh` and `secret-scan.sh` hit (their known bash 4 use).
+
+### Suggested Improvement
+
+Widen `PROCESS_RE` to allow blanks after `$(` and to catch backtick forms; add
+`[[ -v`, `read -N`/`read -i` and `shopt -s lastpipe` to the bash 4 list (and to
+`scripts/README.md`); add the bash 3.2 claim to the five clean scripts.
+
+### Risk
+
+Tiny (test-side check and comment lines).
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+harness-intake Leaves Some Fields Open on the Already-Done Path
+
+### Discovered While
+
+US-076 backfill review (finding F2), 2026-12-25.
+
+### Current Pain
+
+`.claude/skills/harness-intake/SKILL.md` Step 6 names Lane, Story, Open decisions
+and Cleared to proceed for the already-done path, but not **Risk flags**, **Hard
+gate** or **Relevant principles**, and the report template keys principles off the
+lane, which is now `n/a`. The template's lane list (`<tiny | normal | high-risk>`)
+does not include `n/a — already done`. Two agents can fill these fields
+differently.
+
+### Evidence
+
+The AC3 replay (`docs/stories/US-076-artifacts/replay.md`) filled them as
+`0 — none`, `no` and "none (no implementation)" by its own choice, not the skill's.
+
+### Suggested Improvement
+
+One clause in Step 6 ("the other fields read none / no"), and add
+`n/a — already done` to the template's lane values. The skill has about 6 lines of
+budget left.
+
+### Risk
+
+Tiny (skill wording).
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+Small Edges Left by the Phase 14–15 Backfill Review
+
+### Discovered While
+
+Backfill review of US-074..US-080, 2026-12-25 (US-077 finding 2, US-080 finding 3, US-078 finding F3).
+
+### Current Pain
+
+- `tests/run.sh` (`no_committed_crlf`): the CRLF allowlist `$2 !~ /-artifacts[/]/`
+  exempts `-artifacts/` anywhere in a path, not only a story's `<ID>-artifacts/`;
+  `tools/build-artifacts/env.sh` with CRLF would pass.
+- `scripts/harness-check.sh`: the story-ID and decision-record citation rules read
+  `done < <(grep -HnoE ...)`, which drops grep's exit code, so an unreadable shipped
+  file (grep exit 2) passes silently.
+- `story_worktree_remove_mount_fallback` has only refusal sub-runs: no sub-run shows
+  the `mount` branch letting `remove` proceed when every listed mount point is
+  outside the worktree.
+
+### Evidence
+
+The three workpads' `## Backfill review (2026-12-25)` sections (US-077, US-080,
+US-078) name the lines and a failure scenario for each.
+
+### Suggested Improvement
+
+- Anchor the allowlist, e.g. `(^|/)[A-Za-z]+-[0-9]+-artifacts/`.
+- Read the grep output into a variable and check its exit code (2 means the rule
+  could not run), for both citation rules together.
+- Add one sub-run where `mount` lists only paths outside the worktree and `remove`
+  goes ahead.
+
+### Risk
+
+Tiny (test and check edges, no behavior change on today's tree).
+
+### Status
+
+proposed
+
 ## Archived
 
 Closed items (implemented, done, rejected) are kept verbatim, in their

@@ -110,6 +110,8 @@ embed execution state in this packet — keep the packet a stable contract.
 ## Evidence
 
 - Case `no_committed_crlf` written in `tests/run.sh` and listed in `ALL_CASES`;
-  not run here: verification deferred to the final pass (speed mode).
+  not run in the authoring session (speed mode). Red-before (post-landing review):
+  it fails on the parent's `.gitattributes` and passes on `main`. Details:
+  `docs/stories/US-077-crlf-quick-check.workpad.md` → `## Backfill review (2026-12-25)`.
 - `git ls-files --eol` at the start: no `i/crlf`; `i/mixed` only in
   `docs/stories/US-055-artifacts/runs/Q2-nohook.json` and `Q4-nohook.json`.
