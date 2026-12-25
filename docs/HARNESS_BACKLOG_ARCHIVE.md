@@ -2805,3 +2805,39 @@ L3: it changes a risk classification rule.
 accepted (2026-12-16: the human chose "go on in the normal lane". The rule is in
 `docs/FEATURE_INTAKE.md`, and `harness-intake` Step 3 points to it. Open: no fresh
 agent has replayed tasks A and C with the new text yet)
+
+## Missing Harness Capability
+
+### Title
+
+A Rung Opted Out With `skip` Is Never Asked Again
+
+### Discovered While
+
+Comparing the harness with pbakaus/impeccable (`dfc1d23`, 2026-12-25), whose
+`detect --report-unused-ignores` lists inline ignores that waive nothing.
+
+### Current Pain
+
+A project opts a rung out by making `.harness/<rung>` print `skip` (see
+`scripts/validate.sh`, lines 25-26). The opt-out has no reason or date, and nothing
+reports it later, so a rung skipped while a project had no tests stays skipped after
+tests exist. The same holds for `skip:` lines inside a hook.
+
+### Evidence
+
+Comparison only, 2026-12-25; no project has been seen keeping a stale skip.
+
+### Suggested Improvement
+
+Ask an opted-out hook to print a reason (`skip: <reason>`), and have the gardener (or
+the doctor item above) list every skipped rung with its reason so a human can decide
+whether it still applies.
+
+### Risk
+
+Tiny to normal.
+
+### Status
+
+implemented (US-069, 2026-12-25)

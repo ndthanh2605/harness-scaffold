@@ -495,7 +495,7 @@ pbakaus/impeccable comparison. All four fit the overlay. Two touch no file of
 US-063 and ran in parallel; the other two change `scripts/harness-check.sh` or the
 install manifest in `scripts/install-harness.sh`, so they wait for US-063.
 
-- [ ] **US-069 A skipped rung states a reason and is listed** (normal). Backlog:
+- [x] **US-069 A skipped rung states a reason and is listed** (normal). Backlog:
   "A Rung Opted Out With `skip` Is Never Asked Again".
 - [x] **US-070 Skills say how to run without subagents or hooks** (normal). Backlog:
   "Skills Do Not Say How to Run Without Subagents or Hooks".

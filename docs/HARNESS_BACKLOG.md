@@ -393,42 +393,6 @@ Normal.
 
 proposed
 
-## Missing Harness Capability
-
-### Title
-
-A Rung Opted Out With `skip` Is Never Asked Again
-
-### Discovered While
-
-Comparing the harness with pbakaus/impeccable (`dfc1d23`, 2026-12-25), whose
-`detect --report-unused-ignores` lists inline ignores that waive nothing.
-
-### Current Pain
-
-A project opts a rung out by making `.harness/<rung>` print `skip` (see
-`scripts/validate.sh`, lines 25-26). The opt-out has no reason or date, and nothing
-reports it later, so a rung skipped while a project had no tests stays skipped after
-tests exist. The same holds for `skip:` lines inside a hook.
-
-### Evidence
-
-Comparison only, 2026-12-25; no project has been seen keeping a stale skip.
-
-### Suggested Improvement
-
-Ask an opted-out hook to print a reason (`skip: <reason>`), and have the gardener (or
-the doctor item above) list every skipped rung with its reason so a human can decide
-whether it still applies.
-
-### Risk
-
-Tiny to normal.
-
-### Status
-
-proposed
-
 ## Archived
 
 Closed items (implemented, done, rejected) are kept verbatim, in their
@@ -501,3 +465,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - Skills Do Not Say How to Run Without Subagents or Hooks (implemented)
 - Intake Gaps Seen in the US-051 Cold Starts (implemented)
 - A Hard Gate Does Not Say What "Narrowed Scope" Means (implemented)
+- A Rung Opted Out With `skip` Is Never Asked Again (implemented)
