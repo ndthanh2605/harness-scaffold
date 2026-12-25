@@ -10,7 +10,8 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-25, after US-059 to US-072 (Phases 9 to 13 except US-068).
+Last updated: 2026-12-25, after US-074 to US-080 (Phases 14 and 15). Phases 9 to 13
+are complete except US-068.
 Phase 7 is complete.
 Phases 2, 2b, 3, 4b and 5 are complete. Phase 4 has only the parked
 justification-comment item left. Phase 6: 6a and 6b are complete. Rule
@@ -520,10 +521,10 @@ install manifest in `scripts/install-harness.sh`, so they wait for US-063.
 The human settled the two L3 questions of the 2026-12-25 gardener sweep. The two
 stories touch `.harness/deviation-scan.example` both, so the second to land rebases.
 
-- [ ] **US-074 A missing tool means `skip:`** (normal). Backlog: "Rung Hooks and
+- [x] **US-074 A missing tool means `skip:`** (normal). Backlog: "Rung Hooks and
   Shipped Scripts Disagree on the Exit-2 Contract". Human decision: a missing tool
   prints `skip: <reason>` and exits 0; exit 2 only when a script cannot run at all.
-- [ ] **US-075 One shared script lists story packets** (normal). Backlog: "Five
+- [x] **US-075 One shared script lists story packets** (normal). Backlog: "Five
   Scripts Each Find Story Packets Their Own Way". Human decision: one shipped script,
   used by the five that list packets today.
 
@@ -534,15 +535,15 @@ that Phase 14 touches and run first; US-078 to US-080 share `tests/run.sh`,
 `.harness/quick` and `scripts/harness-check.sh` with each other and with US-075, so
 they land after US-075 and rebase in order.
 
-- [ ] **US-076 Intake names the already-done path** (small). Backlog: "Intake Gaps
+- [x] **US-076 Intake names the already-done path** (small). Backlog: "Intake Gaps
   Left From the US-066 Cold Start". Text only; the skill stays under its line budget.
-- [ ] **US-077 Committed CRLF files fail the quick rung** (small). Backlog:
+- [x] **US-077 Committed CRLF files fail the quick rung** (small). Backlog:
   "Committed CRLF Files Are Not Caught".
-- [ ] **US-078 Cases for the untested fallback paths** (normal). Backlog: "Untested
+- [x] **US-078 Cases for the untested fallback paths** (normal). Backlog: "Untested
   Fallback Paths and Messages After US-063 and US-072".
-- [ ] **US-079 Shipped-script conventions as an L1 check** (normal). Backlog:
+- [x] **US-079 Shipped-script conventions as an L1 check** (normal). Backlog:
   "Shipped-Script Conventions Live Only in Comments".
-- [ ] **US-080 Shipped files cite no repo-local story IDs** (normal). Backlog:
+- [x] **US-080 Shipped files cite no repo-local story IDs** (normal). Backlog:
   "Shipped Files Cite This Repository's Story IDs".
 
 ### Parked or waiting for a decision

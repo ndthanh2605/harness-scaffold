@@ -42,5 +42,5 @@ trap 'echo "quick: FAIL — line $LINENO exited $? with no message; fix that com
 # --- Optional: plan-deviation marker gate ------------------------------------
 # bash .harness/deviation-scan
 
-echo "quick: no checks configured — edit .harness/quick for your stack" >&2
+echo "quick: not configured — edit .harness/quick for your stack" >&2
 exit 2

@@ -108,3 +108,5 @@ deviation-scan lists the bundle subfolder and `E070-misc`; deviations.sh lists t
 - in_progress → human_review.
 
 ## Confusions
+
+- 2026-12-25: landed on main by the orchestrator; deferred verification ran in the final `validate.sh quick` pass; packet set to done.

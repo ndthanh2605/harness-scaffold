@@ -3141,3 +3141,213 @@ external commands per full run, with the same output, exit codes and files (the
 installer may leave more new files after a failed install, accepted by the human).
 Step D, the test-side template, was left out by the human's choice and is filed with
 the 2m00s gap as "Quick Gate Is Still Over 2m00s After the Shipped-Script Cuts".
+
+## Missing Harness Capability
+
+### Title
+
+Rung Hooks and Shipped Scripts Disagree on the Exit-2 Contract
+
+### Discovered While
+
+Post-landing gardener sweep and supervise of `0528399..67e250b` (US-059 to US-072), 2026-12-25.
+
+### Current Pain
+
+US-069 and US-071 landed in parallel and left two rules for a missing tool: print `skip:` and exit 0, or exit 2. The `.harness/*.example` hooks exit 1 on "not configured" while `validate.sh` reports an absent hook with exit 2; `.harness/deviation-scan.example` exits 1 when nothing was scanned; `docs/HARNESS.md` leaves `harness-doctor.sh` out of the contract and lists `deviations.sh` under exit 1, which it never uses. A hook running GNU make, diff or grep exits 2 on real findings and is now reported as "could not run".
+
+### Evidence
+
+Gardener rows `missing-tool-contract-conflict` (3), `exit-contract-not-applied` (7); ledger `hook-tool-exit2-read-as-could-not-run`. Locations: scripts/validate.sh:29 vs :42, .harness/README.md:11-12 vs :40, docs/HARNESS.md:403-423.
+
+### Suggested Improvement
+
+Human decision first (L3): when a tool is missing, exit 2 or `skip:`? Suggested: exit 2 when the rung's only or required check cannot run, `skip:` for an optional check. Then state the rule once in HARNESS.md, align the examples and deviation-scan, tell hook authors to map a tool's exit 2 for findings to 1, and add a case that installs each unedited example as the hook and expects the documented code.
+
+### Risk
+
+Normal (changes the contract every hook relies on).
+
+### Status
+
+implemented (US-074, 2026-12-25): `docs/HARNESS.md` states the exit-code rule once: a missing tool prints `skip: <reason>` and exits 0, exit 2 only when a run cannot start. The `.harness/*.example` hooks and `deviation-scan` follow it, and hook authors map a wrapped tool's exit 2 on findings to 1. Verified in one final `validate.sh quick` pass after all Phase 14 and 15 stories landed.
+
+## Missing Harness Capability
+
+### Title
+
+Five Scripts Each Find Story Packets Their Own Way
+
+### Discovered While
+
+Post-landing gardener sweep and supervise of `0528399..67e250b` (US-059 to US-072), 2026-12-25.
+
+### Current Pain
+
+harness-check.sh, harness-doctor.sh, deviations.sh, deviation-scan.example and story-worktree.sh each list packets with their own globs (`E[0-9][0-9]-*` vs `E*`, symlinks skipped vs followed). A packet one script sees can be invisible to another.
+
+### Evidence
+
+Gardener row `packet-discovery-divergent` (5): harness-check.sh:31-60, harness-doctor.sh:106,140,145, deviations.sh:108, deviation-scan.example:55-66 (a comment claims it works "the way harness-check does", no case proves it), story-worktree.sh:179.
+
+### Suggested Improvement
+
+Add one fixture tree with the edge paths and a case asserting every script finds the same set. A shared sourced helper changes the shape of standalone shipped scripts: human decision (L3).
+
+### Risk
+
+Normal.
+
+### Status
+
+implemented (US-075, 2026-12-25): `scripts/list-packets.sh` lists packets from the working tree or a git ref (`--ref`), and harness-check, harness-doctor, deviations, deviation-scan and story-worktree all use it; case `packet_listers_agree`. Verified in one final `validate.sh quick` pass after all Phase 14 and 15 stories landed.
+
+## Missing Harness Capability
+
+### Title
+
+Shipped-Script Conventions Live Only in Comments
+
+### Discovered While
+
+Post-landing gardener sweep and supervise of `0528399..67e250b` (US-059 to US-072), 2026-12-25.
+
+### Current Pain
+
+"Each process is slow on Git Bash" is a comment copied into 7 files and is already broken (harness-doctor.sh forks `$(dirname "$0")` below that comment; validate.sh:53 forks on every gate). Four headers claim bash 3.2 support but no rung runs bash 3.2; US-063 made the installer need bash 4.2 and only a supervise review caught it.
+
+### Evidence
+
+Gardener rows `process-cost-rule-in-comments` (7), `bash32-claim-unchecked` (4).
+
+### Suggested Improvement
+
+An L1 grep in `.harness/quick`: fail on `$(dirname`/`$(basename` in `scripts/*.sh`, and on bash-4-only syntax (`declare -A`, `mapfile`, `${v,,}`, `printf '%(`, `&>>`, negative subscripts) in files that claim 3.2. Keep one line in scripts/README.md and delete the comment copies.
+
+### Risk
+
+Normal.
+
+### Status
+
+implemented (US-079, 2026-12-25): `tests/script-conventions.sh`, run by `.harness/quick`, fails on `$(dirname` / `$(basename` and on bash-4 syntax in files that claim bash 3.2; the convention is stated once in `scripts/README.md`. Verified in one final `validate.sh quick` pass after all Phase 14 and 15 stories landed.
+
+## Missing Harness Capability
+
+### Title
+
+Shipped Files Cite This Repository's Story IDs
+
+### Discovered While
+
+Post-landing gardener sweep and supervise of `0528399..67e250b` (US-059 to US-072), 2026-12-25.
+
+### Current Pain
+
+Story IDs mean nothing in a consumer repo, yet shipped files cite them: harness-scout/SKILL.md:69,72, harness-check.sh:240-241,415, scripts/README.md:120, deviations.sh:5. Nothing stops a new one.
+
+### Evidence
+
+Gardener row `shipped-text-cites-story-id` (4); older text, outside the swept range.
+
+### Suggested Improvement
+
+An L0 rule in harness-check.sh that fails on `US-[0-9]{3}` in manifest files unless the ID is on an allowlist of example IDs (US-001, US-007, ...), then clean the four files.
+
+### Risk
+
+Tiny to normal.
+
+### Status
+
+implemented (US-080, 2026-12-25): harness-check fails when a shipped file cites a story ID other than the examples US-001 and US-007; existing citations were reworded. Verified in one final `validate.sh quick` pass after all Phase 14 and 15 stories landed.
+
+## Missing Harness Capability
+
+### Title
+
+Untested Fallback Paths and Messages After US-063 and US-072
+
+### Discovered While
+
+Post-landing gardener sweep and supervise of `0528399..67e250b` (US-059 to US-072), 2026-12-25.
+
+### Current Pain
+
+Fallback branches give the same output as the main path, so no case can tell them apart: the tar fallback in install-harness.sh `precopy_new_files`, the early return in `load_same_as_source`, the linked-epics branch in harness-check.sh:48-60. `harness-doctor.sh` is not in the message trace (`GATE_MESSAGES`), so its `die` lines are unchecked.
+
+### Evidence
+
+Gardener row `fallback-path-no-case` (2, tallied); supervise US-072. The branches were proved only by throwaway scenarios in the US-063 workpad.
+
+### Suggested Improvement
+
+One committed case per fallback branch; add `scripts/harness-doctor.sh:die|problem` to `GATE_MESSAGES` with UNTESTED entries where no case can reach a line.
+
+### Risk
+
+Tiny to normal.
+
+### Status
+
+implemented (US-078, 2026-12-25): cases for the installer's tar and hash-object fallbacks, linked epics, the `mount` fallback (POSIX only) and the doctor's drift could-not-run; `harness-doctor.sh` is in the message trace. Verified in one final `validate.sh quick` pass after all Phase 14 and 15 stories landed.
+
+## Missing Harness Capability
+
+### Title
+
+Committed CRLF Files Are Not Caught
+
+### Discovered While
+
+Post-landing gardener sweep and supervise of `0528399..67e250b` (US-059 to US-072), 2026-12-25.
+
+### Current Pain
+
+A file edited with Python text-mode writes on Windows gets committed with CRLF; nothing fails because harness-check parses CRLF on purpose.
+
+### Evidence
+
+Ledger `crlf-committed-from-windows-edit` reached count 3 (US-029 twice, US-062 in bf18a28).
+
+### Suggested Improvement
+
+A quick-rung check that `git ls-files --eol` shows no `i/crlf` outside an allowlist, or a `.gitattributes` rule for `docs/**/*.md`.
+
+### Risk
+
+Tiny.
+
+### Status
+
+implemented (US-077, 2026-12-25): case `no_committed_crlf` fails the quick rung on a CRLF or mixed file in the index (story `-artifacts/` folders excepted), and `.gitattributes` stores `docs/**/*.md` as LF. Verified in one final `validate.sh quick` pass after all Phase 14 and 15 stories landed.
+
+## Missing Harness Capability
+
+### Title
+
+Intake Gaps Left From the US-066 Cold Start
+
+### Discovered While
+
+Post-landing gardener sweep and supervise of `0528399..67e250b` (US-059 to US-072), 2026-12-25.
+
+### Current Pain
+
+The US-066 already-done replay still had to guess: the Step 6 Intake Report has no form for the already-done path; it is unclear whether the already-done question counts as an open decision; with no proposal, nothing says what fills the "facts and proposal" slot.
+
+### Evidence
+
+`docs/stories/US-066-artifacts/results.md`; ledger `replay-followups-not-filed`. The fourth gap ("the `pull` skill") was fixed in the post-landing pass.
+
+### Suggested Improvement
+
+One or two sentences in harness-intake Step 6 for the already-done path, then one fresh-agent replay.
+
+### Risk
+
+Tiny.
+
+### Status
+
+implemented (US-076, 2026-12-25): harness-intake Step 6 names the already-done path and how its report reads. Verified in one final `validate.sh quick` pass after all Phase 14 and 15 stories landed.
