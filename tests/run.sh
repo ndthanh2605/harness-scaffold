@@ -3298,6 +3298,22 @@ case_doctor_drift_from_source() {
   expect_out "problem: scripts/validate.sh is missing from the install" "harness-doctor.sh --source (a managed file deleted)"
 }
 
+# US-073: in a terminal the doctor must not wait on the installer's question.
+# script(1) of util-linux opens a pseudo-terminal; the BSD one takes other flags.
+case_doctor_in_terminal() {
+  local cmd w="harness-doctor.sh --source in a terminal"
+  script --version 2>/dev/null | grep -q util-linux \
+    || not_applicable "no util-linux script to open a terminal"
+  mk_update_repos
+  cp "$D/scripts/harness-doctor.sh" "$T/scripts/"
+  printf 'project rule\n' >> "$T/docs/HARNESS.md"
+  printf -v cmd 'bash %q --source %q' "$T/scripts/harness-doctor.sh" "$D"
+  run timeout 60 script -qec "$cmd" /dev/null
+  expect_rc 1 "$w"
+  expect_no_out "Install Harness v0 into" "$w"
+  expect_out "problem: docs/HARNESS.md holds edits of this project" "$w"
+}
+
 # --- US-034: remove deletes only the story's own worktree --------------------------
 
 is_windows() { case "$OSTYPE" in msys*|cygwin*) return 0 ;; *) return 1 ;; esac }
