@@ -602,6 +602,12 @@ US-082 the ID and epic patterns); US-084 lands after US-082, both edit
 
 ## Working Notes (gotchas hit in earlier sessions)
 
+- Hiding `/proc` in a test (`unshare -Urm` + `mount --bind <empty> /proc`) also hides
+  `/dev/fd` (a link to `/proc/self/fd`), so bash process substitution `< <(…)` in the
+  script under test fails with `/dev/fd/63: No such file or directory` (CI run
+  51754730515). Bind the real `/proc` elsewhere first and keep `self/fd` in the empty
+  one (`story_worktree_remove_mount_fallback`, 091d101). Windows marks the case n/a,
+  so only Linux CI sees it.
 - shellcheck versions disagree. On 2026-12-23 CI failed on three SC2016 findings that
   0.11 reports and 0.12 does not. Since US-059, CI downloads the version pinned in
   `.harness/quick` (`SHELLCHECK_PIN`, 0.12.0); lint locally with that version (the
