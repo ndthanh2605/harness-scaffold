@@ -61,10 +61,13 @@ parse_id() {
 parse_id "$WANT" || fail "ID '$WANT' should look like US-007, E07-US-007 or top-US-007"
 
 CALLER_TOP="$(git rev-parse --show-toplevel 2>/dev/null || true)"
-cd "$(dirname "$0")/.."
-# The first entry is always the main working tree. Work from there, so every
-# linked worktree gives the same answers.
-MAIN_TREE="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
+case "$0" in */*) cd "${0%/*}/.." ;; *) cd .. ;; esac
+# Read once and again after a worktree is added: each process is slow on Git
+# Bash. The first entry is always the main working tree. Work from there, so
+# every linked worktree gives the same answers.
+WT_LIST="$(git worktree list --porcelain)"
+MAIN_TREE="${WT_LIST%%$'\n'*}"
+case "$MAIN_TREE" in "worktree "*) MAIN_TREE="${MAIN_TREE#worktree }" ;; *) MAIN_TREE="" ;; esac
 cd "$MAIN_TREE"
 
 # Key under branch.<story branch> in the git config: the folder being deleted.
@@ -74,14 +77,16 @@ HAS_ORIGIN=0
 if git remote get-url origin >/dev/null 2>&1; then HAS_ORIGIN=1; fi
 
 # With an origin, only its refs count: a commit on local main is not landed.
+# Sets MAIN (empty when none is found); a found ref is already a commit.
 main_ref() {
   local r refs="main master"
-  if [ -n "${DEVIATION_MAIN:-}" ]; then printf '%s\n' "$DEVIATION_MAIN"; return; fi
+  MAIN=""
+  if [ -n "${DEVIATION_MAIN:-}" ]; then MAIN="$DEVIATION_MAIN"; return; fi
   if [ "$HAS_ORIGIN" -eq 1 ]; then
     refs="$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null || true) origin/main origin/master"
   fi
   for r in $refs; do
-    if git rev-parse --verify --quiet "${r}^{commit}" >/dev/null; then printf '%s\n' "$r"; return; fi
+    if git rev-parse --verify --quiet "${r}^{commit}" >/dev/null; then MAIN="$r"; return; fi
   done
 }
 
@@ -90,9 +95,9 @@ resolve_main() {
   if [ "$HAS_ORIGIN" -eq 1 ] && ! git fetch -q origin; then
     log "warn: git fetch failed; using the last fetched state of origin."
   fi
-  MAIN="$(main_ref)"
+  main_ref
   [ -n "$MAIN" ] || fail "no main branch found on the remote or locally — run: git remote set-head origin -a (or set DEVIATION_MAIN, e.g. origin/trunk)."
-  git rev-parse --verify --quiet "${MAIN}^{commit}" >/dev/null \
+  [ -z "${DEVIATION_MAIN:-}" ] || git rev-parse --verify --quiet "${MAIN}^{commit}" >/dev/null \
     || fail "DEVIATION_MAIN '$MAIN' is not a commit; set it to your main branch (e.g. origin/master)."
   if [ "$HAS_ORIGIN" -eq 1 ]; then
     case "$(git rev-parse --symbolic-full-name "$MAIN")" in
@@ -135,7 +140,7 @@ find_worktree() {
           if [ -f "$f" ] && [ "$(cat "$f")" = "$want" ]; then WT="$p"; WT_STATE=detached; fi
         done ;;
     esac
-  done < <(git worktree list --porcelain)
+  done <<< "$WT_LIST"
   if [ -n "$WT" ] && [ ! -e "$WT/.git" ]; then WT_STATE=missing; fi
 }
 
@@ -296,6 +301,7 @@ cmd_start() {
     else
       git worktree add -q --no-track -b "$BRANCH" "$path" "$MAIN" || fail "git worktree add failed for $BRANCH at $path."
     fi
+    WT_LIST="$(git worktree list --porcelain)"
     find_worktree "$BRANCH"
   fi
   log "worktree: $WT"
@@ -342,7 +348,7 @@ refuse_leftover() {
     if [ -n "$BRANCH" ]; then [ "${p##*/}" = "$name" ] || continue
     else names_story "${p##*/}" || continue; fi
     fail "the story's worktree $p is not on the story branch — check out story/${p##*/} there (git checkout -b if it is gone), then run this again."
-  done < <(git worktree list --porcelain)
+  done <<< "$WT_LIST"$'\n'   # $( ) dropped the empty line that ends the last entry
   # git keeps the name of a worktree's first folder, also after a move. With no
   # worktree on the branch, remove would delete it and leave a moved one behind.
   if [ -n "$BRANCH" ] && [ -z "$WT" ]; then

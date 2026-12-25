@@ -112,12 +112,28 @@ expand_path() {
   esac
 }
 
+# Sets PARENT and BASE to what dirname and basename print for $1, without
+# starting either: each process is slow on Git Bash.
+split_path() {
+  local p="$1"
+  while [ "${#p}" -gt 1 ] && [ "${p%/}" != "$p" ]; do p="${p%/}"; done
+  case "$p" in
+    /) PARENT=/ BASE=/ ;;
+    */*)
+      BASE="${p##*/}" PARENT="${p%/*}"
+      while [ "${#PARENT}" -gt 1 ] && [ "${PARENT%/}" != "$PARENT" ]; do PARENT="${PARENT%/}"; done
+      [ -n "$PARENT" ] || PARENT=/ ;;
+    *) PARENT=. BASE="$p" ;;
+  esac
+}
+
+# Prints $1 with its parent folder resolved; run it in $( ), as it changes
+# the current folder.
 make_absolute_parent() {
-  local path="$1"
-  local parent
-  parent="$(dirname "$path")"
-  [ -d "$parent" ] || fail "Parent directory does not exist: $parent"
-  (cd "$parent" && printf '%s/%s\n' "$(pwd -P)" "$(basename "$path")")
+  split_path "$1"
+  [ -d "$PARENT" ] || fail "Parent directory does not exist: $PARENT"
+  # A logical cd, then `cd -P .`: the same folder as `cd` then `pwd -P`.
+  cd "$PARENT" && cd -P . && printf '%s/%s\n' "$PWD" "$BASE"
 }
 
 # Create the folder that will hold file $1. Uses bash builtins and calls mkdir
@@ -289,12 +305,51 @@ copy_file() {
 
   if [ "$DRY_RUN" -eq 1 ]; then
     log "create   $tgt_relative"
+  elif [ "$SOURCE_MODE" = "local" ] && [ "$src_relative" = "$tgt_relative" ]; then
+    [ -f "$SOURCE_ROOT/$src_relative" ] || fail "Source file missing: $SOURCE_ROOT/$src_relative"
+    PENDING_COPIES+=("$src_relative")
+    log "created  $tgt_relative"
   else
     make_parent "$target"
     write_source_file "$src_relative" "$target"
     log "created  $tgt_relative"
   fi
   CREATED=$((CREATED + 1))
+}
+
+# The new files of a local install, copied by flush_copies in one tar pipe
+# instead of a mkdir and a cp each. A seed, whose path changes, is copied at once.
+PENDING_COPIES=()
+flush_copies() {
+  [ "${#PENDING_COPIES[@]}" -gt 0 ] || return 0
+  local status
+  # -h follows a linked source file, as cp does; -p keeps the mode, as cp -p.
+  tar -C "$SOURCE_ROOT" -chf - "${PENDING_COPIES[@]}" | tar -C "$TARGET_DIR" -xpf -
+  status="${PIPESTATUS[*]}"
+  [ "$status" = "0 0" ] || fail "Could not copy the new files into $TARGET_DIR (tar exit $status)."
+  PENDING_COPIES=()
+}
+
+# Managed files whose target bytes equal the source's, found for a local --update
+# by one git hash-object over every pair instead of a cmp per file. A pair missing
+# here is compared by same_ignoring_cr as before.
+declare -A SAME_AS_SOURCE=()
+load_same_as_source() {
+  [ "$SOURCE_MODE" = "local" ] && [ "$CONFLICT_ACTION" = "update" ] || return 0
+  command -v git >/dev/null 2>&1 || return 0
+  local -a rel=() files=() ids=()
+  local r i
+  for r in "$@"; do
+    [ -f "$SOURCE_ROOT/$r" ] && [ -f "$TARGET_DIR/$r" ] || continue
+    rel+=("$r")
+    files+=("$SOURCE_ROOT/$r" "$TARGET_DIR/$r")
+  done
+  [ "${#rel[@]}" -gt 0 ] || return 0
+  mapfile -t ids < <(git hash-object --no-filters -- "${files[@]}" 2>/dev/null || true)
+  [ "${#ids[@]}" -eq "${#files[@]}" ] || return 0
+  for i in "${!rel[@]}"; do
+    [ "${ids[2*i]}" != "${ids[2*i+1]}" ] || SAME_AS_SOURCE[${rel[i]}]=1
+  done
 }
 
 # --update on an existing target file. A seed (src != dst) holds the project's
@@ -324,7 +379,7 @@ update_file() {
       || fail "Could not download $SOURCE_BASE_URL/$src_relative"
   fi
 
-  if same_ignoring_cr "$source" "$target"; then
+  if [ -n "${SAME_AS_SOURCE[$tgt_relative]:-}" ] || same_ignoring_cr "$source" "$target"; then
     log "skip     $tgt_relative (already current)"
     SKIPPED=$((SKIPPED + 1))
     return
@@ -414,7 +469,7 @@ merge_claude_md() {
     if [ "$DRY_RUN" -eq 1 ]; then
       log "create   CLAUDE.md"
     else
-      mkdir -p "$(dirname "$target")"
+      make_parent "$target"
       cp "$block_file" "$target"
       log "created  CLAUDE.md"
     fi
@@ -939,7 +994,8 @@ if [ -n "$POSITIONAL_TARGET" ]; then
 fi
 
 SCRIPT_PATH="${BASH_SOURCE[0]:-$0}"
-SCRIPT_DIR="$(cd "$(dirname "$SCRIPT_PATH")" 2>/dev/null && pwd -P || printf '')"
+split_path "$SCRIPT_PATH"
+SCRIPT_DIR="$(cd "$PARENT" 2>/dev/null && pwd -P || printf '')"
 SOURCE_ROOT=""
 SOURCE_MODE="remote"
 SOURCE_BASE_URL="${HARNESS_SOURCE_BASE_URL:-https://raw.githubusercontent.com/ndthanh2605/harness-scaffold/main}"
@@ -965,7 +1021,8 @@ fi
 TARGET_EXPANDED="$(expand_path "$TARGET_INPUT")"
 TARGET_DIR="$(make_absolute_parent "$TARGET_EXPANDED")"
 BACKUP_ROOT="$TARGET_DIR/.harness-backup"
-BACKUP_DIR="$BACKUP_ROOT/$(date +%Y%m%d%H%M%S)"
+printf -v BACKUP_STAMP '%(%Y%m%d%H%M%S)T' -1
+BACKUP_DIR="$BACKUP_ROOT/$BACKUP_STAMP"
 CREATED=0
 UPDATED=0
 SKIPPED=0
@@ -994,7 +1051,8 @@ fi
 if [ -d "$TARGET_DIR" ]; then
   [ -w "$TARGET_DIR" ] || fail "Target directory is not writable: $TARGET_DIR"
 else
-  [ -w "$(dirname "$TARGET_DIR")" ] || fail "Target parent directory is not writable: $(dirname "$TARGET_DIR")"
+  split_path "$TARGET_DIR"
+  [ -w "$PARENT" ] || fail "Target parent directory is not writable: $PARENT"
 fi
 
 if [ -d "$TARGET_DIR" ]; then
@@ -1017,21 +1075,11 @@ merge_claude_md
 
 ATTR_SCRIPTS=""
 MANIFEST_TARGETS=""
+# Read first and copied below, so one git call can compare every file. The
+# `done <<'EOF'` line marks the list for retired_files in older versions too.
+MANIFEST=()
 while IFS= read -r line; do
-  [ -n "$line" ] || continue
-  case "$line" in
-    *:*)
-      src_relative="${line%%:*}"
-      tgt_relative="${line#*:}"
-      ;;
-    *)
-      src_relative="$line"
-      tgt_relative="$line"
-      ;;
-  esac
-  MANIFEST_TARGETS="$MANIFEST_TARGETS$tgt_relative"$'\n'
-  copy_file "$src_relative" "$tgt_relative"
-  case "$tgt_relative" in *.sh) ATTR_SCRIPTS="$ATTR_SCRIPTS/$tgt_relative text eol=lf"$'\n' ;; esac
+  [ -z "$line" ] || MANIFEST+=("$line")
 done <<'EOF'
 .claude/skills/harness-intake/SKILL.md
 .claude/skills/harness-intake/references/pstack-routing.md
@@ -1090,6 +1138,28 @@ scripts/harness-doctor.sh
 .harness/deviation-scan.example
 EOF
 
+managed=()
+for line in "${MANIFEST[@]}"; do
+  case "$line" in *:*) ;; *) managed+=("$line") ;; esac
+done
+load_same_as_source "${managed[@]}" "${SCOUT_FILES[@]}"
+
+for line in "${MANIFEST[@]}"; do
+  case "$line" in
+    *:*)
+      src_relative="${line%%:*}"
+      tgt_relative="${line#*:}"
+      ;;
+    *)
+      src_relative="$line"
+      tgt_relative="$line"
+      ;;
+  esac
+  MANIFEST_TARGETS="$MANIFEST_TARGETS$tgt_relative"$'\n'
+  copy_file "$src_relative" "$tgt_relative"
+  case "$tgt_relative" in *.sh) ATTR_SCRIPTS="$ATTR_SCRIPTS/$tgt_relative text eol=lf"$'\n' ;; esac
+done
+
 # Before the files are copied: --update refreshes the hook only where it was.
 if [ "$WITH_SCOUT" -eq 1 ] || [ -e "$TARGET_DIR/scripts/scout-hook.sh" ]; then
   ATTR_SCRIPTS="$ATTR_SCRIPTS/scripts/scout-hook.sh text eol=lf"$'\n'
@@ -1097,6 +1167,7 @@ if [ "$WITH_SCOUT" -eq 1 ] || [ -e "$TARGET_DIR/scripts/scout-hook.sh" ]; then
     for scout_file in "${SCOUT_FILES[@]}"; do copy_file "$scout_file" "$scout_file"; done
   fi
 fi
+flush_copies
 [ "$WITH_SCOUT" -eq 0 ] || register_scout
 
 merge_gitattributes

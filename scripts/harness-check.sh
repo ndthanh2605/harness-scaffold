@@ -13,8 +13,9 @@
 #
 set -uo pipefail   # deliberately not -e: collect every violation before exiting
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$ROOT" || exit 2
+# Builtins only: each process is slow on Git Bash, and this runs on every gate.
+case "$0" in */*) ROOT="${0%/*}/.." ;; *) ROOT=.. ;; esac
+cd "$ROOT" && ROOT="$PWD" || exit 2
 
 VALID_STATUS_RE='^(todo|in_progress|human_review|merging|rework|done|blocked)$'
 violations=0
@@ -28,16 +29,22 @@ warn() { printf 'warn: %s\n' "$*"; }  # reported, never a violation
 # folder (docs/stories/README.md documents both). `-maxdepth 1` per location
 # keeps `artifacts/` subtrees out; `-type f` keeps directories and symlinks out.
 # No Status/AC-based filtering: a real packet missing `## Status` must fail.
-mapfile -t normal_stories < <(
-  {
-    find docs/stories -maxdepth 1 -type f -name 'US-*.md' ! -name '*.workpad.md' 2>/dev/null
-    for epic in docs/stories/epics/E[0-9][0-9]-*; do
-      [ -d "$epic" ] || continue
-      find "$epic" -maxdepth 1 -type f -name 'US-*.md' ! -name '*.workpad.md' 2>/dev/null
-    done
-  } | sort
-)
-mapfile -t hr_execplans  < <(find docs/stories -mindepth 2 -name 'execplan.md' 2>/dev/null | sort)
+# One find and one sort for these lists and the SKILL.md list of the rule
+# budget; the case patterns below then keep each list's own paths, in order.
+normal_stories=() hr_execplans=() skill_mds=()
+while IFS= read -r f; do
+  case "$f" in
+    docs/stories/*/*/*/*.md) ;;
+    docs/stories/epics/E[0-9][0-9]-*/US-*.md) [ -f "$f" ] && [ ! -L "$f" ] && [[ "$f" != *.workpad.md ]] && normal_stories+=("$f") ;;
+    docs/stories/*/*.md) ;;
+    docs/stories/US-*.md) [ -f "$f" ] && [ ! -L "$f" ] && [[ "$f" != *.workpad.md ]] && normal_stories+=("$f") ;;
+  esac
+  case "$f" in
+    docs/stories/*/*execplan.md) [ "${f##*/}" = execplan.md ] && hr_execplans+=("$f") ;;
+    .claude/skills/*/*/*) ;;
+    .claude/skills/*/SKILL.md) skill_mds+=("$f") ;;
+  esac
+done < <(find docs/stories .claude/skills \( -name 'US-*.md' -o -name execplan.md -o -name SKILL.md \) 2>/dev/null | sort)
 
 packet_count=$(( ${#normal_stories[@]} + ${#hr_execplans[@]} ))
 
@@ -552,8 +559,15 @@ done
 
 # --- Test matrix shape ---------------------------------------------------------
 if [ -f docs/TEST_MATRIX.md ]; then
-  grep -qE '^## Matrix'                 docs/TEST_MATRIX.md || viol "docs/TEST_MATRIX.md: missing '## Matrix' section — restore the '## Matrix' heading above the table"
-  grep -qE '^\| Story \| Contract \|'   docs/TEST_MATRIX.md || viol "docs/TEST_MATRIX.md: matrix header row not found — restore the header row starting '| Story | Contract |'"
+  has_matrix=0 has_header=0
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+      '## Matrix'*) has_matrix=1 ;;
+      '| Story | Contract |'*) has_header=1 ;;
+    esac
+  done < docs/TEST_MATRIX.md
+  [ "$has_matrix" -eq 1 ]               || viol "docs/TEST_MATRIX.md: missing '## Matrix' section — restore the '## Matrix' heading above the table"
+  [ "$has_header" -eq 1 ]               || viol "docs/TEST_MATRIX.md: matrix header row not found — restore the header row starting '| Story | Contract |'"
 fi
 
 # --- Rule budget (warn only, never a violation) --------------------------------
@@ -561,20 +575,19 @@ fi
 # line for harness-gardener to act on; the exit code is unaffected so an adopting
 # repo with a large existing skill does not go red on install. Only the managed
 # HARNESS:BEGIN/END block of CLAUDE.md is counted, not the consumer's own content.
-budget_or_default() {  # $1 = env value, $2 = default, $3 = env name
-  case "$1" in
-    '') printf '%s' "$2" ;;
-    *[!0-9]*) warn "$3='$1' is not a whole number; using $2." >&2; printf '%s' "$2" ;;
-    *) printf '%s' "$1" ;;
+budget_or_default() {  # $1 = variable to set, $2 = env value, $3 = default, $4 = env name
+  case "$2" in
+    '') printf -v "$1" '%s' "$3" ;;
+    *[!0-9]*) warn "$4='$2' is not a whole number; using $3." >&2; printf -v "$1" '%s' "$3" ;;
+    *) printf -v "$1" '%s' "$2" ;;
   esac
 }
-budget_skill="$(budget_or_default "${HARNESS_BUDGET_SKILL:-}" 200 HARNESS_BUDGET_SKILL)"
-budget_claude_md="$(budget_or_default "${HARNESS_BUDGET_CLAUDE_MD:-}" 150 HARNESS_BUDGET_CLAUDE_MD)"
-budget_backlog="$(budget_or_default "${HARNESS_BUDGET_BACKLOG:-}" 800 HARNESS_BUDGET_BACKLOG)"
+budget_or_default budget_skill "${HARNESS_BUDGET_SKILL:-}" 200 HARNESS_BUDGET_SKILL
+budget_or_default budget_claude_md "${HARNESS_BUDGET_CLAUDE_MD:-}" 150 HARNESS_BUDGET_CLAUDE_MD
+budget_or_default budget_backlog "${HARNESS_BUDGET_BACKLOG:-}" 800 HARNESS_BUDGET_BACKLOG
 
 # One wc over every SKILL.md: it prints "<n> <path>" per file in argument order
-# (then a total line, which the count bound skips).
-mapfile -t skill_mds < <(find .claude/skills -mindepth 2 -maxdepth 2 -name 'SKILL.md' 2>/dev/null | sort)
+# (then a total line, which the count bound skips). skill_mds is listed at the top.
 if [ "${#skill_mds[@]}" -gt 0 ]; then
   i=0
   while [ "$i" -lt "${#skill_mds[@]}" ] && read -r n _; do
@@ -585,14 +598,19 @@ if [ "${#skill_mds[@]}" -gt 0 ]; then
   done < <(wc -l "${skill_mds[@]}")
 fi
 
-if [ -f CLAUDE.md ] && grep -q 'HARNESS:BEGIN' CLAUDE.md; then
-  n=$(awk '/HARNESS:BEGIN/{c=1;next} /HARNESS:END/{c=0} c' CLAUDE.md | wc -l | tr -d '[:space:]')
+# Empty when CLAUDE.md has no managed block.
+n=""
+[ ! -f CLAUDE.md ] || n=$(awk '/HARNESS:BEGIN/{c=1;f=1;next} /HARNESS:END/{c=0} c{k++} END{if(f) print k+0}' CLAUDE.md)
+if [ -n "$n" ]; then
   [ "$n" -le "$budget_claude_md" ] \
     || warn "CLAUDE.md managed block: $n lines, over budget ($budget_claude_md). Demote prose rules to checks (HARNESS_BUDGET_CLAUDE_MD overrides)."
 fi
 
 if [ -f docs/HARNESS_BACKLOG.md ]; then
-  n=$(wc -l < docs/HARNESS_BACKLOG.md | tr -d '[:space:]')
+  # Counts newlines, as wc -l does: a last line without one is not counted.
+  mapfile backlog_lines < docs/HARNESS_BACKLOG.md
+  n=${#backlog_lines[@]}
+  [ "$n" -eq 0 ] || [[ "${backlog_lines[n-1]}" == *$'\n' ]] || n=$((n - 1))
   [ "$n" -le "$budget_backlog" ] \
     || warn "docs/HARNESS_BACKLOG.md: $n lines, over budget ($budget_backlog). Move implemented and rejected items to docs/HARNESS_BACKLOG_ARCHIVE.md, leaving one index line each (HARNESS_BUDGET_BACKLOG overrides)."
 fi
