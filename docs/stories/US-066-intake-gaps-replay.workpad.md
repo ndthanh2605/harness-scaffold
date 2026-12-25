@@ -47,3 +47,4 @@
 - 2026-12-25: Replays done; see `US-066-artifacts/results.md`. Status in_progress
   -> human_review. Backlog status, ROADMAP tick and archive move left to the
   orchestrator. Verification deferred to the final orchestrator pass.
+- 2026-12-25: approved and landed by the orchestrator under the human's go-ahead (speed mode: verification deferred to one final pass). human_review → merging → done.

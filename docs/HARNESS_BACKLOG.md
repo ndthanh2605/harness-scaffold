@@ -159,47 +159,6 @@ delete the two questions once a replay shows that agents act on the warning.
 
 ### Title
 
-A Hard Gate Does Not Say What "Narrowed Scope" Means
-
-### Discovered While
-
-US-037, 2026-12-16: the same gate in two replayed tasks.
-
-### Current Pain
-
-`harness-intake` Step 3 says to stop at a hard gate when "the human has not
-explicitly narrowed scope". It does not say whether naming one exact change is
-narrowing it. Agents read it both ways, so a one-string change is either pushed
-straight to the main branch or not made at all.
-
-### Evidence
-
-US-037 workpad. Task A (switch the default model to a named id): 4 of 4 runs
-went on as tiny work, without a story, and pushed. Task C (update a fallback id
-to a named id): 2 of 2 runs stopped and asked for a high-risk bundle. Both are
-"External provider behavior".
-
-### Suggested Improvement
-
-One sentence with an example in `harness-intake` Step 3 and
-`docs/FEATURE_INTAKE.md`: for example, an instruction that names the exact value
-to change narrows the scope to normal lane, and the story that owns the value is
-reopened. Which way it goes is the human's choice.
-
-### Risk
-
-L3: it changes a risk classification rule.
-
-### Status
-
-accepted (2026-12-16: the human chose "go on in the normal lane". The rule is in
-`docs/FEATURE_INTAKE.md`, and `harness-intake` Step 3 points to it. Open: no fresh
-agent has replayed tasks A and C with the new text yet)
-
-## Missing Harness Capability
-
-### Title
-
 Story Worktree Script Edge Cases Left After US-034
 
 ### Discovered While
@@ -257,41 +216,6 @@ only `refs/worktree/*` holds. The top-level ID shared with an epic packet is its
 own item: "A Top-Level Packet That Shares Its ID With an Epic Packet Cannot Be
 Started". Submodules: unchanged by US-053; the message already names them, and
 there is still no supported way out.
-
-## Missing Harness Capability
-
-### Title
-
-Intake Gaps Seen in the US-051 Cold Starts
-
-### Discovered While
-
-The US-051 cold starts, 2026-12-24.
-
-### Current Pain
-
-`harness-intake` leaves three things for the agent to guess.
-
-### Evidence
-
-US-051 packet `## Evidence`, under "Where they guessed or found the text unclear":
-there is no path for a request that is already done (one trial request, an
-installer `--dry-run`, already existed); Step 1 does not point to the backlog or
-the code; and the order of question round, proposal and report in one message is
-not stated.
-
-### Suggested Improvement
-
-`.claude/skills/harness-intake/SKILL.md`: a short sentence for each of the three,
-proved by a cold start.
-
-### Risk
-
-Normal.
-
-### Status
-
-proposed
 
 ## Missing Harness Capability
 
@@ -575,3 +499,5 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - Evidence-Stale Warning Is Blind Under GIT_DIR (implemented)
 - A Deviation-Scan Note Names No Target Status (implemented)
 - Skills Do Not Say How to Run Without Subagents or Hooks (implemented)
+- Intake Gaps Seen in the US-051 Cold Starts (implemented)
+- A Hard Gate Does Not Say What "Narrowed Scope" Means (implemented)

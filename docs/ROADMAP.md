@@ -479,7 +479,7 @@ Both change `scripts/story-worktree.sh`.
 Changes only skill and doc text, so it touches no file of Phases 9 to 11. The two
 items share one replay setup.
 
-- [ ] **US-066 Intake gaps from the US-051 cold starts, and the narrowed-scope
+- [x] **US-066 Intake gaps from the US-051 cold starts, and the narrowed-scope
   replay** (normal). Backlog: "Intake Gaps Seen in the US-051 Cold Starts" (three
   sentences in `harness-intake`), and the open check of "A Hard Gate Does Not Say
   What 'Narrowed Scope' Means" (replay tasks A and C with the 2026-12-16 text).
