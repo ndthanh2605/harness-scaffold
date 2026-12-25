@@ -5570,6 +5570,21 @@ case_cdpath_root_lookup() {
   expect_rc 0 "new-story.sh ($w)"
   [ -f "$d/docs/stories/US-950-cdpath-probe.md" ] || case_fail "new-story.sh ($w): no packet in the repository"
   [ ! -e "$d/decoy/docs" ] || case_fail "new-story.sh ($w): wrote into the CDPATH folder"
+  # The installer finds its own checkout from $0; through the decoy it would
+  # fall back to the network source (pointed at a dead address here).
+  local t; t="$(new_repo)"
+  run env CDPATH="$d/decoy" HARNESS_SOURCE_BASE_URL="http://127.0.0.1:9/cdpath-decoy" \
+    bash -c 'cd "$1" && bash scripts/install-harness.sh --dry-run --yes "$2"' _ "$d" "$t"
+  expect_out "Harness source: " "install-harness.sh --dry-run ($w)"
+  expect_no_out "cdpath-decoy" "install-harness.sh --dry-run ($w)"
+  # A relative --source of the doctor names a folder of the repository; the
+  # decoy holds a folder of the same name.
+  mkdir -p "$d/zz-src/scripts" "$d/decoy/zz-src/scripts"
+  printf 'exit 0\n' > "$d/zz-src/scripts/install-harness.sh"
+  printf 'echo "retired  decoy-source-used"\n' > "$d/decoy/zz-src/scripts/install-harness.sh"
+  run env CDPATH="$d/decoy" bash -c 'cd "$1" && bash scripts/harness-doctor.sh --source zz-src' _ "$d"
+  expect_rc 0 "harness-doctor.sh --source zz-src ($w)"
+  expect_no_out "decoy" "harness-doctor.sh --source zz-src ($w)"
 }
 
 ALL_CASES=(

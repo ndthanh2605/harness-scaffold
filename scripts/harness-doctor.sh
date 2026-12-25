@@ -73,7 +73,7 @@ ROOT="$PWD"
 
 if [ -n "$source_dir" ]; then
   [ -d "$source_dir" ] || die "--source '$source_dir' is not a directory"
-  source_dir="$(cd "$source_dir" && pwd)" || die "cannot enter --source '$source_dir'"
+  source_dir="$(CDPATH='' cd -- "$source_dir" && pwd)" || die "cannot enter --source '$source_dir'"
   [ -f "$source_dir/scripts/install-harness.sh" ] \
     || die "--source '$source_dir' has no scripts/install-harness.sh — give the folder of a harness clone"
 fi
