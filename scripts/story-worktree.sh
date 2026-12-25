@@ -61,23 +61,28 @@ parse_id() {
 }
 parse_id "$WANT" || fail "ID '$WANT' should look like US-007, E07-US-007 or top-US-007"
 
-CALLER_TOP="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+# Each process is slow on Git Bash, so a git call is made where its answer is
+# first needed, once: the caller's top folder in cmd_remove, origin in
+# resolve_main.
+CALLER_PWD="$PWD"
 case "$0" in */*) CDPATH='' cd -- "${0%/*}/.." ;; *) cd .. ;; esac
 # The packet lister beside this script: the rule every harness script shares.
-LISTER="$PWD/scripts/list-packets.sh"
-# Read once and again after a worktree is added: each process is slow on Git
-# Bash. The first entry is always the main working tree. Work from there, so
-# every linked worktree gives the same answers.
+# find_packet sources it and runs its git in this folder, as the script would.
+LISTER="$PWD/scripts/list-packets.sh" LISTER_ROOT="$PWD"
+# Read once and again after a worktree is added. The first entry is always the
+# main working tree. Work from there, so every linked worktree gives the same
+# answers.
 WT_LIST="$(git worktree list --porcelain)"
 MAIN_TREE="${WT_LIST%%$'\n'*}"
 case "$MAIN_TREE" in "worktree "*) MAIN_TREE="${MAIN_TREE#worktree }" ;; *) MAIN_TREE="" ;; esac
 cd "$MAIN_TREE"
+WT_ROOT="${STORY_WORKTREE_DIR:-$MAIN_TREE.worktrees}"
 
 # Key under branch.<story branch> in the git config: the folder being deleted.
 LEFT_KEY=storyWorktreeLeft
 
-HAS_ORIGIN=0
-if git remote get-url origin >/dev/null 2>&1; then HAS_ORIGIN=1; fi
+# Filled on first use (an exported variable of the same name is not trusted).
+HAS_ORIGIN=0 COMMON_DIR="" LISTED_REF=""
 
 # With an origin, only its refs count: a commit on local main is not landed.
 # Sets MAIN (empty when none is found); a found ref is already a commit.
@@ -86,7 +91,9 @@ main_ref() {
   MAIN=""
   if [ -n "${DEVIATION_MAIN:-}" ]; then MAIN="$DEVIATION_MAIN"; return; fi
   if [ "$HAS_ORIGIN" -eq 1 ]; then
-    refs="$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null || true) origin/main origin/master"
+    # exec: a $( ) with a redirect otherwise costs a fork more.
+    refs="$(exec git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null)" || true
+    refs="$refs origin/main origin/master"
   fi
   for r in $refs; do
     if git rev-parse --verify --quiet "${r}^{commit}" >/dev/null; then MAIN="$r"; return; fi
@@ -95,6 +102,7 @@ main_ref() {
 
 # Refresh the remote refs and set MAIN.
 resolve_main() {
+  if git remote get-url origin >/dev/null 2>&1; then HAS_ORIGIN=1; fi
   if [ "$HAS_ORIGIN" -eq 1 ] && ! git fetch -q origin; then
     log "warn: git fetch failed; using the last fetched state of origin."
   fi
@@ -113,12 +121,13 @@ resolve_main() {
 # MAIN comes from origin/HEAD, which a fetch does not move. Say so when it is
 # unset or is not the remote's default branch: MAIN may then be an old branch.
 warn_origin_head() {
-  local a b c head default=""
+  local a b c head remote default=""
   if [ "$HAS_ORIGIN" -eq 0 ] || [ -n "${DEVIATION_MAIN:-}" ]; then return 0; fi
-  head="$(git symbolic-ref --quiet refs/remotes/origin/HEAD || true)"
+  head="$(exec git symbolic-ref --quiet refs/remotes/origin/HEAD)" || true
+  remote="$(exec git ls-remote --symref origin HEAD 2>/dev/null)" || true
   while read -r a b c; do
     if [ "$a $c" = "ref: HEAD" ]; then default="${b#refs/heads/}"; fi
-  done < <(git ls-remote --symref origin HEAD 2>/dev/null || true)
+  done <<< "$remote"
   if [ -z "$head" ]; then
     log "warn: origin/HEAD is not set, so $MAIN is taken as the main branch (the remote's default: ${default:-unknown}) — run: git remote set-head origin -a"
   elif [ -n "$default" ] && [ "$head" != "refs/remotes/origin/$default" ]; then
@@ -138,7 +147,7 @@ find_worktree() {
       "branch $want") WT="$p"; WT_STATE=ok; break ;;
       detached)
         if [ "${p##*/}" = "$name" ]; then WT="$p"; WT_STATE=detached; fi
-        gitdir="$(git -C "$p" rev-parse --absolute-git-dir 2>/dev/null || true)"
+        gitdir="$(exec git -C "$p" rev-parse --absolute-git-dir 2>/dev/null)" || true
         for f in "$gitdir/rebase-merge/head-name" "$gitdir/rebase-apply/head-name"; do
           if [ -f "$f" ] && [ "$(cat "$f")" = "$want" ]; then WT="$p"; WT_STATE=detached; fi
         done ;;
@@ -167,21 +176,47 @@ names_story() {
 }
 
 # The story's local branch, into BRANCH (empty if none), from the id alone.
+# STORY_REFS keeps the full names, for cmd_start's check of the branch.
 find_branch() {
-  local b found="" n=0
+  local b found="" n=0 refs
+  refs="$(git for-each-ref --format='%(refname) %(refname:short)' refs/heads/story/)" || true
+  STORY_REFS=$'\n'
   while IFS= read -r b; do
+    [ -n "$b" ] || continue
+    STORY_REFS="$STORY_REFS${b%% *}"$'\n' b="${b#* }"
     if names_story "${b#story/}"; then found="${found:+$found }$b"; n=$((n + 1)); fi
-  done < <(git for-each-ref --format='%(refname:short)' refs/heads/story/)
+  done <<< "$refs"
   [ "$n" -le 1 ] || fail "several branches carry $WANT: $found — name the epic (E07-$ID) or top-$ID (the story outside an epic), or delete the stale branch."
   BRANCH="$found"
+}
+
+# The packets on MAIN, into LISTED, read once per run: status_on_main asks again
+# for each blocker. A lister that defines list_packets_ref is sourced, which
+# saves a bash; any other (an older copy, or none) runs as a script, as before.
+list_main_packets() {
+  local src=""
+  if [ "${LISTED_REF:-}" = "$MAIN" ]; then return 0; fi
+  { IFS= read -r -d '' src < "$LISTER"; } 2>/dev/null || true
+  if [[ "$src" = *$'\nlist_packets_ref() {\n'* ]]; then
+    # shellcheck source=scripts/list-packets.sh
+    source "$LISTER" || return 1
+    if ! list_packets_ref "$MAIN" packets "$LISTER_ROOT"; then
+      printf "list-packets.sh: cannot read the tree of '%s'\n" "$MAIN" >&2   # its die
+      return 1
+    fi
+    LISTED="${LP_LIST%$'\n'}"
+  else
+    LISTED="$(bash "$LISTER" --ref "$MAIN")" || return 1
+  fi
+  LISTED_REF="$MAIN"
 }
 
 # The name of the story's packet on MAIN, into NAME: <ID>-<slug>, with the epic
 # in front for a packet in an epic folder, and its file into PACKET. Refuses
 # when several packets carry the ID, and when none does unless $1 is remove.
 find_packet() {
-  local p src name epic epic_re='^docs/stories/epics/(E[0-9]+)-' found="" ids="" n=0 listed
-  listed="$(bash "$LISTER" --ref "$MAIN")" \
+  local p src name epic epic_re='^docs/stories/epics/(E[0-9]+)-' found="" ids="" n=0
+  list_main_packets \
     || fail "could not list the story packets on $MAIN with scripts/list-packets.sh — restore it from the harness (install-harness.sh --update)."
   while IFS= read -r p; do
     [ -n "$p" ] || continue
@@ -195,15 +230,16 @@ find_packet() {
     if [ -n "$TOP" ] && [ -n "$epic" ]; then continue; fi
     NAME="${epic:+$epic-}$name" NAME_EPIC="$epic" PACKET="$src"
     found="${found:+$found, }$NAME" ids="${ids:+$ids, }${epic:-top}-$ID"; n=$((n + 1))
-  done <<< "$listed"
+  done <<< "$LISTED"
   [ "$n" -gt 0 ] || [ "${1:-}" = remove ] || fail "no packet for ${QUAL:+$QUAL-}$ID on $MAIN — commit the packet there and push it first."
   [ "$n" -le 1 ] || [ -z "$QUAL" ] \
     || fail "several packets carry ${QUAL}-$ID on $MAIN: $found — rename or delete all but one there."
   [ "$n" -le 1 ] || fail "several packets carry $ID on $MAIN: $found — name one: $ids."
 }
 
-# The '## Status' value of story $1 on MAIN. A subshell: find_packet sets globals.
-status_on_main() (
+# The '## Status' value of story $1 on MAIN. Call it only in $( ): find_packet
+# sets globals, and a subshell of its own would cost a fork more.
+status_on_main() {
   parse_id "$1"
   find_packet
   git show "$MAIN:$PACKET" | awk '
@@ -211,7 +247,7 @@ status_on_main() (
     want && NF { gsub(/[[:space:]]/, ""); print; want = 0; seen = 1 }
     !seen && /^## Status/ { want = 1 }
   '
-)
+}
 
 # Refuses a story whose packet lists a blocker that is not done on MAIN. Only the
 # heading "## Blocked By" (any case and blanks) opens the section. A line of it is
@@ -222,13 +258,16 @@ status_on_main() (
 # refused, so no blocker is passed over unread. awk marks each such case with a
 # line that starts with \001.
 check_blockers() {
-  local section line rest b st blockers="" open="" items=0
+  local content section line rest b st blockers="" open="" items=0
   # Groups 2 and 5: the ID, and what follows it (and its slug, if written).
   local id='((E[0-9]+-|top-)?[A-Za-z]+-[0-9]+)(-[A-Za-z0-9_-]*)?([^A-Za-z0-9].*)?$'
   local first="^[[:space:]]*([-*+]|[0-9]+[.)])?[[:space:]]*$id"
   local more="^([[:space:],;&+/]|and[[:space:]])*$id"
   local none='^[[:space:]]*([-*+]|[0-9]+[.)])?[[:space:]]*[Nn]one\.?[[:space:]]*$'
-  section="$(git show "$MAIN:$PACKET" | awk '
+  # Two processes, not three: a pipe in $( ) costs a fork of its own. A packet
+  # is text, so a variable holds it whole (trailing blank lines change nothing).
+  if ! content="$(exec git show "$MAIN:$PACKET")" \
+    || ! section="$(exec awk '
     { sub(/\r$/, ""); r = tolower($0) }
     !loose && r ~ /^[ \t]?[ \t]?[ \t]?#+[ \t]+\**blocked[ \t]+by\**[ \t]*(:|#+)?[ \t]*(<!--.*)?$/ { loose = $0 }
     { gsub(/<!--.*-->/, "", r) }
@@ -245,7 +284,9 @@ check_blockers() {
       if (loose && !seen) print "\001loose" loose
       if (comment && heading) print "\001comment"
     }
-  ')" || fail "could not read $PACKET on $MAIN — run: git fetch origin, then start again."
+  ' <<< "$content")"; then
+    fail "could not read $PACKET on $MAIN — run: git fetch origin, then start again."
+  fi
   while IFS= read -r line; do
     [ -n "$line" ] || continue
     if [ "$line" = $'\001fence' ]; then
@@ -272,8 +313,6 @@ check_blockers() {
   [ -z "$open" ] || fail "$NAME is blocked by $open — land each with status done on $MAIN. Ask the human before you take one out of ## Blocked By in the packet there."
 }
 
-worktree_root() { printf '%s\n' "${STORY_WORKTREE_DIR:-$MAIN_TREE.worktrees}"; }
-
 cmd_start() {
   local root path
   resolve_main
@@ -289,13 +328,13 @@ cmd_start() {
   [ "$WT" != "$MAIN_TREE" ] || fail "$BRANCH is checked out in the main working tree — switch that tree to another branch first."
   refuse_missing
   if [ -z "$WT" ]; then
-    root="$(worktree_root)"
+    root="$WT_ROOT"
     path="$root/$NAME"
     [ ! -e "$path" ] || fail "$path already exists and is not the worktree of $BRANCH — move it away, or set STORY_WORKTREE_DIR."
-    mkdir -p "$root"
+    [ -d "$root" ] || mkdir -p "$root"
     # --no-track: with the main branch as upstream, a plain pull or push on the
-    # story branch would act on the main branch.
-    if git rev-parse --verify --quiet "refs/heads/$BRANCH" >/dev/null; then
+    # story branch would act on the main branch. find_branch listed the branch.
+    if [[ "$STORY_REFS" = *$'\n'"refs/heads/$BRANCH"$'\n'* ]]; then
       git worktree add -q "$path" "$BRANCH" || fail "git worktree add failed for $BRANCH at $path."
     else
       git worktree add -q --no-track -b "$BRANCH" "$path" "$MAIN" || fail "git worktree add failed for $BRANCH at $path."
@@ -319,19 +358,37 @@ cmd_path() {
 # The first existing file of worktree $1 whose changes the index flags
 # skip-worktree or assume-unchanged hide from git status, into HIDDEN.
 find_hidden() {
-  local line
+  local line listing
   HIDDEN=""
+  listing="$(git -C "$1" -c core.quotePath=false ls-files -v)" || true
   while IFS= read -r line; do
     case "$line" in
       [a-z]' '*|S' '*) if [ -e "$1/${line#? }" ]; then HIDDEN="${line#? }"; return; fi ;;
     esac
-  done < <(git -C "$1" -c core.quotePath=false ls-files -v)
+  done <<< "$listing"
+}
+
+# Whether ls -A "$1" would print anything, with no process: a folder with an
+# entry, or anything else that is there (a file, a link, a dangling link). A
+# pattern that matches nothing stays as written and is not there.
+ls_lists() {
+  local e
+  if [ ! -d "$1" ]; then [ -e "$1" ] || [ -L "$1" ]; return; fi
+  for e in "$1"/* "$1"/.[!.]* "$1"/..?*; do
+    if [ -e "$e" ] || [ -L "$e" ]; then return 0; fi
+  done
+  return 1
+}
+
+# The repository's git folder, into COMMON_DIR: asked once, by the first caller.
+common_dir() {
+  [ -n "${COMMON_DIR:-}" ] || COMMON_DIR="$(git rev-parse --git-common-dir)"
 }
 
 # Refuse while a folder of this story other than WT exists: a worktree with the
 # story's name on another branch, or what a delete that failed left behind.
 refuse_leftover() {
-  local line p b admin name="${BRANCH#story/}"
+  local line p b admin name="${BRANCH#story/}" left=""
   while IFS= read -r line; do
     case "$line" in
       "worktree "*) p="${line#worktree }" b="" ;;
@@ -351,7 +408,8 @@ refuse_leftover() {
   # git keeps the name of a worktree's first folder, also after a move. With no
   # worktree on the branch, remove would delete it and leave a moved one behind.
   if [ -n "$BRANCH" ] && [ -z "$WT" ]; then
-    for admin in "$(git rev-parse --git-common-dir)/worktrees/$name"*; do
+    common_dir
+    for admin in "$COMMON_DIR/worktrees/$name"*; do
       # git adds digits when the name is taken.
       [[ "${admin##*/}" =~ ^"$name"[0-9]*$ ]] || continue
       p="$(cat "$admin/gitdir" 2>/dev/null || true)"; p="${p%/.git}"
@@ -361,21 +419,21 @@ refuse_leftover() {
       fail "the story's worktree $p was moved and is not on $BRANCH — check that branch out there, or keep the folder and run start $WANT; then run remove again."
     done
   fi
+  # The folders to look at, one per line (an empty line is skipped below).
+  if [ -n "$BRANCH" ]; then
+    left="$(git config --get "branch.$BRANCH.$LEFT_KEY")" || true
+    left="${left:+$left$'\n'}$WT_ROOT/$name"
+  else
+    for p in "$WT_ROOT"/*; do
+      if names_story "${p##*/}"; then left="${left:+$left$'\n'}$p"; fi
+    done
+  fi
   while IFS= read -r p; do
     if [ ! -e "$p" ] || [ "$p" -ef "$WT" ]; then continue; fi
     # A shared STORY_WORKTREE_DIR can hold another repository's worktree.
     if [ -e "$p/.git" ] && git -C "$p" rev-parse --git-dir >/dev/null 2>&1; then continue; fi
     fail "the folder $p is left from this story, but git has no worktree there — close programs that use it, copy out what you need, remove any link in it, delete it, then run this again."
-  done < <(
-    if [ -n "$BRANCH" ]; then
-      git config --get "branch.$BRANCH.$LEFT_KEY" || true
-      printf '%s\n' "$(worktree_root)/$name"
-    else
-      for p in "$(worktree_root)"/*; do
-        if names_story "${p##*/}"; then printf '%s\n' "$p"; fi
-      done
-    fi
-  )
+  done <<< "$left"
 }
 
 # Git Bash shows a junction whose target is a volume path as a plain folder, so
@@ -487,7 +545,7 @@ find_links() {
   n="${#LINKS[@]}"
   [ "$n" -gt 0 ] || return 0
   ended=0
-  if [ "$(git config --bool core.ignorecase || true)" = true ]; then magic=literal,icase; fi
+  if [ "$(git config --bool core.ignorecase)" = true ]; then magic=literal,icase; fi
   while IFS= read -r -d '' t; do
     if [ -z "$t" ]; then ended=1; continue; fi
     for ((i = 0; i < n; i++)); do
@@ -510,9 +568,9 @@ find_links() {
 # or bisecting it.
 delete_branch() {
   local common trees
-  common="$(git rev-parse --git-common-dir)"
+  common_dir; common="$COMMON_DIR"
   trees="$(git worktree list --porcelain)"
-  if grep -qxF "branch refs/heads/$BRANCH" <<< "$trees" \
+  if [[ $'\n'"$trees"$'\n' = *$'\n'"branch refs/heads/$BRANCH"$'\n'* ]] \
     || grep -qxF -e "$BRANCH" -e "refs/heads/$BRANCH" \
       "$common"/{BISECT_START,rebase-*/head-name,rebase-merge/update-refs} \
       "$common"/worktrees/*/{BISECT_START,rebase-*/head-name,rebase-merge/update-refs} 2>/dev/null; then
@@ -525,7 +583,7 @@ delete_branch() {
 }
 
 cmd_remove() {
-  local status gitdir ignored p tip
+  local status gitdir ignored p tip caller_top staged nl=$'\n' line_out
   find_branch
   WT=""
   if [ -z "$BRANCH" ]; then refuse_leftover; log "skip: no story branch for $WANT, nothing to remove."; exit 0; fi
@@ -539,7 +597,8 @@ cmd_remove() {
   if [ -n "$WT" ]; then
     [ "$WT" != "$MAIN_TREE" ] || fail "$BRANCH is checked out in the main working tree — switch that tree to another branch first."
     [ "$WT_STATE" = ok ] || fail "HEAD in $WT is not on $BRANCH — finish or abort the rebase, or check the branch out."
-    [ "$(git -C "$WT" rev-parse --show-toplevel)" != "$CALLER_TOP" ] \
+    caller_top="$(exec git -C "$CALLER_PWD" rev-parse --show-toplevel 2>/dev/null)" || true
+    [ "$(git -C "$WT" rev-parse --show-toplevel)" != "$caller_top" ] \
       || fail "you are inside $WT — cd to $MAIN_TREE and run this again."
     status="$(git -C "$WT" status --porcelain --untracked-files=all)" \
       || fail "git status failed in $WT — fix the error above first."
@@ -557,7 +616,7 @@ cmd_remove() {
       fail "an unfinished git am in $WT still holds patches — finish it, or drop them with: git am --quit"
     elif [ -e "$gitdir/rebase-merge" ] || [ -e "$gitdir/rebase-apply" ]; then
       fail "an unfinished rebase in $WT can hold uncommitted changes in its autostash — finish it, or run: git rebase --quit (it moves them to git stash)"
-    elif [ -n "$(ls -A "$gitdir/NOTES_MERGE_WORKTREE" 2>/dev/null || true)" ]; then
+    elif ls_lists "$gitdir/NOTES_MERGE_WORKTREE"; then
       fail "an unfinished notes merge in $WT holds its conflicts — run: git notes merge --commit (or --abort)"
     fi
   fi
@@ -567,7 +626,8 @@ cmd_remove() {
   if [ -n "$WT" ]; then
     # What git worktree remove refuses, refused here before anything is unlinked.
     [ ! -e "$gitdir/locked" ] || fail "$WT is locked — run: git worktree unlock '$WT'"
-    if [ -n "$(ls -A "$gitdir/modules" 2>/dev/null || true)" ] || git -C "$WT" ls-files -s | grep '^160000 ' >/dev/null; then
+    if ls_lists "$gitdir/modules" \
+      || { staged="$(git -C "$WT" ls-files -s)" && [[ "$nl$staged" = *"$nl"'160000 '* ]]; }; then
       fail "$WT has submodules, and git does not remove such a worktree — ask the human how to proceed."
     fi
     [ ! -L "$WT" ] || fail "$WT is a link — move the worktree back to that path, or run: git worktree repair <real path>"
@@ -575,9 +635,11 @@ cmd_remove() {
     refuse_mounts "$WT"
     refuse_unseen_junctions "$WT"
     find_links "$WT"
-    ignored="$(git -C "$WT" -c core.quotePath=false status --porcelain --ignored --untracked-files=normal \
-      | sed 's/^!! /ignored: /')" \
+    ignored="$(git -C "$WT" -c core.quotePath=false status --porcelain --ignored --untracked-files=normal)" \
       || fail "git status failed in $WT — fix the error above first."
+    # Each line's "!! " becomes "ignored: ", as sed 's/^!! /ignored: /' would.
+    line_out="${nl}ignored: " ignored="$nl$ignored"
+    ignored="${ignored//"$nl!! "/$line_out}"; ignored="${ignored#"$nl"}"
     # Every check has passed. Note the folder on the branch first (deleting the
     # branch drops the note), so that a delete cut short is not forgotten.
     git config "branch.$BRANCH.$LEFT_KEY" "$WT" || fail "could not write to the git config; run this again."

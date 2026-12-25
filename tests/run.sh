@@ -5843,6 +5843,27 @@ case_cdpath_root_lookup() {
   expect_no_out "decoy" "harness-doctor.sh --source zz-src ($w)"
 }
 
+# US-088: remove reads the worktree's git folder with no ls process. A folder
+# whose only entry is a dot file counts, a modules folder with an entry means
+# submodules, and an empty notes-merge folder holds nothing.
+case_story_worktree_remove_git_dir_entries() {
+  local d w g; d="$(mk_started_repo)"; w="$d.wt/US-101-alpha"
+  g="$(git -C "$w" rev-parse --absolute-git-dir)"
+  mkdir "$g/NOTES_MERGE_WORKTREE"; : > "$g/NOTES_MERGE_WORKTREE/.note"
+  wt "$d" remove US-101
+  expect_rc 1 "remove (notes merge with a dot file only)"
+  expect_out "git notes merge" "remove (notes merge with a dot file only)"
+  rm "$g/NOTES_MERGE_WORKTREE/.note"
+  mkdir -p "$g/modules/sub"
+  wt "$d" remove US-101
+  expect_rc 1 "remove (a modules folder in the git folder)"
+  expect_out "has submodules" "remove (a modules folder in the git folder)"
+  rm -r "$g/modules"
+  wt "$d" remove US-101
+  expect_rc 0 "remove (an empty notes-merge folder)"
+  [ ! -e "$w" ] || case_fail "remove (an empty notes-merge folder): the worktree is still there"
+}
+
 ALL_CASES=(
   scout_hook_wrapper scout_install_merge scout_install_refusals scout_install_modes
   scout_registered_command scout_install_status scout_python_isolated
@@ -6002,6 +6023,7 @@ ALL_CASES=(
   script_conventions
   script_conventions_more
   cdpath_root_lookup
+  story_worktree_remove_git_dir_entries
 )
 
 if [ -n "${TESTS_ONLY:-}" ]; then

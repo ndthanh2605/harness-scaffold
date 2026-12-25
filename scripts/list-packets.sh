@@ -36,6 +36,56 @@
 #
 set -uo pipefail
 
+# Sourced (story-worktree.sh does, to skip a bash per call), this file only
+# defines lp_keep and list_packets_ref, and keeps the caller's folder; the
+# options above are the ones story-worktree.sh already sets.
+
+# The story ID at the start of a file name: <ID> alone or <ID>-<more>.
+lp_id_re='^[A-Za-z]+-[0-9]+(-|$)'
+# An epic folder's name: E, one or more digits, a dash.
+lp_epic_re='^E[0-9]+-'
+
+# Adds $1 to LP_LIST when it is a packet or a workpad that $2 (packets, workpads
+# or all) asks for. $1 is a path from the root; case patterns let * match a
+# slash, so each level is checked.
+lp_keep() {
+  local p="${1#docs/stories/}" kind="" name=""
+  case "$p" in
+    epics/*/*)
+      p="${p#epics/}"
+      if ! [[ "${p%%/*}" =~ $lp_epic_re ]]; then return 0; fi
+      p="${p#*/}" ;;
+  esac
+  case "$p" in
+    */*/*) return 0 ;;
+    */execplan.md) kind=packets ;;
+    */workpad.md) kind=workpads ;;
+    */*) return 0 ;;
+    *.workpad.md) kind=workpads name="${p%.workpad.md}" ;;
+    *.md) kind=packets name="${p%.md}" ;;
+    *) return 0 ;;
+  esac
+  if [ -n "$name" ] && ! [[ "$name" =~ $lp_id_re ]]; then return 0; fi
+  if [ "$2" = all ] || [ "$2" = "$kind" ]; then LP_LIST="$LP_LIST$1"$'\n'; fi
+}
+
+# The paths in the tree of rev $1 that $2 asks for, read in the repository at
+# folder $3, into LP_LIST: one per line, each line ending in a newline. Returns
+# 2 when the tree cannot be read.
+list_packets_ref() {
+  local tree meta path
+  LP_LIST=""
+  tree="$(exec git -C "$3" -c core.quotePath=false ls-tree -r "$1" -- docs/stories 2>/dev/null)" \
+    || return 2
+  # "<mode> <type> <object>\t<path>"; mode 120000 is a link, 160000 a submodule.
+  while IFS=$'\t' read -r meta path; do
+    case "$meta" in 120000\ *|160000\ *|'') continue ;; esac
+    lp_keep "$path" "$2"
+  done <<< "$tree"
+}
+
+if [ "${BASH_SOURCE[0]}" != "$0" ]; then return 0; fi
+
 die() { printf 'list-packets.sh: %s\n' "$1" >&2; exit 2; }
 
 ref="" have_ref=0 want=packets
@@ -51,48 +101,18 @@ done
 
 case "$0" in */*) CDPATH='' cd -- "${0%/*}/.." ;; *) cd .. ;; esac || die "cannot enter the repository root"
 
-# The story ID at the start of a file name: <ID> alone or <ID>-<more>.
-id_re='^[A-Za-z]+-[0-9]+(-|$)'
-# An epic folder's name: E, one or more digits, a dash.
-epic_re='^E[0-9]+-'
-
-# Prints $1 when it is a packet or a workpad that $want asks for. $1 is a path
-# from the root; case patterns let * match a slash, so each level is checked.
-keep() {
-  local p="${1#docs/stories/}" kind="" name=""
-  case "$p" in
-    epics/*/*)
-      p="${p#epics/}"
-      if ! [[ "${p%%/*}" =~ $epic_re ]]; then return 0; fi
-      p="${p#*/}" ;;
-  esac
-  case "$p" in
-    */*/*) return 0 ;;
-    */execplan.md) kind=packets ;;
-    */workpad.md) kind=workpads ;;
-    */*) return 0 ;;
-    *.workpad.md) kind=workpads name="${p%.workpad.md}" ;;
-    *.md) kind=packets name="${p%.md}" ;;
-    *) return 0 ;;
-  esac
-  if [ -n "$name" ] && ! [[ "$name" =~ $id_re ]]; then return 0; fi
-  if [ "$want" = all ] || [ "$want" = "$kind" ]; then printf '%s\n' "$1"; fi
-}
-
 if [ "$have_ref" -eq 1 ]; then
-  tree="$(git -c core.quotePath=false ls-tree -r "$ref" -- docs/stories 2>/dev/null)" \
-    || die "cannot read the tree of '$ref'"
-  # "<mode> <type> <object>\t<path>"; mode 120000 is a link, 160000 a submodule.
-  while IFS=$'\t' read -r meta path; do
-    case "$meta" in 120000\ *|160000\ *|'') continue ;; esac
-    keep "$path"
-  done <<< "$tree"
+  list_packets_ref "$ref" "$want" . || die "cannot read the tree of '$ref'"
+  printf '%s' "$LP_LIST"
 else
+  LP_LIST=""
   shopt -s nullglob
   for f in docs/stories/*-[0-9]*.md docs/stories/*/execplan.md docs/stories/*/workpad.md \
            docs/stories/epics/E[0-9]*-*/*-[0-9]*.md \
            docs/stories/epics/E[0-9]*-*/*/execplan.md \
            docs/stories/epics/E[0-9]*-*/*/workpad.md; do
-    if [ -f "$f" ] && [ ! -L "$f" ]; then keep "$f"; fi
-  done | LC_ALL=C sort
+    if [ -f "$f" ] && [ ! -L "$f" ]; then lp_keep "$f" "$want"; fi
+  done
+  # A here-string, not a pipe from the loop: one process fewer.
+  if [ -n "$LP_LIST" ]; then LC_ALL=C sort <<< "${LP_LIST%$'\n'}"; fi
 fi
