@@ -67,6 +67,60 @@ new_fixture() { copy_template "$TPL_FIXTURE" fx; }
 # An empty git repo; prints its path.
 new_repo() { copy_template "$TPL_REPO" repo; }
 
+# --- Templates of the costliest fixtures (US-085) ------------------------------
+# mk_wt_repo, mk_started_repo, mk_update_repos and mk_installed_repo each cost
+# tens of processes. When a run selects more than one case, start_templates
+# (see the driver) builds each of them once, in the background, with the same
+# function a case calls, while the first cases run. A case that needs one waits
+# for its build to end (a read on a pipe that closes then, so no process),
+# copies it, and rewrites the copied paths in the git files that hold them. Where
+# there is no template (a run of one case, or a build that failed), the case
+# builds its own fixture, as before: a template changes what a fixture costs,
+# never what it holds.
+
+# tpl_src <name>: waits for template <name>'s build to end; sets TPL_SRC to the
+# lines of $WORK/tpl-<name>.path (the built paths). Fails when there is none.
+tpl_src() {
+  local fd="TPL_FD_$1"
+  [ -n "${!fd:-}" ] || return 1
+  read -r -u "${!fd}" _ || true
+  [ -s "$WORK/tpl-$1.path" ] || return 1
+  IFS= read -r -d '' TPL_SRC < "$WORK/tpl-$1.path" || true
+}
+
+# new_path <stem>: sets REPLY to a path $WORK/<stem>.<n> that does not exist.
+new_path() {
+  REPLY="$WORK/$1.$BASHPID"
+  while [ -e "$REPLY" ] || [ -e "$REPLY.origin" ] || [ -e "$REPLY.wt" ]; do REPLY="$WORK/$1.$BASHPID.$RANDOM"; done
+}
+
+# rebase_paths <old> <new> <file...>: replaces each "/<old>" with "/<new>" in
+# the files (<old> and <new> are folder names under $WORK), with builtins
+# only. Git writes the path in POSIX or in Windows form; the name is in both.
+rebase_paths() {
+  local old="/$1" new="/$2" f s; shift 2
+  for f in "$@"; do
+    [ -f "$f" ] || continue
+    IFS= read -r -d '' s < "$f" || true
+    printf '%s' "${s//"$old"/"$new"}" > "$f"
+  done
+}
+
+# tpl_copy_repo <name>: copies template <name>, a repo from mk_wt_repo or
+# mk_started_repo with its <path>.origin and any <path>.wt; prints the copy's
+# path. Fails when there is no template.
+tpl_copy_repo() {
+  local src d x
+  tpl_src "$1" || return 1
+  src="${TPL_SRC%$'\n'}"
+  new_path wt; d="$REPLY"
+  for x in "" .origin .wt; do
+    if [ -e "$src$x" ]; then cp -R "$src$x" "$d$x"; fi
+  done
+  rebase_paths "${src##*/}" "${d##*/}" "$d/.git/config" "$d"/.git/worktrees/*/gitdir "$d.wt"/*/.git
+  printf '%s\n' "$d"
+}
+
 gcommit() {  # $1 = repo, $2 = message, rest = git commit options; commits whatever is staged
   git -C "$1" -c user.name=tests -c user.email=tests@example.invalid commit -q -m "$2" "${@:3}"
 }
@@ -1322,6 +1376,11 @@ case_install_update_current_claude_block() {
 # version 2 does not.
 mk_update_repos() {
   local f
+  if tpl_src update; then
+    new_path fx; D="$REPLY"; cp -R "${TPL_SRC%%$'\n'*}" "$D"
+    f="${TPL_SRC#*$'\n'}"; new_path repo; T="$REPLY"; cp -R "${f%$'\n'}" "$T"
+    return 0
+  fi
   D="$(new_fixture)"; T="$(new_repo)"; slim_manifest "$D"
   # As in a real clone: LF in the history, also when this checkout has CRLF files.
   git -C "$D" config core.autocrlf input
@@ -2375,7 +2434,9 @@ case_open_deviation_in_doubt_fails() {
 # A scan repo plus story-worktree.sh and a bare origin holding main; local main
 # is one unpushed commit ahead. Prints its path; worktrees go to <path>.wt.
 mk_wt_repo() {
-  local d e; d="$(mk_scan_repo)"; e="$d/docs/stories/epics"
+  local d e
+  tpl_copy_repo wt && return 0
+  d="$(mk_scan_repo)"; e="$d/docs/stories/epics"
   mkdir -p "$d/scripts" "$d/docs/stories/US-102-beta" "$e/E07-x" "$e/E02-y"
   cp "$BASE/scripts/story-worktree.sh" "$d/scripts/"
   mk_scan_packet "$d/docs/stories/US-101-alpha.md" in_progress src/a.js
@@ -3701,7 +3762,9 @@ unlink_all() { find "$WORK/${WT_LINKS_IN##*/}"* -type l -exec rm -f {} + 2>/dev/
 
 # mk_wt_repo with ignored folders, US-101 started; prints the repo's path.
 mk_started_repo() {
-  local d; d="$(mk_wt_repo)"
+  local d
+  tpl_copy_repo started && return 0
+  d="$(mk_wt_repo)"
   printf 'node_modules\nvendor/\n.env\n.claude/worktrees/\n' >> "$d/.git/info/exclude"
   # For the git commands that commit on their own (stash, rebase --quit, notes):
   # a CI machine has no global identity.
@@ -4938,8 +5001,10 @@ case_trace_check_fails() {
   expect_out 'UNTESTED_MESSAGES entry "new-story.sh|no such message text qq" names no untested message' "traced run, stale entry"
   expect_out 'WINDOWS_ONLY_MESSAGES entry "new-story.sh|no such windows text qq" names no message' "traced run, stale Windows entry"
   expect_out "but the message trace found" "traced run, summary"
-  run env -u BASH_ENV -u TESTS_TRACE_DIR -u TESTS_TIMES TESTS_ONLY=new_story_refusals bash "$d/tests/run.sh"
+  # Any case serves here, so the cheapest one (US-085).
+  run env -u BASH_ENV -u TESTS_TRACE_DIR -u TESTS_TIMES TESTS_ONLY=validate_hook_not_executable bash "$d/tests/run.sh"
   expect_rc 0 "untraced run of one case"
+  expect_out "ok: validate_hook_not_executable" "untraced run of one case"
   expect_no_out "message trace" "untraced run of one case"
 }
 
@@ -5112,11 +5177,27 @@ scout_install() {
   run bash "$1/scripts/install-harness.sh" --directory "$2" --yes "${@:3}"
 }
 
+# mk_installed_repo <fixture>: a new repo holding a plain install from
+# <fixture> after slim_manifest, committed as "before"; prints its path. Every
+# such fixture installs the same files, so the template's copy serves any.
+mk_installed_repo() {
+  local t
+  if tpl_src installed; then
+    new_path repo; t="$REPLY"; cp -R "${TPL_SRC%$'\n'}" "$t"
+  else
+    t="$(new_repo)"
+    scout_install "$1" "$t"
+    expect_rc 0 "install into a new repo (fixture)"
+    git -C "$t" add -A; gcommit "$t" before
+  fi
+  printf '%s\n' "$t"
+}
+
 # Every other byte of settings.json stays, and the entry is there once.
 case_scout_install_merge() {
-  local d t p i f; d="$(new_fixture)"; slim_manifest "$d"
+  local d t p i f pairs=(); d="$(new_fixture)"; slim_manifest "$d"
   p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
-  mkdir -p "$WORK/set"
+  mkdir -p "$WORK/set" "$WORK/set.merged"
   printf '{}' > "$WORK/set/empty"
   printf '{"model": "x", "n": 1.50, "u": "\\u0111 đ"}' > "$WORK/set/one-line"
   printf '{\n    "permissions": {"allow": ["Bash(ls:*)",   "Read"]},\n    "hooks": {\n        "PostToolUse": [\n            {"matcher": "Edit", "hooks": [{"type": "command", "command": "echo ]}"}]}\n        ],\n        "Stop": []\n    }\n}\n' > "$WORK/set/others"
@@ -5130,33 +5211,40 @@ case_scout_install_merge() {
     expect_rc 0 "--with-scout (settings: ${i##*/})"
     expect_out "merged   .claude/settings.json (added the scout hook, backup: .harness-backup/" "--with-scout (settings: ${i##*/})"
     cmp -s "$i" "$(find "$t/.harness-backup" -name settings.json)" || case_fail "--with-scout (settings: ${i##*/}): no backup of the old file"
-    run "$p" - "$i" "$f" <<'PY'
-import json, sys
-old, new = (open(p, "rb").read() for p in sys.argv[1:])
-if not any(new.startswith(old[:k]) and new.endswith(old[k:]) for k in range(len(old) + 1)):
-    sys.exit("existing text changed")
-if b"\r\n" in old and b"\n" in new.replace(b"\r\n", b""):
-    sys.exit("line endings mixed")
-a, b = (json.loads(x.decode("utf-8-sig")) for x in (old, new))
-entry = b["hooks"]["PostToolUse"].pop()
-hook = {"type": "command", "shell": "bash", "timeout": 10,
-        "command": 'f="${CLAUDE_PROJECT_DIR}/scripts/scout-hook.sh"; [ ! -f "$f" ] || bash "$f"'}
-a.setdefault("hooks", {}).setdefault("PostToolUse", [])
-if a != b:
-    sys.exit("other content changed")
-layout = {"others": b'\n            {\n                "matcher"', "crlf-tabs": b'\r\n\t\t"PostToolUse": [\r\n\t\t\t{'}
-if layout.get(sys.argv[1].rsplit("/", 1)[-1], b"") not in new:
-    sys.exit("the entry does not follow the file's indentation")
-if entry != {"matcher": "Grep|Bash", "hooks": [hook]}:
-    sys.exit("wrong entry: %s" % entry)
-PY
-    expect_rc 0 "the merged file (settings: ${i##*/})"
-    cp "$f" "$WORK/merged"
+    cp "$f" "$WORK/set.merged/${i##*/}"; pairs+=("$i" "$WORK/set.merged/${i##*/}")
     scout_install "$d" "$t" --merge --with-scout
     expect_rc 0 "--with-scout, second run (settings: ${i##*/})"
     expect_out "skip     .claude/settings.json (scout hook already registered)" "--with-scout, second run (settings: ${i##*/})"
-    cmp -s "$f" "$WORK/merged" || case_fail "--with-scout, second run changed settings.json (settings: ${i##*/})"
+    cmp -s "$f" "$WORK/set.merged/${i##*/}" || case_fail "--with-scout, second run changed settings.json (settings: ${i##*/})"
   done
+  # Each merged file as the first run left it; one Python for all (US-085).
+  run "$p" - "${pairs[@]}" <<'PY'
+import json, os, sys
+def check(old_path, new_path):
+    old, new = (open(p, "rb").read() for p in (old_path, new_path))
+    if not any(new.startswith(old[:k]) and new.endswith(old[k:]) for k in range(len(old) + 1)):
+        return "existing text changed"
+    if b"\r\n" in old and b"\n" in new.replace(b"\r\n", b""):
+        return "line endings mixed"
+    a, b = (json.loads(x.decode("utf-8-sig")) for x in (old, new))
+    entry = b["hooks"]["PostToolUse"].pop()
+    hook = {"type": "command", "shell": "bash", "timeout": 10,
+            "command": 'f="${CLAUDE_PROJECT_DIR}/scripts/scout-hook.sh"; [ ! -f "$f" ] || bash "$f"'}
+    a.setdefault("hooks", {}).setdefault("PostToolUse", [])
+    if a != b:
+        return "other content changed"
+    layout = {"others": b'\n            {\n                "matcher"', "crlf-tabs": b'\r\n\t\t"PostToolUse": [\r\n\t\t\t{'}
+    if layout.get(os.path.basename(old_path), b"") not in new:
+        return "the entry does not follow the file's indentation"
+    if entry != {"matcher": "Grep|Bash", "hooks": [hook]}:
+        return "wrong entry: %s" % entry
+args = sys.argv[1:]
+bad = ["%s: %s" % (os.path.basename(o), e) for o, n in zip(args[::2], args[1::2]) for e in [check(o, n)] if e]
+print("checked %d" % (len(args) // 2))
+sys.exit("; ".join(bad) if bad else 0)
+PY
+  expect_rc 0 "the merged files"
+  expect_out "checked $(( ${#pairs[@]} / 2 ))" "the merged files"
 }
 
 # A refusal comes before the first write.
@@ -5235,9 +5323,10 @@ case_scout_install_modes() {
   done
   # With it, in every mode; the dry run of each first.
   for mode in "" --merge --override --force --update; do
-    t="$(new_repo)"
-    case "$mode" in ""|--force) ;; *) scout_install "$d" "$t" ;; esac  # --force alone refuses a target with docs/
-    git -C "$t" add -A; gcommit "$t" before --allow-empty
+    case "$mode" in  # --force alone refuses a target with docs/
+      ""|--force) t="$(new_repo)"; gcommit "$t" before --allow-empty ;;
+      *) t="$(mk_installed_repo "$d")" ;;
+    esac
     read -r -a args <<< "$mode"
     scout_install "$d" "$t" "${args[@]}" --with-scout --dry-run
     expect_rc 0 "install $mode --with-scout --dry-run"
@@ -6003,10 +6092,36 @@ elapsed_ms() {  # $1 = an earlier $EPOCHREALTIME; prints the milliseconds since
 # The slowest cases (they run install-harness.sh or story-worktree.sh many
 # times, or the suite itself) start first, so the run does not end waiting on
 # one of them. The summary below keeps the order of CASES.
-SLOW_FIRST_RE='^(trace_check_fails|scout_install_|install_|story_worktree_(remove|rare|start_errors)|harness_check_rare|evidence_stale_)'
+SLOW_FIRST_RE='^(trace_check_fails|scout_install_|install_|story_worktree_(remove|rare|start_errors|blocked_by_)|harness_check_rare|evidence_stale_)'
 ORDER=()
 for c in "${CASES[@]}"; do if [[ "$c" =~ $SLOW_FIRST_RE ]]; then ORDER+=("$c"); fi; done
 for c in "${CASES[@]}"; do if ! [[ "$c" =~ $SLOW_FIRST_RE ]]; then ORDER+=("$c"); fi; done
+
+# The templates (see "Templates of the costliest fixtures"), built in the
+# background. Each read end closes when its build ends; the started template
+# is built from a copy of the wt one.
+tpl_build() {  # $1 = template name; writes the built paths to $WORK/tpl-$1.path
+  local CASE_MSG="$WORK/tpl-$1.msg" paths d
+  unset "TPL_FD_$1"
+  {
+    case "$1" in
+      wt) paths="$(mk_wt_repo)" ;;
+      started) paths="$(mk_started_repo)" ;;
+      # Packed, the history copies as two files, not hundreds.
+      update) mk_update_repos; git -C "$D" repack -a -d -q; paths="$D"$'\n'"$T" ;;
+      installed) d="$(new_fixture)"; slim_manifest "$d"; paths="$(mk_installed_repo "$d")" ;;
+    esac
+    printf '%s\n' "$paths" > "$WORK/tpl-$1.path"
+  } > "$WORK/tpl-$1.log" 2>&1
+}
+TPL_FDS=()
+if [ "${#CASES[@]}" -gt 1 ]; then  # for one case, a template would only add the copy
+  exec {TPL_FD_wt}< <(tpl_build wt)
+  exec {TPL_FD_started}< <(read -r -u "$TPL_FD_wt" _ || true; tpl_build started)
+  exec {TPL_FD_update}< <(tpl_build update)
+  exec {TPL_FD_installed}< <(tpl_build installed)
+  TPL_FDS=("$TPL_FD_wt" "$TPL_FD_started" "$TPL_FD_update" "$TPL_FD_installed")
+fi
 
 T_SETUP="$(elapsed_ms "$T_START")" T_CASES="$EPOCHREALTIME"
 running=0
@@ -6019,6 +6134,8 @@ for c in "${ORDER[@]}"; do
   running=$((running + 1))
 done
 wait || true
+# A build no case waited for may still run; its traced lines count below.
+for c in "${TPL_FDS[@]}"; do read -r -u "$c" _ || true; done
 T_CASES="$(elapsed_ms "$T_CASES")"
 
 failed=0 na=0
