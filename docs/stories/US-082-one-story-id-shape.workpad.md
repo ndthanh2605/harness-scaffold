@@ -64,3 +64,35 @@ None.
 - Left alone: `story_cite_re` (US-<n> citations in shipped files) is about this
   repository's own ID prefix, not the packet ID shape.
 - Close-out 2026-12-25, decided by the orchestrator: status `done`. Verified in one final `validate.sh quick` pass after all Phase 16 stories landed.
+
+## Backfill review (2026-12-25)
+
+Independent post-landing review (harness-supervise checks) on main `4093cca`,
+branch `review/phase16-a`. Red-before: detached worktree at `3ff89be^` with
+main's `tests/run.sh` copied in.
+
+- `TESTS_ONLY="packet_listers_agree deviation_scan_epic_branch status_gate_claim_any_id_shape evidence_stale_any_id_shape" bash tests/run.sh`
+  - at `3ff89be^`: 4 of 4 failed (lister got six packets, not nine;
+    `story/E7-US-007-o` found no packet in epic E7; ROADMAP `[x]` naming
+    BUG-012 passed with exit 0; no evidence warning for BUG-901).
+  - at `4093cca` (main): 4 of 4 passed.
+- Declared Files match the touched files of `3ff89be` and `3588dc7` exactly.
+  Deviations: none recorded, none found.
+- AC1–AC5 met. No added line in a shipped file cites a repository story ID
+  (the one `US-007, BUG-001` in `scripts/harness-check.sh` is an example). No
+  remaining two-digit epic glob or `US-`-only reader in shipped scripts
+  (`story_cite_re` is this repository's own citation rule, by design).
+- No L3 touch. No ledger row: the findings below are nits, not a missed
+  criterion.
+
+Findings:
+
+- nit — `scripts/harness-check.sh:733` (`ev_declared`): the bundle-document
+  test widened from a name starting `US-<digits>` to any `<letters>-<digits>`
+  name. A high-risk bundle document named like `phase-2.md` or `rollout-1.md`
+  that holds a ```files block is now attributed to itself instead of the
+  bundle's `execplan.md`, so the bundle story's evidence warning misses those
+  declared files. The template names (design, overview, validation, workpad)
+  are unaffected. Suggested fix: tell the awk which files are normal packets
+  (pass the `normal_stories` list or a marker) rather than deciding from the
+  file name.

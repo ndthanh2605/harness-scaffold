@@ -56,3 +56,50 @@ None.
 - 2026-12-25: This repository's index holds CRLF only in
   `docs/stories/US-055-artifacts/runs/`, which the anchored allowlist still exempts.
 - Close-out 2026-12-25, decided by the orchestrator: status `done`. Verified in one final `validate.sh quick` pass after all Phase 16 stories landed.
+
+## Backfill review (2026-12-25)
+
+Independent post-landing review (harness-supervise checks) on main `4093cca`,
+branch `review/phase16-a`. Red-before: detached worktree at `450f864^` with
+main's `tests/run.sh` copied in (Windows, Git Bash), and a WSL Debian clone
+(bash 5.2, user namespaces available) for the Linux-only cases.
+
+- `TESTS_ONLY="no_committed_crlf story_id_citation decision_citation citation_unreadable_file story_worktree_remove_mount_fallback"`
+  - at `450f864^`, Windows: 3 passed, 2 n/a. `no_committed_crlf` passes there
+    because `crlf_in_index` (the fix) lives in `tests/run.sh` itself; with the
+    old awk filter (`$2 !~ /-artifacts[/]/`) put back into the copied file it
+    fails: "expected notes.txt and tools/build-artifacts/env.sh …, got:
+    notes.txt". Red-before confirmed that way.
+  - at `450f864^`, WSL: `citation_unreadable_file` FAIL ("expected exit 2, got
+    0 … grep: docs/GLOSSARY.md: Permission denied … harness-check passed");
+    `story_worktree_remove_mount_fallback` passes, as expected: the new sub-run
+    adds coverage of behaviour that already worked. Mutation check instead:
+    `"$real"/*` → `"$real"*` in `refuse_mounts` makes the new sub-run fail
+    ("…/US-101-alpha-other/m is a mount point inside …/US-101-alpha"), so it
+    guards the prefix-sibling case.
+  - at `4093cca` (main): Windows 3 passed, 2 n/a; WSL all 5 passed (CI run
+    51763225930 on ubuntu also green).
+  - `decision_citation`, `story_id_citation`: green before and after
+    (regression for the `cite_grep` refactor).
+- Declared Files match the touched files of `450f864` exactly. Deviations:
+  none.
+- AC1–AC4 met. The five example hooks carry the identical `make -n` line. The
+  new `docs/HARNESS.md` sentence adds an exit-2 case and does not weaken a
+  validation rule: no L3 touch. No ledger row: the findings below are nits.
+
+Findings:
+
+- nit — `.harness/{quick,integration,e2e,platform,release}.example:12` and
+  `docs/HARNESS.md:445`: `make -n check >/dev/null 2>&1 || exit 2` throws away
+  make's stderr, so when the target is missing `validate.sh` reports "could not
+  run" with no reason. GNU make also runs `+`-prefixed and `$(MAKE)` recipe
+  lines and remakes included makefiles under `-n`, so in a recursive Makefile
+  the pre-check is not side-effect free. Suggested fix: keep stderr
+  (`make -n check >/dev/null || exit 2`) and add "(make -n still runs `+` and
+  `$(MAKE)` lines)" to the HARNESS.md sentence.
+- pre_existing — `scripts/harness-check.sh:481`: an unreadable `CLAUDE.md`
+  makes the `awk` that finds the HARNESS block fail before `cite_grep` runs, so
+  `cb` is empty, `[ "$cb" -gt 0 ]` prints "integer expression expected", and the
+  CLAUDE.md citation scan is skipped without setting `cite_unrun`; harness-check
+  can still exit 0. Suggested fix: route that read through the same
+  unreadable-file signal (`[ -r CLAUDE.md ] || cite_unrun=1`).
