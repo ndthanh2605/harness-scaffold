@@ -187,7 +187,8 @@ fi
 if [ -z "$source_dir" ]; then
   printf 'note: managed files were not compared with the harness — rerun with --source <a full git clone of the harness> to check them\n'
 else
-  out="$(bash "$source_dir/scripts/install-harness.sh" --directory "$ROOT" --update --dry-run 2>&1)" \
+  # --yes: in a terminal the installer would ask for the target and wait.
+  out="$(bash "$source_dir/scripts/install-harness.sh" --directory "$ROOT" --update --dry-run --yes 2>&1)" \
     || die "the drift check could not run: $(printf '%s\n' "$out" | tail -n 1)"
   edited=$'\n'
   while IFS= read -r line; do
