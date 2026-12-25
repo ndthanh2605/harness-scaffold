@@ -81,3 +81,98 @@ The final `validate.sh quick` after Phase 16 failed; fixed on `fix/phase16-quick
 - The `ok:` line passes `$0` as a `%s` argument (SC2016).
 - `tests/run.sh`: the `done` status argument of `mk_packet` is quoted (SC1010).
 - Close-out 2026-12-25, decided by the orchestrator: status `done`. Verified in one final `validate.sh quick` pass after all Phase 16 stories landed.
+
+## Backfill review (2026-12-25)
+
+Independent post-landing review (harness-supervise steps) on branch
+`review/phase16-b` from `main` at 4093cca. Targeted `TESTS_ONLY` runs only;
+Git Bash, bash 5.2.37 (no bash 3.2 on this machine).
+
+Red-before (detached worktrees, removed afterwards), cases
+`script_conventions script_conventions_more cdpath_root_lookup`:
+
+| Tree | Result |
+| --- | --- |
+| 3ff89be + main's `tests/run.sh` (old checker) | `script_conventions` ok; `script_conventions_more` FAIL (old checker exits 0); `cdpath_root_lookup` FAIL (`list-packets.sh` printed `<fixture>/decoy`) |
+| 3ff89be + main's `tests/run.sh` and `tests/script-conventions.sh` | all 3 FAIL: `script_conventions` finds the 7 bare root lookups of the old scripts |
+| aa0ea21 + main's `tests/run.sh` | `script_conventions` and `script_conventions_more` FAIL on the message (`$(  starts a process`, `` `  starts a process``: `BASH_REMATCH[3]`); `cdpath_root_lookup` ok |
+| main (4093cca) | all 3 ok |
+
+So c962d65 was needed: at aa0ea21 the process message printed the character
+after the command instead of the command.
+
+Other checks:
+
+- Declared Files: aa0ea21 touched exactly the 17 declared files. c962d65 also
+  touched `docs/HARNESS_BACKLOG.md` and `docs/ROADMAP.md` (orchestrator fix
+  pass, recorded above under "Final-pass fixes").
+- Deviations: none recorded.
+- `bash scripts/harness-check.sh`: `ok: harness-check passed — 84 story
+  packet(s) validated, no violations.`
+- shellcheck 0.12.0 on `tests/script-conventions.sh` and the eleven touched or
+  claimed scripts: clean.
+- Every shipped root lookup (`scripts/*.sh`, `.harness/deviation-scan.example`)
+  is `CDPATH='' cd -- "${0%/*}/.."`; no shipped file has a bare `cd` on `$0`.
+  The remaining bare `cd`s: `install-harness.sh:1028` (`$SCRIPT_DIR/..`,
+  absolute), `story-worktree.sh:74` (`$MAIN_TREE`, absolute from
+  `git worktree list`), `story-worktree.sh:421` (worktree path, absolute),
+  `install-harness.sh:137` and `harness-doctor.sh:76` (below).
+- Installer `SCRIPT_DIR` (AC1): with CDPATH holding a decoy `scripts/` folder,
+  `bash scripts/install-harness.sh --dry-run --yes <abs target>` from the repo
+  root printed `Harness source: https://raw.githubusercontent.com/...` at
+  3ff89be (it fell back to the remote source) and the local checkout at main.
+- Shipped files cite no story ID of this repository (only example IDs
+  US-001/US-007/E07-US-007/BUG-001).
+- Bash 3.2: the five newly claimed scripts pass the extended checker; a grep
+  for bash 4 forms the checker does not list (fractional `read -t`, zero-padded
+  `{01..10}`, negative substring length, `[ ! -v`) found none; empty-array
+  expansions in `story-worktree.sh` under `set -u` are guarded by count checks.
+  Not run under a real bash 3.2.
+
+Hand probes of `tests/script-conventions.sh` (a claimed fixture file):
+
+- Flagged, though safe: `CDPATH="" cd --`, `CDPATH=''  cd` (two blanks),
+  `unset CDPATH; cd "${0%/*}/.."`. Strict by design: the README asks for the
+  one form.
+- Not flagged: `cd -P -- "${0%/*}/.."`, `pushd "${0%/*}/.."`,
+  `cd "${BASH_SOURCE[0]%/*}/.."`. No shipped script uses them today.
+- bash32 not flagged: `[ ! -v x ]`, `[[ -n a && -v b ]]`, `read -t 0.5`,
+  `{01..10}`, `${x:0:-1}`.
+- bash32 flagged though bash 3.2 clean: `read -r line # see -i` (trailing
+  comment) and `echo "read -r then -i flag"` (text in a string).
+- `CDPATH='' cd /tmp; cd "${0%/*}"` is still flagged (masking only hides the
+  safe cd); `grep -v -i` and `read -r` pass.
+
+Findings:
+
+1. pre_existing — `scripts/harness-doctor.sh:76`: `cd "$source_dir"` follows
+   CDPATH. Reproduced: run from the root with `--source zz-src` and CDPATH
+   holding a folder that also has `zz-src`: `cd` prints the decoy path, so
+   `source_dir` becomes two lines and the doctor dies with
+   `--source '<decoy>/zz-src\n<decoy>/zz-src' has no scripts/install-harness.sh`.
+   A relative `--source` is also resolved from the repository root, not from
+   the caller's folder (line 69 cd runs first). Fix: `CDPATH='' cd -- "$source_dir"`.
+2. not a defect — `scripts/install-harness.sh:137`: `cd "$PARENT"` cannot
+   follow CDPATH: `expand_path` (lines 87-113) makes every target absolute
+   (`$PWD/...`, `$HOME/...`, cygpath), so `PARENT` always starts with `/`.
+   The open edge in the Notes above is not reachable; making it
+   `CDPATH='' cd --` would be defence in depth only.
+3. nit (missing proof) — AC1's installer `SCRIPT_DIR` lookup
+   (`scripts/install-harness.sh:1021`) has no case: the static rule does not
+   see the indirect `cd "$PARENT"` and `cdpath_root_lookup` runs only
+   `list-packets.sh`, `harness-check.sh` and `new-story.sh`. A regression
+   silently switches the install source to the network. Fix: add the
+   dry-run probe above to `cdpath_root_lookup`.
+4. nit — `tests/script-conventions.sh:29`: the cd rule misses `cd -P --`,
+   `pushd` and `BASH_SOURCE`-based root lookups. Fix if wanted: allow options
+   before `--` and add `pushd`.
+5. nit — `tests/script-conventions.sh:49-50`: `[ ! -v`/`&& -v` slip through
+   the -v rule, and the read rule fires on `-i`/`-N` in a trailing comment or a
+   string after `read`.
+6. nit — the Design Notes claim the quoted-pattern masking
+   (`${text//"CDPATH='' cd"/...}`) works under bash 3.2; the checker is
+   repo-local and does not claim 3.2, and this was not run under 3.2.
+
+No L3 category touched. Ledger: findings 1 and 3 are of the kinds
+harness-supervise Step 7 would tally; not written here (review scope limited to
+the workpads).
