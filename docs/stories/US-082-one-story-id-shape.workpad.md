@@ -63,3 +63,4 @@ None.
   as it was; `Edrafts` and `E1x-bad` take the place of the old skipped epics.
 - Left alone: `story_cite_re` (US-<n> citations in shipped files) is about this
   repository's own ID prefix, not the packet ID shape.
+- Close-out 2026-12-25, decided by the orchestrator: status `done`. Verified in one final `validate.sh quick` pass after all Phase 16 stories landed.

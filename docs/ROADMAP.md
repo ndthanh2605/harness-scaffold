@@ -554,25 +554,25 @@ and may run in parallel (US-083 edits the root-lookup line of every shipped scri
 US-082 the ID and epic patterns); US-084 lands after US-082, both edit
 `scripts/harness-check.sh`.
 
-- [ ] **US-081 Intake fills every field on the already-done path** (small). Backlog:
+- [x] **US-081 Intake fills every field on the already-done path** (small). Backlog:
   "harness-intake Leaves Some Fields Open on the Already-Done Path". One clause in
   Step 6 and `n/a — already done` in the template's lane values; the skill stays
   under its 200-line budget. Text only, any time.
-- [ ] **US-082 One story-ID and epic shape for every packet reader** (normal).
+- [x] **US-082 One story-ID and epic shape for every packet reader** (normal).
   Backlog: "Epic Folders Outside `E[0-9][0-9]-*` Vanish Without a Warning", plus the
   ID-shape bullet of "Small Edges Left by the Phase 14–15 Backfill Review".
   Recommendation: `list-packets.sh` reads epics as `E[0-9]+-*`, the shape the three
   other readers already use (a shared rule removes the cause; a `warn:` only reports
   it), and harness-check's `story_id()` / `check_claim` read the `new-story.sh` ID
   shape. `packet_listers_agree` changes its `E7-old` / `E070-misc` expectations.
-- [ ] **US-083 CDPATH-safe root lookup and fuller convention checks** (normal, every
+- [x] **US-083 CDPATH-safe root lookup and fuller convention checks** (normal, every
   shipped script). Backlog: "An Exported CDPATH Breaks the Root Lookup in Every
   Shipped Script" and "script-conventions.sh Misses Some Forms It Is Meant to Stop":
   both change the same root-lookup lines and `tests/script-conventions.sh`, so one
   story. `CDPATH='' cd -- …` everywhere, the check catches the bare `cd` form, `$( dirname`,
   backtick `dirname`, `[[ -v`, `read -N`, `shopt -s lastpipe`, and the five
   3.2-clean scripts declare bash 3.2.
-- [ ] **US-084 Small edges from the backfill review** (small, after US-082). Backlog:
+- [x] **US-084 Small edges from the backfill review** (small, after US-082). Backlog:
   "Small Edges Left by the Phase 14–15 Backfill Review" (the ID-shape bullet goes to
   US-082). Anchor the CRLF allowlist to `<ID>-artifacts/`, let the two citation
   rules fail with exit 2 when grep cannot read a file, add the mount case's proceed

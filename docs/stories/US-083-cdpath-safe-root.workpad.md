@@ -80,3 +80,4 @@ The final `validate.sh quick` after Phase 16 failed; fixed on `fix/phase16-quick
   is gone, `|| exit 2` stays.
 - The `ok:` line passes `$0` as a `%s` argument (SC2016).
 - `tests/run.sh`: the `done` status argument of `mk_packet` is quoted (SC1010).
+- Close-out 2026-12-25, decided by the orchestrator: status `done`. Verified in one final `validate.sh quick` pass after all Phase 16 stories landed.

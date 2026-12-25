@@ -44,3 +44,4 @@ None.
     principles value for the already-done path, which keeps the skill at 196 lines.
   - Lane recorded as `normal (small: text only)`, matching US-076's packet.
   - Not done here (orchestrator's scope): ROADMAP tick, backlog item move.
+- Close-out 2026-12-25, decided by the orchestrator: status `done`. Verified in one final `validate.sh quick` pass after all Phase 16 stories landed.

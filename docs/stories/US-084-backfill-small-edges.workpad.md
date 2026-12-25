@@ -55,3 +55,4 @@ None.
   sibling, so a prefix match would refuse.
 - 2026-12-25: This repository's index holds CRLF only in
   `docs/stories/US-055-artifacts/runs/`, which the anchored allowlist still exempts.
+- Close-out 2026-12-25, decided by the orchestrator: status `done`. Verified in one final `validate.sh quick` pass after all Phase 16 stories landed.
