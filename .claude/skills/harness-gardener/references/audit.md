@@ -94,6 +94,9 @@ Findings to record:
   harness-check only, and the log says so in a `note:` line.
 - A `skip` line in a rung that passed: the rung reads green while a gate did
   not run (suggested ledger id `skipped-gate-reads-green`).
+- A rung its hook opted out (`skip: rung '<rung>' opted out by its hook`): put the
+  rung and its reason in the report so a human can confirm the reason still holds. An
+  opt-out with no reason (validate.sh adds a `warn:` line) is a finding.
 - A rung over 5 minutes, or a log over 200 lines that an agent must read
   to find the failure.
 - Any change between the before and after `git status`: the rung writes into

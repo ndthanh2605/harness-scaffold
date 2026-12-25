@@ -401,8 +401,12 @@ the exec bit of tracked rung hooks) and needs no product code — so `validate:q
 **Honest by construction.** A rung with no configured hook **fails** (the runner
 exits non-zero); it is never falsely green. Agents must not claim a rung passes
 until its hook exists and has been run. A project deliberately opts a rung out by
-making its hook print `skip` as its only output **and** exit `0`; printing
-`skip` while still exiting non-zero is a failure, not an opt-out. A hook that
+making its hook print `skip: <reason>` as its only output **and** exit `0`;
+`validate.sh` shows the reason, and the gardener lists every opted-out rung with it
+so a human can see when the reason no longer holds (a rung skipped for "no tests yet"
+after tests exist). A bare `skip` still opts out but prints a `warn:` line asking
+for the reason. Printing `skip` while still exiting non-zero is a failure, not an
+opt-out. A hook that
 skips one check prints a line starting with `skip:` (or `n/a:`, for a check that cannot
 apply on this machine); the rung keeps its exit code,
 but a passing rung then ends `passed with N skipped check(s)` and names each one.

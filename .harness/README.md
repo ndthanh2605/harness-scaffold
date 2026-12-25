@@ -28,7 +28,11 @@ rung. A harness-only repo therefore passes `quick` with no hook at all.
 A rung whose hook is **absent fails** (`validate.sh <rung>` exits non-zero) — it is
 never falsely green. This is deliberate: an agent must not claim a rung passes
 before it exists. To deliberately opt a rung out (genuinely not applicable to this
-project), make its hook print `skip` as its only output and exit 0.
+project), make its hook print `skip: <reason>` as its only output and exit 0, for
+example `echo "skip: no browser UI"`. `validate.sh` shows the reason, and the
+`harness-gardener` sweep lists every opted-out rung with it, so the opt-out is asked
+about again once the reason may no longer hold. A bare `skip` still works but prints
+a `warn:` line asking for the reason.
 
 To skip one check inside a rung (a lint tool that is not installed), print a line
 that starts with `skip:` (or `n/a:` when the check cannot apply on this machine) and

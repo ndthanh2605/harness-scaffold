@@ -2,7 +2,7 @@
 #
 # .harness/integration — backend / database / provider / service contract checks.
 # Copy to `.harness/integration`, `chmod +x`, and fill in your commands.
-# To opt out (no integration layer): replace the body with `echo skip`.
+# To opt out (no integration layer): replace the body with `echo "skip: <reason>"` (the reason is shown and listed by the gardener).
 #
 set -euo pipefail
 # Never exit silently: report the line of any command that trips set -e.
@@ -14,5 +14,5 @@ trap 'echo "integration: FAIL — line $LINENO exited $? with no message; fix th
 # cargo test --test integration
 # go test -tags=integration ./...
 
-echo "integration: not configured — edit .harness/integration (or 'echo skip' to opt out)" >&2
+echo "integration: not configured — edit .harness/integration (or 'echo skip: <reason>' to opt out)" >&2
 exit 1

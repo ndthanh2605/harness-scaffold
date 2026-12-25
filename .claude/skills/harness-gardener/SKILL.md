@@ -62,7 +62,13 @@ tree find the same weeds.
    `sleep(`, `time.sleep`, `Thread.sleep`, retry loops in tests.
 4. Run `bash scripts/harness-check.sh` and collect every `warn:` line (rule
    budget) as a token-cost weed.
-5. Only then read the hits and their neighbours to classify them.
+5. List every opted-out rung: a `.harness/<rung>` hook (not `*.example`) whose
+   body only prints `skip` or `skip: <reason>`. Find them with
+   `grep -lE '^[[:space:]]*(echo|printf)[[:space:]]+.?skip(:|[^a-z_]|$)' .harness/*`
+   and read each hit's body. Record the rung and its reason (or "no reason" for a
+   bare `skip`) under `### Skipped rungs` in the report. Do not judge whether the
+   reason still holds; the human decides.
+6. Only then read the hits and their neighbours to classify them.
 
 ## Step 3 — Classify
 
@@ -145,6 +151,9 @@ Every prose rule costs tokens on every run. On each sweep:
 
 ### Needs human decision (L3)
 - <item> — <which L3 category>
+
+### Skipped rungs (does each reason still hold?)
+| rung | reason (or "no reason") |
 
 ### Ledger
 <rows added/updated>

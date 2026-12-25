@@ -22,8 +22,10 @@
 #   other rungs  run `.harness/<rung>` if present and executable; its exit code is
 #                the result. If the hook is absent the rung is "not configured"
 #                and FAILS (exit non-zero) — never a false green. A hook may opt
-#                out by printing `skip` as its only output AND exiting 0
-#                (treated as pass); printing `skip` and failing is a failure.
+#                out by printing `skip: <reason>` as its only output AND exiting
+#                0 (treated as pass, the reason shown); printing it and failing
+#                is a failure. A bare `skip` still opts out but adds a `warn:`
+#                line asking for the reason.
 #   skipped      a hook that skips one check (a missing tool) prints a line that
 #                starts with `skip:`, or `n/a:` for a check that cannot apply on
 #                this machine, and goes on. The rung keeps its exit code, but a
@@ -68,13 +70,25 @@ run_hook() {  # $1 = rung; returns hook exit code, or 127 if the hook is absent;
   [ -x "$hook" ] || HOOK_ERROR="hook '$hook' exists but is not executable — run 'chmod +x $hook', then 'git update-index --chmod=+x $hook' once git tracks it and commit (on Windows git does not record chmod)"
   [ -z "$HOOK_ERROR" ] || return 126
   log "=== .harness/$rung ==="
-  # Run once; capture so a single-line `skip` sentinel can opt out. The opt-out
-  # is valid only on a clean exit: a hook that prints `skip` and still fails is
-  # a failure, not a pass.
+  # Run once; capture so a single-line `skip: <reason>` (or bare `skip`) sentinel
+  # can opt out. The opt-out is valid only on a clean exit: a hook that prints
+  # `skip` and still fails is a failure, not a pass.
   out="$("$hook" 2>&1)"; rc=$?
-  if [ "$rc" -eq 0 ] && [ "$(printf '%s' "$out" | tr -d '[:space:]')" = "skip" ]; then
-    log "skip: rung '$rung' opted out by its hook"
-    return 0
+  local only reason
+  only="$(printf '%s\n' "$out" | tr -d '\r' | grep -v '^[[:space:]]*$' || true)"
+  if [ "$rc" -eq 0 ] && [ -n "$only" ] && [ "$(printf '%s\n' "$only" | grep -c '')" -eq 1 ]; then
+    only="$(printf '%s' "$only" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
+    case "$only" in
+      skip|skip:*)
+        reason="$(printf '%s' "${only#skip}" | sed -E 's/^:?[[:space:]]*//')"
+        if [ -n "$reason" ]; then
+          log "skip: rung '$rung' opted out by its hook: $reason"
+        else
+          log "skip: rung '$rung' opted out by its hook, with no reason"
+          log "warn: .harness/$rung opts out with a bare 'skip'; make it print 'skip: <reason>' so a later sweep can tell whether the reason still holds"
+        fi
+        return 0 ;;
+    esac
   fi
   printf '%s\n' "$out"
   SKIPPED="$(printf '%s\n' "$out" | tr -d '\r' | grep -E '^(skip|n/a):' || true)"

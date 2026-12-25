@@ -135,6 +135,28 @@ case_validate_skip_nonzero() {
   expect_out "opted out" "validate.sh integration (hook prints skip, exits 0)"
 }
 
+# US-069: a rung opted out with `skip` gave no reason, so nothing asked again
+# whether the opt-out still applied.
+case_validate_skip_reason() {
+  local d; d="$(new_fixture)"
+  printf '#!/bin/sh\necho "skip: no browser UI"\n' > "$d/.harness/e2e"
+  chmod +x "$d/.harness/e2e"
+  run bash "$d/scripts/validate.sh" e2e
+  expect_rc 0 "validate.sh e2e (skip: <reason>)"
+  expect_out "skip: rung 'e2e' opted out by its hook: no browser UI" "validate.sh e2e (skip: <reason>)"
+  expect_no_out "warn:" "validate.sh e2e (skip: <reason>)"
+  expect_no_out "skipped check(s)" "validate.sh e2e (skip: <reason>)"
+  printf '#!/bin/sh\necho skip\n' > "$d/.harness/e2e"
+  run bash "$d/scripts/validate.sh" e2e
+  expect_rc 0 "validate.sh e2e (bare skip)"
+  expect_out "opted out by its hook, with no reason" "validate.sh e2e (bare skip)"
+  expect_out "warn: .harness/e2e opts out with a bare 'skip'" "validate.sh e2e (bare skip)"
+  printf '#!/bin/sh\necho "skip: no browser UI"\nexit 2\n' > "$d/.harness/e2e"
+  run bash "$d/scripts/validate.sh" e2e
+  expect_rc 1 "validate.sh e2e (skip: <reason>, exits 2)"
+  expect_out "hook exit 2" "validate.sh e2e (skip: <reason>, exits 2)"
+}
+
 # US-025: a hook that skipped a check made the rung read `passed` like a full
 # run (ledger skipped-gate-reads-green).
 case_validate_skip_line_counted() {
@@ -4721,6 +4743,7 @@ ALL_CASES=(
   validate_quick_reports_both
   validate_quick_hook_fails_and_usage
   validate_skip_nonzero
+  validate_skip_reason
   validate_skip_line_counted
   validate_na_line_counted
   validate_no_skip_line

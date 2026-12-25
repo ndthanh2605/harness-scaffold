@@ -2,7 +2,7 @@
 #
 # .harness/e2e — user-visible end-to-end flows.
 # Copy to `.harness/e2e`, `chmod +x`, and fill in your commands.
-# To opt out (no e2e layer): replace the body with `echo skip`.
+# To opt out (no e2e layer): replace the body with `echo "skip: <reason>"` (the reason is shown and listed by the gardener).
 #
 set -euo pipefail
 # Never exit silently: report the line of any command that trips set -e.
@@ -13,5 +13,5 @@ trap 'echo "e2e: FAIL — line $LINENO exited $? with no message; fix that comma
 # npx cypress run
 # pytest tests/e2e -q
 
-echo "e2e: not configured — edit .harness/e2e (or 'echo skip' to opt out)" >&2
+echo "e2e: not configured — edit .harness/e2e (or 'echo skip: <reason>' to opt out)" >&2
 exit 1
