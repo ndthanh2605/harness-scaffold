@@ -5099,7 +5099,7 @@ ALL_CASES=(
   deviations_empty
   deviations_read_only
   deviations_single_awk
-  doctor_clean_install doctor_lists_problems doctor_cannot_run doctor_drift_from_source
+  doctor_clean_install doctor_lists_problems doctor_cannot_run doctor_drift_from_source doctor_in_terminal
   deviations_fence_shapes
   deviations_warn_unread
   deviations_warn_unclosed_and_reset
