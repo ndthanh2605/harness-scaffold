@@ -40,7 +40,8 @@ or is missing for a rung an unfinished story expects; a workpad with no story
 packet; a skill that names a file that does not exist.
 
   --source <dir>  Also check the managed files against the harness at <dir>
-                  (best a full git clone): its installer runs as
+                  (best a full git clone; a relative <dir> is read from the
+                  current folder): its installer runs as
                   `--update --dry-run`, which writes nothing here, and names
                   files that are missing, out of date, edited by this
                   project, or no longer shipped.
@@ -66,14 +67,19 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
+# A relative --source is read from the folder the command was run in, so it is
+# made absolute before the root lookup changes folder.
+if [ -n "$source_dir" ]; then
+  [ -d "$source_dir" ] || die "--source '$source_dir' is not a directory"
+  source_dir="$(CDPATH='' cd -- "$source_dir" && pwd)" || die "cannot enter --source '$source_dir'"
+fi
+
 case "$0" in */*) CDPATH='' cd -- "${0%/*}/.." ;; *) cd .. ;; esac || die "cannot find the repository root"
 ROOT="$PWD"
 [ -f docs/HARNESS.md ] \
   || die "no Harness install in $ROOT (no docs/HARNESS.md) — install it first with install-harness.sh"
 
 if [ -n "$source_dir" ]; then
-  [ -d "$source_dir" ] || die "--source '$source_dir' is not a directory"
-  source_dir="$(CDPATH='' cd -- "$source_dir" && pwd)" || die "cannot enter --source '$source_dir'"
   [ -f "$source_dir/scripts/install-harness.sh" ] \
     || die "--source '$source_dir' has no scripts/install-harness.sh — give the folder of a harness clone"
 fi

@@ -3632,7 +3632,7 @@ case_doctor_cannot_run() {
 }
 
 case_doctor_drift_from_source() {
-  local before after
+  local before after w
   mk_update_repos
   cp "$D/scripts/harness-doctor.sh" "$T/scripts/"
   printf 'project rule\n' >> "$T/docs/HARNESS.md"
@@ -3649,6 +3649,16 @@ case_doctor_drift_from_source() {
   expect_no_out "not a full git clone" "harness-doctor.sh --source"
   after="$(tree_sums "$T")"
   [ "$before" = "$after" ] || case_fail "harness-doctor.sh --source changed the working tree"
+  # A relative --source is read from the folder the command runs in; from the
+  # repository root the same path names a folder that does not exist.
+  w="harness-doctor.sh --source <relative> from a subfolder"
+  [ ! -e "$T/../../${D##*/}" ] || case_fail "fixture: ../../${D##*/} exists from the root"
+  cd "$T/docs"
+  run bash ../scripts/harness-doctor.sh --source "../../${D##*/}"
+  expect_rc 1 "$w"
+  expect_out "problem: docs/HARNESS.md holds edits of this project" "$w"
+  expect_out "problem: scripts/validate.sh is out of date with the harness" "$w"
+  cd "$WORK"
   rm "$T/scripts/validate.sh"
   run bash "$T/scripts/harness-doctor.sh" --source "$D"
   expect_rc 1 "harness-doctor.sh --source (a managed file deleted)"
