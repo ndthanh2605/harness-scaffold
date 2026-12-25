@@ -41,3 +41,47 @@
 ## Confusions
 
 - 2026-12-25: landed on main by the orchestrator; deferred verification ran in the final `validate.sh quick` pass; packet set to done.
+
+## Backfill review (2026-12-25)
+
+Independent post-landing review of `3f8296b` (parent `0a6e14e`) on `main` =
+`091d101`. Rubric: `.claude/skills/harness-supervise/SKILL.md` Steps 1-5.
+
+**Red-before.** Throwaway detached worktree at `0a6e14e`, `tests/run.sh` and
+`tests/script-conventions.sh` copied from `main`:
+`TESTS_JOBS=1 TESTS_ONLY="no_committed_crlf" bash tests/run.sh`
+
+- `FAIL: no_committed_crlf: fixture: expected only notes.txt with CRLF in the index (docs/a/b.md stored with LF, the artifacts capture allowed), got: docs/a/b.md notes.txt`
+- `tests/run.sh: 1 of 1 case(s) failed.`
+
+Red because the old `.gitattributes` has no `/docs/**/*.md text eol=lf`; the
+detector is new in the test, so it cannot be red on its own.
+
+**Green on main** (`091d101`): `ok: no_committed_crlf`; `tests/run.sh: all 5 case(s) passed.`
+`git ls-files --eol` on `main`: only `i/mixed` are the two
+`docs/stories/US-055-artifacts/runs/Q{2,4}-nohook.json` captures (allowlisted, not
+`.md`, so the new attribute does not dirty them); `git status` clean.
+
+**Declared Files.** All five touched files are declared. Deviation D1 ratified; no
+deviation records that nothing was run (US-074 recorded it as D2).
+
+**Acceptance criteria.** AC1-AC3 met. `run.sh` sets `pipefail` (line 22), so a failing
+`git ls-files` fails the case instead of passing empty; the template repo sets
+`core.autocrlf false` (line 49), so the fixture holds on a Windows machine with
+`autocrlf=true`. The push skill runs `validate.sh quick` after the commit, so a CRLF
+commit is caught before it is pushed.
+
+### Findings
+
+1. **should-fix (evidence)** — `docs/stories/US-077-crlf-quick-check.md:110`
+   (`## Evidence`) still reads "not run here: verification deferred"; the packet is
+   `done`. Fix: point it at this section.
+2. **nit** — `tests/run.sh:242`: `$2 !~ /-artifacts[/]/` exempts any path with
+   `-artifacts/` anywhere, wider than AC1's "a story's `<ID>-artifacts/` folder".
+   Failure scenario: `tools/build-artifacts/env.sh` committed with CRLF passes the case.
+   Fix: anchor it, e.g. `(^|/)[A-Z]+-[0-9]+-artifacts/`. Allowlist shape is `[FLEX]`.
+3. **nit** — `i/crlf` comes from content, not attributes: a file kept CRLF on purpose
+   with `-text` in `.gitattributes` (a CRLF test fixture) fails the case, and its hint
+   says to convert it to LF, which would destroy the fixture. None exists today.
+
+Recommendation: 1 fix now with the packet note; 2 and 3 backlog or accept.

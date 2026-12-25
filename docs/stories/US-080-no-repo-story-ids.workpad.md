@@ -69,3 +69,47 @@
 ## Confusions
 
 - 2026-12-25: landed on main by the orchestrator; deferred verification ran in the final `validate.sh quick` pass; packet set to done.
+
+## Backfill review (2026-12-25)
+
+Independent post-landing review of `656507d` (parent `7f4a39b`) on `main` =
+`091d101`. Rubric: `.claude/skills/harness-supervise/SKILL.md` Steps 1-5.
+
+**Red-before.** Throwaway detached worktree at `7f4a39b`, `tests/run.sh` and
+`tests/script-conventions.sh` copied from `main`:
+`TESTS_JOBS=1 TESTS_ONLY="story_id_citation" bash tests/run.sh`
+
+- `FAIL: story_id_citation: harness-check (shipped doc cites US-048): expected exit 1, got 0; output:  ok: harness-check passed — 0 story packet(s) validated, no violations.`
+- `tests/run.sh: 1 of 1 case(s) failed.`
+
+**Green on main** (`091d101`): `ok: story_id_citation`; `tests/run.sh: all 5 case(s) passed.`
+
+**Declared Files.** All 13 touched files are declared. Deviation D1 ratified.
+
+**Acceptance criteria.** AC1-AC4 met: manifest doc, manifest script
+(`scripts/list-packets.sh`) and the `CLAUDE.md` block fail; `US-001`, `E07-US-007`,
+`BUS-123`, an unshipped file and `CLAUDE.md` outside the block pass. The rule sits
+inside the `[ -f scripts/install-harness.sh ]` block (invariant kept).
+`global-skills/harness-install/SKILL.md:27` still cites `US-008`, but that skill is
+maintainer-only and not installed by the manifest, so it is out of scope.
+
+### Findings
+
+1. **should-fix (coverage)** — `scripts/harness-check.sh:482`: the Product Contract
+   and `docs/HARNESS.md` say the rule also covers `SCOUT_FILES`
+   (`scripts/scout-hook.sh`, `scripts/scout-enrich.py`), but `story_id_citation`
+   never plants an ID in one. Failure scenario: dropping `"${scout_files[@]:-}"` from
+   that loop keeps every case green, and a `US-<n>` added to `scout-hook.sh` would ship
+   with `--with-scout`. Fix: one more step in the case that appends `# US-048` to
+   `scripts/scout-hook.sh` in the fixture and expects exit 1.
+2. **should-fix (evidence)** — `docs/stories/US-080-no-repo-story-ids.md:126`
+   (`## Evidence`) still reads "Not run here: verification deferred"; the packet is
+   `done`. Fix: point it at this section.
+3. **nit** — `scripts/harness-check.sh:489`: `done < <(grep -HnoE ...)` discards
+   grep's exit code, so an unreadable shipped file (grep exit 2) passes the rule
+   silently. Same shape as the decision rule above it; accept or fix both together.
+4. **nit** — `scripts/harness-check.sh:474`: the allowlist also lets this repo's real
+   `US-001`/`US-007` through, and `(^|[^[:alnum:]_])US-[0-9]+` flags tokens such as
+   `en-US-2024`. Neither occurs today; by design per Design Notes.
+
+Recommendation: 1 and 2 fix now (test-only and docs-only); 3 and 4 accept.

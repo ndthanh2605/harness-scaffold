@@ -82,3 +82,59 @@ Verification deferred to the final pass (orchestrator instruction, maximum speed
 ## Confusions
 
 - 2026-12-25: landed on main by the orchestrator; deferred verification ran in the final `validate.sh quick` pass; packet set to done.
+
+## Backfill review (2026-12-25)
+
+Independent post-landing review of `c35bf00` (parent `3f8296b`) and its follow-up
+in `8b41184` (`quick.example` says "not configured"), on `main` = `091d101`.
+Rubric: `.claude/skills/harness-supervise/SKILL.md` Steps 1-5.
+
+**Red-before.** Throwaway detached worktree at `3f8296b`, `tests/run.sh` and
+`tests/script-conventions.sh` copied from `main`:
+`TESTS_JOBS=1 TESTS_ONLY="validate_unedited_examples validate_hook_maps_tool_exit2 deviation_scan_without_git" bash tests/run.sh`
+
+- `FAIL: validate_unedited_examples: validate.sh quick (unedited quick.example as the hook): expected exit 2, got 1`
+- `FAIL: validate_hook_maps_tool_exit2: .harness/quick.example: no line shows how to map a tool's exit 2 to 1`
+- `FAIL: deviation_scan_without_git: deviation-scan (no git on PATH): expected output containing 'skip: deviation-scan: git is not installed', got: ... line 67: sort: command not found deviation-scan: no in_progress story — skip.`
+  (the old scan already exited 0 here, so this case is red on the message only)
+- `tests/run.sh: 3 of 3 case(s) failed.`
+
+**Green on main** (`091d101`, this worktree, one batch with the US-077 and US-080
+cases): `ok:` for all three; `tests/run.sh: all 5 case(s) passed.`
+
+**Declared Files.** Every file `c35bf00` touched is declared; `8b41184` touched only
+the declared `.harness/quick.example` for this story. Deviations D1, D2: ratified.
+
+**Acceptance criteria.** AC1-AC4 met by the diff. `deviations.sh` exits only 0 or 2
+(`scripts/deviations.sh:78,85,111,119`), as `docs/HARNESS.md` now says.
+
+### Findings
+
+1. **should-fix** — `docs/HARNESS.md:439`, `.harness/{quick,integration,e2e,platform,release}.example:9-10`,
+   `.harness/README.md:13`: the rule says GNU `diff` and `grep` exit 2 on findings.
+   They do not: `diff` exits 1 when the files differ and 2 on trouble; `grep` exits 1
+   on no match and 2 on an error. Only `make` exits 2 when a recipe fails.
+   Failure scenario: a hook following the advice ends on
+   `diff -u expected.txt out.txt || { rc=$?; [ "$rc" -ne 2 ] || rc=1; exit "$rc"; }`;
+   the build did not write `out.txt`, `diff` exits 2 ("No such file"), the hook maps
+   it to 1, and `validate.sh` reports "rung failed (hook exit 1)" — a finding in the
+   change instead of "could not run". Fix: name `make` only (recipe failure is 2), and
+   say `diff`/`grep` already use 1 for a difference / no match.
+2. **should-fix (evidence)** — `docs/stories/US-074-missing-tool-skip.md:139`
+   (`## Evidence`) still says nothing was run and red-before is deferred to the final
+   pass; D2 says the same. The final `validate.sh quick` pass only runs the new code,
+   so no red-before ran before this backfill. Failure scenario: a reader of a `done`
+   packet takes AC4's "fails on main's code" as proven when it was not. Fix: point the
+   Evidence at this section.
+3. **nit** — the mapping line maps `make`'s own "could not run" 2 to 1 as well:
+   `make: *** No rule to make target 'check'. Stop.` (exit 2) in a project without a
+   `check` target reads as a finding, not a setup error. The same line passes `make`
+   missing (127) through as "could not run", not `skip:`. A trade-off worth one line
+   in the example header.
+4. **nit** — stale test comments: `tests/run.sh:2630` says the scan "exits 1 on main"
+   (it now expects 2); `tests/run.sh:4297-4299` says `dirname` is the scan's only
+   external command before the git check, but the scan now uses
+   `cd "${0%/*}/.."` (`.harness/deviation-scan.example:38`), so the `dirname` stub is
+   dead code.
+
+Recommendation: 1 fix now (doc-only, small); 2 fix now with the packet note; 3 and 4 backlog.
