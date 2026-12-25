@@ -5,7 +5,9 @@
 todo
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
-     States: todo, in_progress, human_review, rework, merging, ## Lane
+     States: todo, in_progress, human_review, rework, merging, done, blocked. -->
+
+## Lane
 
 normal
 
@@ -74,8 +76,6 @@ docs/ROADMAP.md
 | Platform | Linux (WSL, then CI after the push) and Git Bash (case not applicable) |
 | Release | n/a |
 | Model/Property | n/a |
-
-eck (TLA+, Lean) |
 
 ## Stop Conditions
 
