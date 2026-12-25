@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -103,4 +103,4 @@ Execution state lives in `docs/stories/US-093-check-installer-scout-processes.wo
 
 ## Evidence
 
-Pending.
+WSL strace, 65 target cases: 3,357 -> 2,980 process creations without the driver, Python execs 223 -> 135 (workpad). Git Bash `validate.sh quick` on a039c5c (orchestrator, 2026-12-26, all three Phase 20 stories landed): exit 0, 226 s wall (269 s after Phase 19, 394 s before it), 175 passed / 4 n/a, System handles +17,876.

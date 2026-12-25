@@ -61,3 +61,4 @@ None.
 ## Confusions
 
 <!-- only include when something was genuinely unclear during execution -->
+- Close-out 2026-12-26, decided by the orchestrator: status `done`. Git Bash `validate.sh quick` on a039c5c (orchestrator, 2026-12-26, all three Phase 20 stories landed): exit 0, 226 s wall (269 s after Phase 19, 394 s before it), 175 passed / 4 n/a, System handles +17,876.

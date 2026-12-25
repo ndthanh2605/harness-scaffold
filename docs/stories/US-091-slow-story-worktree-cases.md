@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -122,7 +122,7 @@ embed execution state in this packet — keep the packet a stable contract.
 ## Evidence
 
 - WSL strace: the eight target cases 5,655 → 4,271 process creations; full suite 23,189 → 21,619 (workpad).
-- WSL full `bash tests/run.sh`: 167 passed, 12 n/a. Git Bash `validate.sh quick` timing: pending (orchestrator).
+- WSL full `bash tests/run.sh`: 167 passed, 12 n/a. Git Bash `validate.sh quick` on a039c5c (orchestrator, 2026-12-26, all three Phase 20 stories landed): exit 0, 226 s wall (269 s after Phase 19, 394 s before it), 175 passed / 4 n/a, System handles +17,876.
 
 Optional: when text cannot carry the proof (a visual or device check), keep the
 files in a `US-091-artifacts/` folder next to this story and link them by

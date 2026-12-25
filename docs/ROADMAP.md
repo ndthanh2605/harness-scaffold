@@ -629,12 +629,12 @@ now `story_worktree_blocked_by_format` (114 s under load), `trace_check_fails`,
 `scout_install_modes`. Each story profiles its own area again (WSL strace) and
 cuts what is left, no proof dropped. Disjoint files, run in parallel.
 
-- [ ] **US-091 Slowest story-worktree cases and the script paths they drive**
+- [x] **US-091 Slowest story-worktree cases and the script paths they drive**
   (normal). `scripts/story-worktree.sh`, `scripts/list-packets.sh`, and only
   those cases' bodies in `tests/run.sh`.
-- [ ] **US-092 Suite fixtures: repos, commits and pushes from templates**
+- [x] **US-092 Suite fixtures: repos, commits and pushes from templates**
   (normal). `tests/run.sh` helpers and fixture builders, `trace_check_fails`.
-- [ ] **US-093 Remaining processes in harness-check, the installer and the
+- [x] **US-093 Remaining processes in harness-check, the installer and the
   scout cases** (normal). `scripts/harness-check.sh`, `scripts/install-harness.sh`,
   `scripts/validate.sh`, the scout hook scripts, and only the scout and install
   cases' bodies in `tests/run.sh`.

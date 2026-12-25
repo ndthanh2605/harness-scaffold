@@ -142,7 +142,7 @@ Normal (test suite only for step 1; step 2 needs the human if any case goes).
 
 ### Status
 
-accepted (2026-12-25 review), partly done: US-085 (Phase 17) cut the Git Bash quick rung from 450 s to 394 s with test-side templates and no proof dropped. The human kept 2m00s (2026-12-25). Phase 19 (US-087..US-090) cut process creations in the shipped scripts and the suite driver: 394 s to 269 s on Git Bash, no proof dropped. Still over 2m00s.
+accepted (2026-12-25 review), partly done: US-085 (Phase 17) cut the Git Bash quick rung from 450 s to 394 s with test-side templates and no proof dropped. The human kept 2m00s (2026-12-25). Phase 19 (US-087..US-090) cut process creations in the shipped scripts and the suite driver: 394 s to 269 s on Git Bash, no proof dropped. Phase 20 (US-091..US-093) took it to 226 s (2026-12-26, about 3.04M System handles leaked at the time, no reboot). Still over 2m00s. Left by Phase 20: `mk_git_shim` sends every git call through /bin/sh; a `mk_installed_repo VAR` form, a REPLY form of `file_url` and fewer git processes in `ev_commit` (US-093 workpad); harness-check evidence costs about 9 processes per story in review (merging them changes edge behaviour, US-093 workpad); a CLAUDE.md the installer creates gets mode 0600 minus umask, kept from the old mktemp copy (US-087 workpad).
 
 ## Missing Harness Capability
 

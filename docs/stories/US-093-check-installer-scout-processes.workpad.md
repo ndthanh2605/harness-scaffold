@@ -189,3 +189,4 @@ None.
 - `wsl -- bash -lc '<cmd>'` expands `$var` in a second shell, so a quoted
   `TESTS_ONLY=$c` became empty and the whole suite ran under strace once; the
   scripts are now run from files.
+- Close-out 2026-12-26, decided by the orchestrator: status `done`. Git Bash `validate.sh quick` on a039c5c (orchestrator, 2026-12-26, all three Phase 20 stories landed): exit 0, 226 s wall (269 s after Phase 19, 394 s before it), 175 passed / 4 n/a, System handles +17,876.
