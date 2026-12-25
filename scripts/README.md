@@ -165,5 +165,6 @@ points here with one comment line, `# Shell conventions: scripts/README.md.`
   list of paths in a newline-separated string instead of an associative array.
 - An awk program uses only the common subset of gawk, mawk and BSD awk.
 
-This repository's quick rung checks the first three rules with its repo-local
+This repository's quick rung checks the `dirname`/`basename` process rule, the
+root `cd` rule and the bash 3.2 rule (not the awk rule) with its repo-local
 `tests/script-conventions.sh`, which is not installed downstream.

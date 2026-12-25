@@ -3425,7 +3425,7 @@ Tiny (one line per script, plus one convention rule).
 
 ### Status
 
-implemented (US-083, 2026-12-25): every shipped script finds its root with `CDPATH= cd --`, and `tests/script-conventions.sh` flags the bare form. Verified in one final `validate.sh quick` pass after all Phase 16 stories landed.
+implemented (US-083, 2026-12-25): every shipped script finds its root with `CDPATH='' cd --`, and `tests/script-conventions.sh` flags the bare form. Verified in one final `validate.sh quick` pass after all Phase 16 stories landed.
 
 ## Missing Harness Capability
 

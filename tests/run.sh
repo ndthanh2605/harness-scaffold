@@ -22,7 +22,8 @@
 set -euo pipefail
 trap 'printf "tests/run.sh: error on line %s: %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+case "$0" in */*) ROOT="${0%/*}/.." ;; *) ROOT=".." ;; esac
+ROOT="$(CDPATH='' cd -- "$ROOT" && pwd)"
 T_START="$EPOCHREALTIME"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
