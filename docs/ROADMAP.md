@@ -597,6 +597,30 @@ US-082 the ID and epic patterns); US-084 lands after US-082, both edit
   relative path from a subfolder. Any time; touches only `scripts/harness-doctor.sh`
   and its case in `tests/run.sh`.
 
+### Phase 19 — Quick gate to 2m00s: fewer forks and execs (added 2026-12-25)
+
+The human kept the 2m00s target (Open Decisions, 2026-12-25) and asked for cuts in
+both the suite and the shipped scripts, no proof dropped. Profile of e6540d7 (WSL
+strace of the whole rung, 2026-12-25): 21,416 process creations, 32% of them bare
+forks; shipped scripts about 70%, `tests/run.sh` 29%. Bash 5.2 keeps a fork in a
+`$( )` that has a redirect, `|| true` or an EXIT trap; an explicit `exec` inside
+removes it. The four stories touch disjoint files and run in parallel.
+
+- [ ] **US-087 Fewer processes in `install-harness.sh`** (normal). `source_git`
+  without a subshell, path helpers into variables, batched `was_shipped`
+  hashing, one awk in `merge_claude_md`, batched copies and compares.
+- [ ] **US-088 Fewer processes in `story-worktree.sh` and `list-packets.sh`**
+  (normal). One `for-each-ref` and one multi-query `rev-parse` per launch,
+  list-packets sourced as a function, `sort <<<` instead of a loop subshell.
+- [ ] **US-089 Fewer processes in `harness-check.sh`, `validate.sh` and the
+  deviation scan** (normal). One awk pass per input file, `exec` in single
+  command `$( )`, parameter expansion in `run_hook`, one `git diff` plus one
+  filter in the scan.
+- [ ] **US-090 Cheaper suite driver and fixtures in `tests/run.sh`** (normal).
+  `exec` in `run()` for external commands, git auto maintenance off for the
+  suite, driver bookkeeping without forks, longest-first scheduling and a jobs
+  default from the core count, cheaper fixture commits and pushes.
+
 ### Parked or waiting for a decision
 
 - **Justification-comment detection**: stays parked in Phase 4 (ledger count 0).
