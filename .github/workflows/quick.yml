@@ -55,6 +55,14 @@ jobs:
           [ "$state" = active ]
           echo "$RUNNER_TEMP/scout/bin" >> "$GITHUB_PATH"
           echo "TREE_SITTER_LANGUAGE_PACK_CACHE_DIR=$TREE_SITTER_LANGUAGE_PACK_CACHE_DIR" >> "$GITHUB_ENV"
+      # Ubuntu 24.04 restricts unprivileged user namespaces through AppArmor; the
+      # worktree mount-point case needs one (unshare -Urm) to bind-mount a folder.
+      - name: Unprivileged user namespaces for the mount case
+        run: |
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+          unshare -Urm true
       - name: validate.sh quick
         run: |
           set -o pipefail
