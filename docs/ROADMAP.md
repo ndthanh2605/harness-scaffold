@@ -686,7 +686,7 @@ US-082 the ID and epic patterns); US-084 lands after US-082, both edit
 | ~~Close "Installer Manifest Is Stale Relative to Skills" without a generated manifest~~ — decided 2026-12-25: yes | 2026-12-25 backlog review | any time |
 | ~~Accept the Blocked By parser gaps instead of a CommonMark fence rule~~ — decided 2026-12-25: yes | 2026-12-25 backlog review | any time |
 | ~~Delete the Task Loop step 6 workpad and validation questions~~ — decided 2026-12-25: yes, deleted after the US-067 replays | US-037, US-038 | after US-067 |
-| Quick gate target: keep 2m00s, change it, or run the push gate in WSL (US-085 reached 394 s on Git Bash; test-side cuts cannot close the gap without dropping proofs) | US-085 | before more quick-gate speed work |
+| ~~Quick gate target: keep 2m00s, change it, or run the push gate in WSL (US-085 reached 394 s on Git Bash; test-side cuts cannot close the gap without dropping proofs)~~ — decided 2026-12-25 by the human: keep 2m00s on Git Bash, and cut process starts in both the suite and the shipped scripts (no proof dropped) | US-085 | before more quick-gate speed work |
 
 ## Done
 
