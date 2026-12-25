@@ -56,21 +56,11 @@ indent() { local l; while IFS= read -r l; do printf '    %s\n' "$l"; done <<< "$
 command -v git >/dev/null 2>&1 || { note "skip: deviation-scan: git is not installed — install git to run the plan-deviation scan"; exit 0; }
 
 # --- Resolve the active story packet -----------------------------------------
-# Packets are discovered the way scripts/harness-check.sh does: normal US-*.md
-# (not *.workpad.md) at docs/stories/ root or directly in an epic folder, and
-# high-risk bundles via their execplan.md.
-all_packets() {
-  local epic epics=()
-  for epic in docs/stories/epics/E[0-9][0-9]-*; do
-    if [ -d "$epic" ]; then epics+=("$epic"); fi
-  done
-  { find docs/stories -maxdepth 1 -type f -name 'US-*.md' ! -name '*.workpad.md'
-    if [ "${#epics[@]}" -gt 0 ]; then
-      find "${epics[@]}" -maxdepth 1 -type f -name 'US-*.md' ! -name '*.workpad.md'
-    fi
-    find docs/stories -mindepth 2 -name 'execplan.md'
-  } 2>/dev/null | sort
-}
+# Packets come from scripts/list-packets.sh, the rule every harness script
+# shares: normal US-*.md (not *.workpad.md) at docs/stories/ root or directly in
+# an epic folder, and high-risk bundles via their execplan.md. Listed once, below.
+PACKETS=""
+all_packets() { if [ -n "$PACKETS" ]; then printf '%s\n' "$PACKETS"; fi; }
 # The id of a packet, into REPLY: US-011 from .../US-011-slug.md or
 # .../US-011-slug/execplan.md; empty if the name carries none.
 packet_id() {
@@ -88,6 +78,8 @@ packet_epic() {
 }
 
 [ -d docs/stories ] || { note "deviation-scan: no docs/stories directory — skip."; exit 0; }
+PACKETS="$(bash scripts/list-packets.sh)" \
+  || { note "deviation-scan: could not list the story packets with scripts/list-packets.sh — restore it from the harness (install-harness.sh --update)."; exit 2; }
 branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '')"
 PACKET=""
 if [ -n "${STORY_DIR:-}" ]; then

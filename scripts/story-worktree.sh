@@ -62,6 +62,8 @@ parse_id "$WANT" || fail "ID '$WANT' should look like US-007, E07-US-007 or top-
 
 CALLER_TOP="$(git rev-parse --show-toplevel 2>/dev/null || true)"
 case "$0" in */*) cd "${0%/*}/.." ;; *) cd .. ;; esac
+# The packet lister beside this script: the rule every harness script shares.
+LISTER="$PWD/scripts/list-packets.sh"
 # Read once and again after a worktree is added: each process is slow on Git
 # Bash. The first entry is always the main working tree. Work from there, so
 # every linked worktree gives the same answers.
@@ -177,18 +179,14 @@ find_branch() {
 # in front for a packet in an epic folder, and its file into PACKET. Refuses
 # when several packets carry the ID, and when none does unless $1 is remove.
 find_packet() {
-  local p src name epic epic_re='^docs/stories/epics/(E[0-9]+)-' found="" ids="" n=0
+  local p src name epic epic_re='^docs/stories/epics/(E[0-9]+)-' found="" ids="" n=0 listed
+  listed="$(bash "$LISTER" --ref "$MAIN")" \
+    || fail "could not list the story packets on $MAIN with scripts/list-packets.sh — restore it from the harness (install-harness.sh --update)."
   while IFS= read -r p; do
+    [ -n "$p" ] || continue
     src="$p"
-    case "$p" in
-      */execplan.md)   p="${p%/execplan.md}"; name="${p##*/}" ;;
-      *.workpad.md)    continue ;;
-      docs/stories/epics/*/*/*) continue ;;
-      docs/stories/epics/*/*.md) name="${p##*/}"; name="${name%.md}" ;;
-      docs/stories/*/*) continue ;;
-      docs/stories/*.md) name="${p##*/}"; name="${name%.md}" ;;
-      *) continue ;;
-    esac
+    case "$p" in */execplan.md) p="${p%/execplan.md}" ;; esac
+    name="${p##*/}"; name="${name%.md}"
     case "$name" in "$ID"|"$ID"-*) ;; *) continue ;; esac
     epic=""
     if [[ "$p" =~ $epic_re ]]; then epic="${BASH_REMATCH[1]}"; fi
@@ -196,7 +194,7 @@ find_packet() {
     if [ -n "$TOP" ] && [ -n "$epic" ]; then continue; fi
     NAME="${epic:+$epic-}$name" NAME_EPIC="$epic" PACKET="$src"
     found="${found:+$found, }$NAME" ids="${ids:+$ids, }${epic:-top}-$ID"; n=$((n + 1))
-  done < <(git -c core.quotePath=false ls-tree -r --name-only "$MAIN" -- docs/stories)
+  done <<< "$listed"
   [ "$n" -gt 0 ] || [ "${1:-}" = remove ] || fail "no packet for ${QUAL:+$QUAL-}$ID on $MAIN — commit the packet there and push it first."
   [ "$n" -le 1 ] || [ -z "$QUAL" ] \
     || fail "several packets carry ${QUAL}-$ID on $MAIN: $found — rename or delete all but one there."

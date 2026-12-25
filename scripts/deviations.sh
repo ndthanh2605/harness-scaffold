@@ -7,9 +7,10 @@
 # scripts/harness-check.sh (an open deviation on a `done` story) and
 # .harness/deviation-scan. It writes nothing and keeps no store.
 #
-# Workpads (relative to the repository root, the parent of this script's dir):
-#   docs/stories/*.workpad.md              docs/stories/<ID>-<slug>/workpad.md
-#   docs/stories/epics/E*/*.workpad.md     docs/stories/epics/E*/<ID>-<slug>/workpad.md
+# Workpads (relative to the repository root, the parent of this script's dir),
+# as scripts/list-packets.sh --workpads lists them:
+#   docs/stories/US-*.workpad.md               docs/stories/<ID>-<slug>/workpad.md
+#   docs/stories/epics/E<NN>-*/US-*.workpad.md docs/stories/epics/E<NN>-*/<ID>-<slug>/workpad.md
 #
 # Output, one line per entry:
 #   <story> D<n> <status> | <title> | invariant: <text> | <workpad path>
@@ -66,7 +67,8 @@ entry matches. They do not change the exit code.
 The log covers only the current tree: the deviations of a story that has not
 landed are on its own branch (its worktree), not here.
 
-Exit 0 when it lists entries or finds none; exit 2 on wrong usage. It only reads.
+Exit 0 when it lists entries or finds none; exit 2 on wrong usage, or when
+scripts/list-packets.sh cannot list the workpads. It only reads.
 EOF
 }
 
@@ -103,14 +105,16 @@ done
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-# The four workpad locations, root first, then each epic, each in name order.
+# The workpads, by the rule every harness script shares, in byte order: the
+# root first, then each epic.
+listed="$(bash scripts/list-packets.sh --workpads)" || {
+  printf 'deviations.sh: could not list the workpads with scripts/list-packets.sh — restore it from the harness (install-harness.sh --update)\n' >&2
+  exit 2
+}
 files=()
-for p in docs/stories/* docs/stories/epics/E*/*; do
-  case "$p" in
-    *.workpad.md) if [ -f "$p" ]; then files+=("$p"); fi ;;
-    *) if [ -f "$p/workpad.md" ]; then files+=("$p/workpad.md"); fi ;;
-  esac
-done
+while IFS= read -r p; do
+  if [ -n "$p" ]; then files+=("$p"); fi
+done <<< "$listed"
 if [ "${#files[@]}" -eq 0 ]; then
   echo "deviations: no workpad found under docs/stories"
   exit 0

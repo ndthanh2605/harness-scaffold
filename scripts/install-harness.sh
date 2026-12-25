@@ -1151,6 +1151,7 @@ scripts/deviations.sh
 scripts/secret-scan.sh
 scripts/commit-lint.sh
 scripts/harness-doctor.sh
+scripts/list-packets.sh
 .harness/README.md
 .harness/quick.example
 .harness/integration.example

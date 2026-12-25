@@ -100,13 +100,19 @@ for rung in $rungs; do
   esac
 done
 
-# Story packets: normal-lane packets at the root of docs/stories/ or of an epic
-# folder, and high-risk execplan.md files.
-packets=()
-for p in docs/stories/US-*.md docs/stories/epics/E*/US-*.md docs/stories/*/execplan.md docs/stories/epics/E*/*/execplan.md; do
-  case "$p" in *.workpad.md) continue ;; esac
-  [ -f "$p" ] && packets+=("$p")
-done
+# Story packets and workpads, by the rule every harness script shares
+# (scripts/list-packets.sh): normal-lane packets at the root of docs/stories/ or
+# of an epic folder, high-risk execplan.md files, and the workpads beside them.
+packets=() workpads=()
+listed="$(bash scripts/list-packets.sh --all)" \
+  || die "could not list the story packets with scripts/list-packets.sh — restore it from the harness (install-harness.sh --update)"
+while IFS= read -r p; do
+  case "$p" in
+    '') ;;
+    *.workpad.md|*/workpad.md) workpads+=("$p") ;;
+    *) packets+=("$p") ;;
+  esac
+done <<< "$listed"
 
 # One line per unfinished packet and rung it expects: "<packet> <rung>".
 if [ "${#packets[@]}" -gt 0 ]; then
@@ -137,15 +143,16 @@ if [ "${#packets[@]}" -gt 0 ]; then
 fi
 
 # --- workpads --------------------------------------------------------------------
-for w in docs/stories/*.workpad.md docs/stories/epics/E*/*.workpad.md; do
-  [ -f "$w" ] || continue
-  [ -f "${w%.workpad.md}.md" ] \
-    || problem "$w has no story packet (${w%.workpad.md}.md) — restore the packet, or delete the workpad if the story was dropped"
-done
-for w in docs/stories/*/workpad.md docs/stories/epics/E*/*/workpad.md; do
-  [ -f "$w" ] || continue
-  [ -f "${w%/workpad.md}/execplan.md" ] \
-    || problem "$w has no story packet (${w%/workpad.md}/execplan.md) — restore the execplan, or delete the folder if the story was dropped"
+for w in "${workpads[@]:-}"; do
+  case "$w" in
+    '') ;;
+    */workpad.md)
+      [ -f "${w%/workpad.md}/execplan.md" ] \
+        || problem "$w has no story packet (${w%/workpad.md}/execplan.md) — restore the execplan, or delete the folder if the story was dropped" ;;
+    *)
+      [ -f "${w%.workpad.md}.md" ] \
+        || problem "$w has no story packet (${w%.workpad.md}.md) — restore the packet, or delete the workpad if the story was dropped" ;;
+  esac
 done
 
 # --- skills ----------------------------------------------------------------------

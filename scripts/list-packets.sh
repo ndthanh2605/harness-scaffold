@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+#
+# scripts/list-packets.sh — list the story packets (or their workpads), one path
+# per line, relative to the repository root (the parent of this script's dir).
+#
+# The one rule every harness script uses to find story packets: harness-check.sh,
+# harness-doctor.sh, deviations.sh, story-worktree.sh and .harness/deviation-scan
+# call this script instead of each globbing on its own.
+#
+# A location is docs/stories/ or an epic folder docs/stories/epics/E<NN>-<slug>/
+# (two digits, then a dash). In a location:
+#   packet   US-*.md that is not *.workpad.md (normal lane), and
+#            <folder>/execplan.md (a high-risk bundle);
+#   workpad  US-*.workpad.md, and <folder>/workpad.md.
+# Nothing deeper counts (artifacts/ and bundle subfolders are not packets), and a
+# file that is a symbolic link is never listed. In the working tree a linked
+# folder is followed; in a git ref a link is only a link, so it is not.
+#
+# Usage: bash scripts/list-packets.sh [--ref <rev>] [--workpads | --all]
+#   (none)       the packets in the working tree
+#   --ref <rev>  read the tree of <rev> (git ls-tree), not the working tree
+#   --workpads   list the workpads instead of the packets
+#   --all        list both
+#
+# Output is in byte order (LC_ALL=C). Exit 0 (also when nothing is found), 2 on
+# wrong usage or when the tree of <rev> cannot be read.
+#
+# Each process is slow on Git Bash: bash builtins, then one sort (working tree)
+# or one git (a ref, whose order is already byte order). Bash 3.2.
+#
+set -uo pipefail
+
+die() { printf 'list-packets.sh: %s\n' "$1" >&2; exit 2; }
+
+ref="" have_ref=0 want=packets
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --ref) [ "$#" -ge 2 ] && [ -n "$2" ] || die "--ref needs a revision"; ref="$2"; have_ref=1; shift 2 ;;
+    --workpads) want=workpads; shift ;;
+    --all) want=all; shift ;;
+    -h|--help) sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit 0 ;;
+    *) die "unknown argument '$1'" ;;
+  esac
+done
+
+case "$0" in */*) cd "${0%/*}/.." ;; *) cd .. ;; esac || die "cannot enter the repository root"
+
+# Prints $1 when it is a packet or a workpad that $want asks for. $1 is a path
+# from the root; case patterns let * match a slash, so each level is checked.
+keep() {
+  local p="${1#docs/stories/}" kind=""
+  case "$p" in
+    epics/*/*)
+      p="${p#epics/}"
+      case "${p%%/*}" in E[0-9][0-9]-*) ;; *) return 0 ;; esac
+      p="${p#*/}" ;;
+  esac
+  case "$p" in
+    */*/*) return 0 ;;
+    */execplan.md) kind=packets ;;
+    */workpad.md) kind=workpads ;;
+    */*) return 0 ;;
+    US-*.workpad.md) kind=workpads ;;
+    US-*.md) kind=packets ;;
+    *) return 0 ;;
+  esac
+  if [ "$want" = all ] || [ "$want" = "$kind" ]; then printf '%s\n' "$1"; fi
+}
+
+if [ "$have_ref" -eq 1 ]; then
+  tree="$(git -c core.quotePath=false ls-tree -r "$ref" -- docs/stories 2>/dev/null)" \
+    || die "cannot read the tree of '$ref'"
+  # "<mode> <type> <object>\t<path>"; mode 120000 is a link, 160000 a submodule.
+  while IFS=$'\t' read -r meta path; do
+    case "$meta" in 120000\ *|160000\ *|'') continue ;; esac
+    keep "$path"
+  done <<< "$tree"
+else
+  shopt -s nullglob
+  for f in docs/stories/US-*.md docs/stories/*/execplan.md docs/stories/*/workpad.md \
+           docs/stories/epics/E[0-9][0-9]-*/US-*.md \
+           docs/stories/epics/E[0-9][0-9]-*/*/execplan.md \
+           docs/stories/epics/E[0-9][0-9]-*/*/workpad.md; do
+    if [ -f "$f" ] && [ ! -L "$f" ]; then keep "$f"; fi
+  done | LC_ALL=C sort
+fi

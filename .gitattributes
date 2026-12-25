@@ -18,4 +18,5 @@
 /scripts/secret-scan.sh text eol=lf
 /scripts/commit-lint.sh text eol=lf
 /scripts/harness-doctor.sh text eol=lf
+/scripts/list-packets.sh text eol=lf
 # HARNESS:END

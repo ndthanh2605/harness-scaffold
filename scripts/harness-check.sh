@@ -7,8 +7,8 @@
 # `validate.sh quick` and gives a harness-only repo a real, green validation rung.
 #
 # Exit 0 = clean. 1 = one or more violations (all are reported, not just the
-# first). 2 = it could not run (it cannot enter the repository root), so nothing
-# was checked. It is strict on core invariants and lenient on optional/newer
+# first). 2 = it could not run (it cannot enter the repository root, or
+# scripts/list-packets.sh cannot list the packets), so nothing was checked. It is strict on core invariants and lenient on optional/newer
 # sections (checked only when present) so it stays green on pre-existing stories.
 #
 set -uo pipefail   # deliberately not -e: collect every violation before exiting
@@ -24,40 +24,28 @@ viol() { printf 'FAIL: %s\n' "$*" >&2; violations=$((violations + 1)); }
 ok()   { printf 'ok: %s\n' "$*"; }
 warn() { printf 'warn: %s\n' "$*"; }  # reported, never a violation
 
-# --- Collect story packets, excluding index files and workpad siblings ---------
-# Normal-lane packets live at docs/stories/ root OR directly inside an epic
-# folder (docs/stories/README.md documents both). `-maxdepth 1` per location
-# keeps `artifacts/` subtrees out; `-type f` keeps directories and symlinks out.
+# --- Collect story packets ------------------------------------------------------
+# scripts/list-packets.sh holds the one rule every harness script uses (normal
+# packets at docs/stories/ root or directly in an epic folder, high-risk bundles
+# by their execplan.md; no workpad, no link, nothing under artifacts/).
 # No Status/AC-based filtering: a real packet missing `## Status` must fail.
-# One find and one sort for these lists and the SKILL.md list of the rule
-# budget; the case patterns below then keep each list's own paths, in order.
 normal_stories=() hr_execplans=() skill_mds=()
+packet_list="$(bash scripts/list-packets.sh)" || {
+  printf 'harness-check.sh: could not list the story packets with scripts/list-packets.sh, so nothing was checked — restore it from the harness (install-harness.sh --update)\n' >&2
+  exit 2
+}
 while IFS= read -r f; do
   case "$f" in
-    docs/stories/*/*/*/*.md) ;;
-    docs/stories/epics/E[0-9][0-9]-*/US-*.md) [ -f "$f" ] && [ ! -L "$f" ] && [[ "$f" != *.workpad.md ]] && normal_stories+=("$f") ;;
-    docs/stories/*/*.md) ;;
-    docs/stories/US-*.md) [ -f "$f" ] && [ ! -L "$f" ] && [[ "$f" != *.workpad.md ]] && normal_stories+=("$f") ;;
+    '') ;;
+    */execplan.md) hr_execplans+=("$f") ;;
+    *) normal_stories+=("$f") ;;
   esac
-  case "$f" in
-    docs/stories/*/*execplan.md) [ "${f##*/}" = execplan.md ] && hr_execplans+=("$f") ;;
-    .claude/skills/*/*/*) ;;
-    .claude/skills/*/SKILL.md) skill_mds+=("$f") ;;
-  esac
-done < <(find docs/stories .claude/skills \( -name 'US-*.md' -o -name execplan.md -o -name SKILL.md \) 2>/dev/null | sort)
-# find does not enter a linked epics folder, which the epic glob always did:
-# only then list its epic packets as before and sort the packets again.
-if [ -L docs/stories/epics ]; then
-  mapfile -t normal_stories < <(
-    {
-      [ "${#normal_stories[@]}" -eq 0 ] || printf '%s\n' "${normal_stories[@]}"
-      for epic in docs/stories/epics/E[0-9][0-9]-*; do
-        [ -d "$epic" ] || continue
-        find "$epic" -maxdepth 1 -type f -name 'US-*.md' ! -name '*.workpad.md' 2>/dev/null
-      done
-    } | sort
-  )
-fi
+done <<< "$packet_list"
+# The SKILL.md list of the rule budget, in name order; a linked skill folder is
+# skipped.
+for f in .claude/skills/*/SKILL.md; do
+  [ -f "$f" ] && [ ! -L "${f%/SKILL.md}" ] && skill_mds+=("$f")
+done
 
 packet_count=$(( ${#normal_stories[@]} + ${#hr_execplans[@]} ))
 

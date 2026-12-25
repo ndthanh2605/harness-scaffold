@@ -630,8 +630,9 @@ EOF
 mk_scan_repo() {
   local d; d="$(new_repo)"
   git -C "$d" symbolic-ref HEAD refs/heads/main
-  mkdir -p "$d/.harness" "$d/docs/stories" "$d/src"
+  mkdir -p "$d/.harness" "$d/docs/stories" "$d/src" "$d/scripts"
   cp "$BASE/.harness/deviation-scan.example" "$d/.harness/deviation-scan"
+  cp "$BASE/scripts/list-packets.sh" "$d/scripts/"
   printf 'base\n' > "$d/README.md"
   git -C "$d" add -A
   gcommit "$d" base
@@ -726,8 +727,8 @@ case_deviation_scan_fallback_base() {
 # (story/E07-US-007-*). Before, that branch printed "no story id — skip" rc 0.
 case_deviation_scan_epic_branch() {
   local d e; d="$(mk_scan_repo)"; e="$d/docs/stories/epics"
-  # E070 and E7 are bundles: bundles are found at any depth, so only an exact
-  # epic match keeps them out of story/E07-*.
+  # E070 and E7 are not epic folders (two digits, then a dash), so their
+  # bundles are not packets (US-075); before, they were found at any depth.
   mkdir -p "$e/E02-billing" "$e/E07-auth" "$e/E070-misc/US-007-m" "$e/E7-old/US-007-o" "$e/E05-hr/US-007-big"
   mk_scan_packet "$e/E02-billing/US-007-pay.md" in_progress src/pay.js
   mk_scan_packet "$e/E07-auth/US-007-login.md" in_progress src/login.js
@@ -1282,7 +1283,7 @@ case_install_without_terminal() {
 # Cuts the manifest of fixture $1's installer to four files, so that a case can
 # run it many times.
 slim_manifest() {
-  awk '/^done <<.EOF.$/ { print; print "docs/HARNESS.md\nscripts/README.md\nscripts/validate.sh\nscripts/harness-check.sh"; skip = 1; next }
+  awk '/^done <<.EOF.$/ { print; print "docs/HARNESS.md\nscripts/README.md\nscripts/validate.sh\nscripts/harness-check.sh\nscripts/list-packets.sh"; skip = 1; next }
        /^EOF$/ { skip = 0 }
        !skip' "$1/scripts/install-harness.sh" > "$1/install.slim"
   cat "$1/install.slim" > "$1/scripts/install-harness.sh"
@@ -2213,6 +2214,93 @@ wt() {  # $1 = repo, rest = story-worktree.sh arguments; run from the repo
   run env -C "$d" STORY_WORKTREE_DIR="$d.wt" bash scripts/story-worktree.sh "$@"
 }
 wt_count() { git -C "$1" worktree list --porcelain | grep -c '^worktree '; }
+
+# US-075: harness-check.sh, harness-doctor.sh, deviations.sh, story-worktree.sh
+# and .harness/deviation-scan each found packets their own way, so a packet one
+# saw could be invisible to another. All five now list them with
+# scripts/list-packets.sh: one tree with the edge paths, every packet named
+# US-001, and each script must name exactly the four packets (and deviations.sh
+# exactly their four workpads).
+case_packet_listers_agree() {
+  local d s e p w want wpads skip ln=""; d="$(mk_scan_repo)"; s="$d/docs/stories"; e="$s/epics"
+  cp "$BASE/scripts/harness-check.sh" "$BASE/scripts/harness-doctor.sh" \
+    "$BASE/scripts/deviations.sh" "$BASE/scripts/story-worktree.sh" "$d/scripts/"
+  printf '# Harness\n' > "$d/docs/HARNESS.md"
+  mkdir -p "$s/US-001-b" "$s/US-001-e/US-001-e2" "$s/artifacts" "$e/E01-x/US-001-d" \
+    "$e/E01-x/artifacts" "$e/E7-old" "$e/E070-misc/US-001-i"
+  want="docs/stories/US-001-a.md
+docs/stories/US-001-b/execplan.md
+docs/stories/epics/E01-x/US-001-c.md
+docs/stories/epics/E01-x/US-001-d/execplan.md"
+  wpads="docs/stories/US-001-a.workpad.md
+docs/stories/US-001-b/workpad.md
+docs/stories/epics/E01-x/US-001-c.workpad.md
+docs/stories/epics/E01-x/US-001-d/workpad.md"
+  # Not packets: a bundle subfolder, artifacts/, an epic folder without two
+  # digits and a dash, a README, and a link (when this system can make one).
+  skip="docs/stories/US-001-e/US-001-e2/execplan.md
+docs/stories/artifacts/US-001-f.md
+docs/stories/epics/E01-x/artifacts/US-001-g.md
+docs/stories/epics/E7-old/US-001-h.md
+docs/stories/epics/E070-misc/US-001-i/execplan.md"
+  while IFS= read -r p; do
+    printf '# x\n\n## Status\n\nbogus\n\n## Validation\n\nvalidate.sh integration\n' > "$d/$p"
+  done <<< "$want"$'\n'"$skip"
+  while IFS= read -r w; do
+    printf '# W\n\n## Deviations\n\n### D1 — x  (status: open)\n' > "$d/$w"
+  done <<< "$wpads"$'\n''docs/stories/epics/E7-old/US-001-h.workpad.md'$'\n''docs/stories/epics/E070-misc/US-001-i/workpad.md'
+  printf '# Stories\n' > "$s/README.md"
+  if (cd "$s" && MSYS=winsymlinks:nativestrict ln -s US-001-a.md US-001-j.md) 2>/dev/null && [ -L "$s/US-001-j.md" ]; then
+    ln="docs/stories/US-001-j.md"; skip="$skip"$'\n'"$ln"
+    git -C "$d" config core.symlinks true
+  fi
+  git -C "$d" add -A
+  gcommit "$d" packets
+
+  run bash "$d/scripts/list-packets.sh"
+  [ "$OUT" = "$want" ] || case_fail "list-packets.sh: expected the four packets, got: $(tr '\n' ' ' <<< "$OUT")"
+  run bash "$d/scripts/list-packets.sh" --ref main
+  [ "$OUT" = "$want" ] || case_fail "list-packets.sh --ref main: expected the four packets, got: $(tr '\n' ' ' <<< "$OUT")"
+  run bash "$d/scripts/list-packets.sh" --workpads
+  [ "$OUT" = "$wpads" ] || case_fail "list-packets.sh --workpads: expected the four workpads, got: $(tr '\n' ' ' <<< "$OUT")"
+
+  run bash "$d/scripts/harness-check.sh"
+  while IFS= read -r p; do expect_out "FAIL: $p: invalid status 'bogus'" "harness-check.sh (packet $p)"; done <<< "$want"
+  while IFS= read -r p; do expect_no_out "$p:" "harness-check.sh (not a packet: $p)"; done <<< "$skip"
+  run bash "$d/scripts/harness-doctor.sh"
+  while IFS= read -r p; do expect_out "problem: $p expects 'validate.sh integration'" "harness-doctor.sh (packet $p)"; done <<< "$want"
+  while IFS= read -r p; do expect_no_out "problem: $p " "harness-doctor.sh (not a packet: $p)"; done <<< "$skip"
+  run bash "$d/scripts/deviations.sh"
+  while IFS= read -r w; do expect_out "| $w" "deviations.sh (workpad $w)"; done <<< "$wpads"
+  expect_no_out "E7-old" "deviations.sh (no workpad in E7-old)"
+  expect_no_out "E070-misc" "deviations.sh (no workpad in E070-misc)"
+  wt "$d" start US-001
+  expect_out "several packets carry US-001 on main: US-001-a, US-001-b, E01-US-001-c, E01-US-001-d — name one" "story-worktree.sh start US-001"
+  git -C "$d" checkout -q -b story/US-001-z
+  run bash "$d/.harness/deviation-scan"
+  expect_out "several packets carry id US-001" "deviation-scan (story/US-001-z)"
+  while IFS= read -r p; do expect_out "    $p" "deviation-scan (packet $p)"; done <<< "$want"
+  while IFS= read -r p; do expect_no_out "$p" "deviation-scan (not a packet: $p)"; done <<< "$skip"
+
+  # Without the lister, each script says so, and checks nothing.
+  rm "$d/scripts/list-packets.sh"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 2 "harness-check.sh (no lister)"
+  expect_out "could not list the story packets with scripts/list-packets.sh" "harness-check.sh (no lister)"
+  run bash "$d/scripts/harness-doctor.sh"
+  expect_rc 2 "harness-doctor.sh (no lister)"
+  expect_out "could not list the story packets with scripts/list-packets.sh" "harness-doctor.sh (no lister)"
+  run bash "$d/scripts/deviations.sh"
+  expect_rc 2 "deviations.sh (no lister)"
+  expect_out "could not list the workpads with scripts/list-packets.sh" "deviations.sh (no lister)"
+  run bash "$d/.harness/deviation-scan"
+  expect_rc 2 "deviation-scan (no lister)"
+  expect_out "could not list the story packets with scripts/list-packets.sh" "deviation-scan (no lister)"
+  git -C "$d" checkout -q main
+  wt "$d" start US-001
+  expect_rc 1 "story-worktree.sh start (no lister)"
+  expect_out "could not list the story packets on main with scripts/list-packets.sh" "story-worktree.sh start (no lister)"
+}
 
 case_story_worktree_start() {
   local d first; d="$(mk_wt_repo)"
@@ -3944,7 +4032,7 @@ case_story_worktree_remove_moved_away() {
 mk_evidence_repo() {
   local d; d="$(new_repo)"
   mkdir -p "$d/scripts" "$d/docs/stories" "$d/src"
-  cp "$BASE/scripts/harness-check.sh" "$BASE/scripts/validate.sh" "$d/scripts/"
+  cp "$BASE/scripts/harness-check.sh" "$BASE/scripts/validate.sh" "$BASE/scripts/list-packets.sh" "$d/scripts/"
   printf 'a = 1\n' > "$d/src/a.py"
   ev_packet "$d/docs/stories/US-901-demo.md" in_progress src/a.py docs/note.md
   printf 'start\n' > "$d/docs/stories/US-901-demo.workpad.md"
@@ -4079,7 +4167,7 @@ case_evidence_stale_bundle_and_quick() {
 case_evidence_stale_hook_subfolder() {
   local r w a t; r="$(new_repo)"; w="$r-wt"; a="$r/app"
   mkdir -p "$a/scripts" "$a/docs/stories" "$a/src"
-  cp "$BASE/scripts/harness-check.sh" "$a/scripts/"
+  cp "$BASE/scripts/harness-check.sh" "$BASE/scripts/list-packets.sh" "$a/scripts/"
   printf 'a = 1\n' > "$a/src/a.py"
   ev_packet "$a/docs/stories/US-901-demo.md" in_progress src/a.py
   printf 'start\n' > "$a/docs/stories/US-901-demo.workpad.md"
@@ -5329,6 +5417,7 @@ ALL_CASES=(
   deviation_scan_without_git
   new_story_refusals
   story_worktree_rare_messages
+  packet_listers_agree
   install_arguments
   install_source_problems
   install_remote_source

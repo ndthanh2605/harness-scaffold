@@ -89,6 +89,16 @@ toolchain — that keeps the scaffold general.
   lists managed files that are missing, out of date, edited by the project, or
   no longer shipped. Exit 0 when nothing is found, 1 when something is, 2 when
   it could not run. It does not repeat `harness-check.sh`, the gate.
+- **`list-packets.sh [--ref <rev>] [--workpads | --all]`** — the one rule for
+  where story packets are, used by `harness-check.sh`, `harness-doctor.sh`,
+  `deviations.sh`, `story-worktree.sh` and `.harness/deviation-scan`. A packet
+  is `US-*.md` (not `*.workpad.md`) or `<folder>/execplan.md`, directly in
+  `docs/stories/` or in an epic folder `docs/stories/epics/E<NN>-<slug>/`; a
+  workpad is `US-*.workpad.md` or `<folder>/workpad.md` there. Nothing deeper
+  (`artifacts/`, bundle subfolders) and no symbolic link counts. Prints one path
+  per line in byte order; `--ref` reads a git tree instead of the working tree.
+  Exit 2 on wrong usage or an unreadable ref; a script that cannot run it says
+  so and checks nothing.
 - **`secret-scan.sh --staged | <base>..<head>`** — refuses secret-looking file
   paths (`.env*`, `id_rsa`, `*.key`, `*.pem`, `secrets/`, ...), in any letter
   case, before a commit
