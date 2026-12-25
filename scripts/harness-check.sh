@@ -582,6 +582,8 @@ budget_or_default() {  # $1 = variable to set, $2 = env value, $3 = default, $4 
     *) printf -v "$1" '%s' "$2" ;;
   esac
 }
+# Declared here so a reader (and shellcheck) sees them; printf -v sets them.
+budget_skill="" budget_claude_md="" budget_backlog=""
 budget_or_default budget_skill "${HARNESS_BUDGET_SKILL:-}" 200 HARNESS_BUDGET_SKILL
 budget_or_default budget_claude_md "${HARNESS_BUDGET_CLAUDE_MD:-}" 150 HARNESS_BUDGET_CLAUDE_MD
 budget_or_default budget_backlog "${HARNESS_BUDGET_BACKLOG:-}" 800 HARNESS_BUDGET_BACKLOG
