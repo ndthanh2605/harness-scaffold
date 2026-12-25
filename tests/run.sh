@@ -3200,6 +3200,96 @@ X
   [ "$n" -eq 1 ] || case_fail "awk ran $n times for 16 workpads, expected once"
 }
 
+# --- US-072: harness-doctor.sh, a read-only health check of an install ------------
+
+tree_sums() {  # $1 = folder; one checksum line per file outside .git
+  (cd "$1" && find . -path ./.git -prune -o -type f -print | LC_ALL=C sort | xargs cksum)
+}
+
+case_doctor_clean_install() {
+  local d; d="$(new_fixture)"
+  run bash "$d/scripts/harness-doctor.sh"
+  expect_rc 0 "harness-doctor.sh on a fresh copy"
+  expect_out "harness-doctor: no problems found." "harness-doctor.sh on a fresh copy"
+  expect_out "note: managed files were not compared with the harness" "harness-doctor.sh on a fresh copy"
+  expect_no_out "problem:" "harness-doctor.sh on a fresh copy"
+}
+
+case_doctor_lists_problems() {
+  local d before after; d="$(new_fixture)"
+  printf 'echo hi\r\n' > "$d/.harness/integration"  # no shebang, no mode: not executable; CRLF
+  printf '# US-101 A\n\n## Status\n\ntodo\n\n## Validation\n\n| Release | `bash scripts/validate.sh e2e` |\n' > "$d/docs/stories/US-101-a.md"
+  printf '# US-102 B\n\n## Status\n\ndone\n\n## Validation\n\n| Release | `bash scripts/validate.sh platform` |\n' > "$d/docs/stories/US-102-b.md"
+  printf '# US-103 Workpad\n' > "$d/docs/stories/US-103-gone.workpad.md"
+  mkdir -p "$d/docs/stories/US-104-hr"
+  printf '# US-104 Workpad\n' > "$d/docs/stories/US-104-hr/workpad.md"
+  printf '\nRun `scripts/gone.sh`, read `references/none.md`, not `docs/stories/<ID>.md` or `.harness/deviation-scan`.\n' \
+    >> "$d/.claude/skills/harness-scout/SKILL.md"
+  before="$(tree_sums "$d")"
+  run bash "$d/scripts/harness-doctor.sh"
+  expect_rc 1 "harness-doctor.sh with problems"
+  expect_out "problem: .harness/integration is not executable" "harness-doctor.sh with problems"
+  expect_out "problem: .harness/integration has CRLF line endings" "harness-doctor.sh with problems"
+  expect_out "problem: docs/stories/US-101-a.md expects 'validate.sh e2e' as proof, but .harness/e2e does not exist" "harness-doctor.sh with problems"
+  expect_no_out "validate.sh platform" "harness-doctor.sh with problems (a done story)"
+  expect_out "problem: docs/stories/US-103-gone.workpad.md has no story packet" "harness-doctor.sh with problems"
+  expect_out "problem: docs/stories/US-104-hr/workpad.md has no story packet" "harness-doctor.sh with problems"
+  expect_out "names 'scripts/gone.sh', which does not exist" "harness-doctor.sh with problems"
+  expect_out "names 'references/none.md', which does not exist" "harness-doctor.sh with problems"
+  expect_no_out "<ID>" "harness-doctor.sh with problems (a placeholder)"
+  expect_no_out "deviation-scan'" "harness-doctor.sh with problems (an opt-in hook)"
+  expect_out "harness-doctor: 7 problem(s) found." "harness-doctor.sh with problems"
+  after="$(tree_sums "$d")"
+  [ "$before" = "$after" ] || case_fail "harness-doctor.sh changed the working tree"
+}
+
+case_doctor_cannot_run() {
+  local d; d="$(new_fixture)"
+  run bash "$d/scripts/harness-doctor.sh" --help
+  expect_rc 0 "harness-doctor.sh --help"
+  expect_out "Usage: bash scripts/harness-doctor.sh" "harness-doctor.sh --help"
+  run bash "$d/scripts/harness-doctor.sh" --bogus
+  expect_rc 2 "harness-doctor.sh --bogus"
+  expect_out "unknown argument '--bogus'" "harness-doctor.sh --bogus"
+  run bash "$d/scripts/harness-doctor.sh" --source
+  expect_rc 2 "harness-doctor.sh --source"
+  expect_out "--source needs a directory" "harness-doctor.sh --source"
+  run bash "$d/scripts/harness-doctor.sh" --source "$d/nowhere"
+  expect_rc 2 "harness-doctor.sh --source <missing folder>"
+  expect_out "is not a directory" "harness-doctor.sh --source <missing folder>"
+  run bash "$d/scripts/harness-doctor.sh" --source "$d/docs"
+  expect_rc 2 "harness-doctor.sh --source <not a harness>"
+  expect_out "has no scripts/install-harness.sh" "harness-doctor.sh --source <not a harness>"
+  rm "$d/docs/HARNESS.md"
+  run bash "$d/scripts/harness-doctor.sh"
+  expect_rc 2 "harness-doctor.sh without an install"
+  expect_out "no Harness install in" "harness-doctor.sh without an install"
+}
+
+case_doctor_drift_from_source() {
+  local before after
+  mk_update_repos
+  cp "$D/scripts/harness-doctor.sh" "$T/scripts/"
+  printf 'project rule\n' >> "$T/docs/HARNESS.md"
+  before="$(tree_sums "$T")"
+  run bash "$T/scripts/harness-doctor.sh" --source "$D"
+  expect_rc 1 "harness-doctor.sh --source"
+  expect_out "problem: docs/HARNESS.md holds edits of this project" "harness-doctor.sh --source"
+  expect_out "problem: scripts/README.md is out of date with the harness" "harness-doctor.sh --source"
+  expect_out "problem: scripts/validate.sh is out of date with the harness" "harness-doctor.sh --source"
+  expect_out "problem: the managed block of CLAUDE.md is out of date" "harness-doctor.sh --source"
+  expect_out "problem: docs/old.md is no longer shipped" "harness-doctor.sh --source"
+  expect_out "problem: .claude/skills/old/SKILL.md is no longer shipped" "harness-doctor.sh --source"
+  expect_no_out "docs/HARNESS.md is out of date" "harness-doctor.sh --source (an edited file is named once)"
+  expect_no_out "not a full git clone" "harness-doctor.sh --source"
+  after="$(tree_sums "$T")"
+  [ "$before" = "$after" ] || case_fail "harness-doctor.sh --source changed the working tree"
+  rm "$T/scripts/validate.sh"
+  run bash "$T/scripts/harness-doctor.sh" --source "$D"
+  expect_rc 1 "harness-doctor.sh --source (a managed file deleted)"
+  expect_out "problem: scripts/validate.sh is missing from the install" "harness-doctor.sh --source (a managed file deleted)"
+}
+
 # --- US-034: remove deletes only the story's own worktree --------------------------
 
 is_windows() { case "$OSTYPE" in msys*|cygwin*) return 0 ;; *) return 1 ;; esac }
@@ -4945,6 +5035,7 @@ ALL_CASES=(
   deviations_empty
   deviations_read_only
   deviations_single_awk
+  doctor_clean_install doctor_lists_problems doctor_cannot_run doctor_drift_from_source
   deviations_fence_shapes
   deviations_warn_unread
   deviations_warn_unclosed_and_reset

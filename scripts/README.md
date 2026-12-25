@@ -77,6 +77,17 @@ toolchain — that keeps the scaffold general.
   branch, not in this tree. A report, not a gate: `harness-check.sh` is the gate. The gate
   reads entries the same way, and also fails on an open one that this report only
   warns about.
+- **`harness-doctor.sh [--source <harness clone>]`** — read-only health check of
+  the install, run on demand (after an install or update, or when a rung fails
+  for no clear reason), not on every rung. One `problem:` line per finding, each
+  with its fix: a `.harness/<rung>` hook that is not executable or has CRLF line
+  endings, a rung an unfinished story's `## Validation` expects (`validate.sh
+  <rung>`) with no hook, a workpad with no story packet, a skill that names a
+  file in backticks that does not exist. With `--source`, it also runs that
+  harness's installer as `--update --dry-run` (which writes nothing here) and
+  lists managed files that are missing, out of date, edited by the project, or
+  no longer shipped. Exit 0 when nothing is found, 1 when something is, 2 when
+  it could not run. It does not repeat `harness-check.sh`, the gate.
 - **`secret-scan.sh --staged | <base>..<head>`** — refuses secret-looking file
   paths (`.env*`, `id_rsa`, `*.key`, `*.pem`, `secrets/`, ...), in any letter
   case, before a commit

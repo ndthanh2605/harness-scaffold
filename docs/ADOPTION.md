@@ -330,6 +330,16 @@ bash /path/to/harness-experimental/scripts/install-harness.sh \
   `.claude/settings.json`, after a backup, and stops before writing anything if it
   cannot do that safely. Later runs of `--update` refresh its files without the
   option. How to check, complete or remove it: `scripts/README.md`.
+- **Check the install** before and after an update, or when a rung or story
+  fails for no clear reason. It only reads, and names each problem with its fix
+  (a hook that cannot run, a rung a story expects with no hook, a workpad with
+  no story, a skill naming a missing file); with `--source`, also the managed
+  files that are missing, out of date, edited by you, or no longer shipped.
+  Exit 1 means it found something, 2 that it could not run:
+
+  ```bash
+  bash scripts/harness-doctor.sh --source /path/to/harness-experimental
+  ```
 
 ---
 

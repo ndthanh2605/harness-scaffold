@@ -397,6 +397,10 @@ sections, workpad siblings, `## Declared Files` fences, no unratified deviations
 "Pending" Evidence on done stories, no backlog `implemented` or ROADMAP `[x]` naming
 a story that is not done, decision-record references, the test matrix, skill frontmatter,
 the exec bit of tracked rung hooks) and needs no product code — so `validate:quick` is meaningful and green even in a harness-only repo.
+`scripts/harness-doctor.sh` is not a rung: run it on demand to ask whether the
+install itself is healthy (hooks that cannot run, a rung a story expects with no
+hook, orphan workpads, skills naming missing files, and with `--source` managed
+files that drifted from the harness). It only reads; exit 1 means it found a problem.
 
 **Honest by construction.** A rung with no configured hook **fails** (the runner
 exits non-zero); it is never falsely green. Agents must not claim a rung passes
