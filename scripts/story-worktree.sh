@@ -37,6 +37,7 @@
 #
 # Exit 0 done, 1 refused (the message names the fix), 2 wrong usage.
 #
+# Shell conventions: scripts/README.md (bash 3.2).
 set -euo pipefail
 
 log()  { printf '%s\n' "$*"; }
@@ -61,7 +62,7 @@ parse_id() {
 parse_id "$WANT" || fail "ID '$WANT' should look like US-007, E07-US-007 or top-US-007"
 
 CALLER_TOP="$(git rev-parse --show-toplevel 2>/dev/null || true)"
-case "$0" in */*) cd "${0%/*}/.." ;; *) cd .. ;; esac
+case "$0" in */*) CDPATH= cd -- "${0%/*}/.." ;; *) cd .. ;; esac
 # The packet lister beside this script: the rule every harness script shares.
 LISTER="$PWD/scripts/list-packets.sh"
 # Read once and again after a worktree is added: each process is slow on Git

@@ -5461,6 +5461,75 @@ EOF
   expect_out "no scripts/ folder in $d/empty" "$w (no scripts/ folder)"
 }
 
+# The forms the first check let through: $( dirname with a blank, a backtick
+# dirname or basename, [[ -v / test -v, read -N / read -i, shopt -s lastpipe in
+# a file that claims bash 3.2, and a bare cd into the folder of $0 in any file
+# (an exported CDPATH can redirect it). CDPATH= cd, read -r and grep -v pass.
+case_script_conventions_more() {
+  local d n w="tests/script-conventions.sh"
+  d="$(new_fixture)"
+  cat > "$d/scripts/fx32b.sh" <<'EOF'
+#!/usr/bin/env bash
+# Shell conventions: scripts/README.md (bash 3.2).
+here=$( dirname "$0")
+name=`basename "$0"`
+[[ -v here ]] && echo set
+read -N 1 c < /dev/null
+read -r -i x line < /dev/null
+shopt -s lastpipe
+case "$0" in */*) cd "${0%/*}/.." ;; *) cd .. ;; esac
+top="$(cd "${0%/*}" && pwd)"
+case "$0" in */*) CDPATH= cd -- "${0%/*}/.." ;; *) cd .. ;; esac
+read -r line < /dev/null
+grep -v x /dev/null | while read -r l; do :; done
+test -v here
+EOF
+  cat > "$d/scripts/fx4b.sh" <<'EOF'
+#!/usr/bin/env bash
+[[ -v x ]] && shopt -s lastpipe
+cd "$0/.."
+EOF
+  run bash "$d/tests/script-conventions.sh" "$d"
+  expect_rc 1 "$w (more forms)"
+  for n in 3 4 5 6 7 8 9 10 14; do
+    expect_out "scripts/fx32b.sh:$n: " "$w (more forms)"
+  done
+  expect_out "scripts/fx32b.sh:3: \$(dirname starts a process" "$w (a blank after \$( )"
+  expect_out "scripts/fx32b.sh:4: \`basename starts a process" "$w (backticks)"
+  expect_out "scripts/fx32b.sh:5: the -v test" "$w ([[ -v)"
+  expect_out "scripts/fx32b.sh:6: read -N or read -i" "$w (read -N)"
+  expect_out "scripts/fx32b.sh:7: read -N or read -i" "$w (read -i)"
+  expect_out "scripts/fx32b.sh:8: shopt lastpipe" "$w (lastpipe)"
+  expect_out "scripts/fx32b.sh:9: a bare cd into the folder of \$0" "$w (bare cd)"
+  expect_out "scripts/fx32b.sh:10: a bare cd into the folder of \$0" "$w (bare cd in \$( ))"
+  expect_out "scripts/fx32b.sh:14: the -v test" "$w (test -v)"
+  expect_out "scripts/fx4b.sh:3: a bare cd into the folder of \$0" "$w (bare cd, no claim)"
+  expect_out "script-conventions: FAIL — 10 finding(s) above" "$w (more forms)"
+  for n in 11 12 13; do
+    expect_no_out "scripts/fx32b.sh:$n: " "$w (CDPATH= cd, read -r, grep -v)"
+  done
+  expect_no_out "scripts/fx4b.sh:2: " "$w (no claim)"
+}
+
+# An exported CDPATH that holds a folder with a scripts/ folder: `cd scripts/..`
+# would enter that folder and print its name. Run by a relative path, the
+# scripts that find the root from $0 stay in the repository.
+case_cdpath_root_lookup() {
+  local d w="CDPATH exported"
+  d="$(new_fixture)"
+  mkdir -p "$d/decoy/scripts"
+  run env CDPATH="$d/decoy" bash -c 'cd "$1" && bash scripts/list-packets.sh' _ "$d"
+  expect_rc 0 "list-packets.sh ($w)"
+  expect_no_out "decoy" "list-packets.sh ($w)"
+  run env CDPATH="$d/decoy" bash -c 'cd "$1" && bash scripts/harness-check.sh' _ "$d"
+  expect_rc 0 "harness-check.sh ($w)"
+  expect_no_out "could not list" "harness-check.sh ($w)"
+  run env CDPATH="$d/decoy" bash -c 'cd "$1" && bash scripts/new-story.sh US-950 cdpath-probe' _ "$d"
+  expect_rc 0 "new-story.sh ($w)"
+  [ -f "$d/docs/stories/US-950-cdpath-probe.md" ] || case_fail "new-story.sh ($w): no packet in the repository"
+  [ ! -e "$d/decoy/docs" ] || case_fail "new-story.sh ($w): wrote into the CDPATH folder"
+}
+
 ALL_CASES=(
   scout_hook_wrapper scout_install_merge scout_install_refusals scout_install_modes
   scout_registered_command scout_install_status scout_python_isolated
@@ -5617,6 +5686,8 @@ ALL_CASES=(
   story_worktree_remove_mount_fallback
   doctor_drift_cannot_run
   script_conventions
+  script_conventions_more
+  cdpath_root_lookup
 )
 
 if [ -n "${TESTS_ONLY:-}" ]; then

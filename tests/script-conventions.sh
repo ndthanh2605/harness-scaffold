@@ -7,8 +7,11 @@
 #   <root>  the repository to check (default: the parent of this script's dir)
 #
 # Checks scripts/*.sh and .harness/*.example, skipping comment lines:
-#   process  no `$(dirname` or `$(basename`: ${p%/*} and ${p##*/} start no
-#            process.
+#   process  no `$(dirname` or `$(basename`, also with blanks after `$(` or in
+#            backticks: ${p%/*} and ${p##*/} start no process.
+#   cdpath   a `cd` into the folder of `$0` is written `CDPATH= cd -- …`: with
+#            CDPATH exported, a bare `cd scripts/..` may enter another folder
+#            and print its name.
 #   bash32   a file with the line `# Shell conventions: scripts/README.md (bash 3.2).`
 #            claims bash 3.2, so it uses no syntax of bash 4 or later.
 #
@@ -21,7 +24,9 @@ export LC_ALL=C
 
 CLAIM='Shell conventions: scripts/README.md (bash 3.2)'
 COMMENT_RE='^[[:space:]]*#'
-PROCESS_RE='[$][(](dirname|basename)([^[:alnum:]_-]|$)'
+PROCESS_RE='([$][(]|`)[[:space:]]*(dirname|basename)([^[:alnum:]_-]|$)'
+# A cd whose argument starts with $0 or ${0...}; `CDPATH= cd` is masked first.
+ROOTCD_RE='(^|[^[:alnum:]_])cd[[:space:]]+(--[[:space:]]+)?"?[$][{]?0([^[:alnum:]_]|$)'
 
 # Syntax of bash 4 or later: a label and the regex (ERE) that finds it.
 LABELS=() RES=()
@@ -40,6 +45,9 @@ add 'a {fd}> named descriptor' '(^|[^$[:alnum:]_])[{][[:alnum:]_]+[}][<>]'
 add 'wait -n' '(^|[^[:alnum:]_-])wait[[:space:]]+-n'
 add 'BASHPID, EPOCHREALTIME or EPOCHSECONDS' '[$][{]?(BASHPID|EPOCHREALTIME|EPOCHSECONDS)'
 add 'shopt globstar' 'shopt[[:space:]]+-s[[:space:]].*globstar'
+add 'shopt lastpipe' 'shopt[[:space:]]+-s[[:space:]].*lastpipe'
+add 'the -v test of [[ ]], [ ] or test' '(^|[[:space:];&|(!])([[][[]?|test)[[:space:]]+-v[[:space:]]'
+add 'read -N or read -i' '(^|[^[:alnum:]_-])read([[:space:]]+[^[:space:];|&<>()]+)*[[:space:]]+-[[:alpha:]]*[Ni]'
 
 found=0
 viol() { printf '%s\n' "$1"; found=$((found + 1)); }
@@ -51,7 +59,7 @@ if [ $# -eq 1 ]; then
 else
   case "$0" in */*) root="${0%/*}/.." ;; *) root=.. ;; esac
 fi
-cd "$root" 2>/dev/null || cannot_run "cannot enter $root, so nothing was checked"
+CDPATH= cd -- "$root" 2>/dev/null || cannot_run "cannot enter $root, so nothing was checked"
 [ -d scripts ] || cannot_run "no scripts/ folder in $root, so nothing was checked"
 
 files=()
@@ -63,9 +71,14 @@ done
 while IFS= read -r hit; do
   f="${hit%%:*}" rest="${hit#*:}"; n="${rest%%:*}" text="${rest#*:}"
   if [[ "$text" =~ $COMMENT_RE ]]; then continue; fi
-  [[ "$text" =~ $PROCESS_RE ]] || continue
-  viol "$f:$n: \$(${BASH_REMATCH[1]} starts a process — use \${p%/*} for dirname, \${p##*/} for basename (scripts/README.md)"
-done < <(grep -nE "$PROCESS_RE" "${files[@]}" /dev/null)
+  if [[ "$text" =~ $PROCESS_RE ]]; then
+    viol "$f:$n: ${BASH_REMATCH[1]}${BASH_REMATCH[3]} starts a process — use \${p%/*} for dirname, \${p##*/} for basename (scripts/README.md)"
+  fi
+  masked="${text//CDPATH=[[:space:]]cd/CDPATH=_cd}"
+  if [[ "$masked" =~ $ROOTCD_RE ]]; then
+    viol "$f:$n: a bare cd into the folder of \$0 follows an exported CDPATH — write CDPATH= cd -- \"\${0%/*}/..\" (scripts/README.md)"
+  fi
+done < <(grep -nE "$PROCESS_RE|$ROOTCD_RE" "${files[@]}" /dev/null)
 
 claimed=() all_re=""
 while IFS= read -r f; do claimed+=("$f"); done < <(grep -lF -- "# $CLAIM" "${files[@]}" /dev/null)
@@ -90,5 +103,5 @@ if [ "$found" -gt 0 ]; then
   printf 'script-conventions: FAIL — %s finding(s) above\n' "$found" >&2
   exit 1
 fi
-printf 'ok: script conventions: no %s in %s files, no bash 4 syntax in the %s that claim bash 3.2\n' \
+printf 'ok: script conventions: no %s and no bare cd into the folder of $0 in %s files, no bash 4 syntax in the %s that claim bash 3.2\n' \
   "\$(dirname or \$(basename" "${#files[@]}" "${#claimed[@]}"

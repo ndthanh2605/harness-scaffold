@@ -49,7 +49,7 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-case "$0" in */*) cd "${0%/*}/.." ;; *) cd .. ;; esac || die "cannot enter the repository root"
+case "$0" in */*) CDPATH= cd -- "${0%/*}/.." ;; *) cd .. ;; esac || die "cannot enter the repository root"
 
 # The story ID at the start of a file name: <ID> alone or <ID>-<more>.
 id_re='^[A-Za-z]+-[0-9]+(-|$)'

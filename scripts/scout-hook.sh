@@ -8,6 +8,7 @@
 # language pack or its grammars it does nothing. To see what is missing, run
 # `python scripts/scout-enrich.py --status`.
 #
+# Shell conventions: scripts/README.md (bash 3.2).
 [ "${SCOUT_ENRICH:-}" != "off" ] || exit 0
 
 payload="$(cat)"

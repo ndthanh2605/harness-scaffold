@@ -14,6 +14,7 @@
 #
 # Lint at commit time only: a push range may hold other sessions' commits.
 #
+# Shell conventions: scripts/README.md (bash 3.2).
 set -euo pipefail
 
 MAX_SUBJECT=72

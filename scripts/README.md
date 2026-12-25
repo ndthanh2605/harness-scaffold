@@ -150,15 +150,20 @@ points here with one comment line, `# Shell conventions: scripts/README.md.`
   bash builtin where one will do: `${p%/*}` for `dirname`, `${p##*/}` for
   `basename`, `case` or `[[ ]]` for a match. Read many files with one `awk` or
   `grep`, not one process per file or line.
+- A script enters the repository root from its own path with
+  `case "$0" in */*) CDPATH= cd -- "${0%/*}/.." ;; *) cd .. ;; esac`: with
+  `CDPATH` exported, a bare `cd scripts/..` may enter another folder and print
+  its name.
 - A script that must also run under macOS `/bin/bash` (bash 3.2, as in
   `curl | bash`) claims it with the line
   `# Shell conventions: scripts/README.md (bash 3.2).` and uses no syntax of
   bash 4 or later: no `declare -A`, `-n`, `-g`, `-l` or `-u`, no `mapfile` or
   `readarray`, `coproc`, `${v,,}` or `${v^^}`, `|&`, `&>>`, `;;&`, negative
   array subscripts, `${v@Q}`, `{fd}>` descriptors, `printf '%(...)T'`,
-  `wait -n`, `$BASHPID`, `$EPOCHREALTIME` or `globstar`. Keep a list of paths
-  in a newline-separated string instead of an associative array.
+  `wait -n`, `$BASHPID`, `$EPOCHREALTIME`, `globstar` or `lastpipe`, no
+  `-v` test in `[[ ]]`, `[ ]` or `test`, and no `read -N` or `read -i`. Keep a
+  list of paths in a newline-separated string instead of an associative array.
 - An awk program uses only the common subset of gawk, mawk and BSD awk.
 
-This repository's quick rung checks the first two rules with its repo-local
+This repository's quick rung checks the first three rules with its repo-local
 `tests/script-conventions.sh`, which is not installed downstream.

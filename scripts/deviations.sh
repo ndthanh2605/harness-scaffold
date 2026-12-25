@@ -102,7 +102,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-case "$0" in */*) cd "${0%/*}/.." ;; *) cd .. ;; esac
+case "$0" in */*) CDPATH= cd -- "${0%/*}/.." ;; *) cd .. ;; esac
 
 # The workpads, by the rule every harness script shares, in byte order: the
 # root first, then each epic.
