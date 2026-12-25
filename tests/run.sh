@@ -3216,14 +3216,15 @@ case_doctor_clean_install() {
 }
 
 case_doctor_lists_problems() {
-  local d before after; d="$(new_fixture)"
+  local d before after bt=$'\x60'; d="$(new_fixture)"
   printf 'echo hi\r\n' > "$d/.harness/integration"  # no shebang, no mode: not executable; CRLF
-  printf '# US-101 A\n\n## Status\n\ntodo\n\n## Validation\n\n| Release | `bash scripts/validate.sh e2e` |\n' > "$d/docs/stories/US-101-a.md"
-  printf '# US-102 B\n\n## Status\n\ndone\n\n## Validation\n\n| Release | `bash scripts/validate.sh platform` |\n' > "$d/docs/stories/US-102-b.md"
+  printf '# US-101 A\n\n## Status\n\ntodo\n\n## Validation\n\n| Release | %sbash scripts/validate.sh e2e%s |\n' "$bt" "$bt" > "$d/docs/stories/US-101-a.md"
+  printf '# US-102 B\n\n## Status\n\ndone\n\n## Validation\n\n| Release | %sbash scripts/validate.sh platform%s |\n' "$bt" "$bt" > "$d/docs/stories/US-102-b.md"
   printf '# US-103 Workpad\n' > "$d/docs/stories/US-103-gone.workpad.md"
   mkdir -p "$d/docs/stories/US-104-hr"
   printf '# US-104 Workpad\n' > "$d/docs/stories/US-104-hr/workpad.md"
-  printf '\nRun `scripts/gone.sh`, read `references/none.md`, not `docs/stories/<ID>.md` or `.harness/deviation-scan`.\n' \
+  printf '\nRun %sscripts/gone.sh%s, read %sreferences/none.md%s, not %sdocs/stories/<ID>.md%s or %s.harness/deviation-scan%s.\n' \
+    "$bt" "$bt" "$bt" "$bt" "$bt" "$bt" "$bt" "$bt" \
     >> "$d/.claude/skills/harness-scout/SKILL.md"
   before="$(tree_sums "$d")"
   run bash "$d/scripts/harness-doctor.sh"

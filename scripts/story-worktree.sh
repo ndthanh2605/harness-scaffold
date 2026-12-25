@@ -411,7 +411,7 @@ PS
 # the same device number, so the mount table is read. Windows mount points are
 # reparse points, which refuse_unseen_junctions names.
 refuse_mounts() {
-  local real m table bs='\'
+  local real m table bs="\\"
   case "$OSTYPE" in msys*|cygwin*) return 0 ;; esac
   real="$(cd "$1" && pwd -P)" || fail "cannot read $1."
   if [ -r /proc/self/mountinfo ]; then
