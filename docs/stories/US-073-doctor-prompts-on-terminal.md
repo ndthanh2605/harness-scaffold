@@ -92,7 +92,11 @@ workpad `## Deviations`, do not silently work around — when any of these occur
 
 ## Harness Delta
 
-Document any harness updates made or proposed because of this story.
+- Made: `harness-doctor.sh --source` no longer asks the installer's target question
+  in a terminal; a pseudo-terminal case guards it on Linux.
+- Learned: CI and the Windows dev machine run without a terminal, so prompts under
+  `/dev/tty` go untested; a WSL run from `wsl.exe` has one and found this.
+- Proposed: none.
 
 ## Workpad
 
@@ -104,6 +108,23 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
+- Commits: `72eb10c` (case), `c51fd3e` (fix), `99e0e44` (case in ALL_CASES),
+  `9ebaeb0` (SC2337 fix, workpad).
+- AC1: `scripts/harness-doctor.sh` drift call now ends `--update --dry-run --yes`.
+- AC2: `case_doctor_in_terminal` runs `timeout 60 script -qec "<doctor --source>"`,
+  expects exit 1, no "Install Harness v0 into", and the HARNESS.md drift problem;
+  not applicable without util-linux `script` (Git Bash).
+- AC3, WSL Debian on a clone of the branch: with the old doctor restored,
+  `tests/run.sh: 1 of 1 case(s) failed.` (output began "Install Harness v0 into
+  [...]:"); after the fix, full suite with a terminal and under `setsid -w`:
+  `146 case(s) passed, 12 not applicable here.`, `ok: doctor_in_terminal`, real
+  16.1s. At `67e250b` the same run with a terminal hung over 10 minutes.
+- Git Bash `bash scripts/validate.sh quick` on `99e0e44`: 156 passed, 2 n/a
+  (`doctor_in_terminal`, the mount-point case); red only on SC2337 in the new case,
+  fixed in `9ebaeb0`.
+- Git Bash `bash scripts/validate.sh quick` on `9ebaeb0`: `tests/run.sh: 156 case(s)
+  passed, 2 not applicable here.`, `=== validate:quick passed with 2 skipped
+  check(s) ===`, real 8m39.1s.
 Add commands, reports, screenshots, or links after validation exists.
 
 Optional: when text cannot carry the proof (a visual or device check), keep the

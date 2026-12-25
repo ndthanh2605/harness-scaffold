@@ -25,7 +25,7 @@
   applicable here.`, `ok: doctor_in_terminal`, real 16.1s (the same run hung at
   `67e250b` before this story)
 - [x] WSL, without a terminal (`setsid -w`): same result
-- [ ] Git Bash: `bash scripts/validate.sh quick` — rung green, the new case not applicable
+- [x] Git Bash: `bash scripts/validate.sh quick` on `9ebaeb0` — rung green (156 passed, 2 n/a: the new case and the mount-point case); on `99e0e44` it was red only on SC2337 in the new case
 
 ## Deviations
 
