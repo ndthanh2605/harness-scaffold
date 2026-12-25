@@ -4,6 +4,13 @@
 # Copy to `.harness/platform`, `chmod +x`, and fill in your commands.
 # To opt out (no native/platform layer): replace the body with `echo "skip: <reason>"` (the reason is shown and listed by the gardener).
 #
+# Exit codes (the rule: docs/HARNESS.md -> Validation Ladder, Exit codes):
+# 0 passed, 1 found problems, 2 could not run. A missing tool is not a failure:
+# print `skip: <tool> not installed — <how to get it>` and go on. GNU make, diff
+# and grep exit 2 on findings, which would read as "could not run"; map it to 1:
+#   make check || { rc=$?; [ "$rc" -ne 2 ] || rc=1; exit "$rc"; }
+# Until you edit it, this hook is "not configured" and exits 2, like a missing hook.
+#
 set -euo pipefail
 # Never exit silently: report the line of any command that trips set -e.
 trap 'echo "platform: FAIL — line $LINENO exited $? with no message; fix that command, or guard it with if/|| true" >&2' ERR
@@ -15,4 +22,4 @@ trap 'echo "platform: FAIL — line $LINENO exited $? with no message; fix that 
 # docker build -t app:smoke . && docker run --rm app:smoke /healthcheck
 
 echo "platform: not configured — edit .harness/platform (or 'echo skip: <reason>' to opt out)" >&2
-exit 1
+exit 2

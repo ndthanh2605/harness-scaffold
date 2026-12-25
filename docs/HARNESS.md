@@ -416,12 +416,27 @@ apply on this machine); the rung keeps its exit code,
 but a passing rung then ends `passed with N skipped check(s)` and names each one.
 Agents must not report such a rung as fully passed.
 
-**Exit codes.** `validate.sh`, `harness-check.sh`, `secret-scan.sh`, `commit-lint.sh`
-and `deviations.sh` share one contract: `0` passed, `1` ran and found problems, `2`
-could not run (bad usage, a missing prerequisite, a rung with no hook or a hook that is
-not executable), so nothing was checked. A rung hook keeps the same contract: exit `1`
-for findings and `2` when a tool it needs is missing; `validate.sh` reports a hook's
-`2`, `126` or `127` as "could not run" and exits `2`, and any other non-zero code as a
-finding. When one part of `quick` found problems and another could not run, the rung
-exits `1`. A caller that tests only for non-zero is unaffected; one that tells the two
+**Exit codes.** `validate.sh`, `harness-check.sh`, `harness-doctor.sh`,
+`secret-scan.sh`, `commit-lint.sh`, every rung hook and `.harness/deviation-scan`
+share one contract: `0` passed, `1` ran and found problems, `2` could not run, so
+nothing was checked. `deviations.sh` only lists, so it exits `0` or `2`, never `1`.
+This is the one statement of the rule; other files link here.
+
+- **A missing tool is a skip, not a failure.** When a tool a check needs is not
+  installed, print `skip: <reason>` (say which tool and how to get it) and go on
+  with the other checks; the missing tool alone never makes the exit code
+  non-zero. The skip rules above apply: a passing rung ends `passed with N skipped
+  check(s)`, and a hook whose only output is the `skip:` line opts the rung out.
+- **Exit `2` is for anything else that stops the run:** bad usage, a repository it
+  cannot enter, a rung with no hook or a hook that is not executable, an unedited
+  `.harness/*.example` ("not configured"), or a scan with nothing to scan (no packet
+  for the branch, no diff base).
+- **Map a wrapped tool's own `2` to `1`.** `validate.sh` reports a hook's `2`, `126`
+  or `127` as "could not run" and exits `2`, and any other non-zero code as a
+  finding. GNU `make`, `diff` and `grep` exit `2` on real findings or errors, so a
+  hook that ends on one of them maps the `2` itself:
+  `make check || { rc=$?; [ "$rc" -ne 2 ] || rc=1; exit "$rc"; }`.
+
+When one part of `quick` found problems and another could not run, the rung exits
+`1`. A caller that tests only for non-zero is unaffected; one that tells the two
 apart fixes the setup on `2` and the change on `1`, and never reports either as a pass.

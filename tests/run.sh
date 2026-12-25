@@ -666,7 +666,7 @@ case_deviation_scan_main_workpad_base() {
   expect_out "## Declared Files: src/a.py" "deviation-scan (undeclared finding)"
   mk_scan_packet "$d/docs/stories/US-902-demo.md" in_progress
   run bash "$d/.harness/deviation-scan"
-  expect_rc 1 "deviation-scan (two stories in_progress)"
+  expect_rc 2 "deviation-scan (two stories in_progress)"
   expect_out "2 stories are in_progress" "deviation-scan (two stories in_progress)"
 }
 
@@ -718,7 +718,7 @@ case_deviation_scan_fallback_base() {
   expect_rc 1 "deviation-scan (DEVIATION_MAIN=origin/main)"
   expect_out "note in src/old.js" "deviation-scan (DEVIATION_MAIN selects the stale base)"
   run env DEVIATION_MAIN=nope bash "$d/.harness/deviation-scan"
-  expect_rc 1 "deviation-scan (DEVIATION_MAIN=nope)"
+  expect_rc 2 "deviation-scan (DEVIATION_MAIN=nope)"
   expect_out "DEVIATION_MAIN 'nope' is not a commit" "deviation-scan (DEVIATION_MAIN=nope)"
 }
 
@@ -759,11 +759,11 @@ case_deviation_scan_epic_branch() {
   expect_out "story packet = docs/stories/epics/E05-hr/US-007-big" "deviation-scan (E05 bundle)"
   git -C "$d" checkout -q -b story/E09-US-007-y main
   run bash "$d/.harness/deviation-scan"
-  expect_rc 1 "deviation-scan (story/E09-US-007-y, no packet in E09)"
+  expect_rc 2 "deviation-scan (story/E09-US-007-y, no packet in E09)"
   expect_out "no packet for US-007 in epic E09" "deviation-scan (no packet in E09)"
   git -C "$d" checkout -q -b story/US-007-plain main
   run bash "$d/.harness/deviation-scan"
-  expect_rc 1 "deviation-scan (story/US-007-plain, ambiguous id)"
+  expect_rc 2 "deviation-scan (story/US-007-plain, ambiguous id)"
   expect_out "story/<epic>-US-007-<slug>" "deviation-scan (ambiguous id names the qualified branch)"
   git -C "$d" checkout -q -b story/US-011-solo main
   run bash "$d/.harness/deviation-scan"
@@ -796,7 +796,7 @@ case_deviation_scan_top_level_shared_id() {
   gcommit "$d" bundle
   git -C "$d" checkout -q -b story/US-007-two
   run bash "$d/.harness/deviation-scan"
-  expect_rc 1 "deviation-scan (story/US-007-two, two top-level packets)"
+  expect_rc 2 "deviation-scan (story/US-007-two, two top-level packets)"
   expect_out "several packets carry id US-007" "deviation-scan (two top-level packets)"
 }
 
@@ -1680,7 +1680,7 @@ case_validate_quick_hook_fails_and_usage() {
 case_validate_could_not_run_exit_code() {
   local d w; d="$(new_fixture)"
   w="validate.sh integration (hook exits 2)"
-  printf '#!/bin/sh\necho "pytest is not installed"\nexit 2\n' > "$d/.harness/integration"
+  printf '#!/bin/sh\necho "cannot reach the test database"\nexit 2\n' > "$d/.harness/integration"
   chmod +x "$d/.harness/integration"
   run bash "$d/scripts/validate.sh" integration
   expect_rc 2 "$w"
@@ -1697,7 +1697,7 @@ case_validate_could_not_run_exit_code() {
   expect_rc 1 "$w"
   expect_out "Error: rung 'integration' failed (hook exit 1)" "$w"
   w="validate.sh quick (hook exits 2)"
-  printf '#!/bin/sh\necho "eslint is not installed"\nexit 2\n' > "$d/.harness/quick"
+  printf '#!/bin/sh\necho "cannot read .eslintrc"\nexit 2\n' > "$d/.harness/quick"
   chmod +x "$d/.harness/quick"
   run bash "$d/scripts/validate.sh" quick
   expect_rc 2 "$w"
@@ -1716,6 +1716,40 @@ case_validate_could_not_run_exit_code() {
   expect_rc 2 "$w"
   expect_out "Error: harness-check could not run (exit 2)" "$w"
   expect_no_out "validate:quick passed" "$w"
+}
+
+# US-074: an unedited .harness/<rung>.example installed as the hook is "not
+# configured", so the rung could not run (exit 2), the same as an absent hook.
+case_validate_unedited_examples() {
+  local d r w; d="$(new_fixture)"
+  for r in quick integration e2e platform release; do
+    w="validate.sh $r (unedited $r.example as the hook)"
+    cp "$d/.harness/$r.example" "$d/.harness/$r"
+    chmod +x "$d/.harness/$r"
+    run bash "$d/scripts/validate.sh" "$r"
+    expect_rc 2 "$w"
+    expect_out "Error: rung '$r' could not run (hook exit 2)" "$w"
+    expect_out "not configured" "$w"
+  done
+}
+
+# US-074: every example shows how to map a wrapped tool's exit 2 on findings
+# (GNU make) to 1, and that line, run as a hook, makes the rung a finding.
+case_validate_hook_maps_tool_exit2() {
+  local d r line w; d="$(new_fixture)"
+  for r in quick integration e2e platform release; do
+    line="$(grep -m1 'make check ||' "$d/.harness/$r.example" || true)"
+    [ -n "$line" ] || case_fail ".harness/$r.example: no line shows how to map a tool's exit 2 to 1"
+  done
+  line="${line#\#}"
+  line="${line#"${line%%[![:space:]]*}"}"
+  line="${line/make check/(exit 2)}"
+  w="validate.sh integration (hook maps its tool's exit 2 to 1)"
+  printf '#!/usr/bin/env bash\n%s\n' "$line" > "$d/.harness/integration"
+  chmod +x "$d/.harness/integration"
+  run bash "$d/scripts/validate.sh" integration
+  expect_rc 1 "$w"
+  expect_out "Error: rung 'integration' failed (hook exit 1)" "$w"
 }
 
 # --- AC8: scripts/secret-scan.sh --------------------------------------------------
@@ -2474,7 +2508,7 @@ case_story_worktree_remove() {
 case_story_worktree_scan_parallel() {
   local d; d="$(mk_wt_repo)"
   run bash "$d/.harness/deviation-scan"
-  expect_rc 1 "deviation-scan (main, two in_progress)"
+  expect_rc 2 "deviation-scan (main, two in_progress)"
   expect_out "2 stories are in_progress" "deviation-scan (main)"
   wt "$d" start US-101
   expect_rc 0 "start US-101"
@@ -4110,7 +4144,7 @@ case_harness_check_rare_messages() {
 case_deviation_scan_rare_messages() {
   local d; d="$(mk_scan_repo)"
   run env -C "$d" STORY_DIR=nope bash .harness/deviation-scan
-  expect_rc 1 "deviation-scan (STORY_DIR=nope)"
+  expect_rc 2 "deviation-scan (STORY_DIR=nope)"
   expect_out "deviation-scan: STORY_DIR 'nope' is not a directory." "deviation-scan (STORY_DIR=nope)"
   run env -C "$d" bash .harness/deviation-scan
   expect_rc 0 "deviation-scan (main, no story in progress)"
@@ -4121,19 +4155,36 @@ case_deviation_scan_rare_messages() {
   expect_out "deviation-scan: branch 'story/no-id' has no story id — skip." "deviation-scan (branch story/no-id)"
   git -C "$d" checkout -q -b story/US-950-ghost
   run env -C "$d" bash .harness/deviation-scan
-  expect_rc 1 "deviation-scan (branch without a packet)"
+  expect_rc 2 "deviation-scan (branch without a packet)"
   expect_out "deviation-scan: no packet for US-950 (branch story/US-950-ghost)" "deviation-scan (branch without a packet)"
   # Neither a story branch nor a main branch, and no workpad SHA: no base.
   git -C "$d" checkout -q -b trunk
   git -C "$d" branch -q -D main story/no-id story/US-950-ghost
   mk_scan_packet "$d/docs/stories/US-951-demo.md" in_progress src/a.js
   run env -C "$d" bash .harness/deviation-scan
-  expect_rc 1 "deviation-scan (no main branch, no workpad SHA)"
+  expect_rc 2 "deviation-scan (no main branch, no workpad SHA)"
   expect_out "deviation-scan: no diff base" "deviation-scan (no main branch, no workpad SHA)"
   rm -rf "$d/docs/stories"
   run env -C "$d" bash .harness/deviation-scan
   expect_rc 0 "deviation-scan (no docs/stories)"
   expect_out "deviation-scan: no docs/stories directory — skip." "deviation-scan (no docs/stories)"
+}
+
+# US-074: a missing tool is a skip, not a failure. With no git on PATH the scan
+# prints one skip: line and exits 0. The scan's only external command before
+# that check is dirname, which a bash stub on the bare PATH stands in for.
+case_deviation_scan_without_git() {
+  local d nobin w="deviation-scan (no git on PATH)"; d="$(mk_scan_repo)"
+  nobin="$d/nobin"; mkdir -p "$nobin"
+  { printf '#!%s\n' "$BASH"
+    cat <<'EOF'
+p="${1%/*}"; [ "$p" != "$1" ] || p=.; printf '%s\n' "$p"
+EOF
+  } > "$nobin/dirname"
+  chmod +x "$nobin/dirname"
+  run env PATH="$nobin" "$BASH" "$d/.harness/deviation-scan"
+  expect_rc 0 "$w"
+  expect_out "skip: deviation-scan: git is not installed" "$w"
 }
 
 case_new_story_refusals() {
@@ -5032,6 +5083,8 @@ ALL_CASES=(
   validate_quick_reports_both
   validate_quick_hook_fails_and_usage
   validate_could_not_run_exit_code
+  validate_unedited_examples
+  validate_hook_maps_tool_exit2
   validate_skip_nonzero
   validate_skip_reason
   validate_skip_line_counted
@@ -5153,6 +5206,7 @@ ALL_CASES=(
   story_worktree_remove_worktree_refs
   harness_check_rare_messages
   deviation_scan_rare_messages
+  deviation_scan_without_git
   new_story_refusals
   story_worktree_rare_messages
   install_arguments

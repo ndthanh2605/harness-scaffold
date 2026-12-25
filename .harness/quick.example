@@ -2,7 +2,14 @@
 #
 # .harness/quick — fast inner-loop checks: format, lint, typecheck, unit tests.
 # Copy to `.harness/quick`, `chmod +x`, and uncomment the lines for your stack.
-# Exit non-zero on any failure. (harness-check.sh already runs before this.)
+# harness-check.sh already runs before this.
+#
+# Exit codes (the rule: docs/HARNESS.md -> Validation Ladder, Exit codes):
+# 0 passed, 1 found problems, 2 could not run. A missing tool is not a failure:
+# print `skip: <tool> not installed — <how to get it>` and go on. GNU make, diff
+# and grep exit 2 on findings, which would read as "could not run"; map it to 1:
+#   make check || { rc=$?; [ "$rc" -ne 2 ] || rc=1; exit "$rc"; }
+# Until you edit it, this hook is "not configured" and exits 2, like a missing hook.
 #
 set -euo pipefail
 # Never exit silently: report the line of any command that trips set -e.
@@ -14,6 +21,9 @@ trap 'echo "quick: FAIL — line $LINENO exited $? with no message; fix that com
 # npm test
 
 # --- Python ------------------------------------------------------------------
+# A tool that may be missing skips its check instead of failing the rung:
+# if command -v ruff >/dev/null 2>&1; then ruff check .
+# else echo "skip: ruff not installed — pip install ruff"; fi
 # ruff check .
 # ruff format --check .
 # mypy .
@@ -33,4 +43,4 @@ trap 'echo "quick: FAIL — line $LINENO exited $? with no message; fix that com
 # bash .harness/deviation-scan
 
 echo "quick: no checks configured — edit .harness/quick for your stack" >&2
-exit 1
+exit 2

@@ -8,10 +8,10 @@ Rust, Go, …) without editing harness scripts.
 ## How it works
 
 `scripts/validate.sh <rung>` runs `.harness/<rung>` if it exists and is
-executable; the hook's exit code is the rung's result: exit 1 when the checks found
-problems, 2 when they could not run (a tool the hook needs is missing), and
-`validate.sh` passes the difference on (see `docs/HARNESS.md` → Validation Ladder,
-**Exit codes**). Rungs:
+executable; the hook's exit code is the rung's result. What each code means, why a
+missing tool prints `skip:` instead of failing, and how to map a wrapped tool's own
+exit 2 (GNU make, diff, grep) to 1 are stated once in `docs/HARNESS.md` →
+Validation Ladder, **Exit codes**. Rungs:
 
 | Rung | Meaning |
 | --- | --- |
@@ -37,7 +37,8 @@ example `echo "skip: no browser UI"`. `validate.sh` shows the reason, and the
 about again once the reason may no longer hold. A bare `skip` still works but prints
 a `warn:` line asking for the reason.
 
-To skip one check inside a rung (a lint tool that is not installed), print a line
+To skip one check inside a rung (a lint tool that is not installed; see **Exit
+codes** in `docs/HARNESS.md`), print a line
 that starts with `skip:` (or `n/a:` when the check cannot apply on this machine) and
 the reason, then go on with the other checks. The rung
 keeps its exit code, but a passing rung then ends with
@@ -94,7 +95,7 @@ How it picks what to check:
   expects.
   Otherwise (the push-to-main workflow), the one packet whose
   `## Status` is `in_progress`. No `in_progress` story → prints `skip`, exits 0.
-  Several → lists them and exits 1. `STORY_DIR=<dir>` forces every `*.md` in
+  Several → lists them and exits 2 (nothing scanned). `STORY_DIR=<dir>` forces every `*.md` in
   `<dir>`.
 - **Diff base.** Off a story branch, the first `HEAD: <sha>` the
   `harness-git-pull` skill recorded in the story's workpad, so the scan still

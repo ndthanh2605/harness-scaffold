@@ -19,7 +19,7 @@
 # each restart at US-001), the packet with that ID under
 # docs/stories/epics/<epic>-*/ (two-digit epics, as harness-check.sh finds
 # them); otherwise the single packet whose `## Status` is `in_progress`
-# (push-to-main workflow). No in_progress story -> prints `skip`, exits 0. Several -> exits 1.
+# (push-to-main workflow). No in_progress story -> prints `skip`, exits 0. Several -> exits 2.
 # Diff base: the first `HEAD: <sha>` in the story's workpad (off story branches),
 # else the merge-base with the main branch: origin/HEAD, else main, master,
 # origin/main, origin/master. The scan prints which one it used.
@@ -28,6 +28,9 @@
 #   STORY_DIR=<path>            force the active story: every *.md in <path>
 #   DEVIATION_MAIN=<git ref>    force the main branch used for the merge-base
 #   DEVIATION_BASE=<git ref>    force the diff base (default: see above)
+#
+# Exit codes (docs/HARNESS.md, Exit codes): 0 clean or skipped, 1 findings,
+# 2 nothing could be scanned (no packet, no diff base, a bad override).
 #
 set -euo pipefail
 # Never exit silently: report the line of any command that trips set -e.
@@ -49,6 +52,8 @@ note() { printf '%s\n' "$*"; }
 is_line() { case $'\n'"$2"$'\n' in *$'\n'"$1"$'\n'*) return 0 ;; esac; return 1; }
 # Print each line of $1 indented by four spaces.
 indent() { local l; while IFS= read -r l; do printf '    %s\n' "$l"; done <<< "$1"; }
+# A missing tool skips the scan; it is not a failure (docs/HARNESS.md, Exit codes).
+command -v git >/dev/null 2>&1 || { note "skip: deviation-scan: git is not installed — install git to run the plan-deviation scan"; exit 0; }
 
 # --- Resolve the active story packet -----------------------------------------
 # Packets are discovered the way scripts/harness-check.sh does: normal US-*.md
@@ -86,7 +91,7 @@ packet_epic() {
 branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '')"
 PACKET=""
 if [ -n "${STORY_DIR:-}" ]; then
-  [ -d "$STORY_DIR" ] || { note "deviation-scan: STORY_DIR '$STORY_DIR' is not a directory."; exit 1; }
+  [ -d "$STORY_DIR" ] || { note "deviation-scan: STORY_DIR '$STORY_DIR' is not a directory."; exit 2; }
 elif [[ "$branch" == story/* ]]; then
   # story/<ID>-<slug> or story/<epic>-<ID>-<slug>: match the exact id (and
   # epic), never a substring (US-01 ≠ US-010, E07 ≠ E070).
@@ -110,13 +115,13 @@ elif [[ "$branch" == story/* ]]; then
     if [ "$t" -eq 1 ]; then PACKET="$top" n=1; fi
   fi
   if [ -z "$PACKET" ] && [ -n "$epic" ]; then
-    note "deviation-scan: no packet for $id in epic $epic (docs/stories/epics/$epic-*/; branch $branch) — fix the branch name or add the packet."; exit 1
+    note "deviation-scan: no packet for $id in epic $epic (docs/stories/epics/$epic-*/; branch $branch) — fix the branch name or add the packet."; exit 2
   fi
-  [ -n "$PACKET" ] || { note "deviation-scan: no packet for $id (branch $branch) — fix the branch name or add the packet."; exit 1; }
+  [ -n "$PACKET" ] || { note "deviation-scan: no packet for $id (branch $branch) — fix the branch name or add the packet."; exit 2; }
   if [ "$n" -gt 1 ]; then
     note "deviation-scan: several packets carry id $id; name the branch story/<epic>-$id-<slug> (e.g. story/E07-$id-...), or set STORY_DIR:"
     indent "$PACKET"
-    exit 1
+    exit 2
   fi
 else
   # Push-to-main workflow: the active story is the one packet in_progress.
@@ -137,7 +142,7 @@ else
   if [ "$n" -gt 1 ]; then
     note "deviation-scan: $n stories are in_progress; the scan needs exactly one. Move all but one to blocked, or set STORY_DIR:"
     indent "$active"
-    exit 1
+    exit 2
   fi
   PACKET="$active"
 fi
@@ -169,7 +174,7 @@ main_ref() {
   done
 }
 if [ -n "${DEVIATION_MAIN:-}" ] && ! git rev-parse --verify --quiet "${DEVIATION_MAIN}^{commit}" >/dev/null; then
-  note "deviation-scan: DEVIATION_MAIN '$DEVIATION_MAIN' is not a commit; set it to your main branch (e.g. origin/master)."; exit 1
+  note "deviation-scan: DEVIATION_MAIN '$DEVIATION_MAIN' is not a commit; set it to your main branch (e.g. origin/master)."; exit 2
 fi
 MAIN="$(main_ref)"
 merge_base() { if [ -n "$MAIN" ]; then git merge-base HEAD "$MAIN" 2>/dev/null || true; fi; }
@@ -182,7 +187,7 @@ if [ -z "$BASE" ] && [[ "$branch" != story/* ]] && [ -f "$WORKPAD" ]; then
   if [ -n "$sha" ] && git cat-file -e "${sha}^{commit}" 2>/dev/null; then BASE="$sha"; BASE_FROM="workpad HEAD"; fi
 fi
 if [ -z "$BASE" ]; then BASE="$(merge_base)"; BASE_FROM="merge-base with ${MAIN:-?}"; fi
-[ -n "$BASE" ] || { note "deviation-scan: no diff base (no workpad sync SHA, no main/master branch) — set DEVIATION_MAIN or DEVIATION_BASE."; exit 1; }
+[ -n "$BASE" ] || { note "deviation-scan: no diff base (no workpad sync SHA, no main/master branch) — set DEVIATION_MAIN or DEVIATION_BASE."; exit 2; }
 note "deviation-scan: story packet = $SCOPE (base ${BASE:0:12}, from $BASE_FROM)"
 if [ "$(git rev-parse "$BASE" 2>/dev/null)" = "$(git rev-parse HEAD)" ]; then
   note "deviation-scan: warning — base is HEAD, so only uncommitted changes are scanned. Record \`HEAD: <sha>\` in the workpad (harness-git-pull) or set DEVIATION_BASE."

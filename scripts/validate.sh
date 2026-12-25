@@ -39,7 +39,8 @@
 # absent ("not configured") or not executable, harness-check.sh could not run, or
 # the hook itself exited 2, 126 or 127 (its own "could not run" and the shell's
 # "cannot execute" / "command not found"). A hook keeps the same contract: exit 1
-# for findings, 2 when a tool it needs is missing or it cannot start. When one part
+# for findings, 2 when it cannot start; a missing tool prints `skip:` and is not
+# a failure (docs/HARNESS.md, Exit codes). When one part
 # of `quick` found problems and another could not run, the rung exits 1: a known
 # finding fails the change whatever else happened. Callers that test only for
 # non-zero are unaffected.
@@ -106,7 +107,7 @@ run_hook() {  # $1 = rung; returns hook exit code, or 127 if the hook is absent;
   SKIPPED="$(printf '%s\n' "$out" | tr -d '\r' | grep -E '^(skip|n/a):' || true)"
   if [ "$rc" -ne 0 ]; then
     if not_run_rc "$rc"; then
-      HOOK_ERROR="rung '$rung' could not run (hook exit $rc) — fix what its output names (a missing tool, an unset prerequisite), then rerun"
+      HOOK_ERROR="rung '$rung' could not run (hook exit $rc) — fix what its output names (an unset prerequisite, a setup error; a missing tool should print skip: instead), then rerun"
     else
       HOOK_ERROR="rung '$rung' failed (hook exit $rc)"
     fi
