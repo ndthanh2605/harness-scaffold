@@ -126,13 +126,15 @@ In one message, put the facts and the proposal first, then the numbered question
 round, and this report last. On the already-done path the facts stand in for the
 proposal and the "what should change?" question is the one open decision: write
 **Lane:** `n/a — already done`, **Story:** the `done` story that owns it,
-**Open decisions:** `1 waiting for answers` and **Cleared to proceed:** `no`.
+**Open decisions:** `1 waiting for answers` and **Cleared to proceed:** `no`;
+the other fields read **Risk flags:** `0 — none`, **Hard gate:** `no` and
+**Relevant principles:** `none (no implementation)`.
 
 ```
 ## Intake Report
 
 **Input type:** <type>
-**Lane:** <tiny | normal | high-risk>
+**Lane:** <tiny | normal | high-risk | n/a — already done>
 **Risk flags:** <N> — <list flags, or "none">
 **Hard gate:** <yes — <which one> | no>
 **Story:** <path/to/story.md — status: <status>> | proposed: <title>
