@@ -662,11 +662,14 @@ US-082 the ID and epic patterns); US-084 lands after US-082, both edit
   leaks about 1 to 2 kernel handles into the System process until a reboot, and a
   Git Bash command takes about 150 ms to start; one quick rung leaks about 80,000
   (US-068). `bash scripts/wsl-gate.sh [rung]` runs the rung in WSL on a copy of the
-  checkout, with no leak and processes about 18 times faster: use it while
-  iterating and for the gate. Run the rung in Git Bash too when a change touches
-  Windows behaviour (CRLF, `cygpath`, NTFS paths, `.exe` aliases), and before
-  `wsl-gate.sh` itself has passed once after a reboot. When WSL refuses to start
-  (HCS 0x800705aa), the handle count is already high: the machine needs a reboot.
+  checkout, with no leak and processes about 18 times faster: on 2026-12-25 the
+  quick rung took 23 s and +394 System handles in WSL against 450 s and +37,497 in
+  Git Bash. Use it while iterating. Run the rung in Git Bash too when a change
+  touches Windows behaviour (CRLF, `cygpath`, NTFS paths, `.exe` aliases), and for
+  the final gate before landing as long as the WSL distro lacks shellcheck and
+  tree-sitter-language-pack: there the WSL run ends "passed with N skipped" and
+  does not lint. When WSL refuses to start (HCS 0x800705aa), the machine needs a
+  reboot.
   Measure the leak only when no other suite runs: a running suite adds about 90
   handles per second to the counter.
 

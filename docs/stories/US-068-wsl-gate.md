@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+human_review
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -149,4 +149,31 @@ Execution state lives in `docs/stories/US-068-wsl-gate.workpad.md`.
 
 ## Evidence
 
-None yet.
+- Commits on `story/US-068-wsl-gate`, rebased onto main `c12e16b`: `7ca1f1e`
+  (the script, the stub case, the `local_only_scripts` entry, matrix row and
+  Working Note; the rebase also made its two `cd` calls `CDPATH='' cd --`), then
+  the close-out commit (the `local_only_scripts` comment no longer cites this
+  story's ID, which harness-check now rejects; exec bit; this evidence).
+- AC1–AC3: `TESTS_ONLY="wsl_gate_copy_and_exit_codes manifest_script_not_shipped
+  script_conventions" bash tests/run.sh` — 3 of 3 passed. Mutation checks in the
+  workpad (skipping the deletions, dropping the `started` marker) each fail the case.
+- AC4: `local_only_scripts` lists `scripts/wsl-gate.sh` with its reason. Real runs
+  on the maintainer's machine, 2026-12-25, one at a time, System (PID 4) handle
+  count read with `(Get-Process -Id 4).HandleCount` just before and after:
+
+  | Run | Exit | Wall | System handles | Final line |
+  | --- | --- | --- | --- | --- |
+  | `bash scripts/wsl-gate.sh` (quick in WSL Debian) | 0 | 23 s | 2,812,455 → 2,812,849 (+394) | `=== validate:quick passed with 13 skipped check(s) ===` |
+  | `bash scripts/validate.sh quick` (Git Bash) | 0 | 450 s | 2,812,953 → 2,850,450 (+37,497) | `=== validate:quick passed with 4 skipped check(s) ===` |
+
+  WSL: 164 cases passed, 12 n/a (10 `scout_enrich_*`/`python_streams_code_page`:
+  no tree-sitter-language-pack in WSL; 2 junction cases: Windows only), and
+  `skip: shellcheck not installed` — the WSL run does not lint. Git Bash: 172
+  passed, 4 n/a (Linux-only cases), shellcheck 0.12.0 ran. About 20 times faster
+  and about 95 times fewer leaked handles; the deltas include whatever else the
+  machine did in each window.
+- AC5: the Git Bash quick run above is green (exit 0). `docs/TEST_MATRIX.md` row
+  US-068; ROADMAP Working Notes say when to use each run.
+- Targeted: shellcheck 0.12.0 clean on `scripts/wsl-gate.sh`,
+  `scripts/harness-check.sh`, `tests/run.sh`; `bash tests/script-conventions.sh` ok;
+  `bash scripts/harness-check.sh` passed.

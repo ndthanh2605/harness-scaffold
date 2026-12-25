@@ -11,16 +11,16 @@
 - [x] 2 Write `scripts/wsl-gate.sh`: bundle + overlay copy, run in WSL, `started` marker for exit 2.
 - [x] 3 Add `case_wsl_gate_copy_and_exit_codes` with stub `wsl.exe`/`wslpath`; mutation-check it.
 - [x] 4 List the script in `local_only_scripts`; TEST_MATRIX row; ROADMAP Working Note.
-- [ ] 5 After a reboot: real `bash scripts/wsl-gate.sh` run with time and System handle delta (AC4).
-- [ ] 6 Quick gate, supervise, close out.
+- [x] 5 Real `bash scripts/wsl-gate.sh` run with time and System handle delta (AC4).
+- [x] 6 Quick gate and close out (supervise left to the orchestrator that lands the story).
 
 ## Acceptance Criteria
 
 - [x] AC1 copy contents, exit code, keep, rung argument, `TESTS_JOBS` (stub case + manual stub trial with `WSL_GATE_KEEP=1` on a detached HEAD)
 - [x] AC2 exit 2 with the cause when `wsl.exe` is missing or fails (stub case; missing `wsl.exe` tried by hand)
 - [x] AC3 the stub case
-- [ ] AC4 `local_only_scripts` entry done; the real run waits for a reboot
-- [ ] AC5 quick gate
+- [x] AC4 `local_only_scripts` entry; real run: 23 s, +394 handles vs Git Bash 450 s, +37,497 (packet Evidence)
+- [x] AC5 Git Bash quick gate green; matrix row; ROADMAP Working Note
 
 ## Validation
 
@@ -28,10 +28,12 @@
 - [x] Mutation: skipping the deletions fails "a deleted file is deleted in the copy";
   dropping the `started` marker fails "a failing rung's exit code passes through"
   (exit 2 instead of 5).
-- [x] `shellcheck` 0.12.0 on `scripts/wsl-gate.sh scripts/harness-check.sh tests/run.sh` — clean.
-  The 0.9.0 check (CI's version) needs WSL, which does not start right now.
-- [ ] `bash scripts/wsl-gate.sh` real run (AC4).
-- [ ] `bash scripts/validate.sh quick`.
+- [x] `shellcheck` 0.12.0 on `scripts/wsl-gate.sh scripts/harness-check.sh tests/run.sh` — clean
+  (again after the rebase).
+- [x] `bash tests/script-conventions.sh` ok; `bash scripts/harness-check.sh` passed;
+  `TESTS_ONLY="wsl_gate_copy_and_exit_codes manifest_script_not_shipped script_conventions"` 3 of 3.
+- [x] `bash scripts/wsl-gate.sh` real run (AC4): exit 0, 23 s, passed with 13 skipped.
+- [x] `bash scripts/validate.sh quick` in Git Bash: exit 0, 450 s, passed with 4 skipped.
 
 ## Deviations
 
@@ -50,6 +52,22 @@ None.
   could not find the bundle. The stub unsets it; real WSL is not affected.
 - 2026-12-25: the msys `/tmp` holds about 33,000 leftover entries; reported to the
   session working on US-063, which looks into it.
+
+- 2026-12-25: taken over by the Phase 16/17 orchestrator session on the user's
+  request, 2026-12-25; the earlier session ("multi-harness") is no longer running.
+- 2026-12-25: rebased onto main `c12e16b`. Conflict only in `docs/TEST_MATRIX.md`
+  (append-style; kept both sides). `tests/run.sh`, `scripts/harness-check.sh` and
+  `docs/ROADMAP.md` merged on their own; ALL_CASES keeps every main case plus
+  `wsl_gate_copy_and_exit_codes`. Main now wants `CDPATH='' cd --`: the script's
+  `cd "$root"` and the inner `cd "$work/repo"` now use it (folded into the rebased
+  commit). harness-check (US-082) now rejects this repo's story IDs in shipped
+  files: the `local_only_scripts` comment drops "(US-068)". Exec bit set on the
+  script, like the other `.sh` files.
+- 2026-12-25: WSL started this time with the System process at about 2.81M handles
+  (it refused at 1.89M earlier), so the HCS 0x800705aa failure is not a fixed
+  handle threshold. WSL Debian has no shellcheck and no tree-sitter-language-pack:
+  the WSL rung does not lint and skips the scout cases. Decision: record that as is;
+  installing tools in the maintainer's distro is the human's call.
 
 ## Confusions
 
