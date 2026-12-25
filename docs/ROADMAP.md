@@ -16,6 +16,8 @@ justification-comment item left. Phase 6: 6a and 6b are complete. Rule
 ablation (US-037) ran on replays of closed stories, at the human's request,
 instead of waiting for five consumer stories. 6c stays parked. 6d is
 complete. 6e (Scout) is complete. Phase 8 (US-056 to US-058) is complete.
+2026-12-25: every open backlog item reviewed and placed in Phases 9 to 12, or
+parked with a recommendation; Phase 9 is next.
 
 ## Resume Checklist (start of every session)
 
@@ -417,6 +419,81 @@ change `tests/run.sh`. Each packet's `## Blocked By` names the one before it.
   "Python Scripts Use the Windows Code Page for Standard Streams". The case runs on
   every platform; no `PYTHONUTF8=1` in the hook (human decision).
 
+## Phases 9 to 12 — Remaining backlog proposals (added 2026-12-25)
+
+On 2026-12-25 the human asked for a review of every open backlog item and its
+placement in phases. The agent grouped them by the files they change, so that
+stories in one phase do not collide, and ordered the phases by cost against payoff.
+Story IDs are provisional; `harness-intake` assigns them. Items that need a human
+decision first are under "Parked or waiting for a decision" and in Open Decisions.
+
+### Phase 9 — Gate and CI correctness (small, in order)
+
+Each item makes a gate report the truth. They run one after another: all of them
+change `tests/run.sh`, and US-061 and US-062 both touch the gate messages that
+`case_status_hints_follow_state_machine` scans.
+
+- [ ] **US-059 CI lint and pack gaps** (normal). Backlog: "Local and CI Shellcheck
+  Versions Differ", "CI Does Not Flag a Python Stream Case That Went n/a". Both change
+  `.github/workflows/`. First, because a pinned shellcheck stops later stories from
+  pushing a red `main` (it happened on 2026-12-23 and 2026-12-24).
+- [ ] **US-060 One helper for pipes into the program under test** (normal). Backlog:
+  "A Pipe Under pipefail Reports the Writer's SIGPIPE". Ledger count 2; it made a
+  push gate flaky. Structure first, the L0 grep only if it has no false hits.
+- [ ] **US-061 Evidence-stale check under a hook's GIT_DIR** (tiny to normal).
+  Backlog: "Evidence-Stale Warning Is Blind Under GIT_DIR".
+- [ ] **US-062 The deviation-scan note names its target status** (normal). Backlog:
+  "A Deviation-Scan Note Names No Target Status". Widens the US-056 case to `note`
+  lines and `new-story.sh`. Consumers get the scan with their next overlay update.
+
+### Phase 10 — Quick gate speed in shipped scripts
+
+- [ ] **US-063 Fewer processes in the shipped scripts** (normal). Backlog: "Shipped
+  Scripts Create Most of the Quick Gate's Processes". Cut forks in
+  `install-harness.sh`, `harness-check.sh` and `story-worktree.sh`, each with the
+  US-030 differential proof; then the pre-installed test template. Before Phase 11,
+  because every later story pays the 8-minute rung, and Phase 11 changes
+  `story-worktree.sh` again. The Defender exclusion is the human's machine setting.
+
+### Phase 11 — Story worktree identity and data loss (in order)
+
+Both change `scripts/story-worktree.sh`.
+
+- [ ] **US-064 A top-level packet that shares an epic packet's ID** (normal).
+  Backlog: "A Top-Level Packet That Shares Its ID With an Epic Packet Cannot Be
+  Started". Changes `.harness/deviation-scan.example` too, so consumers need the new
+  copy.
+- [ ] **US-065 Worktree remove keeps mounts and `refs/worktree/*`** (high-risk:
+  data loss is a hard gate). Backlog: the two entries left in "Story Worktree Script
+  Edge Cases Left After US-034". After US-064, so `remove` already refuses every
+  ambiguous ID.
+
+### Phase 12 — Intake text, proved by fresh-agent replays (may run beside any phase)
+
+Changes only skill and doc text, so it touches no file of Phases 9 to 11. The two
+items share one replay setup.
+
+- [ ] **US-066 Intake gaps from the US-051 cold starts, and the narrowed-scope
+  replay** (normal). Backlog: "Intake Gaps Seen in the US-051 Cold Starts" (three
+  sentences in `harness-intake`), and the open check of "A Hard Gate Does Not Say
+  What 'Narrowed Scope' Means" (replay tasks A and C with the 2026-12-16 text).
+- [ ] **US-067 Replay whether agents act on the US-038 warning** (normal). Backlog:
+  "Task Loop Step 6 Questions Are Prose That Checks Could Answer". The result decides
+  whether the two workpad and validation questions leave `CLAUDE.md`; deleting them
+  stays the human's call (see Open Decisions).
+
+### Parked or waiting for a decision
+
+- **Justification-comment detection**: stays parked in Phase 4 (ledger count 0).
+- **Blocked By parser known gaps**: closed 2026-12-25 (human decision). The gaps
+  are accepted and named in the `## Blocked By` note of `docs/templates/story.md`.
+  Reopen if a packet hits one.
+- **Installer manifest from a tracked file**: closed 2026-12-25 (human decision).
+  The two-way parity check (US-002) and the unshipped-script check (US-057) fail on
+  drift, so a generated manifest is not needed.
+- **Worktree with submodules**: no supported way out in git; the message names them.
+  No story.
+
 ## Working Notes (gotchas hit in earlier sessions)
 
 - shellcheck versions disagree. On 2026-12-23 CI failed on three SC2016 findings that
@@ -470,6 +547,9 @@ change `tests/run.sh`. Each packet's `## Blocked By` names the one before it.
 | Whether rule-budget `warn:` should ever become a violation | US-010 (kept as warn by choice) | after 3 or more sweeps show the warning being ignored |
 | ~~Drop deprecated `harness-git-land` from the install payload~~ — decided 2026-12-08: yes | 2026-12-08 audit | Phase 2b |
 | ~~Add test/fixture and runtime/formal rungs to the Growth Rule placement ladder~~ — decided 2026-12-08: yes | 2026-12-08 audit | Phase 2b gardener `audit` mode |
+| ~~Close "Installer Manifest Is Stale Relative to Skills" without a generated manifest~~ — decided 2026-12-25: yes | 2026-12-25 backlog review | any time |
+| ~~Accept the Blocked By parser gaps instead of a CommonMark fence rule~~ — decided 2026-12-25: yes | 2026-12-25 backlog review | any time |
+| Delete the Task Loop step 6 workpad and validation questions | US-037, US-038 | after US-067 |
 
 ## Done
 

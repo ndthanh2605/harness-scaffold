@@ -2400,3 +2400,109 @@ Normal.
 ### Status
 
 done (US-058, pushed c42aecb..fdc061e on 2026-12-25, CI run 51641802515 green: `tests/run.sh` case_python_streams_code_page runs each shipped Python entry point on a non-ASCII path with `PYTHONUTF8=0` and `LANG=C`; no `PYTHONUTF8=1` in the hook, by human decision). That CI does not flag this case going n/a is its own item now: \"CI Does Not Flag a Python Stream Case That Went n/a\".
+
+## Missing Harness Capability
+
+### Title
+
+Installer Manifest Is Stale Relative to Skills
+
+### Discovered While
+
+Adding the Plan Deviation Protocol (ADR-0005) and checking whether the change
+seeds downstream projects via `scripts/install-harness.sh`.
+
+### Current Pain
+
+The installer copies a hardcoded file manifest. It still lists the pre-rename
+skills `.claude/skills/{commit,land,pull,push}.md` — which have been deleted —
+and omits the current `.claude/skills/harness-{intake,git-commit,git-push,
+git-pull,git-land}/SKILL.md` skills entirely. So a freshly installed project
+gets no git/intake skills (or stale references to deleted files), and the
+deviation protocol's commit-skill self-check does not propagate. The manifest
+must be hand-edited for every new doc/skill, which is how it drifted.
+
+### Suggested Improvement
+
+Update the manifest to the current skill layout (the `harness-*/SKILL.md`
+directories), drop the deleted single-file skill entries, and consider deriving
+the manifest from a glob or a tracked `MANIFEST` file so it cannot silently
+drift from the repo contents again.
+
+### Risk
+
+Normal — touches only the installer script's file list, no application code.
+Testable by running the installer into an empty target and diffing the result
+against the scaffold's tracked files.
+
+### Evidence
+
+`scripts/harness-check.sh` now asserts manifest⇄filesystem parity in both
+directions (US-002, 2026-11-01): it fails on a seeded skill file missing from
+the manifest and on a seeded manifest entry pointing to a file that doesn't
+exist, and passes on the real, in-sync repo state. Independently re-verified
+by a fresh reviewer agent with no shared context (both fixtures reproduced
+and confirmed, 2026-11-01) — satisfies Decision 0008's L2 gate.
+
+**The root cause recurred for real, not just hypothetically (2026-11-01):**
+testing `install-harness.sh` against an actual external project
+(`F:\Projects\LeanGoes-Dict`) found `docs/decisions/0007`, `0008`, and `0009`
+missing from the manifest — each added across US-002 through US-006 without
+the manifest being updated, exactly the drift this item describes, just for
+decision records instead of skills. `harness-check.sh`'s existing "decision
+records referenced in HARNESS.md must exist" check did not catch this,
+because it only checks the file exists in the *source* repo, not that it is
+*in the manifest* — a target installed with the stale manifest failed
+immediately on its own `harness-check.sh` run. Fixed as a tiny-lane patch
+(three manifest lines), but the pattern has now recurred for two different
+kinds of shipped files (skills, decisions) across six stories — strengthens
+the case for deriving the manifest mechanically rather than hand-maintaining
+it, per the still-open "Suggested Improvement" below.
+
+### Status
+
+done (2026-12-25, human decision): closed without a generated manifest. The
+two-way parity check of US-002 and the unshipped-script check of US-057 fail on
+drift, so it can no longer go unnoticed; a generated manifest would be one more
+shipped file to keep.
+
+## Missing Harness Capability
+
+### Title
+
+Blocked By Parser Known Gaps
+
+### Discovered While
+
+US-052, 2026-12-24 (third supervise pass, D3).
+
+### Current Pain
+
+`scripts/story-worktree.sh start` can read or skip a line of a packet differently
+from CommonMark, so in rare shapes a listed blocker is missed and the story
+starts.
+
+### Evidence
+
+The known gaps in the Design Notes of US-052, found by reading the parser, not
+seen in a real packet: fence matching takes any line opening with three backticks
+or `~~~`, at any indent. A four-space-indented line of three backticks (code, not
+a fence, in CommonMark), a closing line with an info string, a longer fence that
+holds three backticks, or three backticks closed by `~~~` can pair up wrongly and
+hide lines of a section that is read. A setext heading (`Blocked By` over `---`)
+is not read as the section, and the look-alike scan does not catch it.
+
+### Suggested Improvement
+
+Add fixtures for these shapes and a fence rule closer to CommonMark, or accept
+the gaps.
+
+### Risk
+
+Normal.
+
+### Status
+
+done (2026-12-25, human decision): the gaps are accepted, not fixed. None was
+seen in a real packet. The `## Blocked By` note of `docs/templates/story.md`
+names the shapes the parser does not read (US-052). Reopen if a packet hits one.

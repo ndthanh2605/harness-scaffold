@@ -48,78 +48,6 @@ proposed | accepted | implemented | rejected
 
 ### Title
 
-Installer Manifest Is Stale Relative to Skills
-
-### Discovered While
-
-Adding the Plan Deviation Protocol (ADR-0005) and checking whether the change
-seeds downstream projects via `scripts/install-harness.sh`.
-
-### Current Pain
-
-The installer copies a hardcoded file manifest. It still lists the pre-rename
-skills `.claude/skills/{commit,land,pull,push}.md` — which have been deleted —
-and omits the current `.claude/skills/harness-{intake,git-commit,git-push,
-git-pull,git-land}/SKILL.md` skills entirely. So a freshly installed project
-gets no git/intake skills (or stale references to deleted files), and the
-deviation protocol's commit-skill self-check does not propagate. The manifest
-must be hand-edited for every new doc/skill, which is how it drifted.
-
-### Suggested Improvement
-
-Update the manifest to the current skill layout (the `harness-*/SKILL.md`
-directories), drop the deleted single-file skill entries, and consider deriving
-the manifest from a glob or a tracked `MANIFEST` file so it cannot silently
-drift from the repo contents again.
-
-### Risk
-
-Normal — touches only the installer script's file list, no application code.
-Testable by running the installer into an empty target and diffing the result
-against the scaffold's tracked files.
-
-### Evidence
-
-`scripts/harness-check.sh` now asserts manifest⇄filesystem parity in both
-directions (US-002, 2026-11-01): it fails on a seeded skill file missing from
-the manifest and on a seeded manifest entry pointing to a file that doesn't
-exist, and passes on the real, in-sync repo state. Independently re-verified
-by a fresh reviewer agent with no shared context (both fixtures reproduced
-and confirmed, 2026-11-01) — satisfies Decision 0008's L2 gate.
-
-**The root cause recurred for real, not just hypothetically (2026-11-01):**
-testing `install-harness.sh` against an actual external project
-(`F:\Projects\LeanGoes-Dict`) found `docs/decisions/0007`, `0008`, and `0009`
-missing from the manifest — each added across US-002 through US-006 without
-the manifest being updated, exactly the drift this item describes, just for
-decision records instead of skills. `harness-check.sh`'s existing "decision
-records referenced in HARNESS.md must exist" check did not catch this,
-because it only checks the file exists in the *source* repo, not that it is
-*in the manifest* — a target installed with the stale manifest failed
-immediately on its own `harness-check.sh` run. Fixed as a tiny-lane patch
-(three manifest lines), but the pattern has now recurred for two different
-kinds of shipped files (skills, decisions) across six stories — strengthens
-the case for deriving the manifest mechanically rather than hand-maintaining
-it, per the still-open "Suggested Improvement" below.
-
-### Status
-
-partially implemented — the immediate breakage is fixed (2026-06-26, ratified
-deviation during the validation-layer work): the stale `{commit,land,pull,push}.md`
-entries are replaced with the current `harness-*/SKILL.md` skills, and the missing
-decision records (0005, 0006) were added; installer now runs clean into an empty
-target. The drift-detection gap is now closed (US-002, 2026-11-01):
-`harness-check.sh` asserts manifest⇄filesystem parity in both directions, so a
-future drift is caught mechanically instead of silently recurring. **Still
-open:** deriving the manifest from a glob / tracked MANIFEST file is not
-done — the heredoc list in `scripts/install-harness.sh` remains hand-maintained,
-so the check detects drift after the fact rather than preventing it
-structurally. That root-cause item stays open.
-
-## Missing Harness Capability
-
-### Title
-
 Detect Justification Comments in `deviation-scan`
 
 ### Discovered While
@@ -447,45 +375,6 @@ proposed
 
 ### Title
 
-Blocked By Parser Known Gaps
-
-### Discovered While
-
-US-052, 2026-12-24 (third supervise pass, D3).
-
-### Current Pain
-
-`scripts/story-worktree.sh start` can read or skip a line of a packet differently
-from CommonMark, so in rare shapes a listed blocker is missed and the story
-starts.
-
-### Evidence
-
-The known gaps in the Design Notes of US-052, found by reading the parser, not
-seen in a real packet: fence matching takes any line opening with three backticks
-or `~~~`, at any indent. A four-space-indented line of three backticks (code, not
-a fence, in CommonMark), a closing line with an info string, a longer fence that
-holds three backticks, or three backticks closed by `~~~` can pair up wrongly and
-hide lines of a section that is read. A setext heading (`Blocked By` over `---`)
-is not read as the section, and the look-alike scan does not catch it.
-
-### Suggested Improvement
-
-Add fixtures for these shapes and a fence rule closer to CommonMark, or accept
-the gaps.
-
-### Risk
-
-Normal.
-
-### Status
-
-proposed
-
-## Missing Harness Capability
-
-### Title
-
 Local and CI Shellcheck Versions Differ
 
 ### Discovered While
@@ -747,3 +636,5 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - A Gate Fix Hint Names a Transition the State Machine Does Not Have (done)
 - A New Script Can Go Unshipped Unnoticed (done)
 - Python Scripts Use the Windows Code Page for Standard Streams (done)
+- Installer Manifest Is Stale Relative to Skills (done)
+- Blocked By Parser Known Gaps (done)

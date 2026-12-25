@@ -17,7 +17,10 @@ tiny | normal | high-risk
      starts, one per bullet with an optional note after the ID:
      `- US-007`, or `- E07-US-007` when the ID repeats across epics.
      `story-worktree.sh start` refuses until they are. Write None, or delete
-     this section, when there are none. -->
+     this section, when there are none. Keep the `## Blocked By` heading and
+     its bullets outside code fences: the parser does not read a setext
+     heading and treats any line opening with three backticks or `~~~` as a
+     fence. -->
 
 ## Product Contract
 
