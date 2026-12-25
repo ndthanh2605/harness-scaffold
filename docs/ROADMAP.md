@@ -10,8 +10,8 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-25, after US-074 to US-080 (Phases 14 and 15). Phases 9 to 13
-are complete except US-068.
+Last updated: 2026-12-25, after US-074 to US-080 (Phases 14 and 15) and the review of
+the backfill items (Phases 16 and 17). Phases 9 to 13 are complete except US-068.
 Phase 7 is complete.
 Phases 2, 2b, 3, 4b and 5 are complete. Phase 4 has only the parked
 justification-comment item left. Phase 6: 6a and 6b are complete. Rule
@@ -545,6 +545,48 @@ they land after US-075 and rebase in order.
   "Shipped-Script Conventions Live Only in Comments".
 - [x] **US-080 Shipped files cite no repo-local story IDs** (normal). Backlog:
   "Shipped Files Cite This Repository's Story IDs".
+
+### Phase 16 — Items from the Phase 14–15 backfill review (added 2026-12-25)
+
+The backfill review of US-074 to US-080 filed five items. Four are placed here; the
+fifth is the two-minute gate below. US-081, US-082 and US-083 touch different lines
+and may run in parallel (US-083 edits the root-lookup line of every shipped script,
+US-082 the ID and epic patterns); US-084 lands after US-082, both edit
+`scripts/harness-check.sh`.
+
+- [ ] **US-081 Intake fills every field on the already-done path** (small). Backlog:
+  "harness-intake Leaves Some Fields Open on the Already-Done Path". One clause in
+  Step 6 and `n/a — already done` in the template's lane values; the skill stays
+  under its 200-line budget. Text only, any time.
+- [ ] **US-082 One story-ID and epic shape for every packet reader** (normal).
+  Backlog: "Epic Folders Outside `E[0-9][0-9]-*` Vanish Without a Warning", plus the
+  ID-shape bullet of "Small Edges Left by the Phase 14–15 Backfill Review".
+  Recommendation: `list-packets.sh` reads epics as `E[0-9]+-*`, the shape the three
+  other readers already use (a shared rule removes the cause; a `warn:` only reports
+  it), and harness-check's `story_id()` / `check_claim` read the `new-story.sh` ID
+  shape. `packet_listers_agree` changes its `E7-old` / `E070-misc` expectations.
+- [ ] **US-083 CDPATH-safe root lookup and fuller convention checks** (normal, every
+  shipped script). Backlog: "An Exported CDPATH Breaks the Root Lookup in Every
+  Shipped Script" and "script-conventions.sh Misses Some Forms It Is Meant to Stop":
+  both change the same root-lookup lines and `tests/script-conventions.sh`, so one
+  story. `CDPATH= cd -- …` everywhere, the check catches the bare `cd` form, `$( dirname`,
+  backtick `dirname`, `[[ -v`, `read -N`, `shopt -s lastpipe`, and the five
+  3.2-clean scripts declare bash 3.2.
+- [ ] **US-084 Small edges from the backfill review** (small, after US-082). Backlog:
+  "Small Edges Left by the Phase 14–15 Backfill Review" (the ID-shape bullet goes to
+  US-082). Anchor the CRLF allowlist to `<ID>-artifacts/`, let the two citation
+  rules fail with exit 2 when grep cannot read a file, add the mount case's proceed
+  sub-run, and name make's own exit 2 next to the mapping rule.
+
+### Phase 17 — Quick gate back toward two minutes (after US-068)
+
+- [ ] **US-085 Test-side cuts toward the 2m00s quick gate** (normal). Backlog: "Quick
+  Gate Is Still Over 2m00s After the Shipped-Script Cuts". Blocked by US-068 (the
+  WSL rung, owned by the `multi-harness` session): profiling and A/B runs on Git
+  Bash leak about 80k handles each, so iterate in WSL and measure on Git Bash once.
+  Pre-installed template for `mk_update_repos` and the scout install cases, then
+  fewer or cheaper duplicate cases without dropping a proof. If 2m00s stays out of
+  reach, the human decides whether the target changes (hard gate).
 
 ### Parked or waiting for a decision
 

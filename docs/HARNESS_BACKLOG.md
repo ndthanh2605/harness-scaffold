@@ -142,7 +142,7 @@ Normal (test suite only for step 1; step 2 needs the human if any case goes).
 
 ### Status
 
-proposed
+accepted (2026-12-25 review): placed in docs/ROADMAP.md as US-085 (Phase 17, blocked by US-068).
 
 ## Missing Harness Capability
 
@@ -180,7 +180,7 @@ Normal (packet discovery is used by every gate).
 
 ### Status
 
-proposed
+accepted (2026-12-25 review): placed in docs/ROADMAP.md as US-082.
 
 ## Missing Harness Capability
 
@@ -217,7 +217,7 @@ Tiny (one line per script, plus one convention rule).
 
 ### Status
 
-proposed
+accepted (2026-12-25 review): placed in docs/ROADMAP.md as US-083.
 
 ## Missing Harness Capability
 
@@ -256,7 +256,7 @@ Tiny (test-side check and comment lines).
 
 ### Status
 
-proposed
+accepted (2026-12-25 review): placed in docs/ROADMAP.md as US-083.
 
 ## Missing Harness Capability
 
@@ -294,7 +294,7 @@ Tiny (skill wording).
 
 ### Status
 
-proposed
+accepted (2026-12-25 review): placed in docs/ROADMAP.md as US-081.
 
 ## Missing Harness Capability
 
@@ -345,7 +345,7 @@ Tiny (test and check edges, no behavior change on today's tree).
 
 ### Status
 
-proposed
+accepted (2026-12-25 review): placed in docs/ROADMAP.md as US-084 (its ID-shape bullet in US-082).
 
 ## Archived
 
