@@ -111,8 +111,13 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-- AC1: Step 6, the sentence after "and this report last." (this branch).
-- AC2: the template's `**Lane:**` line (this branch).
-- AC3: pending — line count 196 after the edit (194 + 2), to be confirmed by
-  `validate.sh quick` in the final orchestrator pass.
-- AC4: pending — the final `validate.sh quick` pass.
+- AC1: Step 6, the sentence after "and this report last."; AC2: the
+  template's `**Lane:**` line.
+- AC3: `.claude/skills/harness-intake/SKILL.md` was 196 lines at landing, 197
+  after the backfill fix (budget 200); `bash scripts/harness-check.sh` passes
+  (skill budget and story-ID citation rules clean).
+- AC4: final `validate.sh quick` pass after Phase 16 landed (2026-12-25, Windows Git Bash): 171 passed, 4 n/a; Linux CI run 51763225930 on `main` 4093cca: 173 passed, 2 n/a.
+- Backfill review (2026-12-25, workpad): prose-only change, so no red-before
+  run; a walk-through of the already-done path found two wording nits, both
+  fixed in `5016893` on branch `fix/phase16-backfill` (**v0 constraint:** `clear`, Step 3 not
+  run on this path).

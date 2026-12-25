@@ -103,3 +103,8 @@ Findings:
   CLAUDE.md citation scan is skipped without setting `cite_unrun`; harness-check
   can still exit 0. Suggested fix: route that read through the same
   unreadable-file signal (`[ -r CLAUDE.md ] || cite_unrun=1`).
+
+Decisions:
+
+- Nit (`make -n` hides stderr, not side-effect free): decided by the orchestrator: fixed in `fix/phase16-backfill` (`db0db91`).
+- Pre-existing (unreadable `CLAUDE.md` skips the scan): decided by the orchestrator: fixed in `fix/phase16-backfill` (`db0db91`).

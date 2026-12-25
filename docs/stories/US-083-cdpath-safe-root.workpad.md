@@ -176,3 +176,12 @@ Findings:
 No L3 category touched. Ledger: findings 1 and 3 are of the kinds
 harness-supervise Step 7 would tally; not written here (review scope limited to
 the workpads).
+
+Decisions:
+
+- Finding 1 (doctor `--source` follows CDPATH): decided by the orchestrator: fixed in `fix/phase16-backfill` (`7622949`).
+- Finding 2 (`install-harness.sh:137`): decided by the orchestrator: accepted as is (not reachable: `expand_path` makes every target absolute).
+- Finding 3 (no case for the installer's `SCRIPT_DIR`): decided by the orchestrator: fixed in `fix/phase16-backfill` (`7622949`).
+- Finding 4 (cd rule misses `cd -P`, `pushd`, `BASH_SOURCE`): decided by the orchestrator: backlog 'script-conventions.sh Still Misses Some Forms'.
+- Finding 5 (`-v` and `read` rule edges): decided by the orchestrator: backlog 'script-conventions.sh Still Misses Some Forms'.
+- Finding 6 (bash 3.2 masking claim not run): decided by the orchestrator: accepted as is (no bash 3.2 on these machines; the checker is repo-local, pattern review only).

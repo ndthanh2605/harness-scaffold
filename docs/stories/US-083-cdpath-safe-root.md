@@ -143,5 +143,17 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-- Code and cases written; not run in the authoring session (speed mode).
-  Verification is deferred to the orchestrator's final `validate.sh quick` pass.
+- final `validate.sh quick` pass after Phase 16 landed (2026-12-25, Windows Git Bash): 171 passed, 4 n/a; Linux CI run 51763225930 on `main` 4093cca: 173 passed, 2 n/a.
+- Red-before (backfill review, workpad), cases `script_conventions
+  script_conventions_more cdpath_root_lookup`: at 3ff89be with main's
+  `tests/run.sh`, `script_conventions_more` and `cdpath_root_lookup` failed
+  (`list-packets.sh` printed `<fixture>/decoy`); with main's checker too, all
+  3 failed on the 7 bare root lookups; at aa0ea21 both convention cases failed
+  on the message (fixed by c962d65); at main 4093cca all 3 passed.
+- Backfill fixes on branch `fix/phase16-backfill` (`7622949`): `harness-doctor.sh --source`
+  uses `CDPATH='' cd --`, and `cdpath_root_lookup` now also runs the
+  installer's `--dry-run` and the doctor's relative `--source` with a CDPATH
+  decoy. Red-before: with the doctor fix reverted the case fails on a two-line
+  `--source` (exit 2); with the installer's `SCRIPT_DIR` lookup reverted to a
+  bare `cd` it fails on `Harness source: http://127.0.0.1:9/cdpath-decoy`.
+  Green after on Git Bash and WSL Debian.

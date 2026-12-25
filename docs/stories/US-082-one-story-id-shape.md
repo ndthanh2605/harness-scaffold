@@ -142,6 +142,12 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-Verification deferred to the orchestrator's single final `scripts/validate.sh quick`
-pass (speed mode): the four cases named in `## Validation` were written but not run
-in this story. Commits on `story/US-082-one-story-id-shape`.
+- final `validate.sh quick` pass after Phase 16 landed (2026-12-25, Windows Git Bash): 171 passed, 4 n/a; Linux CI run 51763225930 on `main` 4093cca: 173 passed, 2 n/a.
+- Red-before (backfill review, workpad): `TESTS_ONLY="packet_listers_agree
+  deviation_scan_epic_branch status_gate_claim_any_id_shape
+  evidence_stale_any_id_shape"` at `3ff89be^` with main's `tests/run.sh`: 4 of
+  4 failed (the lister got six packets, not nine; `story/E7-US-007-o` found no
+  packet; a ROADMAP `[x]` naming BUG-012 passed; no evidence warning for
+  BUG-901); at main 4093cca: 4 of 4 passed.
+- Review nit (`ev_declared` guesses a normal packet from the file name) filed
+  as backlog item "ev_declared Guesses a Normal Packet From the File Name".

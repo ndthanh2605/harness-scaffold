@@ -140,6 +140,16 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-Verification deferred to the orchestrator's single final `scripts/validate.sh quick`
-pass (speed mode): the cases named in `## Validation` were written but not run in
-this story. Commits on `story/US-084-backfill-small-edges`.
+- final `validate.sh quick` pass after Phase 16 landed (2026-12-25, Windows Git Bash): 171 passed, 4 n/a; Linux CI run 51763225930 on `main` 4093cca: 173 passed, 2 n/a (the Linux-only cases `citation_unreadable_file` and
+  `story_worktree_remove_mount_fallback` ran there).
+- Red-before (backfill review, workpad): at `450f864^`, `no_committed_crlf`
+  failed with the old `-artifacts/` awk filter put back ("expected notes.txt
+  and tools/build-artifacts/env.sh …, got: notes.txt"); in WSL Debian
+  `citation_unreadable_file` failed ("expected exit 2, got 0 … harness-check
+  passed"); the mount sub-run was proven by mutation (`"$real"/*` →
+  `"$real"*` makes it fail). At main 4093cca: Windows 3 passed, 2 n/a; WSL all
+  5 passed.
+- Backfill fixes on branch `fix/phase16-backfill` (`db0db91`): an unreadable `CLAUDE.md` now
+  makes harness-check exit 2 through `cite_grep`; red-before in WSL Debian with
+  the old `harness-check.sh` ("expected exit 2, got 0 … harness-check passed"),
+  green after. The example hooks and `docs/HARNESS.md` keep make's stderr.

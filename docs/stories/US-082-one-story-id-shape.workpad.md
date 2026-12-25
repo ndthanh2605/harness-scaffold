@@ -96,3 +96,7 @@ Findings:
   are unaffected. Suggested fix: tell the awk which files are normal packets
   (pass the `normal_stories` list or a marker) rather than deciding from the
   file name.
+
+Decisions:
+
+- Nit (`ev_declared` file-name guess): decided by the orchestrator: backlog 'ev_declared Guesses a Normal Packet From the File Name'.

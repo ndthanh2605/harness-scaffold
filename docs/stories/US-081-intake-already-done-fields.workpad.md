@@ -82,3 +82,8 @@ Findings:
    disagree. Fix if wanted: "Step 3 is not run on this path".
 
 No L3 category touched; no ledger row (no defect beyond wording nits).
+
+Decisions:
+
+- Finding 1 (no value for v0 constraint): decided by the orchestrator: fixed in `fix/phase16-backfill` (`5016893`).
+- Finding 2 (Step 3 vs the fixed risk values): decided by the orchestrator: fixed in `fix/phase16-backfill` (`5016893`).
