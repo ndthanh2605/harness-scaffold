@@ -3302,7 +3302,7 @@ case_doctor_drift_from_source() {
 # script(1) of util-linux opens a pseudo-terminal; the BSD one takes other flags.
 case_doctor_in_terminal() {
   local cmd w="harness-doctor.sh --source in a terminal"
-  script --version 2>/dev/null | grep -q util-linux \
+  [[ "$(script --version 2>/dev/null)" == *util-linux* ]] \
     || not_applicable "no util-linux script to open a terminal"
   mk_update_repos
   cp "$D/scripts/harness-doctor.sh" "$T/scripts/"

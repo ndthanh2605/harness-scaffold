@@ -3,20 +3,29 @@
 <!-- This is the live execution log for the story. Mutate freely.
      Do not store contract material here — that belongs in US-073-doctor-prompts-on-terminal.md. -->
 
-**Environment:** `<host>:<abs-workdir>@<short-sha>`
+**Environment:** `windows-git-bash:F:/Projects/harness-scaffold.worktrees/US-073-doctor-prompts-on-terminal@99e0e44`; WSL Debian (bash 5.2, util-linux 2.41) on a clone of the branch
 
 ## Plan
 
-- [ ] Step 1
-  - [ ] 1.1 Sub-step
+- [x] 1. Add `case_doctor_in_terminal` and show it fails on the old doctor (`72eb10c`, `99e0e44`).
+- [x] 2. Pass `--yes` in the doctor's installer call (`c51fd3e`).
+- [x] 3. Full suite in WSL with and without a terminal; quick gate on Git Bash.
 
 ## Acceptance Criteria
 
-- [ ] Criterion 1 (mirrors story AC, checked off as verified)
+- [x] AC1 `--yes` on the doctor's `--update --dry-run` call
+- [x] AC2 pseudo-terminal case, not applicable without util-linux `script`
+- [x] AC3 red before, green after; full suite in WSL and on Git Bash
 
 ## Validation
 
-- [ ] `<command>` — <what it proves>
+- [x] WSL: `TESTS_ONLY=doctor_in_terminal bash tests/run.sh` with the old doctor
+  restored — `tests/run.sh: 1 of 1 case(s) failed.` (the install question in the output)
+- [x] WSL, with a terminal: `bash tests/run.sh` — `146 case(s) passed, 12 not
+  applicable here.`, `ok: doctor_in_terminal`, real 16.1s (the same run hung at
+  `67e250b` before this story)
+- [x] WSL, without a terminal (`setsid -w`): same result
+- [ ] Git Bash: `bash scripts/validate.sh quick` — rung green, the new case not applicable
 
 ## Deviations
 
@@ -38,7 +47,13 @@ None.
 
 ## Notes
 
-- YYYY-MM-DD: <progress note>
+- 2026-12-25: found while running the full suite from `wsl.exe` at `67e250b`: the
+  run hung for over 10 minutes; `/proc` showed the installer under
+  `harness-doctor.sh` reading `/dev/tty` at the target prompt
+  (`install-harness.sh:1035`). Without a terminal (`setsid -w`) the same suite passed.
+- The pseudo-terminal of `script` gets EOF on stdin from `/dev/null`, so the old code
+  printed the question and went on with the default instead of hanging; the case
+  checks the question, and `timeout 60` bounds a hang.
 
 ## Confusions
 
