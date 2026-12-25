@@ -3776,6 +3776,46 @@ case_story_worktree_remove_late_commit() {
     || case_fail "remove: the deleted branch's config section is left"
 }
 
+# A folder mounted inside the worktree: the delete would empty what is mounted.
+# A bind mount needs a mount namespace, so this runs where unshare can make one.
+case_story_worktree_remove_mount_point() {
+  local d w x; is_windows && not_applicable "Windows mount points are reparse points (remove_volume_junction)"
+  unshare -Urm true 2>/dev/null || not_applicable "unshare cannot make a user mount namespace here"
+  d="$(mk_started_repo)"; w="$d.wt/US-101-alpha"; x="$d.ext"
+  mkdir -p "$x" "$w/vendor/m nt"
+  printf 'precious\n' > "$x/keep.txt"
+  run unshare -Urm bash -c 'mount --bind "$1" "$2" && cd "$3" && STORY_WORKTREE_DIR="$3.wt" bash scripts/story-worktree.sh remove US-101' \
+    _ "$x" "$w/vendor/m nt" "$d"
+  expect_file "$x/keep.txt" "remove (a folder mounted inside the worktree)"
+  expect_rc 1 "remove (a folder mounted inside the worktree)"
+  expect_out "vendor/m nt is a mount point" "remove (a folder mounted inside the worktree) names it"
+  [ -d "$w" ] || case_fail "remove (mount point): the worktree is gone"
+  wt "$d" remove US-101
+  expect_rc 0 "remove (nothing mounted any more)"
+  expect_file "$x/keep.txt" "remove (nothing mounted any more)"
+}
+
+# Per-worktree refs live in the worktree's git folder and go with it.
+case_story_worktree_remove_worktree_refs() {
+  local d w held; d="$(mk_started_repo)"; w="$d.wt/US-101-alpha"
+  # A per-worktree ref at a landed commit does not hold anything.
+  git -C "$w" update-ref refs/worktree/landed HEAD
+  gcommit "$w" kept --allow-empty
+  held="$(git -C "$w" rev-parse HEAD)"
+  git -C "$w" update-ref refs/worktree/keep HEAD
+  git -C "$w" reset -q --hard HEAD~1
+  wt "$d" remove US-101
+  expect_rc 1 "remove (a refs/worktree/ ref holds an unlanded commit)"
+  expect_out "refs/worktree/keep" "remove (refs/worktree/) names the ref"
+  expect_no_out "refs/worktree/landed" "remove (refs/worktree/) skips the landed ref"
+  [ -d "$w" ] || case_fail "remove (refs/worktree/): the worktree is gone"
+  [ "$(git -C "$w" rev-parse refs/worktree/keep)" = "$held" ] || case_fail "remove (refs/worktree/): the ref is gone"
+  git -C "$w" push -q origin "$held:main"
+  wt "$d" remove US-101
+  expect_rc 0 "remove (the commit the ref holds is landed)"
+  [ ! -e "$w" ] || case_fail "remove (refs/worktree/ landed): the worktree is still there"
+}
+
 # A worktree moved to a folder without the story's name and switched away is
 # still the story's: git keeps the name of its first folder.
 case_story_worktree_remove_moved_away() {
@@ -5056,6 +5096,8 @@ ALL_CASES=(
   story_worktree_start_origin_head
   story_worktree_remove_late_commit
   story_worktree_remove_moved_away
+  story_worktree_remove_mount_point
+  story_worktree_remove_worktree_refs
   harness_check_rare_messages
   deviation_scan_rare_messages
   new_story_refusals

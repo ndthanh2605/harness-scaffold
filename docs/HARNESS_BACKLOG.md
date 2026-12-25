@@ -215,7 +215,9 @@ the two high-risk entries, a folder mounted inside the worktree and commits that
 only `refs/worktree/*` holds. The top-level ID shared with an epic packet is its
 own item: "A Top-Level Packet That Shares Its ID With an Epic Packet Cannot Be
 Started". Submodules: unchanged by US-053; the message already names them, and
-there is still no supported way out.
+there is still no supported way out. US-065 (story branch, verification pending)
+refuses a mount point inside the worktree and per-worktree refs holding commits
+not on the remote main branch; once it lands, only submodules remain here.
 
 ## Missing Harness Capability
 

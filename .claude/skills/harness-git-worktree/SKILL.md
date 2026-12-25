@@ -76,7 +76,10 @@ Commit on the story branch. Do not push it before `merging`; then
    cannot tell. It also refuses an unfinished rebase, `git am` or merge that
    holds work, another worktree inside this one, a git repository in a folder
    git tracks, and a folder of the story that is on another branch (also a
-   worktree moved elsewhere) or left from a delete that failed. An `<ID>` that
+   worktree moved elsewhere) or left from a delete that failed. It refuses a
+   folder mounted inside the worktree (unmount it first), and a per-worktree ref
+   (`refs/worktree/*`) holding a commit that is not on the remote main branch
+   (keep it as a branch and land it, or drop it). An `<ID>` that
    several packets carry needs its qualified form (`E07-US-007`, `top-US-007`).
    The branch is deleted only at the commit that was checked, so a later commit
    stays. Follow the fix in its message; never run `git worktree remove`

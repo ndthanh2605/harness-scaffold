@@ -58,7 +58,8 @@ toolchain — that keeps the scaffold general.
   story on branch `story/<ID>-<slug>`, next to the repo in `<repo>.worktrees/`
   (`STORY_WORKTREE_DIR` overrides). `start` refuses a story whose `## Blocked By`
   names a story that is not `done`. `remove` refuses uncommitted changes,
-  commits that are not on the main branch, and a worktree nested in this one. It
+  commits that are not on the main branch (also on a `refs/worktree/*` ref), a
+  folder mounted inside, and a worktree nested in this one. It
   unlinks links and junctions instead of deleting through them, and prints the
   ignored paths it deletes. On Windows it needs `powershell.exe`. Called by `harness-git-worktree`.
 - **`deviations.sh [--status open|ratified] [--story <ID>] [--invariant <text>]`** —

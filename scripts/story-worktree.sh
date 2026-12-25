@@ -25,8 +25,9 @@
 #
 # git worktree remove follows NTFS junctions, so `remove` unlinks the links git
 # does not track first. It refuses another worktree inside this one, and a
-# repository in a folder git tracks. Ignored files are deleted, but named. A
-# folder mounted inside the worktree is not noticed: its contents are deleted.
+# repository in a folder git tracks. Ignored files are deleted, but named. It
+# refuses a folder mounted inside the worktree, and a per-worktree ref
+# (refs/worktree/*) that holds a commit not on the remote main branch.
 #
 # Env overrides:
 #   STORY_WORKTREE_DIR=<abs dir>  parent of the worktrees
@@ -400,9 +401,50 @@ PS
     p="${p%$'\r'}"
     if [ "$p" = end ]; then ended=1; continue; fi
     p="${p#"$long"}"
-    [ -L "$p" ] || fail "$p is a junction this script cannot unlink — remove it (the folder it points to stays): cmd //c rmdir '$p'"
+    [ -L "$p" ] || fail "$p is a junction or a mount point this script cannot unlink — remove it (the folder it points to stays): cmd //c rmdir '$p' (for a mounted volume: mountvol '$p' /d)"
   done < <(STORY_DIR="$long$dir" powershell.exe -NoProfile -NonInteractive -Command "$script")
   [ "$ended" -eq 1 ] || fail "could not list the junctions in $1 with powershell.exe, so it is not safe to delete — fix the error above and run this again."
+}
+
+# A folder mounted at or inside worktree $1 (a bind mount, a mounted volume)
+# would be emptied by the delete, and a bind mount on the same file system has
+# the same device number, so the mount table is read. Windows mount points are
+# reparse points, which refuse_unseen_junctions names.
+refuse_mounts() {
+  local real m table bs='\'
+  case "$OSTYPE" in msys*|cygwin*) return 0 ;; esac
+  real="$(cd "$1" && pwd -P)" || fail "cannot read $1."
+  if [ -r /proc/self/mountinfo ]; then
+    # Field 5 is the mount point, with space, tab, newline and \ as \ooo.
+    table="$(awk '{ print $5 }' /proc/self/mountinfo)" \
+      || fail "could not read /proc/self/mountinfo, so it is not safe to delete $1."
+  else
+    table="$(mount | sed -n 's/^.* on \(\/.*\) (.*$/\1/p; s/^.* on \(\/.*\) type .*$/\1/p')" \
+      || fail "could not list the mount points with mount, so it is not safe to delete $1."
+    [ -n "$table" ] || fail "could not list the mount points with mount, so it is not safe to delete $1."
+  fi
+  while IFS= read -r m; do
+    # printf %b reads octal as \0ooo.
+    printf -v m '%b' "${m//"$bs"/"$bs"0}"
+    case "$m" in
+      "$real"|"$real"/*)
+        fail "$m is a mount point inside $1, and deleting the worktree would empty what is mounted there — unmount it first: umount '$m'" ;;
+    esac
+  done <<< "$table"
+}
+
+# Commits that only the per-worktree refs of worktree $1 (refs/worktree/*) hold
+# are lost with its git folder. Refuse while one is not on MAIN.
+refuse_worktree_refs() {
+  local refs r held=()
+  refs="$(git -C "$1" for-each-ref --format='%(refname)' refs/worktree/)" \
+    || fail "could not list the refs/worktree/ refs of $1, so it is not safe to delete — fix the error above and run this again."
+  while IFS= read -r r; do
+    [ -n "$r" ] || continue
+    git -C "$1" merge-base --is-ancestor "$r" "$MAIN" 2>/dev/null || held+=("$r")
+  done <<< "$refs"
+  [ "${#held[@]}" -eq 0 ] && return 0
+  fail "$1 has per-worktree refs with commits that are not on $MAIN, lost with the worktree: ${held[*]} — keep each as a branch (git -C '$1' branch <name> <ref>) and land it, or drop it: git -C '$1' update-ref -d <ref>"
 }
 
 # The links in worktree $1 that git does not track, into LINKS, and the git
@@ -524,6 +566,8 @@ cmd_remove() {
       fail "$WT has submodules, and git does not remove such a worktree — ask the human how to proceed."
     fi
     [ ! -L "$WT" ] || fail "$WT is a link — move the worktree back to that path, or run: git worktree repair <real path>"
+    refuse_worktree_refs "$WT"
+    refuse_mounts "$WT"
     refuse_unseen_junctions "$WT"
     find_links "$WT"
     ignored="$(git -C "$WT" -c core.quotePath=false status --porcelain --ignored --untracked-files=normal \
