@@ -103,62 +103,6 @@ proposed
 
 ### Title
 
-Task Loop Step 6 Questions Are Prose That Checks Could Answer
-
-### Discovered While
-
-2026-12-08 codebase audit (layer 7: instructions to move out of prose).
-
-### Current Pain
-
-`CLAUDE.md` Task Loop step 6 asks 9 questions in prose on every run.
-Several have mechanical answers.
-
-### Evidence
-
-Ledger `status-gate-prose` (count 3, `promoted-L0` by US-019 for the
-status-gate question). Mechanisable candidates:
-"is the story status at the correct gate" (a `done` packet whose
-`## Evidence` still reads Pending), "was the correct skill used for each
-git operation" (a commit in the story range without a `Why:` line), "was
-the workpad updated throughout" (the workpad untouched in the story's
-commit range).
-
-### Suggested Improvement
-
-When `status-gate-prose` reaches count 3, or causes a real miss, add those
-checks to `harness-check.sh` and delete the matching prose questions.
-Keep the questions that need judgment ("did product truth change?").
-
-### Risk
-
-Normal (deleting prose that a check replaces is allowed; deleting a check
-is not).
-
-### Status
-
-proposed (partly done in US-019: the "correct state-machine gate" question
-is now an L0 rule in `scripts/harness-check.sh` and was deleted from
-`CLAUDE.md`. Still prose: "correct skill per git operation" and "workpad
-updated throughout").
-
-US-037 (2026-12-16) tested the whole step on 8 replays with Sonnet. No effect of
-the step repeated, but the runs are too few to delete a question on that ground.
-Provisional proposal, waiting for the human: add a check that warns when a
-commit changes a declared file of a story in `human_review` or `done` without
-touching its workpad and `TEST_MATRIX.md` row (4 of 4 runs missed the row, with
-and without the prose); then delete the questions on validation expectations and
-the workpad. Keep the others until a run measures them. Numbers and limits: the
-US-037 workpad.
-
-US-038 (2026-12-16) adds the check for `human_review` only: on past pushes a rule
-that covered `done` too would have warned on 111 of 146. Still open, for the human:
-delete the two questions once a replay shows that agents act on the warning.
-
-## Missing Harness Capability
-
-### Title
-
 Shipped Scripts Create Most of the Quick Gate's Processes
 
 ### Discovered While
@@ -284,3 +228,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - A Top-Level Packet That Shares Its ID With an Epic Packet Cannot Be Started (implemented)
 - No Doctor Command for a Broken or Stale Install (implemented)
 - Story Worktree Script Edge Cases Left After US-034 (implemented)
+- Task Loop Step 6 Questions Are Prose That Checks Could Answer (implemented)

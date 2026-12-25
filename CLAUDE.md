@@ -62,11 +62,9 @@ For every task:
      `## Deviations`, and get it ratified.
 6. Before finishing, ask:
    - Did product truth change?
-   - Did validation expectations change?
    - Did architecture rules change?
    - Did we discover a repeated failure pattern?
    - Did the next agent need a clearer instruction?
-   - Was the workpad sibling updated throughout execution?
    - Was the correct skill used for each git operation (worktree, commit, push, pull)?
    - Were any plan deviations recorded and ratified (not silently worked around)?
 7. Update routine harness files directly, or add a proposal to

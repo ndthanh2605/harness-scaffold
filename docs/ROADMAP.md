@@ -572,7 +572,7 @@ install manifest in `scripts/install-harness.sh`, so they wait for US-063.
 | ~~Add test/fixture and runtime/formal rungs to the Growth Rule placement ladder~~ — decided 2026-12-08: yes | 2026-12-08 audit | Phase 2b gardener `audit` mode |
 | ~~Close "Installer Manifest Is Stale Relative to Skills" without a generated manifest~~ — decided 2026-12-25: yes | 2026-12-25 backlog review | any time |
 | ~~Accept the Blocked By parser gaps instead of a CommonMark fence rule~~ — decided 2026-12-25: yes | 2026-12-25 backlog review | any time |
-| Delete the Task Loop step 6 workpad and validation questions | US-037, US-038 | after US-067 |
+| ~~Delete the Task Loop step 6 workpad and validation questions~~ — decided 2026-12-25: yes, deleted after the US-067 replays | US-037, US-038 | after US-067 |
 
 ## Done
 
