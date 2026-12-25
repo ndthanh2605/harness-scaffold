@@ -2965,3 +2965,67 @@ Normal.
 ### Status
 
 implemented (US-072, 2026-12-25)
+
+## Missing Harness Capability
+
+### Title
+
+Story Worktree Script Edge Cases Left After US-034
+
+### Discovered While
+
+2026-12-15 independent review of the final US-031 version (finding F6).
+
+### Current Pain
+
+`scripts/story-worktree.sh` stops, guesses, uses an old base, or deletes
+something unusual in states that US-034 left out of scope. The last two below
+can lose data.
+
+### Evidence
+
+Reproduced by the reviews of US-031 and US-034 in throwaway repos, unless noted:
+
+- Submodules: `remove` can never succeed, because git does not remove a
+  worktree with submodules. The message blamed programs using the folder; since
+  US-034 it names the submodules, but there is still no supported way out.
+- `remove US-007` picks the only epic story that has a branch, while `start
+  US-007` refuses the same ID as ambiguous.
+- A top-level packet that shares its ID with an epic packet cannot be started:
+  the bare ID is ambiguous and no qualified form names the top-level one.
+- `start` silently branches from an old `origin/main` when `origin/HEAD` is
+  unset or stale and the remote's default branch is another one.
+- Reasoned, not reproduced: a commit made between the landed check and
+  `git branch -D` would lose its branch.
+- A worktree moved to a folder without the story's name and switched to another
+  branch is not recognized: `remove` prints `removed: no worktree` and deletes
+  the landed story branch. No work is lost.
+- A folder mounted inside the worktree (bind mount on Linux) is emptied by the
+  delete, which then fails with exit 1.
+- Commits that only a per-worktree ref (`refs/worktree/*`) holds are dropped
+  with the worktree, with exit 0.
+
+### Suggested Improvement
+
+One case per item. Refuse an ambiguous ID in `remove` as `start` does, warn
+when `origin/HEAD` is unset or differs from the remote's default, and delete the
+branch only at the commit that was checked (`git update-ref -d <ref> <sha>`).
+Refuse a mount point inside the worktree and a non-empty `refs/worktree/`.
+
+### Risk
+
+High-risk for the last two entries (data loss is a hard gate), normal for the rest.
+
+### Status
+
+implemented (US-065, 2026-12-25)
+did the entries on `remove` with an ambiguous ID, the stale `origin/main`, the
+commit made before the branch delete, and the moved and switched worktree (one
+made under another name by another tool is still not recognized). Remaining here:
+the two high-risk entries, a folder mounted inside the worktree and commits that
+only `refs/worktree/*` holds. The top-level ID shared with an epic packet is its
+own item: "A Top-Level Packet That Shares Its ID With an Epic Packet Cannot Be
+Started". Submodules: unchanged by US-053; the message already names them, and
+there is still no supported way out. US-065 (story branch, verification pending)
+refuses a mount point inside the worktree and per-worktree refs holding commits
+not on the remote main branch; once it lands, only submodules remain here.

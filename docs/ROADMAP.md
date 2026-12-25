@@ -469,7 +469,7 @@ Both change `scripts/story-worktree.sh`.
   Backlog: "A Top-Level Packet That Shares Its ID With an Epic Packet Cannot Be
   Started". Changes `.harness/deviation-scan.example` too, so consumers need the new
   copy.
-- [ ] **US-065 Worktree remove keeps mounts and `refs/worktree/*`** (high-risk:
+- [x] **US-065 Worktree remove keeps mounts and `refs/worktree/*`** (high-risk:
   data loss is a hard gate). Backlog: the two entries left in "Story Worktree Script
   Edge Cases Left After US-034". After US-064, so `remove` already refuses every
   ambiguous ID.
