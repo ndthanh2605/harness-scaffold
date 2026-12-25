@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+human_review
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -114,7 +114,7 @@ embed execution state in this packet — keep the packet a stable contract.
 - AC2: `case_doctor_in_terminal` runs `timeout 60 script -qec "<doctor --source>"`,
   expects exit 1, no "Install Harness v0 into", and the HARNESS.md drift problem;
   not applicable without util-linux `script` (Git Bash).
-- AC3, WSL Debian on a clone of the branch: with the old doctor restored,
+- AC3, WSL Debian on a clone of the branch at `99e0e44`: with the old doctor restored,
   `tests/run.sh: 1 of 1 case(s) failed.` (output began "Install Harness v0 into
   [...]:"); after the fix, full suite with a terminal and under `setsid -w`:
   `146 case(s) passed, 12 not applicable here.`, `ok: doctor_in_terminal`, real
@@ -125,6 +125,10 @@ embed execution state in this packet — keep the packet a stable contract.
 - Git Bash `bash scripts/validate.sh quick` on `9ebaeb0`: `tests/run.sh: 156 case(s)
   passed, 2 not applicable here.`, `=== validate:quick passed with 2 skipped
   check(s) ===`, real 8m39.1s.
+- Supervise (fresh agent) at `0a0010a`, in WSL: red on the old doctor, all 5 doctor
+  cases green, full suite 146 passed, 12 n/a with and without a pseudo-terminal; with
+  stdin held open the old doctor hung (timeout 124) and the new one finished
+  (`harness-doctor: no problems found.`). No defects. Linux CI runs after the push.
 Add commands, reports, screenshots, or links after validation exists.
 
 Optional: when text cannot carry the proof (a visual or device check), keep the
