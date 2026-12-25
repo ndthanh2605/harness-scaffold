@@ -81,6 +81,20 @@ run() {
   if OUT="$("$@" 2>&1)"; then RC=0; else RC=$?; fi
 }
 
+# run_stdin <payload> <cmd...>: runs cmd with the bytes of <payload> as its
+# whole stdin; sets OUT (stdout) and ERR (stderr), both without CR, and RC, the
+# command's own exit status. Use it, never `<writer> | <cmd>`, to feed the
+# program under test: a command that exits without reading stdin sends the
+# writer SIGPIPE, and under pipefail the writer's 141 replaces the command's
+# status, flakily, as it depends on load. A file has no writer; the per-process
+# names need no mktemp process. The quick hook greps for a pipe that bypasses it.
+run_stdin() {
+  local in="$WORK/stdin.$BASHPID" e="$WORK/stderr.$BASHPID"
+  printf '%s' "$1" > "$in"; shift
+  if OUT="$("$@" < "$in" 2>"$e")"; then RC=0; else RC=$?; fi
+  OUT="$(tr -d '\r' <<< "$OUT")"; ERR="$(tr -d '\r' < "$e")"
+}
+
 # Expectation failures end the case with a message for the summary line.
 case_fail() { printf '%s\n' "$*" > "$CASE_MSG"; exit 1; }
 # Ends a case that cannot run on this platform; the summary names it.
@@ -4054,24 +4068,17 @@ scout_payload() {
 }
 
 # The hook's two streams are kept apart: stdout is the contract Claude Code
-# reads, stderr only a diagnostic. scout_run* set OUT (stdout), ERR and RC.
-# RC is the script's own exit status. A no-op path exits without reading stdin,
-# so a payload writer that starts late (Git Bash under load) gets SIGPIPE; with
-# pipefail its 141 would replace the script's 0. Hence set +o pipefail.
+# reads, stderr only a diagnostic. scout_run* set OUT (stdout), ERR and RC
+# through run_stdin: a no-op path exits without reading stdin.
 # scout_run <interpreter> <repo> <payload-file> [VAR=value...]
 scout_run() {
-  local p="$1" d="$2" f="$3" e; shift 3
-  e="$(mktemp "$WORK/scout.err.XXXXXX")"
-  if OUT="$(set +o pipefail; scout_payload "$d" "$f" | env "$@" "$p" "$d/scripts/scout-enrich.py" 2>"$e")"; then RC=0; else RC=$?; fi
-  OUT="$(tr -d '\r' <<< "$OUT")"; ERR="$(tr -d '\r' < "$e")"
+  local p="$1" d="$2" f="$3" payload; shift 3
+  payload="$(scout_payload "$d" "$f")"
+  run_stdin "$payload" env "$@" "$p" "$d/scripts/scout-enrich.py"
 }
 
 # scout_run_json <interpreter> <repo> <json>: same, for a hand-built payload.
-scout_run_json() {
-  local e; e="$(mktemp "$WORK/scout.err.XXXXXX")"
-  if OUT="$(set +o pipefail; printf '%s' "$3" | "$1" "$2/scripts/scout-enrich.py" 2>"$e")"; then RC=0; else RC=$?; fi
-  OUT="$(tr -d '\r' <<< "$OUT")"; ERR="$(tr -d '\r' < "$e")"
-}
+scout_run_json() { run_stdin "$3" "$1" "$2/scripts/scout-enrich.py"; }
 
 expect_noop() {  # $1 = what was run; OUT, ERR and RC already set
   expect_rc 0 "$1"
@@ -4662,9 +4669,8 @@ case_python_streams_code_page() {
   cp "$d/tests/fixtures/scout-enrich/langs/holder.py" "$d/src/déjà/holder.py"
   got="$(grep -n 'target' "$d/src/déjà/holder.py" | head -1)"
   root="$(scout_json_root "$d")"
-  OUT="$(printf '{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"grep -rn target src"},"tool_response":{"stdout":"src/déjà/holder.py:%s"},"cwd":"%s"}' "$got" "$root" \
-    | env -u PYTHONIOENCODING -u LC_ALL -u LC_CTYPE PYTHONUTF8=0 LANG=C "$p" "$d/scripts/scout-enrich.py" 2>"$d/err")" && RC=0 || RC=$?
-  OUT="$(tr -d '\r' <<< "$OUT")"; ERR="$(tr -d '\r' < "$d/err")"
+  run_stdin "$(printf '{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"grep -rn target src"},"tool_response":{"stdout":"src/déjà/holder.py:%s"},"cwd":"%s"}' "$got" "$root")" \
+    env -u PYTHONIOENCODING -u LC_ALL -u LC_CTYPE PYTHONUTF8=0 LANG=C "$p" "$d/scripts/scout-enrich.py"
   expect_rc 0 "scout-enrich (non-ASCII path, non-UTF-8 streams)"
   expect_no_traceback "scout-enrich (non-ASCII path, non-UTF-8 streams)"
   expect_out 'src/d\u00e9j\u00e0/holder.py:2-3 Holder/target <- 2' "scout-enrich (non-ASCII path, non-UTF-8 streams)"

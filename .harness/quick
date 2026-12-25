@@ -39,6 +39,20 @@ bash tests/run.sh || suite_rc=$?
 if [ -n "$lint_pid" ] && [ "$lint_version" != "$SHELLCHECK_PIN" ]; then
   echo "skip: shellcheck ${lint_version:-of unknown version} is not the pinned $SHELLCHECK_PIN (CI lints with $SHELLCHECK_PIN)"
 fi
+# US-060 (ledger pipefail-head-sigpipe): a case feeds a harness program's stdin
+# with run_stdin, never `<writer> | <program>`. A program that exits without
+# reading stdin sends the writer SIGPIPE, and under pipefail its 141 replaces
+# the program's status, flakily. Matches a pipe (not ||) into a path under
+# scripts/, .harness/ or hooks/, run directly, by env, or by an interpreter.
+pipe_re='(^|[^|])\|[[:space:]]*(env([[:space:]]+[^[:space:]|]+)*[[:space:]]+)?(("[$][[:alnum:]_@]+"|bash|sh|python3?|py)[[:space:]]+)?"?[[:alnum:]_./{}$-]*(scripts/|\.harness/|hooks/)'
+if pipe_hits="$(grep -nE "$pipe_re" tests/run.sh | grep -vE '^[0-9]+:[[:space:]]*#')"; then
+  printf '%s\n' "$pipe_hits"
+  echo "quick: FAIL — tests/run.sh pipes into a harness program (lines above); feed its stdin with run_stdin" >&2
+  suite_rc=1
+else
+  echo "ok: tests/run.sh feeds harness programs through run_stdin"
+fi
+
 if [ -z "$lint_pid" ]; then
   echo "skip: shellcheck not installed (install it to lint shell gates)"
 elif wait "$lint_pid"; then
