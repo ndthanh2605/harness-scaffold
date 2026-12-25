@@ -46,7 +46,10 @@ None.
   Before (5a35a2c): 4,775 creations; after: 1,662 (−3,113, −65%, 11.5 per launch
   instead of 32.9). Execs left: awk 306, git 275, cp 212, curl 162 (remote-source
   cases), python3 158, mkdir 131, tar 74, sort 67, date 32. Gone: tr 324, cmp 268,
-  grep 247; mktemp 153 → 10, rm 135 → 9, date 135 → 32.
+  grep 247; mktemp 153 → 10, rm 135 → 9, date 135 → 32. Same tree (15c6c5e,
+  US-090's suite), old against new script: installer 4,778 → 1,662, whole suite
+  18,937 → 15,806 creations (−3,131, −16.5%). After the rebase onto 77d552a: full
+  WSL suite 166 passed, 12 n/a.
 - Decisions, made by the orchestrator's delegate:
   - GIT_* are unset in `load_history` instead of per call. Only `--update` with a
     local source reads the history, and no git before it needs them; the one git
