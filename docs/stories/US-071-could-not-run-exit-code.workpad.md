@@ -70,3 +70,4 @@
 - in_progress → human_review.
 
 ## Confusions
+- 2026-12-25: approved and landed by the orchestrator under the human's go-ahead (speed mode: verification deferred to one final pass). human_review → merging → done.

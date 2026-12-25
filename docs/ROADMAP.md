@@ -499,7 +499,7 @@ install manifest in `scripts/install-harness.sh`, so they wait for US-063.
   "A Rung Opted Out With `skip` Is Never Asked Again".
 - [x] **US-070 Skills say how to run without subagents or hooks** (normal). Backlog:
   "Skills Do Not Say How to Run Without Subagents or Hooks".
-- [ ] **US-071 A distinct exit code for "could not run"** (normal). Backlog: "Checks
+- [x] **US-071 A distinct exit code for "could not run"** (normal). Backlog: "Checks
   Use One Exit Code for "Found Problems" and "Could Not Run"". After US-063 and US-069
   (both change files it touches).
 - [ ] **US-072 A read-only doctor for a broken or stale install** (normal). Backlog:

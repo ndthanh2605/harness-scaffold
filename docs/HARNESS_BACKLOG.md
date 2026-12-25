@@ -320,45 +320,6 @@ proposed
 
 ### Title
 
-Checks Use One Exit Code for "Found Problems" and "Could Not Run"
-
-### Discovered While
-
-Comparing the harness with pbakaus/impeccable (`dfc1d23`, 2026-12-25), whose
-`impeccable detect` exits 2 for findings and 1 when a target could not be scanned,
-and writes JSON, SARIF 2.1.0, GitHub annotations or a GitLab Code Quality report.
-
-### Current Pain
-
-`scripts/harness-check.sh` exits 1 both when it finds violations (line 729) and when
-it cannot start (`cd "$ROOT" || exit 1`, line 16); `scripts/validate.sh` does the
-same. A caller (CI, `harness-supervise`, an agent) cannot tell a broken run from a
-real finding without reading the text, and the output is free text only, so nothing
-can be posted as code-scanning alerts or diffed between runs.
-
-### Evidence
-
-Read in the scripts on 2026-12-25 (line numbers above). No failure has been traced to
-it yet: this is a gap found by comparison, not a reproduced incident.
-
-### Suggested Improvement
-
-Give the checks a distinct exit code for "could not run" (keeping 1 for findings, so
-existing callers stay correct), and an opt-in `--json` output with one record per
-finding (`rule`, `file`, `line`, `message`). Leave SARIF until a project asks for it.
-
-### Risk
-
-Normal (changes the contract every rung hook and CI step relies on).
-
-### Status
-
-proposed
-
-## Missing Harness Capability
-
-### Title
-
 No Doctor Command for a Broken or Stale Install
 
 ### Discovered While
@@ -466,3 +427,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - Intake Gaps Seen in the US-051 Cold Starts (implemented)
 - A Hard Gate Does Not Say What "Narrowed Scope" Means (implemented)
 - A Rung Opted Out With `skip` Is Never Asked Again (implemented)
+- Checks Use One Exit Code for "Found Problems" and "Could Not Run" (implemented)
