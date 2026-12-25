@@ -1,0 +1,112 @@
+# US-073 Doctor Asks the Install Question in a Terminal
+
+## Status
+
+todo
+
+<!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
+     States: todo, in_progress, human_review, rework, merging, ## Lane
+
+normal
+
+## Blocked By
+
+None.
+
+## Product Contract
+
+`scripts/harness-doctor.sh --source <clone>` checks an install for drift by running
+`install-harness.sh --directory <root> --update --dry-run`. That call has no
+`--yes`, so when the doctor runs in a terminal the installer asks "Install Harness v0
+into [<root>]:" on `/dev/tty` and waits for an answer the doctor never mentions.
+CI and the Windows dev machine run without a terminal, so no case saw it; the full
+suite run from `wsl.exe` (which gives a terminal) hung on it (2026-12-25). After this
+story the doctor never asks: in a terminal or without one it gives the same output
+and exit code.
+
+## Relevant Product Docs
+
+- `docs/stories/US-072-harness-doctor.md` (the doctor's contract)
+
+## Acceptance Criteria
+
+- AC1: `harness-doctor.sh` passes `--yes` to its `--update --dry-run` installer call,
+  so the installer never prompts from it.
+- AC2: a new `tests/run.sh` case runs `harness-doctor.sh --source` inside a
+  pseudo-terminal (`script` from util-linux, bounded by `timeout`) and fails if the
+  install question appears, if the run times out, or if the drift problems the
+  existing case expects are missing. Where `script` is missing (Git Bash) the case
+  is not applicable; Linux CI and WSL run it.
+- AC3: the new case fails on the code before the fix (shown once, recorded in the
+  workpad) and passes after it; the full suite passes in WSL and on Git Bash.
+
+## Design Notes
+
+- With `--dry-run`, `--yes` only skips the target prompt: without a terminal the
+  installer already took that path, so the doctor's output without a terminal does
+  not change.
+
+## Invariants & Flex
+
+- `[INVARIANT]` The doctor's output and exit codes without a terminal stay as they
+  are (the existing `case_doctor_*` cases unchanged).
+- `[INVARIANT]` The installer is not changed.
+- `[FLEX]` How the case builds its pseudo-terminal command and its timeout value.
+
+## Declared Files
+
+```files
+scripts/harness-doctor.sh
+tests/run.sh
+docs/stories/US-073-doctor-prompts-on-terminal.md
+docs/stories/US-073-doctor-prompts-on-terminal.workpad.md
+docs/TEST_MATRIX.md
+docs/ROADMAP.md
+```
+
+## Validation
+
+| Layer | Expected proof |
+| --- | --- |
+| Unit | n/a |
+| Integration | new `tests/run.sh` case in a pseudo-terminal: red before the fix, green after; existing doctor cases unchanged |
+| E2E | full `tests/run.sh` in WSL (`setsid` not needed any more for this case) and `bash scripts/validate.sh quick` on Git Bash |
+| Platform | Linux (WSL, then CI after the push) and Git Bash (case not applicable) |
+| Release | n/a |
+| Model/Property | n/a |
+
+eck (TLA+, Lean) |
+
+## Stop Conditions
+
+Stop and follow the Plan Deviation Protocol (`docs/HARNESS.md`) — record in the
+workpad `## Deviations`, do not silently work around — when any of these occur:
+
+- A planned interface, signature, dependency, or data model does not work as
+  specified and must change.
+- The implementation needs a file not in `## Declared Files`.
+- An acceptance criterion's proof method has to change.
+- The only way to make something pass is a workaround, `TODO`/`FIXME`/`HACK`,
+  or a suppressed warning / type error.
+- An architecture constraint must be bent.
+
+## Harness Delta
+
+Document any harness updates made or proposed because of this story.
+
+## Workpad
+
+Execution state lives in `docs/stories/US-073-doctor-prompts-on-terminal.workpad.md`.
+`scripts/new-story.sh` creates it from `docs/templates/story.workpad.md` with
+this packet; the agent fills it in at the `todo → in_progress` transition and
+updates it throughout execution. Do not
+embed execution state in this packet — keep the packet a stable contract.
+
+## Evidence
+
+Add commands, reports, screenshots, or links after validation exists.
+
+Optional: when text cannot carry the proof (a visual or device check), keep the
+files in a `US-073-artifacts/` folder next to this story and link them by
+relative path. For a repo with a UI, copy `docs/templates/feature-map.md` to
+`docs/product/features/` to record how to drive each feature.
