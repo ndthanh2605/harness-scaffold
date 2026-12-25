@@ -151,6 +151,50 @@ Normal (shipped scripts).
 
 proposed
 
+## Missing Harness Capability
+
+### Title
+
+Quick Gate Is Still Over 2m00s After the Shipped-Script Cuts
+
+### Discovered While
+
+US-063 A/B (AC7), 2026-12-25.
+
+### Current Pain
+
+`bash tests/run.sh` takes about 6m49s on the Windows Git Bash dev machine after
+US-063, against the 2m00s target of US-027: 4m49s over. Every push pays it, and each
+run leaks about 80k kernel handles until a reboot (the `multi-harness` session's
+2026-12-25 measurement).
+
+### Evidence
+
+US-063 workpad `## A/B (AC7)`: two swapped rounds, branch 6m55.6s and 6m41.8s, sys
+10m32s of 13m47s CPU, so process creation still bounds the run. The shipped scripts
+now start 7,511 external commands per run (`## Profile after (AC6)`); the suite
+itself started about 4k plus 4.5k forks in the US-054 profile. A Defender exclusion
+for the suite's temp folder and the Git install showed no measurable gain.
+
+### Suggested Improvement
+
+1. Test side: a pre-installed template for `mk_update_repos` and the scout install
+   cases, so setup copies a folder instead of running the installer (step D of
+   "Shipped Scripts Create Most of the Quick Gate's Processes", out of US-063's
+   scope by the human's choice).
+2. Profile again, then fewer or cheaper install and worktree cases where two cases
+   prove the same thing, without dropping a proof (US-013 AC7).
+3. Measure against 2m00s with the same A/B method; if it stays out of reach, ask the
+   human whether the target changes (a removed validation requirement is a hard gate).
+
+### Risk
+
+Normal (test suite only for step 1; step 2 needs the human if any case goes).
+
+### Status
+
+proposed
+
 ## Archived
 
 Closed items (implemented, done, rejected) are kept verbatim, in their

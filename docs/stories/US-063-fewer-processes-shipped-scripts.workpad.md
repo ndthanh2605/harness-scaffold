@@ -14,7 +14,7 @@
 - [x] 4. `harness-check.sh` (AC4): `ROOT`, budgets, file lists.
 - [x] 5. Differential proof per script (AC5), targeted `TESTS_ONLY` runs.
 - [x] 6. Traced profile on the branch (AC6).
-- [ ] 7. A/B after a reboot, without and with the Defender exclusion (AC7).
+- [x] 7. A/B after a reboot, without and with the Defender exclusion (AC7) — with the exclusion only, no reboot (D1).
 - [ ] 8. Evidence, TEST_MATRIX row, ROADMAP, backlog, `human_review`.
 
 ## Acceptance Criteria
@@ -25,7 +25,7 @@
 - [x] AC4 harness-check cuts
 - [x] AC5 differential proof, suite green
 - [x] AC6 at least 30% fewer external commands
-- [ ] AC7 A/B, 2m00s statement
+- [x] AC7 A/B, 2m00s statement (D1 open)
 
 ## Validation
 
@@ -205,6 +205,16 @@ backlog.
 - 2026-12-25: harness-check reads `docs/stories` as given; a `docs/stories` that is
   itself a symlink was never fully read (the old root `find` did not follow it, the
   epic glob did) and is not a scenario here.
+- 2026-12-25: A/B with the human's exclusion and no reboot (D1, open): CPU −21.9%,
+  wall −15.4%; 2m00s not reached. Follow-up filed in the backlog.
+- 2026-12-25: rebased onto local main `9568f29` (US-059..062, 064..067, 069..072 of
+  the "Phase còn lại trong roadmap" session, not pushed). One conflict, the `ROOT`
+  lines of `harness-check.sh`: kept the builtins with US-071's `exit 2`. Checked
+  that US-064/US-065 code in `story-worktree.sh` calls neither `$(main_ref)` nor
+  `git worktree list` after a change. `validate.sh quick`: 156 passed, 1 n/a; red on
+  other stories' message-trace entries and shellcheck findings, the two ROADMAP
+  lines naming US-063, and three SC2154 of this story (fixed in `7e6efec`). The
+  result was sent to that session, which reuses it as its final pass.
 - The machine is near its handle limit (about 1.89M System handles, WSL refuses
   to start): AC7 waits for a reboot. Iterate with `TESTS_ONLY`.
 

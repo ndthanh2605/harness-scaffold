@@ -151,7 +151,13 @@ workpad `## Deviations`, do not silently work around — when any of these occur
 
 ## Harness Delta
 
-- Pending.
+- Made: the three shipped scripts start 32% fewer external commands per full run
+  (11,050 → 7,511); consumers get them with their next overlay update.
+- Learned: on this machine a Defender exclusion for the suite's temp folder and the
+  Git install shows no measurable gain; process count is the lever.
+- Proposed (backlog "Quick Gate Is Still Over 2m00s After the Shipped-Script Cuts"):
+  the test-side template (step D of the original backlog item) and fewer or cheaper
+  install and worktree cases, measured against the 2m00s bar.
 
 ## Workpad
 
@@ -163,4 +169,40 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-- Pending.
+- Commits (rebased onto local main `9568f29`): `25b1191` (start, base profile),
+  `8648498` (cuts), `ee86268` (new files copied before the loop logs them),
+  `ebf1c6d` (differential, after profile), `4f89385` (A/B, D1), `7e6efec`
+  (budgets declared for shellcheck).
+- AC1: workpad `## Profile (AC1)`: 11,050 external commands from the shipped
+  scripts in a traced full run at `63287d1`, per script, command and line;
+  real 7m48.3s, user 4m12.9s, sys 14m23.3s.
+- AC2: `install-harness.sh` compares a local `--update` by one `git hash-object
+  --no-filters` call (`load_same_as_source`), copies the files it creates in one
+  `tar -ch | tar -xp` pipe before the loop (`precopy_new_files`; the loop logs them,
+  and copies one by one as before when tar fails), and uses `split_path`, `cd -P .`
+  and `printf '%(…)T'` instead of `dirname`, `basename`, `pwd -P` subshells and
+  `date`. Remote installs are unchanged. 4,201 → 2,380 commands (−43%).
+- AC3: `story-worktree.sh` reads `git worktree list` once (again after `worktree
+  add`), drops `dirname` and `sed` from its preamble, sets `MAIN` without `$( )`,
+  and verifies `DEVIATION_MAIN` only when it is set. 3,183 → 2,561 (−20%).
+- AC4: `harness-check.sh` sets `ROOT` with builtins, lists packets, high-risk
+  bundles and SKILL.md files with one `find | sort`, sets budgets with `printf -v`,
+  and reads TEST_MATRIX, the CLAUDE.md block and the backlog length without `grep`,
+  `wc` or `tr`. 2,918 → 1,822 (−38%).
+- AC5: workpad `## Differential proof (AC5)`: 34 of 34 scenarios give the same
+  stdout, stderr, exit code and tree for base `eefc782` and the branch (19
+  installer, 14 harness-check, one 16-step story-worktree sequence). Full suite on
+  `5852d48` before the rebase: all 146 passed, message trace clean.
+- AC6: workpad `## Profile after (AC6)`: 7,511 commands, −32.0% (bar 30%).
+- AC7: workpad `## A/B (AC7)`: two swapped rounds with the human's Defender
+  exclusion, all 146 passed in each: CPU −23.4% and −20.3% (mean −21.9%), wall
+  −20.2% and −9.8% (mean −15.4%, 8m02.8s → 6m48.7s). 2m00s is not reached (4m49s
+  over); the exclusion shows no gain. Follow-up filed. Proof method differs from
+  the plan: deviation D1 in the workpad.
+- After the rebase onto `9568f29` (`bash scripts/validate.sh quick`,
+  `TMPDIR=/f/harness-tmp`): 156 passed, 1 n/a, no case failed. The rung is red only
+  on items of other stories on local main: seven message-trace entries for US-065
+  code in `story-worktree.sh`, SC1003 (US-065) and SC2016 ×3 (`tests/run.sh`,
+  US-072), and the two ROADMAP lines that name US-063 before it is done. The SC2154
+  findings this story caused are fixed in `7e6efec` (shellcheck 0.12.0 clean on the
+  three scripts apart from US-065's SC1003).
