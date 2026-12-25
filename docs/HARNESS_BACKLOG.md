@@ -174,7 +174,8 @@ US-063 workpad `## A/B (AC7)`: two swapped rounds, branch 6m55.6s and 6m41.8s, s
 10m32s of 13m47s CPU, so process creation still bounds the run. The shipped scripts
 now start 7,511 external commands per run (`## Profile after (AC6)`); the suite
 itself started about 4k plus 4.5k forks in the US-054 profile. A Defender exclusion
-for the suite's temp folder and the Git install showed no measurable gain.
+for the suite's temp folder and the Git install showed no gain that could be told
+apart from the handle-count drift between runs (at most small).
 
 ### Suggested Improvement
 

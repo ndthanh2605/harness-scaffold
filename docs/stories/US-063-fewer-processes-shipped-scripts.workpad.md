@@ -25,7 +25,7 @@
 - [x] AC4 harness-check cuts
 - [x] AC5 differential proof, suite green
 - [x] AC6 at least 30% fewer external commands
-- [x] AC7 A/B, 2m00s statement (D1 open)
+- [x] AC7 A/B, 2m00s statement (D1 ratified)
 
 ## Validation
 
@@ -82,6 +82,25 @@ Hottest lines:
 Handle cost (measured by the `multi-harness` session, 2026-12-25, System PID 4
 `HandleCount`): a Git Bash external command about 2.2 handles and 147 ms; a `$( )`
 fork about 1.2 and 49 ms; a builtin about 0. One full quick gate about 80k.
+
+## Cuts against the profile (AC1)
+
+| Profiled line (AC1) | Commands | Cut |
+| --- | --- | --- |
+| install-harness.sh:367 `cp -p` per created file | 718 | one tar pipe before the loop (`precopy_new_files`) |
+| install-harness.sh:356–357 `cmp -s`, `tr` | 583, 94 | one `git hash-object` for a local `--update` (`load_same_as_source`) |
+| install-harness.sh:128 `mkdir -p` | 377 | folders made by tar |
+| install-harness.sh:118, 120, 942 `dirname`, `basename` | 131, 130, 133 | `split_path`; `cd` then `cd -P .` |
+| install-harness.sh:968 `date` | 130 | kept: `printf %()T` needs bash 4.2 (see Notes) |
+| install-harness.sh `merge_claude_md` `mkdir -p "$(dirname …)"` (below the table's cutoff, once per fresh CLAUDE.md) | — | `make_parent` |
+| story-worktree.sh:57 `dirname`, :60 `sed` | 154, 154 | `${0%/*}`; first line of the cached list |
+| story-worktree.sh:117, 335 `git worktree list` in `find_worktree`, `refuse_leftover` | 148, ~40 | one read in the preamble, again after `worktree add` |
+| story-worktree.sh:86–88 `$(main_ref)` fork and the repeated `rev-parse --verify` | 145, 144 | `main_ref` sets `MAIN`; verify only a `DEVIATION_MAIN` |
+| harness-check.sh:15 `dirname` and subshell | 99 | builtins |
+| harness-check.sh:30–39 two `find`, two `sort`; :576 `find`, `sort` | 99 each | one `find`, one `sort` |
+| harness-check.sh:570–572 `$(budget_or_default …)` | 3 forks per run | `printf -v` |
+| harness-check.sh:554–555 two `grep` (TEST_MATRIX) | 98, 99 | one `read` loop |
+| harness-check.sh:585–594 `grep`, `awk`, `wc`, `tr` (CLAUDE.md block, backlog length) | 78 and under | one `awk`; `mapfile` |
 
 ## Differential proof (AC5)
 
@@ -170,7 +189,7 @@ backlog.
 
 ## Deviations
 
-### D1 — AC7 measured only with the exclusion, without a reboot  (status: open)
+### D1 — AC7 measured only with the exclusion, without a reboot  (status: ratified)
 - Planned: A/B after a reboot, two rounds without and then two rounds with the
   human's Defender exclusion (AC7 proof method, `[INVARIANT]`).
 - Actual: the human added the exclusion before the runs and chose not to reboot
@@ -179,7 +198,8 @@ backlog.
 - Crosses invariant: AC7 proof method.
 - Why: a reboot would end every running session; the exclusion cannot be removed
   and re-added without the human's admin shell.
-- Resolution: needs the human's ratification.
+- Resolution: ratified by the human on 2026-12-25 ("chap nhan D1"), after the
+  supervise report.
 
 ## Notes
 
@@ -215,6 +235,20 @@ backlog.
   other stories' message-trace entries and shellcheck findings, the two ROADMAP
   lines naming US-063, and three SC2154 of this story (fixed in `7e6efec`). The
   result was sent to that session, which reuses it as its final pass.
+- 2026-12-25: supervise (fresh agent) on `c71c0f6`: Declared Files, differential
+  (34/34 against base `9568f29`), the AC6 counts and the A/B logs verified; the rung
+  red only on other stories. Defects taken: the installer had become bash 4.2-only
+  (`declare -A`, `mapfile`, `printf %()T`), while US-030 records it as bash 3.2
+  compatible for `curl | bash` on macOS: path sets are now newline-separated
+  strings, a `read` loop replaces `mapfile`, `date` is back. A linked
+  `docs/stories/epics` folder was no longer read by harness-check (the epic glob
+  followed it, `find` does not): the old loop runs again in that case only, with a
+  new differential scenario (a junction). The packet and backlog now keep the
+  workpad's caveat on the Defender result. The commits that the measurements ran on
+  were rewritten by the rebase: `006e03f` → `25b1191`, `135bb5d` → `8648498`,
+  `5852d48` → `ee86268`, `4f3bbb4` → `ebf1c6d` (same scripts); the old ids are cited
+  where a run used them. No bash 3.2 is on this machine and no CI job runs one:
+  the 3.2 compatibility is checked by reading, not by a run.
 - The machine is near its handle limit (about 1.89M System handles, WSL refuses
   to start): AC7 waits for a reboot. Iterate with `TESTS_ONLY`.
 

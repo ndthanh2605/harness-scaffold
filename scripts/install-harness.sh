@@ -271,7 +271,7 @@ copy_file() {
   local tgt_relative="$2"
   local target="$TARGET_DIR/$tgt_relative"
 
-  if [ -n "${NEW_FILE[$tgt_relative]:-}" ]; then
+  if in_list "$NEW_FILES" "$tgt_relative"; then
     if [ "$PRECOPIED" -eq 0 ]; then
       make_parent "$target"
       write_source_file "$src_relative" "$target"
@@ -329,8 +329,11 @@ copy_file() {
 # copy_file copies them one by one as before, so the file that cannot be written
 # stops the install with its own error. The list stops at a missing source file,
 # where copy_file fails as before.
-declare -A NEW_FILE=()
+# Path lists below are newline-separated strings, not associative arrays: the
+# installer runs under macOS /bin/bash 3.2 (curl | bash), which has none.
+NEW_FILES=$'\n'
 PRECOPIED=0
+in_list() { case "$1" in *$'\n'"$2"$'\n'*) return 0 ;; *) return 1 ;; esac; }
 precopy_new_files() {
   [ "$SOURCE_MODE" = "local" ] && [ "$DRY_RUN" -eq 0 ] || return 0
   local r t
@@ -339,7 +342,7 @@ precopy_new_files() {
     t="$TARGET_DIR/$r"
     if [ -e "$t" ] || [ -L "$t" ]; then continue; fi
     [ -f "$SOURCE_ROOT/$r" ] || break
-    NEW_FILE[$r]=1
+    NEW_FILES="$NEW_FILES$r"$'\n'
     files+=("$r")
   done
   [ "${#files[@]}" -gt 0 ] || return 0
@@ -353,22 +356,22 @@ precopy_new_files() {
 # Managed files whose target bytes equal the source's, found for a local --update
 # by one git hash-object over every pair instead of a cmp per file. A pair missing
 # here is compared by same_ignoring_cr as before.
-declare -A SAME_AS_SOURCE=()
+SAME_AS_SOURCE=$'\n'
 load_same_as_source() {
   [ "$SOURCE_MODE" = "local" ] && [ "$CONFLICT_ACTION" = "update" ] || return 0
   command -v git >/dev/null 2>&1 || return 0
   local -a rel=() files=() ids=()
-  local r i
+  local r i id
   for r in "$@"; do
     [ -f "$SOURCE_ROOT/$r" ] && [ -f "$TARGET_DIR/$r" ] || continue
     rel+=("$r")
     files+=("$SOURCE_ROOT/$r" "$TARGET_DIR/$r")
   done
   [ "${#rel[@]}" -gt 0 ] || return 0
-  mapfile -t ids < <(git hash-object --no-filters -- "${files[@]}" 2>/dev/null || true)
+  while IFS= read -r id; do ids+=("$id"); done < <(git hash-object --no-filters -- "${files[@]}" 2>/dev/null || true)
   [ "${#ids[@]}" -eq "${#files[@]}" ] || return 0
   for i in "${!rel[@]}"; do
-    [ "${ids[2*i]}" != "${ids[2*i+1]}" ] || SAME_AS_SOURCE[${rel[i]}]=1
+    [ "${ids[2*i]}" != "${ids[2*i+1]}" ] || SAME_AS_SOURCE="$SAME_AS_SOURCE${rel[i]}"$'\n'
   done
 }
 
@@ -399,7 +402,7 @@ update_file() {
       || fail "Could not download $SOURCE_BASE_URL/$src_relative"
   fi
 
-  if [ -n "${SAME_AS_SOURCE[$tgt_relative]:-}" ] || same_ignoring_cr "$source" "$target"; then
+  if in_list "$SAME_AS_SOURCE" "$tgt_relative" || same_ignoring_cr "$source" "$target"; then
     log "skip     $tgt_relative (already current)"
     SKIPPED=$((SKIPPED + 1))
     return
@@ -1041,8 +1044,7 @@ fi
 TARGET_EXPANDED="$(expand_path "$TARGET_INPUT")"
 TARGET_DIR="$(make_absolute_parent "$TARGET_EXPANDED")"
 BACKUP_ROOT="$TARGET_DIR/.harness-backup"
-printf -v BACKUP_STAMP '%(%Y%m%d%H%M%S)T' -1
-BACKUP_DIR="$BACKUP_ROOT/$BACKUP_STAMP"
+BACKUP_DIR="$BACKUP_ROOT/$(date +%Y%m%d%H%M%S)"  # printf %(...)T needs bash 4.2
 CREATED=0
 UPDATED=0
 SKIPPED=0

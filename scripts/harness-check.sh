@@ -45,6 +45,19 @@ while IFS= read -r f; do
     .claude/skills/*/SKILL.md) skill_mds+=("$f") ;;
   esac
 done < <(find docs/stories .claude/skills \( -name 'US-*.md' -o -name execplan.md -o -name SKILL.md \) 2>/dev/null | sort)
+# find does not enter a linked epics folder, which the epic glob always did:
+# only then list its epic packets as before and sort the packets again.
+if [ -L docs/stories/epics ]; then
+  mapfile -t normal_stories < <(
+    {
+      [ "${#normal_stories[@]}" -eq 0 ] || printf '%s\n' "${normal_stories[@]}"
+      for epic in docs/stories/epics/E[0-9][0-9]-*; do
+        [ -d "$epic" ] || continue
+        find "$epic" -maxdepth 1 -type f -name 'US-*.md' ! -name '*.workpad.md' 2>/dev/null
+      done
+    } | sort
+  )
+fi
 
 packet_count=$(( ${#normal_stories[@]} + ${#hr_execplans[@]} ))
 

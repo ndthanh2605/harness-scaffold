@@ -154,7 +154,8 @@ workpad `## Deviations`, do not silently work around — when any of these occur
 - Made: the three shipped scripts start 32% fewer external commands per full run
   (11,050 → 7,511); consumers get them with their next overlay update.
 - Learned: on this machine a Defender exclusion for the suite's temp folder and the
-  Git install shows no measurable gain; process count is the lever.
+  Git install shows no gain that can be told apart from the handle-count drift
+  between runs (at most small); process count is the lever.
 - Proposed (backlog "Quick Gate Is Still Over 2m00s After the Shipped-Script Cuts"):
   the test-side template (step D of the original backlog item) and fewer or cheaper
   install and worktree cases, measured against the 2m00s bar.
@@ -197,7 +198,7 @@ embed execution state in this packet — keep the packet a stable contract.
 - AC7: workpad `## A/B (AC7)`: two swapped rounds with the human's Defender
   exclusion, all 146 passed in each: CPU −23.4% and −20.3% (mean −21.9%), wall
   −20.2% and −9.8% (mean −15.4%, 8m02.8s → 6m48.7s). 2m00s is not reached (4m49s
-  over); the exclusion shows no gain. Follow-up filed. Proof method differs from
+  over); any gain from the exclusion is within the drift between runs, at most small. Follow-up filed. Proof method differs from
   the plan: deviation D1 in the workpad.
 - After the rebase onto `9568f29` (`bash scripts/validate.sh quick`,
   `TMPDIR=/f/harness-tmp`): 156 passed, 1 n/a, no case failed. The rung is red only
