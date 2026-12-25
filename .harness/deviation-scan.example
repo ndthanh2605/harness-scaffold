@@ -125,7 +125,7 @@ else
   fi
   [ "$n" -gt 0 ] || { note "deviation-scan: no in_progress story — skip."; exit 0; }
   if [ "$n" -gt 1 ]; then
-    note "deviation-scan: $n stories are in_progress; the scan needs exactly one. Move all but one out of in_progress, or set STORY_DIR:"
+    note "deviation-scan: $n stories are in_progress; the scan needs exactly one. Move all but one to blocked, or set STORY_DIR:"
     indent "$active"
     exit 1
   fi

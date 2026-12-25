@@ -436,33 +436,47 @@ case_status_gate_pending_in_review() {
 }
 
 # US-056 (backlog "A Gate Fix Hint Names a Transition the State Machine Does Not
-# Have"): print each hint in script $2 that tells the agent to change a story's
-# status to one the State Machine table in $1 does not allow from the status the
-# message fires on. The message must name that status ("status is <s> but",
-# "on a <s> story", "in <s>, but") and the target ("move the story [back] to <s>").
+# Have"; widened by US-062 to deviation-scan notes and new-story.sh): print each
+# message (viol/warn/note/log) in scripts $2... that tells the agent to change a
+# story's status to one the State Machine table in $1 does not allow from the
+# status the message fires on. The message must name that status ("status is <s>",
+# "on a <s> story", "in <s>, but", "<n> stories are <s>") and the target ("move the
+# story [back] to <s>", "move all but one to <s>", "set Status to <s>").
 # Plain awk: CI's awk is mawk, so match() with RSTART, no capture groups.
 status_hint_errors() {
   awk '
     FNR == 1 { file++ }
     file == 1 && /^### / { sm = ($0 ~ /^### State Machine[[:space:]]*$/); next }
     file == 1 && sm && /^\| `[a-z_]+` \| `[a-z_]+` \|/ { split($0, c, "`"); ok[c[2] SUBSEP c[4]] = 1; next }
-    file == 2 && /(viol|warn) "/ && /move the story/ {
+    file >= 2 && /(viol|warn|note|log) "/ && /([Mm]ove the story|[Mm]ove all but one|[Ss]et Status to)/ {
+      at = FILENAME ": line " FNR ": "
       from = ""
-      if (match($0, /status is [a-z_]+ but/)) from = substr($0, RSTART + 10, RLENGTH - 14)
+      if (match($0, /status is [a-z_]+/)) from = substr($0, RSTART + 10, RLENGTH - 10)
       else if (match($0, /on a [a-z_]+ story/)) from = substr($0, RSTART + 5, RLENGTH - 11)
       else if (match($0, /in [a-z_]+, but/)) from = substr($0, RSTART + 3, RLENGTH - 8)
-      if (from == "") { print "line " FNR ": the hint does not name the status it fires on"; next }
-      if (!match($0, /move the story (back )?to [a-z_]+/)) { print "line " FNR ": the hint names no status to move to"; next }
+      else if (match($0, /stories are [a-z_]+/)) from = substr($0, RSTART + 12, RLENGTH - 12)
+      if (from == "") { print at "the hint does not name the status it fires on"; next }
+      if (!match($0, /([Mm]ove (the story|all but one) (back )?to|[Ss]et Status to) [a-z_]+/)) { print at "the hint names no status to move to"; next }
       n = split(substr($0, RSTART, RLENGTH), w, " "); to = w[n]
-      if (!((from SUBSEP to) in ok) && !(("any" SUBSEP to) in ok)) print "line " FNR ": " from " -> " to " is not in the State Machine"
+      if (!((from SUBSEP to) in ok) && !(("any" SUBSEP to) in ok)) print at from " -> " to " is not in the State Machine"
     }
-  ' "$1" "$2"
+  ' "$@"
 }
 
 case_status_hints_follow_state_machine() {
   local d; d="$(new_fixture)"
-  OUT="$(status_hint_errors "$d/docs/HARNESS.md" "$d/scripts/harness-check.sh")"
-  [ -z "$OUT" ] || case_fail "harness-check status hints outside the State Machine: $OUT"
+  OUT="$(status_hint_errors "$d/docs/HARNESS.md" "$d/scripts/harness-check.sh" \
+    "$d/.harness/deviation-scan.example" "$d/scripts/new-story.sh")"
+  [ -z "$OUT" ] || case_fail "status hints outside the State Machine: $OUT"
+  # US-062: the old deviation-scan note and the old new-story line, put back, are caught.
+  sed 's/Move all but one to blocked,/Move all but one out of in_progress,/' \
+    "$d/.harness/deviation-scan.example" > "$d/old-scan"
+  OUT="$(status_hint_errors "$d/docs/HARNESS.md" "$d/old-scan")"
+  expect_out "the hint names no status to move to" "status hints (old deviation-scan note)"
+  sed 's/ (+ workpad); its status is todo\. Set Status/ (+ workpad). Set Status/' \
+    "$d/scripts/new-story.sh" > "$d/old-new-story"
+  OUT="$(status_hint_errors "$d/docs/HARNESS.md" "$d/old-new-story")"
+  expect_out "the hint does not name the status it fires on" "status hints (old new-story line)"
   # Each old hint, put back, is caught.
   sed -e 's/or move the story to rework"/or move the story back to in_progress"/' \
       -e 's/(commands, pushed range, CI run), or move the story to blocked until it is"/(commands, pushed range, CI run), or move the story out of done"/' \

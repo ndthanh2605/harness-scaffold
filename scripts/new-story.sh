@@ -84,5 +84,5 @@ else
   emit "docs/templates/story.workpad.md"  "$workpad"
   sed -i "1s|.*|# ${ID} ${title}|" "$story"
   log ""
-  log "Story ready at ${story} (+ workpad). Set Status to in_progress when work starts."
+  log "Story ready at ${story} (+ workpad); its status is todo. Set Status to in_progress when work starts."
 fi
