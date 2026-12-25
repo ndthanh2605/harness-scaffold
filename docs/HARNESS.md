@@ -411,3 +411,13 @@ skips one check prints a line starting with `skip:` (or `n/a:`, for a check that
 apply on this machine); the rung keeps its exit code,
 but a passing rung then ends `passed with N skipped check(s)` and names each one.
 Agents must not report such a rung as fully passed.
+
+**Exit codes.** `validate.sh`, `harness-check.sh`, `secret-scan.sh`, `commit-lint.sh`
+and `deviations.sh` share one contract: `0` passed, `1` ran and found problems, `2`
+could not run (bad usage, a missing prerequisite, a rung with no hook or a hook that is
+not executable), so nothing was checked. A rung hook keeps the same contract: exit `1`
+for findings and `2` when a tool it needs is missing; `validate.sh` reports a hook's
+`2`, `126` or `127` as "could not run" and exits `2`, and any other non-zero code as a
+finding. When one part of `quick` found problems and another could not run, the rung
+exits `1`. A caller that tests only for non-zero is unaffected; one that tells the two
+apart fixes the setup on `2` and the change on `1`, and never reports either as a pass.

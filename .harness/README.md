@@ -8,7 +8,10 @@ Rust, Go, …) without editing harness scripts.
 ## How it works
 
 `scripts/validate.sh <rung>` runs `.harness/<rung>` if it exists and is
-executable; the hook's exit code is the rung's result. Rungs:
+executable; the hook's exit code is the rung's result: exit 1 when the checks found
+problems, 2 when they could not run (a tool the hook needs is missing), and
+`validate.sh` passes the difference on (see `docs/HARNESS.md` → Validation Ladder,
+**Exit codes**). Rungs:
 
 | Rung | Meaning |
 | --- | --- |

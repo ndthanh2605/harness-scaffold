@@ -153,7 +153,7 @@ case_validate_skip_reason() {
   expect_out "warn: .harness/e2e opts out with a bare 'skip'" "validate.sh e2e (bare skip)"
   printf '#!/bin/sh\necho "skip: no browser UI"\nexit 2\n' > "$d/.harness/e2e"
   run bash "$d/scripts/validate.sh" e2e
-  expect_rc 1 "validate.sh e2e (skip: <reason>, exits 2)"
+  expect_rc 2 "validate.sh e2e (skip: <reason>, exits 2)"
   expect_out "hook exit 2" "validate.sh e2e (skip: <reason>, exits 2)"
 }
 
@@ -1547,7 +1547,7 @@ case_validate_hook_not_executable() {
   printf 'echo ok\n' > "$d/.harness/integration"
   chmod -x "$d/.harness/integration"
   run bash "$d/scripts/validate.sh" integration
-  expect_rc 1 "validate.sh integration (hook not executable)"
+  expect_rc 2 "validate.sh integration (hook not executable)"
   expect_out "hook '.harness/integration' exists but is not executable" "validate.sh integration (hook not executable)"
   expect_out "chmod +x .harness/integration" "validate.sh integration (hook not executable)"
   expect_out "git update-index --chmod=+x .harness/integration" "validate.sh integration (hook not executable)"
@@ -1608,15 +1608,57 @@ case_validate_quick_hook_fails_and_usage() {
   expect_no_out "Error: harness-check failed" "validate.sh quick (hook fails)"
   expect_no_out "validate:quick passed" "validate.sh quick (hook fails)"
   run bash "$d/scripts/validate.sh"
-  expect_rc 1 "validate.sh (no rung)"
+  expect_rc 2 "validate.sh (no rung)"
   expect_out "usage: validate.sh <quick|integration|e2e|platform|release>" "validate.sh (no rung)"
   run bash "$d/scripts/validate.sh" quik
-  expect_rc 1 "validate.sh quik"
+  expect_rc 2 "validate.sh quik"
   expect_out "unknown rung 'quik'" "validate.sh quik"
   rm -f "$d/.harness/e2e"
   run bash "$d/scripts/validate.sh" e2e
-  expect_rc 1 "validate.sh e2e (no hook)"
+  expect_rc 2 "validate.sh e2e (no hook)"
   expect_out "rung 'e2e' is not configured" "validate.sh e2e (no hook)"
+}
+
+# Exit 1 = found problems, 2 = could not run; a finding wins over "could not run".
+case_validate_could_not_run_exit_code() {
+  local d w; d="$(new_fixture)"
+  w="validate.sh integration (hook exits 2)"
+  printf '#!/bin/sh\necho "pytest is not installed"\nexit 2\n' > "$d/.harness/integration"
+  chmod +x "$d/.harness/integration"
+  run bash "$d/scripts/validate.sh" integration
+  expect_rc 2 "$w"
+  expect_out "Error: rung 'integration' could not run (hook exit 2)" "$w"
+  w="validate.sh integration (hook exits 127)"
+  printf '#!/bin/sh\nexit 127\n' > "$d/.harness/integration"
+  run bash "$d/scripts/validate.sh" integration
+  expect_rc 2 "$w"
+  expect_out "could not run (hook exit 127)" "$w"
+  expect_no_out "is not configured" "$w"
+  w="validate.sh integration (hook exits 1)"
+  printf '#!/bin/sh\necho "2 tests failed"\nexit 1\n' > "$d/.harness/integration"
+  run bash "$d/scripts/validate.sh" integration
+  expect_rc 1 "$w"
+  expect_out "Error: rung 'integration' failed (hook exit 1)" "$w"
+  w="validate.sh quick (hook exits 2)"
+  printf '#!/bin/sh\necho "eslint is not installed"\nexit 2\n' > "$d/.harness/quick"
+  chmod +x "$d/.harness/quick"
+  run bash "$d/scripts/validate.sh" quick
+  expect_rc 2 "$w"
+  expect_out "Error: rung 'quick' could not run (hook exit 2)" "$w"
+  expect_no_out "Error: harness-check" "$w"
+  w="validate.sh quick (record error, hook exits 2)"
+  printf '# x\n' > "$d/docs/stories/US-903-bad.md"
+  run bash "$d/scripts/validate.sh" quick
+  expect_rc 1 "$w"
+  expect_out "Error: harness-check failed" "$w"
+  expect_out "could not run (hook exit 2)" "$w"
+  w="validate.sh quick (harness-check cannot run)"
+  rm "$d/docs/stories/US-903-bad.md" "$d/.harness/quick"
+  printf 'echo "cannot enter the repo root" >&2\nexit 2\n' > "$d/scripts/harness-check.sh"
+  run bash "$d/scripts/validate.sh" quick
+  expect_rc 2 "$w"
+  expect_out "Error: harness-check could not run (exit 2)" "$w"
+  expect_no_out "validate:quick passed" "$w"
 }
 
 # --- AC8: scripts/secret-scan.sh --------------------------------------------------
@@ -4742,6 +4784,7 @@ ALL_CASES=(
   evidence_stale_bundle_and_quick evidence_stale_hook_subfolder
   validate_quick_reports_both
   validate_quick_hook_fails_and_usage
+  validate_could_not_run_exit_code
   validate_skip_nonzero
   validate_skip_reason
   validate_skip_line_counted
@@ -4892,7 +4935,7 @@ fi
 # case, or be in UNTESTED_MESSAGES with the reason no case can print it.
 # Files and the functions that print their messages:
 GATE_MESSAGES=(
-  "scripts/validate.sh:fail|err"
+  "scripts/validate.sh:fail|err|cannot_run"
   "scripts/harness-check.sh:viol|warn"
   "scripts/new-story.sh:fail"
   "scripts/story-worktree.sh:fail|usage"

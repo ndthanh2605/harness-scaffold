@@ -34,6 +34,16 @@
 #                prefixes count: a suite that reports its own unrunnable cases
 #                as `n/a:` is the same false green as a missing tool.
 #
+# Exit codes: 0 = the rung passed (or its hook opted out); 1 = it ran and found
+# problems; 2 = it could not run: bad usage, no such rung, the rung's hook is
+# absent ("not configured") or not executable, harness-check.sh could not run, or
+# the hook itself exited 2, 126 or 127 (its own "could not run" and the shell's
+# "cannot execute" / "command not found"). A hook keeps the same contract: exit 1
+# for findings, 2 when a tool it needs is missing or it cannot start. When one part
+# of `quick` found problems and another could not run, the rung exits 1: a known
+# finding fails the change whatever else happened. Callers that test only for
+# non-zero are unaffected.
+#
 # This is harness automation, not application code, and an unconfigured rung is
 # honest (non-zero), so it does not violate the "no fake validation" rule in
 # scripts/README.md.
@@ -41,13 +51,15 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$ROOT" || exit 1
+cd "$ROOT" || exit 2
 
 VALID_RUNGS="quick integration e2e platform release"
 
 log()  { printf '%s\n' "$*"; }
 err()  { printf 'Error: %s\n' "$*" >&2; }
 fail() { err "$@"; exit 1; }
+cannot_run() { err "$@"; exit 2; }
+not_run_rc() { [ "$1" -eq 2 ] || [ "$1" -eq 126 ] || [ "$1" -eq 127 ]; }  # $1 = exit code
 
 SKIPPED=""  # the `skip:` and `n/a:` lines the last hook printed, one per line
 HOOK_ERROR=""  # why the last hook failed or could not be started
@@ -92,14 +104,20 @@ run_hook() {  # $1 = rung; returns hook exit code, or 127 if the hook is absent;
   fi
   printf '%s\n' "$out"
   SKIPPED="$(printf '%s\n' "$out" | tr -d '\r' | grep -E '^(skip|n/a):' || true)"
-  [ "$rc" -eq 0 ] || HOOK_ERROR="rung '$rung' failed (hook exit $rc)"
+  if [ "$rc" -ne 0 ]; then
+    if not_run_rc "$rc"; then
+      HOOK_ERROR="rung '$rung' could not run (hook exit $rc) — fix what its output names (a missing tool, an unset prerequisite), then rerun"
+    else
+      HOOK_ERROR="rung '$rung' failed (hook exit $rc)"
+    fi
+  fi
   return "$rc"
 }
 
 rung="${1:-}"
-[ -n "$rung" ] || fail "usage: validate.sh <$(printf '%s' "$VALID_RUNGS" | tr ' ' '|')>"
+[ -n "$rung" ] || cannot_run "usage: validate.sh <$(printf '%s' "$VALID_RUNGS" | tr ' ' '|')>"
 grep -qx "$rung" < <(tr ' ' '\n' <<< "$VALID_RUNGS") \
-  || fail "unknown rung '$rung' (expected one of: $VALID_RUNGS)"
+  || cannot_run "unknown rung '$rung' (expected one of: $VALID_RUNGS)"
 
 if [ "$rung" = "quick" ]; then
   log "=== harness-check (base) ==="
@@ -121,9 +139,18 @@ if [ "$rung" = "quick" ]; then
     if [ "$base_rc" -ne 0 ]; then
       # The hook's output may have pushed these out of sight.
       grep '^FAIL: ' <<< "$base" >&2
-      err "harness-check failed$hook_note"
+      if not_run_rc "$base_rc"; then
+        err "harness-check could not run (exit $base_rc)$hook_note"
+      else
+        err "harness-check failed$hook_note"
+      fi
     fi
-    exit 1
+    # 1 when either part found problems; 2 only when nothing failed but something could not run.
+    if { [ "$base_rc" -ne 0 ] && ! not_run_rc "$base_rc"; } \
+      || { [ "$hook_rc" -ne 0 ] && ! not_run_rc "$hook_rc"; }; then
+      exit 1
+    fi
+    exit 2
   fi
   passed quick
   # Repeated here, where output cut to its last lines still shows them.
@@ -138,8 +165,9 @@ if run_hook "$rung"; then
   exit 0
 else
   rc=$?
-  if [ "$rc" -eq 127 ]; then
-    fail "rung '$rung' is not configured — add an executable .harness/$rung hook (see .harness/$rung.example), or it cannot be claimed as passing."
+  if [ "$rc" -eq 127 ] && [ -z "$HOOK_ERROR" ]; then
+    cannot_run "rung '$rung' is not configured — add an executable .harness/$rung hook (see .harness/$rung.example), or it cannot be claimed as passing."
   fi
+  not_run_rc "$rc" && cannot_run "$HOOK_ERROR"
   fail "$HOOK_ERROR"
 fi

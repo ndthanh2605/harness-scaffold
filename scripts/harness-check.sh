@@ -6,14 +6,15 @@
 # matrix). It needs zero product code, so it is the always-on base of
 # `validate.sh quick` and gives a harness-only repo a real, green validation rung.
 #
-# Exit 0 = clean. Non-zero = one or more violations (all are reported, not just
-# the first). It is strict on core invariants and lenient on optional/newer
+# Exit 0 = clean. 1 = one or more violations (all are reported, not just the
+# first). 2 = it could not run (it cannot enter the repository root), so nothing
+# was checked. It is strict on core invariants and lenient on optional/newer
 # sections (checked only when present) so it stays green on pre-existing stories.
 #
 set -uo pipefail   # deliberately not -e: collect every violation before exiting
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$ROOT" || exit 1
+cd "$ROOT" || exit 2
 
 VALID_STATUS_RE='^(todo|in_progress|human_review|merging|rework|done|blocked)$'
 violations=0
