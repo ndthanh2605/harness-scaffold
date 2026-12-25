@@ -348,6 +348,15 @@ case_story_id_citation() {
   expect_out "scripts/list-packets.sh:" "harness-check (shipped script cites US-075)"
   expect_out "cites story ID 'US-075'" "harness-check (shipped script cites US-075)"
   cp "$d/list-packets.orig" "$d/scripts/list-packets.sh"
+  # A scout file ships only with --with-scout (SCOUT_FILES), and is checked too.
+  [ -f "$d/scripts/scout-hook.sh" ] || case_fail "fixture: scripts/scout-hook.sh is missing"
+  cp "$d/scripts/scout-hook.sh" "$d/scout-hook.orig"
+  printf '\n# Scouts the repo (US-048).\n' >> "$d/scripts/scout-hook.sh"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (scout file cites US-048)"
+  expect_out "scripts/scout-hook.sh:" "harness-check (scout file cites US-048)"
+  expect_out "cites story ID 'US-048'" "harness-check (scout file cites US-048)"
+  cp "$d/scout-hook.orig" "$d/scripts/scout-hook.sh"
   cp "$d/CLAUDE.md" "$d/claude.orig"
   awk '/<!-- HARNESS:END -->/ { print "See US-1234." } { print }' "$d/claude.orig" > "$d/CLAUDE.md"
   run bash "$d/scripts/harness-check.sh"
@@ -2639,7 +2648,7 @@ case_story_worktree_remove() {
   fi
 }
 
-# Two stories in_progress at once: the scan exits 1 on main, but resolves each
+# Two stories in_progress at once: the scan exits 2 on main, but resolves each
 # worktree's own packet from its branch.
 case_story_worktree_scan_parallel() {
   local d; d="$(mk_wt_repo)"
@@ -4307,17 +4316,11 @@ case_deviation_scan_rare_messages() {
 }
 
 # US-074: a missing tool is a skip, not a failure. With no git on PATH the scan
-# prints one skip: line and exits 0. The scan's only external command before
-# that check is dirname, which a bash stub on the bare PATH stands in for.
+# prints one skip: line and exits 0. The scan runs no external command before
+# that check (it finds the root with ${0%/*}), so PATH is an empty folder.
 case_deviation_scan_without_git() {
   local d nobin w="deviation-scan (no git on PATH)"; d="$(mk_scan_repo)"
   nobin="$d/nobin"; mkdir -p "$nobin"
-  { printf '#!%s\n' "$BASH"
-    cat <<'EOF'
-p="${1%/*}"; [ "$p" != "$1" ] || p=.; printf '%s\n' "$p"
-EOF
-  } > "$nobin/dirname"
-  chmod +x "$nobin/dirname"
   run env PATH="$nobin" "$BASH" "$d/.harness/deviation-scan"
   expect_rc 0 "$w"
   expect_out "skip: deviation-scan: git is not installed" "$w"
@@ -5259,8 +5262,9 @@ EOF
   [ "$OUT" = "$fallback" ] || case_fail "$w: the output differs from a run with a working git"
 }
 
-# find does not enter a linked docs/stories/epics, so harness-check lists the
-# epic packets behind the link apart and sorts them in with the others.
+# A linked docs/stories/epics is followed: scripts/list-packets.sh lists the
+# epic packets behind the link (its glob follows a linked folder in the working
+# tree), so harness-check checks them with the others.
 case_harness_check_linked_epics() {
   local d x w="harness-check (docs/stories/epics is a link)"
   d="$(new_fixture)"; x="$d.epics"
