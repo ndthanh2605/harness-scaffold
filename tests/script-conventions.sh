@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+#
+# tests/script-conventions.sh — the shell conventions of scripts/README.md, as a
+# check. Repo-local: run by .harness/quick, never installed downstream.
+#
+# Usage: bash tests/script-conventions.sh [<root>]
+#   <root>  the repository to check (default: the parent of this script's dir)
+#
+# Checks scripts/*.sh and .harness/*.example, skipping comment lines:
+#   process  no `$(dirname` or `$(basename`: ${p%/*} and ${p##*/} start no
+#            process.
+#   bash32   a file with the line `# Shell conventions: scripts/README.md (bash 3.2).`
+#            claims bash 3.2, so it uses no syntax of bash 4 or later.
+#
+# Output: one `<file>:<line>: <what> — <fix>` line per finding, then an `ok:`
+# line or the count. Exit 0 clean, 1 one or more findings, 2 could not run
+# (wrong usage, or no scripts/ folder in <root>), so nothing was checked.
+#
+set -uo pipefail
+export LC_ALL=C
+
+CLAIM='Shell conventions: scripts/README.md (bash 3.2)'
+COMMENT_RE='^[[:space:]]*#'
+PROCESS_RE='[$][(](dirname|basename)([^[:alnum:]_-]|$)'
+
+# Syntax of bash 4 or later: a label and the regex (ERE) that finds it.
+LABELS=() RES=()
+add() { LABELS+=("$1"); RES+=("$2"); }
+add 'declare/local -A, -n, -g, -l or -u' '(declare|local|typeset)[[:space:]]+-[[:alpha:]]*[Agnlu]'
+add 'mapfile or readarray' '(^|[^[:alnum:]_-])(mapfile|readarray)([^[:alnum:]_-]|$)'
+add 'coproc' '(^|[^[:alnum:]_-])coproc([^[:alnum:]_-]|$)'
+add "case modification \${v,,} or \${v^^}" '[$][{][[:alnum:]_]+([[][^]]*[]])?[,^]'
+add 'the |& pipe' '[|]&'
+add 'the &>> redirection' '&>>'
+add 'the ;;& or ;& case terminator' ';;&|;&[[:space:]]*$'
+add "printf %(...)T" "printf[[:space:]]+(-v[[:space:]]+[[:alnum:]_]+[[:space:]]+)?[\"'][^\"']*%[(]"
+add 'a negative array subscript' '[$][{][[:alnum:]_]+[[]-[0-9]'
+add "a \${v@Q} transformation" '[$][{][[:alnum:]_]+([[][^]]*[]])?@[QEPAaKkUuL][}]'
+add 'a {fd}> named descriptor' '(^|[^$[:alnum:]_])[{][[:alnum:]_]+[}][<>]'
+add 'wait -n' '(^|[^[:alnum:]_-])wait[[:space:]]+-n'
+add 'BASHPID, EPOCHREALTIME or EPOCHSECONDS' '[$][{]?(BASHPID|EPOCHREALTIME|EPOCHSECONDS)'
+add 'shopt globstar' 'shopt[[:space:]]+-s[[:space:]].*globstar'
+
+found=0
+viol() { printf '%s\n' "$1"; found=$((found + 1)); }
+cannot_run() { printf 'script-conventions.sh: %s\n' "$1" >&2; exit 2; }
+
+if [ $# -gt 1 ]; then cannot_run "usage: bash tests/script-conventions.sh [<root>]"; fi
+if [ $# -eq 1 ]; then
+  root="$1"
+else
+  case "$0" in */*) root="${0%/*}/.." ;; *) root=.. ;; esac
+fi
+cd "$root" 2>/dev/null || cannot_run "cannot enter $root, so nothing was checked"
+[ -d scripts ] || cannot_run "no scripts/ folder in $root, so nothing was checked"
+
+files=()
+for f in scripts/*.sh .harness/*.example; do
+  if [ -f "$f" ]; then files+=("$f"); fi
+done
+
+# grep prints <file>:<line>:<text>; /dev/null keeps the file name with one file.
+while IFS= read -r hit; do
+  f="${hit%%:*}" rest="${hit#*:}"; n="${rest%%:*}" text="${rest#*:}"
+  if [[ "$text" =~ $COMMENT_RE ]]; then continue; fi
+  [[ "$text" =~ $PROCESS_RE ]] || continue
+  viol "$f:$n: \$(${BASH_REMATCH[1]} starts a process — use \${p%/*} for dirname, \${p##*/} for basename (scripts/README.md)"
+done < <(grep -nE "$PROCESS_RE" "${files[@]}" /dev/null)
+
+claimed=() all_re=""
+while IFS= read -r f; do claimed+=("$f"); done < <(grep -lF -- "# $CLAIM" "${files[@]}" /dev/null)
+for re in "${RES[@]}"; do all_re="${all_re:+$all_re|}($re)"; done
+
+if [ "${#claimed[@]}" -gt 0 ]; then
+  while IFS= read -r hit; do
+    f="${hit%%:*}" rest="${hit#*:}"; n="${rest%%:*}" text="${rest#*:}"
+    if [[ "$text" =~ $COMMENT_RE ]]; then continue; fi
+    i=0
+    while [ "$i" -lt "${#RES[@]}" ]; do
+      if [[ "$text" =~ ${RES[$i]} ]]; then
+        viol "$f:$n: ${LABELS[$i]} needs bash 4 or later, but the file claims bash 3.2 — rewrite it in bash 3.2 syntax (scripts/README.md)"
+        break
+      fi
+      i=$((i + 1))
+    done
+  done < <(grep -nE "$all_re" "${claimed[@]}" /dev/null)
+fi
+
+if [ "$found" -gt 0 ]; then
+  printf 'script-conventions: FAIL — %s finding(s) above\n' "$found" >&2
+  exit 1
+fi
+printf 'ok: script conventions: no %s in %s files, no bash 4 syntax in the %s that claim bash 3.2\n' \
+  "\$(dirname or \$(basename" "${#files[@]}" "${#claimed[@]}"

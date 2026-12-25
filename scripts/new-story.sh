@@ -14,8 +14,7 @@
 #
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$ROOT"
+case "$0" in */*) cd "${0%/*}/.." ;; *) cd .. ;; esac
 
 log()  { printf '%s\n' "$*"; }
 fail() { printf 'Error: %s\n' "$*" >&2; exit 1; }

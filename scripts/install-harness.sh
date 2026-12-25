@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Shell conventions: scripts/README.md (bash 3.2).
 set -euo pipefail
 
 usage() {
@@ -113,7 +114,7 @@ expand_path() {
 }
 
 # Sets PARENT and BASE to what dirname and basename print for $1, without
-# starting either: each process is slow on Git Bash.
+# starting either.
 split_path() {
   local p="$1"
   while [ "${#p}" -gt 1 ] && [ "${p%/}" != "$p" ]; do p="${p%/}"; done
@@ -137,8 +138,7 @@ make_absolute_parent() {
 }
 
 # Create the folder that will hold file $1. Uses bash builtins and calls mkdir
-# only for a folder that is missing: each process is slow on Git Bash, and
-# this runs once per manifest file.
+# only for a folder that is missing: this runs once per manifest file.
 make_parent() {
   local dir="${1%/*}"
   [ -d "$dir" ] || mkdir -p "$dir"

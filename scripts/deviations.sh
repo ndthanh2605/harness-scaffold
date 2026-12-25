@@ -19,8 +19,8 @@
 #
 # Exit codes: 0 listed, or nothing to list (says so); 2 wrong usage.
 #
-# One awk reads every workpad: forks are slow on Git Bash. Bash 3.2 and the
-# common subset of gawk, mawk and BSD awk only.
+# One awk reads every workpad.
+# Shell conventions: scripts/README.md (bash 3.2).
 #
 set -euo pipefail
 # Bytes, not characters, in bash and awk: the same behaviour on every awk.
@@ -102,8 +102,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$ROOT"
+case "$0" in */*) cd "${0%/*}/.." ;; *) cd .. ;; esac
 
 # The workpads, by the rule every harness script shares, in byte order: the
 # root first, then each epic.

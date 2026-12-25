@@ -5313,6 +5313,70 @@ case_doctor_drift_cannot_run() {
   expect_out "harness-doctor.sh: the drift check could not run: installer broke here" "$w"
 }
 
+# The shell conventions of scripts/README.md are a check run by .harness/quick:
+# the shipped scripts pass it; it catches $(dirname, $(basename and each bash 4
+# pattern in a file that claims bash 3.2, and skips comments and the bash 4
+# syntax of a file that claims nothing.
+case_script_conventions() {
+  local d n w="tests/script-conventions.sh"
+  d="$(new_fixture)"
+  run bash "$d/tests/script-conventions.sh" "$d"
+  expect_rc 0 "$w (the shipped scripts)"
+  expect_out "ok: script conventions:" "$w (the shipped scripts)"
+  cat > "$d/scripts/fx32.sh" <<'EOF'
+#!/usr/bin/env bash
+# Shell conventions: scripts/README.md (bash 3.2).
+here="$(dirname "$0")"
+name="$(basename "$0")"
+declare -A map=()
+mapfile -t lines < /dev/null
+readarray -t more < /dev/null
+coproc cat
+lower="${name,,}"
+upper="${name^^}"
+ls |& cat
+echo x &>> log
+case x in x) echo ;;& esac
+printf '%(%Y)T\n' -1
+last="${lines[-1]}"
+quoted="${name@Q}"
+exec {fd}> log
+wait -n
+echo "$BASHPID"
+shopt -s globstar
+  # declare -A in a comment, and $(dirname "$0")
+f() { local -n ref=name; }
+EOF
+  cat > "$d/scripts/fx4.sh" <<'EOF'
+#!/usr/bin/env bash
+declare -A map=()
+base="$(basename "$0")"
+EOF
+  run bash "$d/tests/script-conventions.sh" "$d"
+  expect_rc 1 "$w (each pattern)"
+  for n in 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 22; do
+    expect_out "scripts/fx32.sh:$n: " "$w (each pattern)"
+  done
+  expect_out "scripts/fx32.sh:3: \$(dirname starts a process" "$w (each pattern)"
+  expect_out "scripts/fx32.sh:9: case modification" "$w (each pattern)"
+  expect_out "scripts/fx32.sh:15: a negative array subscript" "$w (each pattern)"
+  expect_out "scripts/fx32.sh:22: declare/local" "$w (each pattern)"
+  expect_out "scripts/fx4.sh:3: \$(basename starts a process" "$w (no claim)"
+  expect_out "script-conventions: FAIL — 20 finding(s) above" "$w (each pattern)"
+  expect_no_out "scripts/fx32.sh:21: " "$w (a comment line)"
+  expect_no_out "scripts/fx4.sh:2: " "$w (no claim)"
+  run bash "$d/tests/script-conventions.sh" "$d" extra
+  expect_rc 2 "$w (two arguments)"
+  expect_out "script-conventions.sh: usage:" "$w (two arguments)"
+  run bash "$d/tests/script-conventions.sh" "$d/no-such-dir"
+  expect_rc 2 "$w (a missing root)"
+  expect_out "cannot enter $d/no-such-dir, so nothing was checked" "$w (a missing root)"
+  mkdir "$d/empty"
+  run bash "$d/tests/script-conventions.sh" "$d/empty"
+  expect_rc 2 "$w (no scripts/ folder)"
+  expect_out "no scripts/ folder in $d/empty" "$w (no scripts/ folder)"
+}
+
 ALL_CASES=(
   scout_hook_wrapper scout_install_merge scout_install_refusals scout_install_modes
   scout_registered_command scout_install_status scout_python_isolated
@@ -5466,6 +5530,7 @@ ALL_CASES=(
   harness_check_linked_epics
   story_worktree_remove_mount_fallback
   doctor_drift_cannot_run
+  script_conventions
 )
 
 if [ -n "${TESTS_ONLY:-}" ]; then
@@ -5500,6 +5565,7 @@ GATE_MESSAGES=(
   "scripts/install-harness.sh:fail|warn_stop"
   ".harness/deviation-scan.example:note"
   "scripts/harness-doctor.sh:die|problem"
+  "tests/script-conventions.sh:viol|cannot_run"
 )
 # <file name>|<text on the message's line>: messages no case prints, and why.
 UNTESTED_MESSAGES=(
@@ -5514,7 +5580,6 @@ UNTESTED_MESSAGES=(
   "story-worktree.sh|could not list the refs/worktree/ refs"   # needs for-each-ref to fail inside a valid worktree
   "harness-doctor.sh|problem with a fix: a rung hook"          # a line of the --help text, not a message
   "harness-doctor.sh|cannot find the repository root"          # needs cd or pwd to fail on the script's own folder
-  "harness-doctor.sh|cannot enter \$ROOT"                      # the folder was entered a moment before
   "harness-doctor.sh|cannot enter --source"                    # a folder without search access: Windows cannot make one
 )
 # Messages only a run off Windows prints (its mount cases are n/a on Windows).
@@ -5538,7 +5603,7 @@ if [ -z "${TESTS_ONLY:-}" ] || [ -n "${TESTS_TRACE:-}" ]; then
   # has no .example suffix.
   cat > "$WORK/trace-env.sh" <<'EOF'
 case "${0##*/}" in
-  validate.sh|harness-check.sh|new-story.sh|story-worktree.sh|install-harness.sh|deviation-scan|harness-doctor.sh)
+  validate.sh|harness-check.sh|new-story.sh|story-worktree.sh|install-harness.sh|deviation-scan|harness-doctor.sh|script-conventions.sh)
     exec {__trace_fd}>>"$TESTS_TRACE_DIR/$$.$RANDOM"
     BASH_XTRACEFD=$__trace_fd
     PS4='+${BASH_SOURCE##*/}:${LINENO}: '

@@ -26,7 +26,7 @@ if command -v shellcheck >/dev/null 2>&1; then
   esac
   lint_out="$(mktemp)"
   trap 'rm -f "$lint_out"' EXIT
-  shellcheck scripts/*.sh .harness/*.example .harness/quick tests/run.sh > "$lint_out" 2>&1 &
+  shellcheck scripts/*.sh .harness/*.example .harness/quick tests/run.sh tests/script-conventions.sh > "$lint_out" 2>&1 &
   lint_pid=$!
 fi
 
@@ -52,6 +52,10 @@ if pipe_hits="$(grep -nE "$pipe_re" tests/run.sh | grep -vE '^[0-9]+:[[:space:]]
 else
   echo "ok: tests/run.sh feeds harness programs through run_stdin"
 fi
+
+# The shell conventions of scripts/README.md: no $(dirname/$(basename, and no
+# bash 4 syntax in a file that claims bash 3.2. It prints its own findings.
+bash tests/script-conventions.sh || suite_rc=1
 
 if [ -z "$lint_pid" ]; then
   echo "skip: shellcheck not installed (install it to lint shell gates)"

@@ -25,8 +25,9 @@
 # Output is in byte order (LC_ALL=C). Exit 0 (also when nothing is found), 2 on
 # wrong usage or when the tree of <rev> cannot be read.
 #
-# Each process is slow on Git Bash: bash builtins, then one sort (working tree)
-# or one git (a ref, whose order is already byte order). Bash 3.2.
+# Bash builtins, then one sort (working tree) or one git (a ref, whose order is
+# already byte order).
+# Shell conventions: scripts/README.md (bash 3.2).
 #
 set -uo pipefail
 

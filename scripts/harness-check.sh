@@ -13,7 +13,7 @@
 #
 set -uo pipefail   # deliberately not -e: collect every violation before exiting
 
-# Builtins only: each process is slow on Git Bash, and this runs on every gate.
+# Builtins only: this runs on every gate. Shell conventions: scripts/README.md.
 case "$0" in */*) ROOT="${0%/*}/.." ;; *) ROOT=.. ;; esac
 cd "$ROOT" && ROOT="$PWD" || exit 2
 

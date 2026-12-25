@@ -24,8 +24,8 @@
 # Exit codes: 0 no problem found; 1 one or more problems; 2 could not run (wrong
 # usage, no Harness install here, or the drift check failed to run).
 #
-# Forks are slow on Git Bash: one awk per check that reads many files, the rest
-# in bash builtins. Bash 3.2 and the common subset of gawk, mawk and BSD awk.
+# One awk per check that reads many files, the rest in bash builtins.
+# Shell conventions: scripts/README.md (bash 3.2).
 #
 set -uo pipefail
 export LC_ALL=C
@@ -66,8 +66,8 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)" || die "cannot find the repository root"
-cd "$ROOT" || die "cannot enter $ROOT"
+case "$0" in */*) cd "${0%/*}/.." ;; *) cd .. ;; esac || die "cannot find the repository root"
+ROOT="$PWD"
 [ -f docs/HARNESS.md ] \
   || die "no Harness install in $ROOT (no docs/HARNESS.md) — install it first with install-harness.sh"
 

@@ -51,8 +51,7 @@
 #
 set -uo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$ROOT" || exit 2
+case "$0" in */*) cd "${0%/*}/.." ;; *) cd .. ;; esac || exit 2
 
 VALID_RUNGS="quick integration e2e platform release"
 

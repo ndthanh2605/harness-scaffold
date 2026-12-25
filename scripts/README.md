@@ -138,3 +138,25 @@ e2e          user-visible end-to-end flows
 platform     platform / shell / desktop / mobile / deployment smoke
 release      full suite, log checks, and performance smoke
 ```
+
+## Shell Conventions
+
+The one statement of the conventions the shipped scripts follow. A script
+points here with one comment line, `# Shell conventions: scripts/README.md.`
+
+- Each process is slow on Git Bash, and a gate runs on every change. Use a
+  bash builtin where one will do: `${p%/*}` for `dirname`, `${p##*/}` for
+  `basename`, `case` or `[[ ]]` for a match. Read many files with one `awk` or
+  `grep`, not one process per file or line.
+- A script that must also run under macOS `/bin/bash` (bash 3.2, as in
+  `curl | bash`) claims it with the line
+  `# Shell conventions: scripts/README.md (bash 3.2).` and uses no syntax of
+  bash 4 or later: no `declare -A`, `-n`, `-g`, `-l` or `-u`, no `mapfile` or
+  `readarray`, `coproc`, `${v,,}` or `${v^^}`, `|&`, `&>>`, `;;&`, negative
+  array subscripts, `${v@Q}`, `{fd}>` descriptors, `printf '%(...)T'`,
+  `wait -n`, `$BASHPID`, `$EPOCHREALTIME` or `globstar`. Keep a list of paths
+  in a newline-separated string instead of an associative array.
+- An awk program uses only the common subset of gawk, mawk and BSD awk.
+
+This repository's quick rung checks the first two rules with its repo-local
+`tests/script-conventions.sh`, which is not installed downstream.

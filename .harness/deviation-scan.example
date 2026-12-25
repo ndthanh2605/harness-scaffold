@@ -35,7 +35,7 @@
 set -euo pipefail
 # Never exit silently: report the line of any command that trips set -e.
 trap 'echo "deviation-scan: FAIL — line $LINENO exited $? with no message; fix that command, or guard it with if/|| true" >&2' ERR
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
+case "$0" in */*) cd "${0%/*}/.." ;; *) cd .. ;; esac
 
 # --- CONFIGURE FOR YOUR PROJECT ---------------------------------------------
 # Which paths count as source (anchored at repo root). Customise these two.
@@ -46,8 +46,9 @@ MARKER_RE='(TODO|FIXME|HACK|(^|[^-A-Za-z])XXX([^A-Za-z]|$)|unimplemented!|todo!|
 # ----------------------------------------------------------------------------
 
 note() { printf '%s\n' "$*"; }
-# Each fork is slow on Git Bash, so per-line and per-packet work below uses bash
-# builtins (bash 3.2 compatible); grep still does every content regex match.
+# Per-line and per-packet work below uses bash builtins; grep still does every
+# content regex match.
+# Shell conventions: scripts/README.md (bash 3.2).
 # True when $1 is a whole line of $2.
 is_line() { case $'\n'"$2"$'\n' in *$'\n'"$1"$'\n'*) return 0 ;; esac; return 1; }
 # Print each line of $1 indented by four spaces.
