@@ -588,6 +588,14 @@ US-082 the ID and epic patterns); US-084 lands after US-082, both edit
   fewer or cheaper duplicate cases without dropping a proof. If 2m00s stays out of
   reach, the human decides whether the target changes (hard gate).
 
+### Phase 18 — Leftovers from the Phase 16 backfill review (added 2026-12-25)
+
+- [ ] **US-086 Doctor reads a relative `--source` from the caller's folder**
+  (tiny). Backlog: "harness-doctor Resolves a Relative `--source` From the
+  Repository Root". Resolve the path before the root lookup; one sub-run with a
+  relative path from a subfolder. Any time; touches only `scripts/harness-doctor.sh`
+  and its case in `tests/run.sh`.
+
 ### Parked or waiting for a decision
 
 - **Justification-comment detection**: stays parked in Phase 4 (ledger count 0).
