@@ -545,7 +545,7 @@ case_status_gate_claim_any_id_shape() {
   run bash "$d/scripts/harness-check.sh"
   expect_rc 1 "harness-check (backlog implemented names BUG-012, in_progress)"
   expect_out "docs/HARNESS_BACKLOG.md: 'Crash Claim' is implemented but names BUG-012, which is in_progress" "harness-check (backlog implemented names BUG-012)"
-  mk_packet "$d/docs/stories/BUG-012-crash.md" done 'Pushed: a..b.'
+  mk_packet "$d/docs/stories/BUG-012-crash.md" "done" 'Pushed: a..b.'
   run bash "$d/scripts/harness-check.sh"
   expect_rc 0 "harness-check (backlog implemented names BUG-012, done)"
 }
