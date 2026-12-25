@@ -52,14 +52,18 @@ packet_count=$(( ${#normal_stories[@]} + ${#hr_execplans[@]} ))
 # Story ID -> status, filled by check_packet; read by the closure-claim rules.
 declare -A story_status=()
 
-# The US-NNN prefix of a packet's file name, or of its high-risk bundle folder;
-# sets SID (empty when the name has none).
+# The story ID shape scripts/new-story.sh accepts (letters, a dash, digits:
+# US-007, BUG-001), the shape scripts/list-packets.sh lists packets by.
+STORY_ID_RE='[A-Za-z]+-[0-9]+'
+
+# The story ID prefix of a packet's file name, or of its high-risk bundle
+# folder; sets SID (empty when the name has none).
 story_id() {
   local b="$1"
   SID=""
   case "$b" in */execplan.md) b="${b%/execplan.md}" ;; esac
   b="${b##*/}"
-  if [[ "$b" =~ ^(US-[0-9]+) ]]; then SID="${BASH_REMATCH[1]}"; fi
+  if [[ "$b" =~ ^($STORY_ID_RE)(-|$) ]]; then SID="${BASH_REMATCH[1]}"; fi
 }
 
 # --- Scan every packet and workpad in one awk pass -----------------------------
@@ -265,13 +269,15 @@ done
 # --- Closure claims must not run ahead of the story they name (L0) ------------
 # $1 = where the claim is, $2 = claim text. A story ID with no packet is skipped.
 # IDs are taken in byte order, each once, with bash builtins (no subprocess).
+# An ID is STORY_ID_RE not preceded by a letter, digit or '_' (so "xUS-1" names
+# no story and "fix BUG-2" names BUG-2).
 check_claim() {
   local where="$1" rest="$2" id st i j
   local -a ids=()
   local -A seen=()
-  while [[ "$rest" =~ US-[0-9]+ ]]; do
-    id="${BASH_REMATCH[0]}"
-    rest="${rest#*"$id"}"
+  while [[ "$rest" =~ (^|[^A-Za-z0-9_])($STORY_ID_RE) ]]; do
+    id="${BASH_REMATCH[2]}"
+    rest="${rest#*"${BASH_REMATCH[0]}"}"
     [ -z "${seen[$id]:-}" ] || continue
     seen[$id]=1
     i=${#ids[@]}
@@ -705,7 +711,7 @@ ev_declared() {
   for f in "${normal_stories[@]:-}"; do [ -z "$f" ] || files+=("$f"); done
   for f in "${hr_execplans[@]:-}"; do [ -z "$f" ] || files+=("${f%/*}"/*.md); done
   awk '
-    FNR == 1 { f = 0; p = FILENAME; if (p !~ /\/US-[^\/]*\.md$/) sub(/[^\/]*$/, "execplan.md", p) }
+    FNR == 1 { f = 0; p = FILENAME; if (p !~ /\/[A-Za-z]+-[0-9]+[^\/]*\.md$/) sub(/[^\/]*$/, "execplan.md", p) }
     { sub(/[[:space:]]+$/, "") }
     /^```files/ { f = 1; next }
     /^```/ { f = 0 }

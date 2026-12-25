@@ -7,8 +7,9 @@
 # harness-doctor.sh, deviations.sh, story-worktree.sh and .harness/deviation-scan
 # call this script instead of each globbing on its own.
 #
-# A location is docs/stories/ or an epic folder docs/stories/epics/E<NN>-<slug>/
-# (two digits, then a dash). In a location:
+# A location is docs/stories/ or an epic folder docs/stories/epics/E<N>-<slug>/
+# (E, one or more digits, then a dash: E07-auth, E7-old, E100-big; the epic
+# shape every packet reader uses). In a location:
 #   packet   <ID>-<slug>.md that is not *.workpad.md (normal lane), and
 #            <folder>/execplan.md (a high-risk bundle);
 #   workpad  <ID>-<slug>.workpad.md, and <folder>/workpad.md.
@@ -52,6 +53,8 @@ case "$0" in */*) cd "${0%/*}/.." ;; *) cd .. ;; esac || die "cannot enter the r
 
 # The story ID at the start of a file name: <ID> alone or <ID>-<more>.
 id_re='^[A-Za-z]+-[0-9]+(-|$)'
+# An epic folder's name: E, one or more digits, a dash.
+epic_re='^E[0-9]+-'
 
 # Prints $1 when it is a packet or a workpad that $want asks for. $1 is a path
 # from the root; case patterns let * match a slash, so each level is checked.
@@ -60,7 +63,7 @@ keep() {
   case "$p" in
     epics/*/*)
       p="${p#epics/}"
-      case "${p%%/*}" in E[0-9][0-9]-*) ;; *) return 0 ;; esac
+      if ! [[ "${p%%/*}" =~ $epic_re ]]; then return 0; fi
       p="${p#*/}" ;;
   esac
   case "$p" in
@@ -87,9 +90,9 @@ if [ "$have_ref" -eq 1 ]; then
 else
   shopt -s nullglob
   for f in docs/stories/*-[0-9]*.md docs/stories/*/execplan.md docs/stories/*/workpad.md \
-           docs/stories/epics/E[0-9][0-9]-*/*-[0-9]*.md \
-           docs/stories/epics/E[0-9][0-9]-*/*/execplan.md \
-           docs/stories/epics/E[0-9][0-9]-*/*/workpad.md; do
+           docs/stories/epics/E[0-9]*-*/*-[0-9]*.md \
+           docs/stories/epics/E[0-9]*-*/*/execplan.md \
+           docs/stories/epics/E[0-9]*-*/*/workpad.md; do
     if [ -f "$f" ] && [ ! -L "$f" ]; then keep "$f"; fi
   done | LC_ALL=C sort
 fi

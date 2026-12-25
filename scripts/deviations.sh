@@ -10,7 +10,7 @@
 # Workpads (relative to the repository root, the parent of this script's dir),
 # as scripts/list-packets.sh --workpads lists them:
 #   docs/stories/<ID>-*.workpad.md               docs/stories/<ID>-<slug>/workpad.md
-#   docs/stories/epics/E<NN>-*/<ID>-*.workpad.md docs/stories/epics/E<NN>-*/<ID>-<slug>/workpad.md
+#   docs/stories/epics/E<N>-*/<ID>-*.workpad.md  docs/stories/epics/E<N>-*/<ID>-<slug>/workpad.md
 #
 # Output, one line per entry:
 #   <story> D<n> <status> | <title> | invariant: <text> | <workpad path>

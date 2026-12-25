@@ -496,6 +496,32 @@ case_status_gate_roadmap_claim() {
   expect_rc 0 "harness-check (no ROADMAP, no backlog)"
 }
 
+# A closure claim may name a story of any ID shape scripts/new-story.sh accepts
+# (BUG-012), not only US-<n>; an ID glued to a word ("xBUG-012") names nothing.
+case_status_gate_claim_any_id_shape() {
+  local d; d="$(new_fixture)"
+  mk_packet "$d/docs/stories/BUG-012-crash.md" in_progress 'Pending.'
+  printf '# Workpad\n' > "$d/docs/stories/BUG-012-crash.workpad.md"
+  cp "$d/docs/ROADMAP.md" "$d/roadmap.orig"
+  cp "$d/docs/HARNESS_BACKLOG.md" "$d/backlog.orig"
+  printf '\n- [x] **Crash fix** (normal). Story: BUG-012.\n' >> "$d/docs/ROADMAP.md"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (ROADMAP [x] names BUG-012, in_progress)"
+  expect_out "names BUG-012, which is in_progress" "harness-check (ROADMAP [x] names BUG-012, in_progress)"
+  cp "$d/roadmap.orig" "$d/docs/ROADMAP.md"
+  printf '\n- [x] **Other** (normal). Story: xBUG-012, BUG-0120.\n' >> "$d/docs/ROADMAP.md"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (ROADMAP [x] names xBUG-012 and BUG-0120, no such packets)"
+  cp "$d/roadmap.orig" "$d/docs/ROADMAP.md"
+  printf '\n## Missing Harness Capability\n\n### Title\n\nCrash Claim\n\n### Status\n\nimplemented (fix/BUG-012)\n' >> "$d/docs/HARNESS_BACKLOG.md"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (backlog implemented names BUG-012, in_progress)"
+  expect_out "docs/HARNESS_BACKLOG.md: 'Crash Claim' is implemented but names BUG-012, which is in_progress" "harness-check (backlog implemented names BUG-012)"
+  mk_packet "$d/docs/stories/BUG-012-crash.md" done 'Pushed: a..b.'
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (backlog implemented names BUG-012, done)"
+}
+
 # Backlog "Status-Gate Check Misses Common Spellings": each spelling of a
 # Pending Evidence line slipped past US-019. A fenced Pending is an example.
 case_status_gate_pending_spellings() {
@@ -772,8 +798,8 @@ case_deviation_scan_fallback_base() {
 # (story/E07-US-007-*). Before, that branch printed "no story id — skip" rc 0.
 case_deviation_scan_epic_branch() {
   local d e; d="$(mk_scan_repo)"; e="$d/docs/stories/epics"
-  # E070 and E7 are not epic folders (two digits, then a dash), so their
-  # bundles are not packets (US-075); before, they were found at any depth.
+  # E070 and E7 are epics of their own (E, any number of digits, a dash): a
+  # branch naming E07 takes neither, and a branch naming E7 or E070 takes its own.
   mkdir -p "$e/E02-billing" "$e/E07-auth" "$e/E070-misc/US-007-m" "$e/E7-old/US-007-o" "$e/E05-hr/US-007-big"
   mk_scan_packet "$e/E02-billing/US-007-pay.md" in_progress src/pay.js
   mk_scan_packet "$e/E07-auth/US-007-login.md" in_progress src/login.js
@@ -807,6 +833,12 @@ case_deviation_scan_epic_branch() {
   run bash "$d/.harness/deviation-scan"
   expect_rc 2 "deviation-scan (story/E09-US-007-y, no packet in E09)"
   expect_out "no packet for US-007 in epic E09" "deviation-scan (no packet in E09)"
+  git -C "$d" checkout -q -b story/E7-US-007-o main
+  run bash "$d/.harness/deviation-scan"
+  expect_out "story packet = docs/stories/epics/E7-old/US-007-o" "deviation-scan (story/E7-US-007-o, a one-digit epic)"
+  git -C "$d" checkout -q -b story/E070-US-007-m main
+  run bash "$d/.harness/deviation-scan"
+  expect_out "story packet = docs/stories/epics/E070-misc/US-007-m" "deviation-scan (story/E070-US-007-m, a three-digit epic)"
   git -C "$d" checkout -q -b story/US-007-plain main
   run bash "$d/.harness/deviation-scan"
   expect_rc 2 "deviation-scan (story/US-007-plain, ambiguous id)"
@@ -2272,7 +2304,8 @@ case_packet_listers_agree() {
     "$BASE/scripts/deviations.sh" "$BASE/scripts/story-worktree.sh" "$d/scripts/"
   printf '# Harness\n' > "$d/docs/HARNESS.md"
   mkdir -p "$s/US-001-b" "$s/US-001-e/US-001-e2" "$s/artifacts" "$e/E01-x/US-001-d" \
-    "$e/E01-x/artifacts" "$e/E7-old" "$e/E070-misc/US-001-i"
+    "$e/E01-x/artifacts" "$e/E7-old" "$e/E070-misc/US-004-i" "$e/E100-big" "$e/Edrafts" \
+    "$e/E1x-bad"
   want="docs/stories/US-001-a.md
 docs/stories/US-001-b/execplan.md
 docs/stories/epics/E01-x/US-001-c.md
@@ -2281,27 +2314,35 @@ docs/stories/epics/E01-x/US-001-d/execplan.md"
 docs/stories/US-001-b/workpad.md
 docs/stories/epics/E01-x/US-001-c.workpad.md
 docs/stories/epics/E01-x/US-001-d/workpad.md"
+  # Epic folders are E, any number of digits, a dash (E7, E070 and E100 too),
+  # as story-worktree.sh, harness-check.sh and deviations.sh read them.
   other="docs/stories/BUG-002-k.md
-docs/stories/epics/E01-x/BUG-003-m.md"
+docs/stories/epics/E01-x/BUG-003-m.md
+docs/stories/epics/E070-misc/US-004-i/execplan.md
+docs/stories/epics/E100-big/US-005-q.md
+docs/stories/epics/E7-old/US-003-h.md"
   owps="docs/stories/BUG-002-k.workpad.md
-docs/stories/epics/E01-x/BUG-003-m.workpad.md"
+docs/stories/epics/E01-x/BUG-003-m.workpad.md
+docs/stories/epics/E070-misc/US-004-i/workpad.md
+docs/stories/epics/E100-big/US-005-q.workpad.md
+docs/stories/epics/E7-old/US-003-h.workpad.md"
   all="$(LC_ALL=C sort <<< "$want"$'\n'"$other")"
   allw="$(LC_ALL=C sort <<< "$wpads"$'\n'"$owps")"
-  # Not packets: a bundle subfolder, artifacts/, an epic folder without two
+  # Not packets: a bundle subfolder, artifacts/, an epic folder that is not E,
   # digits and a dash, a name without a story ID, a README, and a link (when
   # this system can make one).
   skip="docs/stories/plan-v2.md
 docs/stories/US-001-e/US-001-e2/execplan.md
 docs/stories/artifacts/US-001-f.md
 docs/stories/epics/E01-x/artifacts/US-001-g.md
-docs/stories/epics/E7-old/US-001-h.md
-docs/stories/epics/E070-misc/US-001-i/execplan.md"
+docs/stories/epics/Edrafts/US-001-n.md
+docs/stories/epics/E1x-bad/US-001-p.md"
   while IFS= read -r p; do
     printf '# x\n\n## Status\n\nbogus\n\n## Validation\n\nvalidate.sh integration\n' > "$d/$p"
   done <<< "$all"$'\n'"$skip"
   while IFS= read -r w; do
     printf '# W\n\n## Deviations\n\n### D1 — x  (status: open)\n' > "$d/$w"
-  done <<< "$allw"$'\n''docs/stories/epics/E7-old/US-001-h.workpad.md'$'\n''docs/stories/epics/E070-misc/US-001-i/workpad.md'
+  done <<< "$allw"$'\n''docs/stories/epics/Edrafts/US-001-n.workpad.md'$'\n''docs/stories/epics/E1x-bad/US-001-p.workpad.md'
   printf '# Stories\n' > "$s/README.md"
   if (cd "$s" && MSYS=winsymlinks:nativestrict ln -s US-001-a.md US-001-j.md) 2>/dev/null && [ -L "$s/US-001-j.md" ]; then
     ln="docs/stories/US-001-j.md"; skip="$skip"$'\n'"$ln"
@@ -2311,11 +2352,11 @@ docs/stories/epics/E070-misc/US-001-i/execplan.md"
   gcommit "$d" packets
 
   run bash "$d/scripts/list-packets.sh"
-  [ "$OUT" = "$all" ] || case_fail "list-packets.sh: expected the six packets, got: $(tr '\n' ' ' <<< "$OUT")"
+  [ "$OUT" = "$all" ] || case_fail "list-packets.sh: expected the nine packets, got: $(tr '\n' ' ' <<< "$OUT")"
   run bash "$d/scripts/list-packets.sh" --ref main
-  [ "$OUT" = "$all" ] || case_fail "list-packets.sh --ref main: expected the six packets, got: $(tr '\n' ' ' <<< "$OUT")"
+  [ "$OUT" = "$all" ] || case_fail "list-packets.sh --ref main: expected the nine packets, got: $(tr '\n' ' ' <<< "$OUT")"
   run bash "$d/scripts/list-packets.sh" --workpads
-  [ "$OUT" = "$allw" ] || case_fail "list-packets.sh --workpads: expected the six workpads, got: $(tr '\n' ' ' <<< "$OUT")"
+  [ "$OUT" = "$allw" ] || case_fail "list-packets.sh --workpads: expected the nine workpads, got: $(tr '\n' ' ' <<< "$OUT")"
 
   run bash "$d/scripts/harness-check.sh"
   while IFS= read -r p; do expect_out "FAIL: $p: invalid status 'bogus'" "harness-check.sh (packet $p)"; done <<< "$all"
@@ -2325,8 +2366,8 @@ docs/stories/epics/E070-misc/US-001-i/execplan.md"
   while IFS= read -r p; do expect_no_out "problem: $p " "harness-doctor.sh (not a packet: $p)"; done <<< "$skip"
   run bash "$d/scripts/deviations.sh"
   while IFS= read -r w; do expect_out "| $w" "deviations.sh (workpad $w)"; done <<< "$allw"
-  expect_no_out "E7-old" "deviations.sh (no workpad in E7-old)"
-  expect_no_out "E070-misc" "deviations.sh (no workpad in E070-misc)"
+  expect_no_out "Edrafts" "deviations.sh (no workpad in Edrafts)"
+  expect_no_out "E1x-bad" "deviations.sh (no workpad in E1x-bad)"
   wt "$d" start US-001
   expect_out "several packets carry US-001 on main: US-001-a, US-001-b, E01-US-001-c, E01-US-001-d — name one" "story-worktree.sh start US-001"
   wt "$d" start BUG-002
@@ -4136,6 +4177,30 @@ case_evidence_stale_warns() {
   expect_out "src/a.py changed after its workpad and its docs/TEST_MATRIX.md row" "harness-check (changed again)"
 }
 
+# A packet named with another ID prefix (BUG-901) is a normal-lane packet too:
+# its Declared Files are its own, and its matrix row is found by its ID.
+case_evidence_stale_any_id_shape() {
+  local d; d="$(new_repo)"
+  mkdir -p "$d/scripts" "$d/docs/stories" "$d/src"
+  cp "$BASE/scripts/harness-check.sh" "$BASE/scripts/validate.sh" "$BASE/scripts/list-packets.sh" "$d/scripts/"
+  printf 'a = 1\n' > "$d/src/a.py"
+  ev_packet "$d/docs/stories/BUG-901-crash.md" in_progress src/a.py
+  printf 'start\n' > "$d/docs/stories/BUG-901-crash.workpad.md"
+  printf '## Matrix\n\n| Story | Contract |\n| --- | --- |\n| BUG-901 (crash) | old |\n' > "$d/docs/TEST_MATRIX.md"
+  ev_commit "$d" work
+  ev_packet "$d/docs/stories/BUG-901-crash.md" human_review src/a.py
+  ev_commit "$d" present
+  run bash "$d/scripts/harness-check.sh"
+  expect_no_out "warn: evidence" "harness-check (BUG-901 just presented)"
+  printf 'a = 2\n' > "$d/src/a.py"
+  run bash "$d/scripts/harness-check.sh"
+  expect_out "warn: evidence: docs/stories/BUG-901-crash.md: in human_review, but src/a.py changed after its workpad and its docs/TEST_MATRIX.md row" "harness-check (BUG-901, code changed)"
+  sed -i 's/old/new/' "$d/docs/TEST_MATRIX.md"
+  printf 'again\n' >> "$d/docs/stories/BUG-901-crash.workpad.md"
+  run bash "$d/scripts/harness-check.sh"
+  expect_no_out "warn: evidence" "harness-check (BUG-901, workpad and row renewed)"
+}
+
 case_evidence_stale_silent() {
   local d; d="$(mk_evidence_repo)"
   # A docs/ file, an undeclared file, and a commit that presents with code.
@@ -5538,6 +5603,8 @@ ALL_CASES=(
   new_story_refusals
   story_worktree_rare_messages
   packet_listers_agree
+  status_gate_claim_any_id_shape
+  evidence_stale_any_id_shape
   install_arguments
   install_source_problems
   install_remote_source
