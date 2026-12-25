@@ -643,7 +643,10 @@ fi
 # working on, or has recorded in its workpad since. `done` stories are left out:
 # later stories change their files all the time. validate.sh repeats these lines.
 EV_STATUS='^[[:space:]]*human_review[[:space:]]*$'
-ev_git() { git -c core.quotePath=false "$@" 2>/dev/null; }
+# hook_git: the environment of a pre-commit hook of a linked worktree is fixed
+# as for the hook check. --relative: paths from this folder, as declared, when
+# the harness is in a subfolder of the repository.
+ev_git() { "${hook_git[@]}" "$@" 2>/dev/null; }
 # Prints "D<packet>\037<declared file>" for every packet, bundle documents included.
 ev_declared() {
   local f files=()
@@ -669,7 +672,7 @@ for f in "${!pk_status[@]}"; do
     for q in "${!pk_status[@]}"; do
       ev_workpad "$q"; ev_facts+=$'\n'"S$q"$'\037'"${pk_status[$q]}"$'\037'"$REPLY"
     done
-    ev_facts+=$'\nC\n'"$({ ev_git diff --name-only --no-renames HEAD; ev_git ls-files --others --exclude-standard; } | sed 's/^/F/')"
+    ev_facts+=$'\nC\n'"$({ ev_git diff --name-only --relative --no-renames HEAD; ev_git ls-files --others --exclude-standard; } | sed 's/^/F/')"
     ev_rows="$(ev_git diff -U0 --no-color --no-ext-diff HEAD -- docs/TEST_MATRIX.md)"
   fi
   story_id "$f"; epic=""
@@ -677,7 +680,7 @@ for f in "${!pk_status[@]}"; do
   # Age of a path: 0 = uncommitted, 1 = newest commit, and so on.
   msg="$({
     printf '%s\n' "$ev_facts"
-    ev_git log --format='C%H' --name-only --no-renames "$presented..HEAD" | sed '/^C[0-9a-f]\{40,\}$/!s/^/F/'
+    ev_git log --format='C%H' --name-only --relative --no-renames "$presented..HEAD" | sed '/^C[0-9a-f]\{40,\}$/!s/^/F/'
     printf 'M\n%s\n' "$ev_rows"
     ev_git log -p -U0 --no-color --no-ext-diff --format='C%H' "$presented..HEAD" -- docs/TEST_MATRIX.md
   } | awk -F '\037' -v self="$f" -v id="$SID" -v epic="$epic" -v matrix="$([ -f docs/TEST_MATRIX.md ] && echo 1)" '

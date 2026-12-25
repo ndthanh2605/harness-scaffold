@@ -3713,6 +3713,36 @@ case_evidence_stale_bundle_and_quick() {
   expect_out "Error: harness-check failed" "validate.sh quick (harness-check fails)"
 }
 
+# US-061: with the harness in a subfolder, git printed the changed files from
+# the top of the repository, so none matched a declared file; and a pre-commit
+# hook of a linked worktree exports GIT_DIR, so git also took the subfolder for
+# the top of the worktree. Either way the stale evidence was not reported.
+case_evidence_stale_hook_subfolder() {
+  local r w a t; r="$(new_repo)"; w="$r-wt"; a="$r/app"
+  mkdir -p "$a/scripts" "$a/docs/stories" "$a/src"
+  cp "$BASE/scripts/harness-check.sh" "$a/scripts/"
+  printf 'a = 1\n' > "$a/src/a.py"
+  ev_packet "$a/docs/stories/US-901-demo.md" in_progress src/a.py
+  printf 'start\n' > "$a/docs/stories/US-901-demo.workpad.md"
+  printf '## Matrix\n\n| Story | Contract |\n| --- | --- |\n| US-901 (demo) | old |\n' > "$a/docs/TEST_MATRIX.md"
+  ev_commit "$r" work
+  ev_packet "$a/docs/stories/US-901-demo.md" human_review src/a.py
+  ev_commit "$r" present
+  git -C "$r" worktree add -q "$w" -b wt
+  printf 'a = 2\n' > "$w/app/src/a.py"
+  t="harness-check (subfolder of a linked worktree)"
+  run bash "$w/app/scripts/harness-check.sh"
+  expect_rc 0 "$t"
+  expect_out "$EV_WARN: in human_review, but src/a.py changed after its workpad and its docs/TEST_MATRIX.md row" "$t"
+  printf '#!/bin/sh\nexec bash app/scripts/harness-check.sh\n' > "$r/.git/hooks/pre-commit"
+  chmod +x "$r/.git/hooks/pre-commit"
+  git -C "$w" add app/src/a.py
+  t="git commit (pre-commit hook of a linked worktree)"
+  run gcommit "$w" fix
+  expect_rc 0 "$t"
+  expect_out "$EV_WARN: in human_review, but src/a.py changed after its workpad and its docs/TEST_MATRIX.md row" "$t"
+}
+
 
 # --- US-043: every message a gate prints has a case -----------------------------
 # A trace of the suite (TESTS_TRACE=1) found these messages never printed.
@@ -4681,7 +4711,7 @@ ALL_CASES=(
   scout_enrich_kotlin_declarations
   scout_enrich_budget scout_enrich_degrades
   evidence_stale_warns evidence_stale_silent evidence_stale_other_story
-  evidence_stale_bundle_and_quick
+  evidence_stale_bundle_and_quick evidence_stale_hook_subfolder
   validate_quick_reports_both
   validate_quick_hook_fails_and_usage
   validate_skip_nonzero
