@@ -8,30 +8,30 @@
 ## Plan
 
 - [x] 1. Profile at the base (AC1): traced full run, counts per script and line.
-- [ ] 2. `install-harness.sh` (AC2): batched hash compare in update mode, batched
+- [x] 2. `install-harness.sh` (AC2): batched hash compare in update mode, batched
   `tar` copy of created files, builtins for path and date handling.
-- [ ] 3. `story-worktree.sh` (AC3): preamble, one `git worktree list` read.
-- [ ] 4. `harness-check.sh` (AC4): `ROOT`, budgets, file lists.
-- [ ] 5. Differential proof per script (AC5), targeted `TESTS_ONLY` runs.
-- [ ] 6. Traced profile on the branch (AC6).
+- [x] 3. `story-worktree.sh` (AC3): preamble, one `git worktree list` read.
+- [x] 4. `harness-check.sh` (AC4): `ROOT`, budgets, file lists.
+- [x] 5. Differential proof per script (AC5), targeted `TESTS_ONLY` runs.
+- [x] 6. Traced profile on the branch (AC6).
 - [ ] 7. A/B after a reboot, without and with the Defender exclusion (AC7).
 - [ ] 8. Evidence, TEST_MATRIX row, ROADMAP, backlog, `human_review`.
 
 ## Acceptance Criteria
 
 - [x] AC1 profile at the base
-- [ ] AC2 installer cuts
-- [ ] AC3 story-worktree cuts
-- [ ] AC4 harness-check cuts
-- [ ] AC5 differential proof, suite green
-- [ ] AC6 at least 30% fewer external commands
+- [x] AC2 installer cuts
+- [x] AC3 story-worktree cuts
+- [x] AC4 harness-check cuts
+- [x] AC5 differential proof, suite green
+- [x] AC6 at least 30% fewer external commands
 - [ ] AC7 A/B, 2m00s statement
 
 ## Validation
 
 - [ ] `bash scripts/validate.sh quick` — rung green, message trace clean
-- [ ] differential scenarios, base vs branch — same stdout, stderr, exit, tree
-- [ ] traced full run — external commands per script
+- [x] differential scenarios, base vs branch — same stdout, stderr, exit, tree
+- [x] traced full run — external commands per script
 
 ## Profile (AC1)
 
@@ -83,6 +83,58 @@ Handle cost (measured by the `multi-harness` session, 2026-12-25, System PID 4
 `HandleCount`): a Git Bash external command about 2.2 handles and 147 ms; a `$( )`
 fork about 1.2 and 49 ms; a builtin about 0. One full quick gate about 80k.
 
+## Differential proof (AC5)
+
+Driver kept outside the repo (scratchpad `diff/diff.sh`): base copies of the three
+scripts from `eefc782` and the branch copies run on the same scenarios, each side
+in its own folder; stdout, stderr (paths and the backup stamp made neutral), exit
+code, and for the installer and story-worktree the resulting tree (type, mode,
+sha1 per path) or worktree list and branch tips are compared. Commits use a fixed
+author date, so both sides make the same commit ids.
+
+- Installer, 19 scenarios: fresh, again, `--merge` over own docs/scripts,
+  `--force` over edits, `--dry-run`, `--update` when current, with CRLF files,
+  with edits (managed file, CRLF script, deleted file, seed, skill), `--update
+  --dry-run`, `--update` on a non-install, own CLAUDE.md, `--with-scout` fresh and
+  `--update --with-scout`, target given with a trailing slash, as `./rel`, as
+  `<dir>/sub/../<name>`, under a missing parent, `--help`, and a target where a file
+  named `.harness` blocks a folder (tar fails, the per-file fallback runs).
+- harness-check, 14 scenarios: clean install called by absolute path, as
+  `scripts/harness-check.sh`, and from inside `scripts/`; a story tree with root and
+  epic packets, workpads, a deeper epic file, a one-digit epic folder, an artifacts
+  folder, a folder named `US-010-dir.md`, a high-risk bundle and a bad status;
+  TEST_MATRIX without its table and with CRLF; CLAUDE.md without a block and with an
+  unclosed block over budget; a backlog without a final newline at and over budget,
+  an empty backlog; invalid and low budgets with an extra skill and a nested
+  SKILL.md; this repository at HEAD.
+- story-worktree, one sequence of 16 steps on a bare origin and clone: start, start
+  again, path, start blocked by US-001, start of a bare ID shared by an epic packet,
+  start E01-US-003, unknown ID, bad ID, remove, remove again, start, a commit in the
+  worktree, remove refused (not landed), remove from inside the worktree,
+  `DEVIATION_MAIN=origin/nope`, remove E01-US-003.
+
+Result on `5852d48`: 34 of 34 the same.
+
+## Profile after (AC6)
+
+Branch `5852d48`, same method as AC1: `TESTS_TIMES=30 bash tests/run.sh`, all 146
+passed, message trace clean; real 6m14.3s, user 3m12.8s, sys 10m55.8s; wall ms:
+setup 2571, cases 319240, message trace 3428. Other sessions ran no suites (their
+agents ran no tests), but this is a single run, not the AC7 A/B.
+
+| Script | AC1 | After | Change |
+| --- | --- | --- | --- |
+| install-harness.sh | 4,201 | 2,380 | −43% |
+| story-worktree.sh | 3,183 | 2,561 | −20% |
+| harness-check.sh | 2,918 | 1,822 | −38% |
+| deviation-scan, new-story.sh, validate.sh | 748 | 748 | 0 |
+| Total | 11,050 | 7,511 | −32.0% |
+
+By command after: git 2,971 (−272), awk 1,107, grep 726 (−277), sort 353 (−198),
+tr 282, find 239 (−208), cmp 209 (−421), cp 176 (−644), mkdir 150 (−316), dirname 0
+(−632), basename 0 (−130), date 0 (−130). Forks of `$( )` without an exec are not
+counted (budgets, `main_ref`, the path helpers also lost theirs).
+
 ## Deviations
 
 None.
@@ -100,6 +152,17 @@ None.
 - 2026-12-25: `/tmp` (msys) holds about 33k entries, but it is the Windows
   `%TEMP%`, shared with Chrome and other tools; `tests/run.sh` removes `$WORK` on
   exit, so only killed runs leave folders. Not in scope.
+- 2026-12-25: cuts committed as `135bb5d`. A full run then failed only the
+  message trace (US-043): a new "could not copy" message had no case and could not
+  run anyway (`set -e -o pipefail` exits on a failed pipe first), and the fresh-
+  install source check printed "Source file missing" from a new line. Copying after
+  the loop also logged files as created before they were (differential scenario
+  `copy_blocked`). Fixed in `5852d48`: new files are copied before the loop, the loop
+  only logs them, and when tar fails the loop copies them one by one as before, so
+  every line and error stays where it was. Full run green, message trace clean.
+- 2026-12-25: harness-check reads `docs/stories` as given; a `docs/stories` that is
+  itself a symlink was never fully read (the old root `find` did not follow it, the
+  epic glob did) and is not a scenario here.
 - The machine is near its handle limit (about 1.89M System handles, WSL refuses
   to start): AC7 waits for a reboot. Iterate with `TESTS_ONLY`.
 
