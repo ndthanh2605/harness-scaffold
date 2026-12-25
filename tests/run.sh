@@ -20,6 +20,10 @@
 # Exit 1 if any case or the trace check fails, 0 otherwise.
 #
 set -euo pipefail
+# wait -n -p (the driver) needs bash 5.1.
+if [ "${BASH_VERSINFO[0]}" -lt 5 ] || { [ "${BASH_VERSINFO[0]}" -eq 5 ] && [ "${BASH_VERSINFO[1]}" -lt 1 ]; }; then
+  printf 'Error: tests/run.sh needs bash 5.1 or later; this is bash %s\n' "$BASH_VERSION" >&2; exit 2
+fi
 trap 'printf "tests/run.sh: error on line %s: %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
 
 case "$0" in */*) ROOT="${0%/*}/.." ;; *) ROOT=".." ;; esac
@@ -27,6 +31,16 @@ ROOT="$(CDPATH='' cd -- "$ROOT" && pwd)"
 T_START="$EPOCHREALTIME"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
+
+# No git auto maintenance or auto gc in the run (US-090): after each commit,
+# fetch and push git would start it, two processes that do nothing for a test
+# repo, and each process is slow on Git Bash. Set as command-line config in the
+# environment, appended to any the caller set; no case tests maintenance or gc.
+GIT_CONFIG_COUNT="${GIT_CONFIG_COUNT:-0}"
+case "$GIT_CONFIG_COUNT" in *[!0-9]*) GIT_CONFIG_COUNT=0 ;; esac
+export "GIT_CONFIG_KEY_$GIT_CONFIG_COUNT=maintenance.auto" "GIT_CONFIG_VALUE_$GIT_CONFIG_COUNT=false"
+export "GIT_CONFIG_KEY_$((GIT_CONFIG_COUNT + 1))=gc.auto" "GIT_CONFIG_VALUE_$((GIT_CONFIG_COUNT + 1))=0"
+export GIT_CONFIG_COUNT=$((GIT_CONFIG_COUNT + 2))
 
 # --- Base fixture: a copy of the working tree --------------------------------
 # Tracked and untracked-but-not-ignored files that exist on disk. This repo's
@@ -52,20 +66,22 @@ cp -R "$BASE" "$TPL_FIXTURE"
 cp -R "$TPL_REPO/.git" "$TPL_FIXTURE/"
 
 # --- Helpers -------------------------------------------------------------------
-# A copy of template $1 at a new path $WORK/$2.<n>; prints the path. Runs in a
-# $( ) subshell, so BASHPID tells apart the copies being made at once.
+# copy_template <template> <stem> [<var>]: a copy of the template at a new path
+# $WORK/<stem>.<n>; sets variable <var> to the path, or prints it when there is
+# no <var>. Every case runs in its own process, so BASHPID tells apart the
+# copies being made at once. Setting <var> costs no $( ) fork (US-090).
 copy_template() {
-  local d="$WORK/$2.$BASHPID"
-  while [ -e "$d" ]; do d="$WORK/$2.$BASHPID.$RANDOM"; done
-  cp -R "$1" "$d"
-  printf '%s\n' "$d"
+  local _ct_d="$WORK/$2.$BASHPID"
+  while [ -e "$_ct_d" ]; do _ct_d="$WORK/$2.$BASHPID.$RANDOM"; done
+  cp -R "$1" "$_ct_d"
+  if [ -n "${3:-}" ]; then printf -v "$3" '%s' "$_ct_d"; else printf '%s\n' "$_ct_d"; fi
 }
 
-# A fresh git repo holding a copy of the base fixture; prints its path.
-new_fixture() { copy_template "$TPL_FIXTURE" fx; }
+# new_fixture [<var>]: a fresh git repo holding a copy of the base fixture.
+new_fixture() { copy_template "$TPL_FIXTURE" fx "${1:-}"; }
 
-# An empty git repo; prints its path.
-new_repo() { copy_template "$TPL_REPO" repo; }
+# new_repo [<var>]: an empty git repo.
+new_repo() { copy_template "$TPL_REPO" repo "${1:-}"; }
 
 # --- Templates of the costliest fixtures (US-085) ------------------------------
 # mk_wt_repo, mk_started_repo, mk_update_repos and mk_installed_repo each cost
@@ -131,9 +147,35 @@ to_crlf() {  # $1 = file, rewritten with CRLF line endings
   mv "$1.crlf" "$1"
 }
 
-# run <cmd...>: sets OUT (stdout+stderr) and RC.
+# Shell builtins, for run and run_stdin (one fork, here).
+declare -A BUILTINS=()
+while IFS= read -r b; do BUILTINS[$b]=1; done < <(compgen -b)
+# is_program <name>: whether <name> runs a program, not a function or builtin.
+is_program() { [ -n "$1" ] && ! declare -F "$1" >/dev/null && [ -z "${BUILTINS[$1]:-}" ]; }
+
+# run <cmd...>: sets OUT (stdout+stderr) and RC. A program (not a function or
+# a builtin) is exec'd in the $( ): bash keeps a fork for it otherwise, as the
+# command has a redirect (US-090).
 run() {
-  if OUT="$("$@" 2>&1)"; then RC=0; else RC=$?; fi
+  if is_program "${1:-}"; then
+    if OUT="$(exec "$@" 2>&1)"; then RC=0; else RC=$?; fi
+  elif OUT="$("$@" 2>&1)"; then RC=0; else RC=$?; fi
+}
+
+# stdin_to <file>: writes this function's stdin to <file>, as `cat > <file>`
+# did, with no process (text only: a NUL byte ends it).
+stdin_to() {
+  local _st_s=""
+  IFS= read -r -d '' _st_s || true
+  printf '%s' "$_st_s" > "$1"
+}
+
+# strip_cr <var>: removes every CR from variable <var>, then its trailing
+# newlines, as $(tr -d '\r') did, without the two processes.
+strip_cr() {
+  local -n _sc_v="$1"
+  _sc_v="${_sc_v//$'\r'/}"
+  _sc_v="${_sc_v%"${_sc_v##*[!$'\n']}"}"
 }
 
 # run_stdin <payload> <cmd...>: runs cmd with the bytes of <payload> as its
@@ -146,8 +188,11 @@ run() {
 run_stdin() {
   local in="$WORK/stdin.$BASHPID" e="$WORK/stderr.$BASHPID"
   printf '%s' "$1" > "$in"; shift
-  if OUT="$("$@" < "$in" 2>"$e")"; then RC=0; else RC=$?; fi
-  OUT="$(tr -d '\r' <<< "$OUT")"; ERR="$(tr -d '\r' < "$e")"
+  if is_program "${1:-}"; then
+    if OUT="$(exec "$@" < "$in" 2>"$e")"; then RC=0; else RC=$?; fi
+  elif OUT="$("$@" < "$in" 2>"$e")"; then RC=0; else RC=$?; fi
+  ERR=""; IFS= read -r -d '' ERR < "$e" || true
+  strip_cr OUT; strip_cr ERR
 }
 
 # Expectation failures end the case with a message for the summary line.
@@ -178,7 +223,7 @@ expect_no_out() {  # $1 = fixed string that must not be in OUT, $2 = what was ru
 
 # d2f9157: `skip` + non-zero exit was reported as a pass.
 case_validate_skip_nonzero() {
-  local d; d="$(new_fixture)"
+  local d; new_fixture d
   printf '#!/bin/sh\necho skip\nexit 3\n' > "$d/.harness/integration"
   chmod +x "$d/.harness/integration"
   run bash "$d/scripts/validate.sh" integration
@@ -193,7 +238,7 @@ case_validate_skip_nonzero() {
 # US-069: a rung opted out with `skip` gave no reason, so nothing asked again
 # whether the opt-out still applied.
 case_validate_skip_reason() {
-  local d; d="$(new_fixture)"
+  local d; new_fixture d
   printf '#!/bin/sh\necho "skip: no browser UI"\n' > "$d/.harness/e2e"
   chmod +x "$d/.harness/e2e"
   run bash "$d/scripts/validate.sh" e2e
@@ -215,7 +260,7 @@ case_validate_skip_reason() {
 # US-025: a hook that skipped a check made the rung read `passed` like a full
 # run (ledger skipped-gate-reads-green).
 case_validate_skip_line_counted() {
-  local d; d="$(new_fixture)"
+  local d; new_fixture d
   printf '#!/bin/sh\necho "ok: a"\necho "skip: tool-x not installed"\necho "skip: tool-y not installed"\nexit 0\n' > "$d/.harness/integration"
   chmod +x "$d/.harness/integration"
   run bash "$d/scripts/validate.sh" integration
@@ -235,7 +280,7 @@ case_validate_skip_line_counted() {
 # US-025 collector did not see it and a rung whose cases were all n/a still read
 # a plain `passed` (ledger skipped-gate-reads-green, 5th recurrence).
 case_validate_na_line_counted() {
-  local d; d="$(new_fixture)"
+  local d; new_fixture d
   printf '#!/bin/sh\necho "ok: a"\necho "n/a: tree-sitter-language-pack not installed"\nexit 0\n' > "$d/.harness/integration"
   chmod +x "$d/.harness/integration"
   run bash "$d/scripts/validate.sh" integration
@@ -252,7 +297,7 @@ case_validate_na_line_counted() {
 }
 
 case_validate_no_skip_line() {
-  local d; d="$(new_fixture)"
+  local d; new_fixture d
   printf '#!/bin/sh\necho "ok: all checks ran"\n' > "$d/.harness/integration"
   chmod +x "$d/.harness/integration"
   run bash "$d/scripts/validate.sh" integration
@@ -267,7 +312,7 @@ case_validate_no_skip_line() {
 }
 
 case_validate_skip_line_fails() {
-  local d; d="$(new_fixture)"
+  local d; new_fixture d
   printf '#!/bin/sh\necho "skip: tool-x not installed"\nexit 4\n' > "$d/.harness/integration"
   chmod +x "$d/.harness/integration"
   run bash "$d/scripts/validate.sh" integration
@@ -278,7 +323,7 @@ case_validate_skip_line_fails() {
 
 # d2f9157: packets inside docs/stories/epics/E01-*/ were never validated.
 case_epic_packet_missing_status() {
-  local d; d="$(new_fixture)"
+  local d; new_fixture d
   mkdir -p "$d/docs/stories/epics/E01-demo"
   printf '# US-901 Demo\n\n## Acceptance Criteria\n\n- AC1: x\n' > "$d/docs/stories/epics/E01-demo/US-901-demo.md"
   run bash "$d/scripts/harness-check.sh"
@@ -299,7 +344,7 @@ crlf_in_index() {  # $1 = repo; prints each tracked path whose index copy has CR
 }
 case_no_committed_crlf() {
   local r found
-  r="$(new_repo)"
+  new_repo r
   cp "$ROOT/.gitattributes" "$r/"
   mkdir -p "$r/docs/a"
   printf 'x\r\ny\r\n' > "$r/notes.txt"
@@ -321,7 +366,7 @@ case_no_committed_crlf() {
 # capture nothing. MSYS gawk strips \r on read, which hides the defect on Git
 # Bash; an awk shim with BINMODE=3 keeps \r there, as every other awk does.
 case_crlf_manifest_and_packet() {
-  local d real_awk; d="$(new_fixture)"
+  local d real_awk; new_fixture d
   real_awk="$(command -v awk)"
   mkdir -p "$d/.shim"
   printf '#!/usr/bin/env bash\nexec "%s" -v BINMODE=3 "$@"\n' "$real_awk" > "$d/.shim/awk"
@@ -356,7 +401,7 @@ EOF
 
 # 452b78e: a non-numeric budget printed shell errors and false warnings.
 case_budget_non_numeric() {
-  local d n; d="$(new_fixture)"
+  local d n; new_fixture d
   run env HARNESS_BUDGET_SKILL=abc bash "$d/scripts/harness-check.sh"
   expect_rc 0 "harness-check (HARNESS_BUDGET_SKILL=abc)"
   n="$(printf '%s\n' "$OUT" | grep -c "^warn: HARNESS_BUDGET_SKILL='abc' is not a whole number" || true)"
@@ -367,7 +412,7 @@ case_budget_non_numeric() {
 
 # f6a9d40: shipped files cited decision records the installer does not ship.
 case_decision_citation() {
-  local d; d="$(new_fixture)"
+  local d; new_fixture d
   cp "$d/docs/GLOSSARY.md" "$d/glossary.orig"
   printf '\nSee docs/decisions/0008-tiers.md.\n' >> "$d/docs/GLOSSARY.md"
   run bash "$d/scripts/harness-check.sh"
@@ -391,7 +436,7 @@ case_decision_citation() {
 # consumer repo. The example IDs US-001 and US-007 pass; files that do not ship
 # and CLAUDE.md outside its HARNESS block are not checked.
 case_story_id_citation() {
-  local d; d="$(new_fixture)"
+  local d; new_fixture d
   cp "$d/docs/GLOSSARY.md" "$d/glossary.orig"
   printf '\nUS-048 measured this.\n' >> "$d/docs/GLOSSARY.md"
   run bash "$d/scripts/harness-check.sh"
@@ -438,7 +483,7 @@ case_story_id_citation() {
 # harness-check reads docs/GLOSSARY.md.
 case_citation_unreadable_file() {
   local d w="harness-check (a shipped file grep cannot read)"
-  d="$(new_fixture)"
+  new_fixture d
   chmod 000 "$d/docs/GLOSSARY.md"
   if [ -r "$d/docs/GLOSSARY.md" ]; then
     chmod 644 "$d/docs/GLOSSARY.md"
@@ -458,7 +503,7 @@ case_citation_unreadable_file() {
   # CLAUDE.md is read first for its managed block; unreadable, that read must
   # count as a rule that did not run, not skip the block.
   w="harness-check (CLAUDE.md cannot be read)"
-  d="$(new_fixture)"
+  new_fixture d
   chmod 000 "$d/CLAUDE.md"
   run bash "$d/scripts/harness-check.sh"
   chmod 644 "$d/CLAUDE.md"
@@ -470,14 +515,14 @@ case_citation_unreadable_file() {
 
 # A minimal story packet. $1 = path, $2 = status, $3 = Evidence body.
 mk_packet() {
-  mkdir -p "$(dirname "$1")"
+  [ -d "${1%/*}" ] || mkdir -p "${1%/*}"
   printf '# Demo\n\n## Status\n\n%s\n\n## Acceptance Criteria\n\n- AC1: x\n\n## Evidence\n\n%s\n' "$2" "$3" > "$1"
 }
 
 # US-044 (ledger duplicate-story-id): two sessions each opened a US-042 and
 # harness-check passed. IDs repeat only across epics.
 case_harness_check_duplicate_ids() {
-  local d; d="$(new_fixture)"
+  local d; new_fixture d
   mk_packet "$d/docs/stories/US-900-alpha.md" todo 'x'
   mk_packet "$d/docs/stories/US-900-beta.md" todo 'x'
   mk_packet "$d/docs/stories/US-900-gamma/execplan.md" todo 'x'
@@ -500,7 +545,7 @@ case_harness_check_duplicate_ids() {
 }
 
 case_new_story_id_in_use() {
-  local d; d="$(new_fixture)"
+  local d; new_fixture d
   run bash "$d/scripts/new-story.sh" US-970 alpha
   expect_rc 0 "new-story.sh US-970 alpha"
   run bash "$d/scripts/new-story.sh" US-970 beta
@@ -532,7 +577,7 @@ case_new_story_id_in_use() {
 
 # US-019 (ledger status-gate-prose): a done packet still read "Pending".
 case_status_gate_pending_evidence() {
-  local d; d="$(new_fixture)"
+  local d; new_fixture d
   mk_packet "$d/docs/stories/US-904-demo.md" "done" 'Pending.'
   mk_packet "$d/docs/stories/US-905-hr/execplan.md" "done" '- pending'
   run bash "$d/scripts/harness-check.sh"
@@ -549,7 +594,7 @@ case_status_gate_pending_evidence() {
 # US-019 (ledger status-gate-prose, 0a00ac2): a backlog item was set
 # implemented while its story was in_progress.
 case_status_gate_backlog_claim() {
-  local d; d="$(new_fixture)"
+  local d; new_fixture d
   mk_packet "$d/docs/stories/US-906-demo.md" in_progress 'Pending.'
   printf '# Workpad\n' > "$d/docs/stories/US-906-demo.workpad.md"
   cp "$d/docs/HARNESS_BACKLOG.md" "$d/backlog.orig"
@@ -570,7 +615,7 @@ case_status_gate_backlog_claim() {
 # US-019 (ledger status-gate-prose, 0a00ac2): ROADMAP ticked a story that
 # was in_progress. The ID sits on a continuation line of the item.
 case_status_gate_roadmap_claim() {
-  local d; d="$(new_fixture)"
+  local d; new_fixture d
   mk_packet "$d/docs/stories/US-907-demo.md" human_review 'Pushed: a..b.'
   cp "$d/docs/ROADMAP.md" "$d/roadmap.orig"
   printf '\n- [x] **Demo** (normal), done.\n  Story: docs/stories/US-907-demo.md.\n' >> "$d/docs/ROADMAP.md"
@@ -593,7 +638,7 @@ case_status_gate_roadmap_claim() {
 # A closure claim may name a story of any ID shape scripts/new-story.sh accepts
 # (BUG-012), not only US-<n>; an ID glued to a word ("xBUG-012") names nothing.
 case_status_gate_claim_any_id_shape() {
-  local d; d="$(new_fixture)"
+  local d; new_fixture d
   mk_packet "$d/docs/stories/BUG-012-crash.md" in_progress 'Pending.'
   printf '# Workpad\n' > "$d/docs/stories/BUG-012-crash.workpad.md"
   cp "$d/docs/ROADMAP.md" "$d/roadmap.orig"
@@ -619,7 +664,7 @@ case_status_gate_claim_any_id_shape() {
 # Backlog "Status-Gate Check Misses Common Spellings": each spelling of a
 # Pending Evidence line slipped past US-019. A fenced Pending is an example.
 case_status_gate_pending_spellings() {
-  local d id; d="$(new_fixture)"
+  local d id; new_fixture d
   mk_packet "$d/docs/stories/US-910-demo.md" "done" 'Pending review'
   mk_packet "$d/docs/stories/US-911-demo.md" "done" 'Pending: CI run'
   mk_packet "$d/docs/stories/US-912-demo.md" "done" '**Pending**'
@@ -639,7 +684,7 @@ case_status_gate_pending_spellings() {
 # US-045 (ledger status-gate-prose, supervise US-044): a packet reached
 # human_review while its Evidence still read "Pending.".
 case_status_gate_pending_in_review() {
-  local d st; d="$(new_fixture)"
+  local d st; new_fixture d
   mk_packet "$d/docs/stories/US-930-demo.md" human_review 'Pending.'
   mk_packet "$d/docs/stories/US-931-demo.md" merging '**Pending**: CI run'
   mk_packet "$d/docs/stories/US-932-hr/execplan.md" human_review '- pending'
@@ -693,7 +738,7 @@ status_hint_errors() {
 }
 
 case_status_hints_follow_state_machine() {
-  local d; d="$(new_fixture)"
+  local d; new_fixture d
   OUT="$(status_hint_errors "$d/docs/HARNESS.md" "$d/scripts/harness-check.sh" \
     "$d/.harness/deviation-scan.example" "$d/scripts/new-story.sh")"
   [ -z "$OUT" ] || case_fail "status hints outside the State Machine: $OUT"
@@ -725,7 +770,7 @@ case_status_hints_follow_state_machine() {
 
 # Same backlog item: Implemented / **implemented** / _implemented_ slipped past.
 case_status_gate_backlog_spellings() {
-  local d id; d="$(new_fixture)"
+  local d id; new_fixture d
   for id in 920 921 922; do
     mk_packet "$d/docs/stories/US-$id-demo.md" human_review 'Pushed: a..b.'
   done
@@ -744,7 +789,7 @@ case_status_gate_backlog_spellings() {
 # Backlog "HARNESS_BACKLOG.md Grows Without Bound": the live backlog has a
 # line budget, and archived items still face the closure-claim rule.
 case_backlog_budget_and_archive() {
-  local d; d="$(new_fixture)"
+  local d; new_fixture d
   run bash "$d/scripts/harness-check.sh"
   expect_rc 0 "harness-check (default backlog budget)"
   expect_no_out "warn: docs/HARNESS_BACKLOG.md" "harness-check (default backlog budget)"
@@ -761,7 +806,7 @@ case_backlog_budget_and_archive() {
 # Same backlog item: '*' and numbered task bullets slipped past; a fenced
 # '- [x]' is an example and must not count.
 case_status_gate_roadmap_spellings() {
-  local d id; d="$(new_fixture)"
+  local d id; new_fixture d
   for id in 930 931 932 933; do
     mk_packet "$d/docs/stories/US-$id-demo.md" human_review 'Pushed: a..b.'
   done
@@ -793,7 +838,7 @@ EOF
 # A repo on branch main with the hook installed as .harness/deviation-scan and
 # one base commit; prints its path.
 mk_scan_repo() {
-  local d; d="$(new_repo)"
+  local d; new_repo d
   git -C "$d" symbolic-ref HEAD refs/heads/main
   mkdir -p "$d/.harness" "$d/docs/stories" "$d/src" "$d/scripts"
   cp "$BASE/.harness/deviation-scan.example" "$d/.harness/deviation-scan"
@@ -974,7 +1019,7 @@ case_deviation_scan_top_level_shared_id() {
 
 # 26c95be: a retired skill could ship again; a new skill could miss the manifest.
 case_manifest_local_only_and_missing() {
-  local d m; d="$(new_fixture)"
+  local d m; new_fixture d
   m="$d/scripts/install-harness.sh"
   cp "$m" "$d/install.orig"
   awk '{print} /^done <<.EOF.$/ {print ".claude/skills/harness-git-land/SKILL.md"}' "$d/install.orig" > "$m"
@@ -992,7 +1037,7 @@ case_manifest_local_only_and_missing() {
 # US-022: only SKILL.md was checked, so a skill's references/*.md left out of
 # the manifest passed green and consumers got a SKILL.md pointing nowhere.
 case_manifest_skill_file_missing() {
-  local d m; d="$(new_fixture)"
+  local d m; new_fixture d
   printf '# x\n' > "$d/.claude/skills/harness-gardener/references/x.md"
   run bash "$d/scripts/harness-check.sh"
   expect_rc 1 "harness-check (skill reference file not in manifest)"
@@ -1016,7 +1061,7 @@ case_manifest_skill_file_missing() {
 # files count, so __pycache__ or an editor swap file does not; outside one,
 # every file does.
 case_manifest_script_not_shipped() {
-  local d m h; d="$(new_fixture)"
+  local d m h; new_fixture d
   m="$d/scripts/install-harness.sh"; h="$d/scripts/harness-check.sh"
   cp "$m" "$d/install.orig"; cp "$h" "$d/check.orig"
   printf '#!/usr/bin/env bash\n' > "$d/scripts/x.sh"
@@ -1050,7 +1095,7 @@ case_manifest_script_not_shipped() {
 # US-068: scripts/wsl-gate.sh runs a rung inside WSL on a copy of the checkout.
 # Stub wsl.exe and wslpath run the WSL side locally, so this runs without WSL.
 case_wsl_gate_copy_and_exit_codes() {
-  local r b; r="$(new_repo)"; b="$WORK/wslbin.$BASHPID"
+  local r b; new_repo r; b="$WORK/wslbin.$BASHPID"
   mkdir -p "$b" "$r/scripts"
   cat > "$b/wsl.exe" <<'EOF'
 #!/usr/bin/env bash
@@ -1120,7 +1165,7 @@ EOF
 # an agent, and no gate said so. A missing block or 'description' fails; a
 # missing or other 'name', which Claude Code accepts, only warns.
 case_harness_check_skill_frontmatter() {
-  local d k w n s; d="$(new_fixture)"; k="$d/.claude/skills"
+  local d k w n s; new_fixture d; k="$d/.claude/skills"
   rm "$d/scripts/install-harness.sh"  # as in a consumer: no manifest has to list these skills
   skill() {  # $1 = folder, $2 = SKILL.md, with printf %b escapes
     mkdir -p "$k/$1"; printf '%b' "$2" > "$k/$1/SKILL.md"
@@ -1181,7 +1226,7 @@ case_harness_check_skill_frontmatter() {
 }
 
 case_seed_list_matches_manifest() {
-  local d a m; d="$(new_fixture)"
+  local d a m; new_fixture d
   a="$d/docs/ADOPTION.md"; m="$d/scripts/install-harness.sh"
   cp "$a" "$d/adoption.orig"; cp "$m" "$d/install.orig"
   awk '{printf "%s\r\n", $0}' "$d/adoption.orig" > "$a"
@@ -1206,7 +1251,7 @@ case_seed_list_matches_manifest() {
 # --- AC3: golden install --------------------------------------------------------
 
 case_install_fresh_and_idempotent() {
-  local d t; d="$(new_fixture)"; t="$(new_repo)"
+  local d t; new_fixture d; new_repo t
   run bash "$d/scripts/install-harness.sh" --directory "$t" --yes
   expect_rc 0 "install-harness.sh --yes (fresh repo)"
   run bash "$t/scripts/harness-check.sh"
@@ -1235,7 +1280,7 @@ case_install_fresh_and_idempotent() {
 
 # US-017: a quoted "~/dir" installed into $HOME/~/dir.
 case_install_tilde_target() {
-  local d h; d="$(new_fixture)"; h="$(mktemp -d "$WORK/home.XXXXXX")"
+  local d h; new_fixture d; h="$(mktemp -d "$WORK/home.XXXXXX")"
   run env HOME="$h" bash "$d/scripts/install-harness.sh" --directory \~/proj --yes
   expect_rc 0 "install-harness.sh --directory \"~/proj\""
   [ -f "$h/proj/scripts/harness-check.sh" ] || case_fail "\"~/proj\" did not install into \$HOME/proj"
@@ -1245,7 +1290,7 @@ case_install_tilde_target() {
 # US-017: a Windows drive path was read as relative. A stub cygpath stands in
 # for the real one, so the case runs on every platform.
 case_install_drive_target() {
-  local d s t p; d="$(new_fixture)"; s="$(mktemp -d "$WORK/stub.XXXXXX")"
+  local d s t p; new_fixture d; s="$(mktemp -d "$WORK/stub.XXXXXX")"
   cat > "$s/cygpath" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$CYGPATH_LOG"
@@ -1254,7 +1299,7 @@ printf '%s\n' "$CYGPATH_OUT"
 EOF
   chmod +x "$s/cygpath"
   for p in 'C:/proj' 'C:\proj'; do
-    t="$(new_repo)"
+    new_repo t
     run env PATH="$s:$PATH" CYGPATH_LOG="$s/log" CYGPATH_OUT="$t" \
       bash "$d/scripts/install-harness.sh" --directory "$p" --yes
     expect_rc 0 "install-harness.sh --directory '$p'"
@@ -1262,7 +1307,7 @@ EOF
     grep -qxF -- "-u $p" "$s/log" || case_fail "'$p' was not converted with cygpath -u"
   done
   # A failing cygpath stops the install; it must not fall back to $PWD.
-  t="$(new_repo)"
+  new_repo t
   cd "$t"
   run env PATH="$s:$PATH" CYGPATH_LOG="$s/log" CYGPATH_RC=1 \
     bash "$d/scripts/install-harness.sh" --directory 'C:/nope' --yes
@@ -1273,7 +1318,7 @@ EOF
 
 # 1f76407: override moved a consumer's own docs/ and CLAUDE.md content away.
 case_install_merge_keeps_own_content() {
-  local d t; d="$(new_fixture)"; t="$(new_repo)"
+  local d t; new_fixture d; new_repo t
   mkdir -p "$t/docs"
   printf '# My project\n\nKeep this line.\n' > "$t/CLAUDE.md"
   printf 'own doc\n' > "$t/docs/own.md"
@@ -1290,7 +1335,7 @@ case_install_merge_keeps_own_content() {
 # seeds. The second run uses the remote code path (curl over file://).
 case_install_update_keeps_seeds() {
   local d t r k f url seeds=(docs/TEST_MATRIX.md docs/ARCHITECTURE.md docs/stories/README.md docs/stories/backlog.md)
-  d="$(new_fixture)"; t="$(new_repo)"
+  new_fixture d; new_repo t
   run bash "$d/scripts/install-harness.sh" --directory "$t" --yes
   expect_rc 0 "install-harness.sh --yes (before update)"
   for f in "${seeds[@]}" docs/templates/story.md; do printf 'project line\n' >> "$t/$f"; done
@@ -1332,7 +1377,7 @@ case_install_update_keeps_seeds() {
 
 # US-028: --update refuses a project this installer never set up.
 case_install_update_needs_install() {
-  local d t; d="$(new_fixture)"; t="$(new_repo)"
+  local d t; new_fixture d; new_repo t
   mkdir -p "$t/docs"
   printf 'own doc map\n' > "$t/docs/README.md"
   run bash "$d/scripts/install-harness.sh" --directory "$t" --update --yes
@@ -1345,7 +1390,7 @@ case_install_update_needs_install() {
 # A managed CLAUDE.md block that is already current is not listed as merged, in
 # the dry run as in the real run; line endings do not count as a change.
 case_install_update_current_claude_block() {
-  local d t k mode; d="$(new_fixture)"; t="$(new_repo)"; k="$(mktemp "$WORK/claude.XXXXXX")"
+  local d t k mode; new_fixture d; new_repo t; k="$(mktemp "$WORK/claude.XXXXXX")"
   run bash "$d/scripts/install-harness.sh" --directory "$t" --yes
   expect_rc 0 "install-harness.sh --yes (before update)"
   run bash "$d/scripts/install-harness.sh" --directory "$t" --update --dry-run --yes
@@ -1381,7 +1426,7 @@ mk_update_repos() {
     f="${TPL_SRC#*$'\n'}"; new_path repo; T="$REPLY"; cp -R "${f%$'\n'}" "$T"
     return 0
   fi
-  D="$(new_fixture)"; T="$(new_repo)"; slim_manifest "$D"
+  new_fixture D; new_repo T; slim_manifest "$D"
   # As in a real clone: LF in the history, also when this checkout has CRLF files.
   git -C "$D" config core.autocrlf input
   mkdir -p "$D/.claude/skills/old"
@@ -1509,7 +1554,7 @@ case_install_update_without_history() {
 
 # /dev/tty can look readable and still fail to open.
 case_install_without_terminal() {
-  local d t drop=(env); d="$(new_fixture)"; t="$(new_repo)"; slim_manifest "$d"
+  local d t drop=(env); new_fixture d; new_repo t; slim_manifest "$d"
   if (: < /dev/tty) 2>/dev/null; then
     command -v setsid >/dev/null 2>&1 || not_applicable "no setsid to drop the terminal"
     drop=(setsid -w)
@@ -1540,14 +1585,26 @@ attrs() {  # $1 = repo, rest = paths; prints "<path>: <attribute>: <value>" line
 }
 
 expect_lf_block() {  # $1 = repo, $2 = what was run
-  local f want text
+  local f want text n line all files
   [ -f "$1/.gitattributes" ] || case_fail "$2: no .gitattributes"
-  [ "$(grep -c '^# HARNESS:BEGIN' "$1/.gitattributes")" = 1 ] || case_fail "$2: expected one managed block in .gitattributes"
-  for f in .harness/quick .harness/lib/x.py .harness/README.md scripts/validate.sh scripts/harness-check.sh; do
+  n=0
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in '# HARNESS:BEGIN'*) n=$((n + 1)) ;; esac
+  done < "$1/.gitattributes"
+  [ "$n" = 1 ] || case_fail "$2: expected one managed block in .gitattributes"
+  # One check-attr for every file; each file again only to name a mismatch.
+  all="" files=(.harness/quick .harness/lib/x.py .harness/README.md scripts/validate.sh scripts/harness-check.sh)
+  for f in "${files[@]}"; do
+    case "$f" in *.sh) text="set" ;; *) text="auto" ;; esac
+    all+="${all:+$'\n'}$f: text: $text"$'\n'"$f: eol: lf"
+  done
+  [ "$(attrs "$1" "${files[@]}")" = "$all" ] && return 0
+  for f in "${files[@]}"; do
     case "$f" in *.sh) text="set" ;; *) text="auto" ;; esac
     want="$f: text: $text"$'\n'"$f: eol: lf"
     [ "$(attrs "$1" "$f")" = "$want" ] || case_fail "$2: expected text $text and eol lf for $f, got: $(attrs "$1" "$f" | tr '\n' ' ')"
   done
+  case_fail "$2: git check-attr of the five files together differs from each alone"
 }
 
 # Windows checkouts gave installed scripts CRLF, which Linux bash cannot run.
@@ -1556,8 +1613,8 @@ expect_lf_block() {  # $1 = repo, $2 = what was run
 case_install_gitattributes_every_mode() {
   local d t r url before mode
   local others=(app/vendor/a.js scripts/own.sh scripts/README.md docs/HARNESS.md sub/scripts/validate.sh sub/.harness/quick quick .harness-backup/x .gitattributes)
-  d="$(new_fixture)"; slim_manifest "$d"
-  t="$(new_repo)"
+  new_fixture d; slim_manifest "$d"
+  new_repo t
   run bash "$d/scripts/install-harness.sh" --directory "$t" --yes
   expect_rc 0 "install-harness.sh --yes"
   expect_out "created  .gitattributes" "install-harness.sh --yes"
@@ -1581,7 +1638,7 @@ case_install_gitattributes_every_mode() {
 
   # --force, over rules that cover harness paths too: the block wins for those
   # and changes nothing for the others.
-  t="$(new_repo)"
+  new_repo t
   printf 'app/vendor/** -text\n*.sh -text\n*.md text eol=crlf\n' > "$t/.gitattributes"
   before="$(attrs "$t" "${others[@]}")"
   run bash "$d/scripts/install-harness.sh" --directory "$t" --force --yes
@@ -1594,9 +1651,9 @@ case_install_gitattributes_every_mode() {
 # $w/<name>/in is the file before, $w/<name>/want the exact bytes after.
 case_install_gitattributes_merge() {
   local d t w block cblock name old
-  d="$(new_fixture)"; slim_manifest "$d"
+  new_fixture d; slim_manifest "$d"
   w="$(mktemp -d "$WORK/attr.XXXXXX")"
-  t="$(new_repo)"
+  new_repo t
   run bash "$d/scripts/install-harness.sh" --directory "$t" --yes
   expect_rc 0 "install-harness.sh --yes"
   block="$w/block"; cblock="$w/cblock"
@@ -1664,9 +1721,9 @@ case_install_gitattributes_merge() {
 # Git ignores a symlinked .gitattributes, and the link may lead out of the
 # project: nothing is written through it, and the user is told.
 case_install_gitattributes_symlink() {
-  local d t o mode args; d="$(new_fixture)"; slim_manifest "$d"
+  local d t o mode args; new_fixture d; slim_manifest "$d"
   o="$(mktemp -d "$WORK/outside.XXXXXX")"
-  t="$(new_repo)"
+  new_repo t
   printf '*.png binary\n' > "$o/attrs"
   # winsymlinks: Git Bash would copy the file instead of linking it.
   MSYS=winsymlinks:sys ln -s "$o/attrs" "$t/.gitattributes"
@@ -1692,7 +1749,7 @@ case_install_gitattributes_symlink() {
 # With the full manifest: the block names every shipped script and no other
 # one, and this repository carries the same block.
 case_install_gitattributes_manifest() {
-  local d t shipped pinned; d="$(new_fixture)"; t="$(new_repo)"
+  local d t shipped pinned; new_fixture d; new_repo t
   run bash "$d/scripts/install-harness.sh" --directory "$t" --yes
   expect_rc 0 "install-harness.sh --yes"
   shipped="$(cd "$t" && find . -type f -name '*.sh' | sed 's/^\.//' | LC_ALL=C sort)"
@@ -1705,7 +1762,7 @@ case_install_gitattributes_manifest() {
 # The whole defect: commit an install the way Windows does (autocrlf, no file
 # modes), clone it the same way, and run it.
 case_install_survives_windows_commit() {
-  local d t c f; d="$(new_fixture)"; t="$(new_repo)"
+  local d t c f; new_fixture d; new_repo t
   git -C "$t" config core.autocrlf true
   # A compiled hook: its bytes must not change, also when the project pins it.
   printf '.harness/platform binary\n' > "$t/.gitattributes"
@@ -1737,7 +1794,7 @@ case_install_survives_windows_commit() {
 # A hook committed from Windows has no exec bit in git; the gate passed there
 # and stopped in a Linux clone.
 case_harness_check_hook_exec_bit() {
-  local d r oid rungs=(quick integration e2e platform release); d="$(new_fixture)"
+  local d r oid rungs=(quick integration e2e platform release); new_fixture d
   git -C "$d" config core.fileMode false
   rm "$d/scripts/install-harness.sh"  # as in a consumer; the run is faster without its manifest checks
   for r in "${rungs[@]}"; do printf '#!/bin/sh\necho ok\n' > "$d/.harness/$r"; chmod +x "$d/.harness/$r"; done
@@ -1773,7 +1830,7 @@ case_harness_check_hook_exec_bit() {
 # US-049: a symlinked hook passed whatever the mode of the file it points to,
 # and a Linux checkout could not run it.
 case_harness_check_hook_symlink() {
-  local d w n; d="$(new_fixture)"
+  local d w n; new_fixture d
   git -C "$d" config core.fileMode false
   rm "$d/scripts/install-harness.sh"
   # A symlink in the index only, so that Windows can make it too.
@@ -1817,7 +1874,7 @@ case_harness_check_hook_symlink() {
 # US-049: a pre-commit hook of a linked worktree exports GIT_DIR, git then took
 # the harness subfolder for the top of the worktree, found no hooks and passed.
 case_harness_check_hook_precommit() {
-  local r w t; r="$(new_repo)"; w="$r-wt"
+  local r w t; new_repo r; w="$r-wt"
   git -C "$r" config core.fileMode false
   mkdir -p "$r/app"
   cp -R "$BASE/." "$r/app/"
@@ -1845,7 +1902,7 @@ case_harness_check_hook_precommit() {
 }
 
 case_validate_hook_not_executable() {
-  local d; d="$(new_fixture)"
+  local d; new_fixture d
   # No shebang: Git Bash derives the exec bit from it and ignores chmod.
   printf 'echo ok\n' > "$d/.harness/integration"
   chmod -x "$d/.harness/integration"
@@ -1858,7 +1915,7 @@ case_validate_hook_not_executable() {
 
 # US-039: a story record error stopped quick before the project's own checks ran.
 case_validate_quick_reports_both() {
-  local d w; d="$(new_fixture)"
+  local d w; new_fixture d
   printf '# x\n' > "$d/docs/stories/US-903-bad.md"
   w="validate.sh quick (record error, hook passes)"
   printf '#!/bin/sh\necho "ok: app checks ran"\n' > "$d/.harness/quick"
@@ -1902,7 +1959,7 @@ case_validate_quick_reports_both() {
 
 # The hook alone fails; and the messages of validate.sh no case triggered.
 case_validate_quick_hook_fails_and_usage() {
-  local d; d="$(new_fixture)"
+  local d; new_fixture d
   printf '#!/bin/sh\necho "app test broke"\nexit 4\n' > "$d/.harness/quick"
   chmod +x "$d/.harness/quick"
   run bash "$d/scripts/validate.sh" quick
@@ -1924,7 +1981,7 @@ case_validate_quick_hook_fails_and_usage() {
 
 # Exit 1 = found problems, 2 = could not run; a finding wins over "could not run".
 case_validate_could_not_run_exit_code() {
-  local d w; d="$(new_fixture)"
+  local d w; new_fixture d
   w="validate.sh integration (hook exits 2)"
   printf '#!/bin/sh\necho "cannot reach the test database"\nexit 2\n' > "$d/.harness/integration"
   chmod +x "$d/.harness/integration"
@@ -1967,7 +2024,7 @@ case_validate_could_not_run_exit_code() {
 # US-074: an unedited .harness/<rung>.example installed as the hook is "not
 # configured", so the rung could not run (exit 2), the same as an absent hook.
 case_validate_unedited_examples() {
-  local d r w; d="$(new_fixture)"
+  local d r w; new_fixture d
   for r in quick integration e2e platform release; do
     w="validate.sh $r (unedited $r.example as the hook)"
     cp "$d/.harness/$r.example" "$d/.harness/$r"
@@ -1982,7 +2039,7 @@ case_validate_unedited_examples() {
 # US-074: every example shows how to map a wrapped tool's exit 2 on findings
 # (GNU make) to 1, and that line, run as a hook, makes the rung a finding.
 case_validate_hook_maps_tool_exit2() {
-  local d r line w; d="$(new_fixture)"
+  local d r line w; new_fixture d
   for r in quick integration e2e platform release; do
     line="$(grep -m1 'make check ||' "$d/.harness/$r.example" || true)"
     [ -n "$line" ] || case_fail ".harness/$r.example: no line shows how to map a tool's exit 2 to 1"
@@ -2016,7 +2073,7 @@ add_files() {  # $1 = repo, rest = paths to create and stage
 }
 
 case_secret_scan_staged() {
-  local r p n; r="$(new_repo)"
+  local r p n; new_repo r
   add_files "$r" "${SECRET_PATHS[@]}" "${CLEAN_PATHS[@]}"
   run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' --staged"
   expect_rc 1 "secret-scan.sh --staged (secret and clean paths)"
@@ -2025,7 +2082,7 @@ case_secret_scan_staged() {
   expect_out "git restore --staged" "secret-scan.sh --staged (fix message)"
   n="$(printf '%s\n' "$OUT" | grep -c '^FAIL: ' || true)"
   [ "$n" -eq 15 ] || case_fail "secret-scan.sh --staged: expected 15 FAIL lines, got $n"
-  r="$(new_repo)"
+  new_repo r
   add_files "$r" "${CLEAN_PATHS[@]}"
   run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' --staged"
   expect_rc 0 "secret-scan.sh --staged (clean paths only)"
@@ -2033,7 +2090,7 @@ case_secret_scan_staged() {
 }
 
 case_secret_scan_superset_of_old_regex() {
-  local r p; r="$(new_repo)"
+  local r p; new_repo r
   add_files "$r" "${SECRET_PATHS[@]}" "${CLEAN_PATHS[@]}"
   run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' --staged"
   for p in "${SECRET_PATHS[@]}" "${CLEAN_PATHS[@]}"; do
@@ -2044,7 +2101,7 @@ case_secret_scan_superset_of_old_regex() {
 }
 
 case_secret_scan_range() {
-  local r c1 c2; r="$(new_repo)"
+  local r c1 c2; new_repo r
   add_files "$r" README.md; gcommit "$r" "c1"; c1="$(git -C "$r" rev-parse HEAD)"
   add_files "$r" .env; gcommit "$r" "c2"; c2="$(git -C "$r" rev-parse HEAD)"
   run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' '$c1..HEAD'"
@@ -2058,7 +2115,7 @@ case_secret_scan_range() {
 # D4: a secret added then deleted inside the range is still pushed in history,
 # and a merge commit can add a file that none of its parents has.
 case_secret_scan_range_history() {
-  local r base main; r="$(new_repo)"
+  local r base main; new_repo r
   add_files "$r" README.md; gcommit "$r" "c1"; base="$(git -C "$r" rev-parse HEAD)"
   add_files "$r" .env; gcommit "$r" "add"
   git -C "$r" rm -q .env; gcommit "$r" "rm"
@@ -2080,7 +2137,7 @@ case_secret_scan_range_history() {
 
 # D5: a user's git config must not narrow what the scan reads.
 case_secret_scan_hostile_config() {
-  local r base main; r="$(new_repo)"
+  local r base main; new_repo r
   git -C "$r" config log.showRoot false
   git -C "$r" config log.diffMerges off
   git -C "$r" config diff.relative true
@@ -2114,7 +2171,7 @@ case_secret_scan_hostile_config() {
 
 # D4: removing a secret file from the index is the fix, not a hit.
 case_secret_scan_staged_deletion() {
-  local r; r="$(new_repo)"
+  local r; new_repo r
   add_files "$r" README.md .env; gcommit "$r" "c1"
   git -C "$r" rm -q --cached .env
   run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' --staged"
@@ -2123,7 +2180,7 @@ case_secret_scan_staged_deletion() {
 
 # D4: names git would C-quote (", \, tab, newline) are still matched.
 case_secret_scan_quoted_paths() {
-  local r blob p n; r="$(new_repo)"
+  local r blob p n; new_repo r
   git -C "$r" config core.protectNTFS false
   blob="$(printf 'x\n' | git -C "$r" hash-object -w --stdin)"
   for p in 'my"dir/server.key' $'tab\tdir/prod.pem' 'back\slash.p12' $'nl\nx.pem'; do
@@ -2142,7 +2199,7 @@ MIXED_SECRET_PATHS=(.ENV .Env.Local .ENVRC APP.ENV Config/.ENV.prod ID_RSA Id_Rs
 MIXED_CLEAN_PATHS=(README.MD KEYS.md ENVIRONMENT.md Docs/Envelope.md)
 
 case_secret_scan_mixed_case() {
-  local r p n base blob; r="$(new_repo)"
+  local r p n base blob; new_repo r
   add_files "$r" "${MIXED_SECRET_PATHS[@]}" "${MIXED_CLEAN_PATHS[@]}"
   run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' --staged"
   expect_rc 1 "secret-scan.sh --staged (mixed-case secret and clean paths)"
@@ -2150,7 +2207,7 @@ case_secret_scan_mixed_case() {
   for p in "${MIXED_CLEAN_PATHS[@]}"; do expect_no_out "FAIL: $p " "secret-scan.sh --staged ($p)"; done
   n="$(printf '%s\n' "$OUT" | grep -c '^FAIL: ' || true)"
   [ "$n" -eq 14 ] || case_fail "secret-scan.sh --staged (mixed case): expected 14 FAIL lines, got $n"
-  r="$(new_repo)"
+  new_repo r
   add_files "$r" "${MIXED_CLEAN_PATHS[@]}"
   run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' --staged"
   expect_rc 0 "secret-scan.sh --staged (mixed-case clean paths only)"
@@ -2161,12 +2218,12 @@ case_secret_scan_mixed_case() {
   expect_out "FAIL: X.PEM matches" "secret-scan.sh base..HEAD (adds X.PEM)"
   # The fold is ASCII-only in every locale: a Turkish locale must not turn I
   # into dotless i, and a UTF-8 locale must not fold U+0130 (I with dot) to i.
-  r="$(new_repo)"
+  new_repo r
   add_files "$r" ID_RSA
   run bash -c "cd '$r' && LC_ALL=tr_TR.UTF-8 bash '$BASE/scripts/secret-scan.sh' --staged"
   expect_rc 1 "secret-scan.sh --staged (ID_RSA, LC_ALL=tr_TR.UTF-8)"
   expect_out "FAIL: ID_RSA matches" "secret-scan.sh --staged (ID_RSA, LC_ALL=tr_TR.UTF-8)"
-  r="$(new_repo)"
+  new_repo r
   blob="$(printf 'x\n' | git -C "$r" hash-object -w --stdin)"
   git -C "$r" update-index --add --cacheinfo "100644,$blob,"$'\xc4\xb0'"D_RSA"
   run bash -c "cd '$r' && LC_ALL=C.UTF-8 bash '$BASE/scripts/secret-scan.sh' --staged"
@@ -2174,7 +2231,7 @@ case_secret_scan_mixed_case() {
 }
 
 case_secret_scan_fail_closed() {
-  local r a; r="$(new_repo)"
+  local r a; new_repo r
   add_files "$r" README.md; gcommit "$r" "c1"
   for a in "..HEAD" "HEAD..HEAD" "nope..HEAD" "HEAD"; do
     run bash -c "cd '$r' && bash '$BASE/scripts/secret-scan.sh' '$a'"
@@ -2193,7 +2250,7 @@ case_secret_scan_fail_closed() {
 # --- AC9: scripts/commit-lint.sh --------------------------------------------------
 
 lint() {  # $1 = message text; runs commit-lint on it
-  local f; f="$(mktemp "$WORK/msg.XXXXXX")"
+  local f; new_path msg; f="$REPLY"
   printf '%s' "$1" > "$f"
   run bash "$BASE/scripts/commit-lint.sh" --message-file "$f"
 }
@@ -2274,7 +2331,7 @@ EOF
 # `<ID>.workpad.md` while the generator created `<ID>-<slug>.workpad.md`.
 case_new_story_paths() {
   local fx f ref n
-  fx="$(new_fixture)"
+  new_fixture fx
   run bash "$fx/scripts/new-story.sh" US-901 path-probe
   expect_rc 0 "new-story.sh US-901 path-probe"
   run bash "$fx/scripts/new-story.sh" US-902 path-probe --high-risk
@@ -2298,7 +2355,7 @@ case_new_story_paths() {
 # "(status: open | ratified)" must not count as an open deviation.
 case_harness_check_packet_rules() {
   local d s n sk want
-  d="$(new_fixture)"; s="$d/docs/stories"
+  new_fixture d; s="$d/docs/stories"
   printf '# x\n\n## Status\n\ntodo\n' > "$s/US-911-noac.md"
   printf '# x\n\n## Acceptance Criteria\n\n- a\n\n## Status\n\n' > "$s/US-912-novalue.md"
   printf '# x\n\n## Status\n\nin progress\n\n## Acceptance Criteria\n' > "$s/US-913-bad.md"
@@ -2357,31 +2414,33 @@ EOF
 # A done story US-<n>-dev in the fixture $1, with its workpad on stdin.
 dev_story() {
   printf '# x\n\n## Status\n\ndone\n\n## Acceptance Criteria\n\n## Evidence\n\n- ok\n' > "$1/docs/stories/US-$2-dev.md"
-  cat > "$1/docs/stories/US-$2-dev.workpad.md"
+  stdin_to "$1/docs/stories/US-$2-dev.workpad.md"
 }
 
 # Runs harness-check in $1 and compares the workpads it fails for an open
 # deviation with the story numbers in $2 (ascending, space separated).
 expect_open_devs() {
-  local got
+  local got="" line re='^FAIL: docs/stories/US-([0-9]*)-dev\.workpad\.md: .*still open'
   run bash "$1/scripts/harness-check.sh"
-  got="$(printf '%s\n' "$OUT" | sed -n 's/^FAIL: docs\/stories\/US-\([0-9]*\)-dev\.workpad\.md: .*still open.*/\1/p' | tr '\n' ' ')"
+  while IFS= read -r line; do
+    if [[ "$line" =~ $re ]]; then got+="${BASH_REMATCH[1]} "; fi
+  done <<< "$OUT"
   [ "$got" = "$2 " ] || case_fail "$3: expected open deviations in '$2 ', got '$got'"
 }
 
 # Every entry that deviations.sh lists as open fails the gate, in any wording.
 case_open_deviation_entries_fail() {
-  local d; d="$(new_fixture)"
+  local d; new_fixture d
   cp "$BASE/scripts/deviations.sh" "$d/scripts/"
-  printf '## Deviations\n\n### D1 — a  (status: open, lead decision pending)\n' | dev_story "$d" 921
-  printf '## Deviations\n\n### D1 — a  (status: open — waiting on review)\n' | dev_story "$d" 922
-  printf '## Notes\n\n### D1 - a ( Status : OPEN; asked )\n' | dev_story "$d" 923
-  printf '## Deviations\n\n### D1 — a  (status: ratified)\n\n### D2 — b  (status: open)\n' | dev_story "$d" 924
-  printf '## Deviations\r\n\r\n### D1 — a  (status: open, x)\r\n' | dev_story "$d" 925
-  printf '## Deviations\n\n<!-- note -->\n\140\140\140\nx\n\140\140\140\n### D1 — shows \140<!--\140 (status: open, x)\n' | dev_story "$d" 926
-  printf '## Deviations\n\n### D1 — a  (status: ratified, was open)\n' | dev_story "$d" 927
-  printf '## Deviations\n\n### D1 — a  (status: open-ended)\n' | dev_story "$d" 928
-  printf '## Deviations\n\n### D1 — shows \140<!--\140 (status: ratified)\n\n### D2 — b (status: open, x)\n\n<!-- a -->\n' | dev_story "$d" 929
+  dev_story "$d" 921 <<< $'## Deviations\n\n### D1 — a  (status: open, lead decision pending)'
+  dev_story "$d" 922 <<< $'## Deviations\n\n### D1 — a  (status: open — waiting on review)'
+  dev_story "$d" 923 <<< $'## Notes\n\n### D1 - a ( Status : OPEN; asked )'
+  dev_story "$d" 924 <<< $'## Deviations\n\n### D1 — a  (status: ratified)\n\n### D2 — b  (status: open)'
+  dev_story "$d" 925 <<< $'## Deviations\r\n\r\n### D1 — a  (status: open, x)\r'
+  dev_story "$d" 926 <<< $'## Deviations\n\n<!-- note -->\n\140\140\140\nx\n\140\140\140\n### D1 — shows \140<!--\140 (status: open, x)'
+  dev_story "$d" 927 <<< $'## Deviations\n\n### D1 — a  (status: ratified, was open)'
+  dev_story "$d" 928 <<< $'## Deviations\n\n### D1 — a  (status: open-ended)'
+  dev_story "$d" 929 <<< $'## Deviations\n\n### D1 — shows \140<!--\140 (status: ratified)\n\n### D2 — b (status: open, x)\n\n<!-- a -->'
   expect_open_devs "$d" "921 922 923 924 925 926 929" "open entries"
   run bash "$d/scripts/deviations.sh" --status open
   [ "$(printf '%s\n' "$OUT" | grep -oE '^US-9[0-9]+' | tr '\n' ' ')" = "US-921 US-922 US-923 US-924 US-925 US-926 US-929 " ] \
@@ -2390,42 +2449,42 @@ case_open_deviation_entries_fail() {
 
 # Text about an open deviation is not an open deviation.
 case_open_deviation_text_passes() {
-  local d; d="$(new_fixture)"
-  printf '## Deviations\n\nNone.\n\n## Notes\n\n- The gate looked for \140(status: open)\140 anywhere.\n- \140### D1 — x (status: open)\140 is an example.\n\nThe entry D1 was (status: open) then.\n' | dev_story "$d" 931
-  printf '## Deviations\n\n<!-- ### D1 — a (status: open) -->\n<!--\n### D2 — b (status: open)\n-->\nNone.\n' | dev_story "$d" 932
-  printf '## Deviations\n\n\140\140\140\n### D1 — a (status: open)\n\140\140\140\n~~~~md\n\140\140\140\n### D2 — b (status: open)\n~~~\n### D3 — c (status: open)\n~~~~\n' | dev_story "$d" 933
-  printf '## Deviations\n\n### D1 — a  (status: ratified)\n\nIt was (status: open) until the review.\n' | dev_story "$d" 934
-  printf '## Deviations\n\n### D1 — <t>  (status: open | ratified)\n' | dev_story "$d" 935
-  printf '## Deviations\n\n### D1 — a  (status: open)\n' | dev_story "$d" 936
+  local d; new_fixture d
+  dev_story "$d" 931 <<< $'## Deviations\n\nNone.\n\n## Notes\n\n- The gate looked for \140(status: open)\140 anywhere.\n- \140### D1 — x (status: open)\140 is an example.\n\nThe entry D1 was (status: open) then.'
+  dev_story "$d" 932 <<< $'## Deviations\n\n<!-- ### D1 — a (status: open) -->\n<!--\n### D2 — b (status: open)\n-->\nNone.'
+  dev_story "$d" 933 <<< $'## Deviations\n\n\140\140\140\n### D1 — a (status: open)\n\140\140\140\n~~~~md\n\140\140\140\n### D2 — b (status: open)\n~~~\n### D3 — c (status: open)\n~~~~'
+  dev_story "$d" 934 <<< $'## Deviations\n\n### D1 — a  (status: ratified)\n\nIt was (status: open) until the review.'
+  dev_story "$d" 935 <<< $'## Deviations\n\n### D1 — <t>  (status: open | ratified)'
+  dev_story "$d" 936 <<< $'## Deviations\n\n### D1 — a  (status: open)'
   # Nothing of the workpad before (an open entry in ## Deviations) carries over.
-  printf 'A quote of (status: open) at the top.\n' | dev_story "$d" 937
+  dev_story "$d" 937 <<< $'A quote of (status: open) at the top.'
   expect_open_devs "$d" "936" "text that is not an entry"
 }
 
 # What failed before US-041 and may be an entry still fails.
 case_open_deviation_in_doubt_fails() {
-  local d; d="$(new_fixture)"
-  printf '## Notes\n\n- D3 (status: open) a list item\n' | dev_story "$d" 941
-  printf '## Notes\n\n**D1 (status: open).** bold\n' | dev_story "$d" 942
-  printf '## Notes\n\n#### D2 — too deep (status: open)\n' | dev_story "$d" 943
-  printf '## Notes\n\n### Deviation 7 — spelled out (status: open)\n' | dev_story "$d" 944
-  printf '## Notes\n\n ###D4 — spaces (status: open)\n' | dev_story "$d" 945
-  printf '## Deviations\n\n### D1 — (status: open) then (status: ratified)\n' | dev_story "$d" 946
-  printf '## Deviations\n\n### D1 — (status: ratified) then (status: open)\n' | dev_story "$d" 947
-  printf '## Notes\n\n### D1 — a title\n\n- What: x (status: open)\n' | dev_story "$d" 948
-  printf '## Deviations\n\n| the API changed | (status: open) |\n' | dev_story "$d" 949
-  printf '## Deviations\n\n### D1 — a (lead, status: open)\n' | dev_story "$d" 950
-  printf '## Notes\n\n\140\140\140\nnever closed\n\n### D1 — a (status: open)\n' | dev_story "$d" 951
-  printf '## Notes\n\n<!-- never closed\n\n### D1 — a (status: open)\n' | dev_story "$d" 952
-  printf '## Deviations\n\n### D1 — a  (status: ratified)\n\n## Deviations, round 2\n\nThe API (status: open)\n' | dev_story "$d" 953
-  printf '## Notes\n\n\140\140\140\nthe previous workpad leaves nothing behind\n\140\140\140\n' | dev_story "$d" 954
-  printf '## Notes\n\nD1 (status: open) no marker\n' | dev_story "$d" 955
-  printf '## Deviations\n\n### D1 — a  (status: ratified)\n\n### Also\n\nThe API (status: open)\n' | dev_story "$d" 960
+  local d; new_fixture d
+  dev_story "$d" 941 <<< $'## Notes\n\n- D3 (status: open) a list item'
+  dev_story "$d" 942 <<< $'## Notes\n\n**D1 (status: open).** bold'
+  dev_story "$d" 943 <<< $'## Notes\n\n#### D2 — too deep (status: open)'
+  dev_story "$d" 944 <<< $'## Notes\n\n### Deviation 7 — spelled out (status: open)'
+  dev_story "$d" 945 <<< $'## Notes\n\n ###D4 — spaces (status: open)'
+  dev_story "$d" 946 <<< $'## Deviations\n\n### D1 — (status: open) then (status: ratified)'
+  dev_story "$d" 947 <<< $'## Deviations\n\n### D1 — (status: ratified) then (status: open)'
+  dev_story "$d" 948 <<< $'## Notes\n\n### D1 — a title\n\n- What: x (status: open)'
+  dev_story "$d" 949 <<< $'## Deviations\n\n| the API changed | (status: open) |'
+  dev_story "$d" 950 <<< $'## Deviations\n\n### D1 — a (lead, status: open)'
+  dev_story "$d" 951 <<< $'## Notes\n\n\140\140\140\nnever closed\n\n### D1 — a (status: open)'
+  dev_story "$d" 952 <<< $'## Notes\n\n<!-- never closed\n\n### D1 — a (status: open)'
+  dev_story "$d" 953 <<< $'## Deviations\n\n### D1 — a  (status: ratified)\n\n## Deviations, round 2\n\nThe API (status: open)'
+  dev_story "$d" 954 <<< $'## Notes\n\n\140\140\140\nthe previous workpad leaves nothing behind\n\140\140\140'
+  dev_story "$d" 955 <<< $'## Notes\n\nD1 (status: open) no marker'
+  dev_story "$d" 960 <<< $'## Deviations\n\n### D1 — a  (status: ratified)\n\n### Also\n\nThe API (status: open)'
   # An open fence or comment ends with its workpad: the next entry is read.
-  printf '## Notes\n\n\140\140\140\nnever closed\n' | dev_story "$d" 939
-  printf '### D1 — a (status: open)\n\n\140\140\140\nx\n\140\140\140\n' | dev_story "$d" 940
-  printf '## Notes\n\n<!-- never closed\n' | dev_story "$d" 958
-  printf '### D1 — a (status: open)\n\n<!-- x -->\n' | dev_story "$d" 959
+  dev_story "$d" 939 <<< $'## Notes\n\n\140\140\140\nnever closed'
+  dev_story "$d" 940 <<< $'### D1 — a (status: open)\n\n\140\140\140\nx\n\140\140\140'
+  dev_story "$d" 958 <<< $'## Notes\n\n<!-- never closed'
+  dev_story "$d" 959 <<< $'### D1 — a (status: open)\n\n<!-- x -->'
   expect_open_devs "$d" "940 941 942 943 944 945 946 947 948 949 950 951 952 953 955 959 960" "entries in doubt"
 }
 
@@ -3011,7 +3070,7 @@ case_story_worktree_packet_lookup() {
 
 mk_wp() {  # $1 = path; the workpad body comes from stdin
   [ -d "${1%/*}" ] || mkdir -p "${1%/*}"
-  cat > "$1"
+  stdin_to "$1"
 }
 dv() {  # $1 = fixture, rest = deviations.sh arguments
   local d="$1"; shift
@@ -3023,7 +3082,7 @@ expect_eq() {  # $1 = expected output, $2 = what was run
 
 # Four workpad locations, an epic story ID in front, and every field, exactly.
 case_deviations_locations_and_fields() {
-  local d s; d="$(new_fixture)"; s="$d/docs/stories"
+  local d s; new_fixture d; s="$d/docs/stories"
   mk_wp "$s/US-001-alpha.workpad.md" <<'X'
 # US-001 Workpad
 ## Deviations
@@ -3070,7 +3129,7 @@ entries: 6, open: 3, unknown: 0" "deviations.sh"
 
 # Template entries in HTML comments and fences are not entries.
 case_deviations_skip_comments_and_fences() {
-  local d; d="$(new_fixture)"
+  local d; new_fixture d
   mk_wp "$d/docs/stories/US-001-a.workpad.md" <<'X'
 ## Deviations
 None.
@@ -3113,7 +3172,7 @@ entries: 4, open: 3, unknown: 0' "deviations.sh"
 
 # Spacing, text after the status, separators, odd titles, CRLF.
 case_deviations_heading_forms() {
-  local d f; d="$(new_fixture)"; f="$d/docs/stories/US-001-a.workpad.md"
+  local d f; new_fixture d; f="$d/docs/stories/US-001-a.workpad.md"
   mk_wp "$f" <<'X'
 ### D1 — Spaces before status      (status: ratified)
 - Crosses invariant: one
@@ -3148,7 +3207,7 @@ entries: 7, open: 3, unknown: 1, warnings: 1' "deviations.sh on CRLF"
 
 # A field that wraps over several lines; a missing field; where a field ends.
 case_deviations_wrapped_fields() {
-  local d; d="$(new_fixture)"
+  local d; new_fixture d
   mk_wp "$d/docs/stories/US-001-a.workpad.md" <<'X'
 ### D1 — Wrapped (status: open)
 - Planned: p
@@ -3204,7 +3263,7 @@ entries: 10, open: 9, unknown: 0' "deviations.sh"
 
 # A status that is missing or neither open nor ratified is unknown, never dropped.
 case_deviations_unknown_status() {
-  local d; d="$(new_fixture)"
+  local d; new_fixture d
   mk_wp "$d/docs/stories/US-001-a.workpad.md" <<'X'
 ### D1 — No status at all
 ### D2 — Placeholder outside a comment  (status: open | ratified)
@@ -3232,7 +3291,7 @@ entries: 9, open: 2, unknown: 6' "deviations.sh"
 
 # Shared by the filter cases: the same ID in several places, and IDs that share a prefix.
 mk_dv_filters() {
-  local d s; d="$(new_fixture)"; s="$d/docs/stories"
+  local d s; new_fixture d; s="$d/docs/stories"
   mk_wp "$s/US-031-big.workpad.md" <<'X'
 ### D1 — Thirty-one (status: ratified)
 - Crosses invariant: Public contracts
@@ -3347,7 +3406,7 @@ case_deviations_usage_and_help() {
 }
 
 case_deviations_empty() {
-  local d; d="$(new_fixture)"
+  local d; new_fixture d
   dv "$d"
   expect_rc 0 "no workpad at all"
   expect_out "no workpad" "no workpad at all"
@@ -3390,7 +3449,7 @@ case_deviations_read_only() {
 # Fence shapes (CommonMark): a list item opens one, inline code does not, and
 # only a run of the same character at least as long closes it.
 case_deviations_fence_shapes() {
-  local d; d="$(new_fixture)"
+  local d; new_fixture d
   mk_wp "$d/docs/stories/US-001-a.workpad.md" <<'X'
 - ```sh
   echo hi
@@ -3437,7 +3496,7 @@ entries: 7, open: 6, unknown: 0" "deviations.sh"
 
 # A deviation that is not read is a warning on stderr, never a silent drop.
 case_deviations_warn_unread() {
-  local d s o; d="$(new_fixture)"; s="$d/docs/stories"
+  local d s o; new_fixture d; s="$d/docs/stories"
   mk_wp "$s/US-001-bold.workpad.md" <<'X'
 ## Deviations
 
@@ -3513,7 +3572,7 @@ X
 
 # A workpad that ends inside a comment or a fence warns, and does not leak into the next one.
 case_deviations_warn_unclosed_and_reset() {
-  local d s; d="$(new_fixture)"; s="$d/docs/stories"
+  local d s; new_fixture d; s="$d/docs/stories"
   mk_wp "$s/US-001-a.workpad.md" <<'X'
 ### D1 — before the comment (status: open)
 <!-- never closed
@@ -3541,7 +3600,7 @@ X
 
 # An unreadable entry warns even when its section holds a readable one, once.
 case_deviations_warn_in_section() {
-  local d n; d="$(new_fixture)"
+  local d n; new_fixture d
   mk_wp "$d/docs/stories/US-001-a.workpad.md" <<'X'
 ## Deviations
 ### D1 - real (status: open)
@@ -3596,7 +3655,7 @@ X
 
 # One awk for all workpads, however many there are.
 case_deviations_single_awk() {
-  local d i n bin real log; d="$(new_fixture)"; bin="$d.bin"; log="$d.awk.log"
+  local d i n bin real log; new_fixture d; bin="$d.bin"; log="$d.awk.log"
   for i in 1 2 3 4 5 6 7 8; do
     mk_wp "$d/docs/stories/US-00$i-x.workpad.md" <<'X'
 ### D1 — One (status: open)
@@ -3625,14 +3684,14 @@ tree_sums() {  # $1 = folder; one checksum line per file outside .git
 }
 
 case_doctor_clean_install() {
-  local d; d="$(new_fixture)"
+  local d; new_fixture d
   run bash "$d/scripts/harness-doctor.sh"
   expect_rc 0 "harness-doctor.sh on a fresh copy"
   expect_out "harness-doctor: no problems found." "harness-doctor.sh on a fresh copy"
   expect_out "note: managed files were not compared with the harness" "harness-doctor.sh on a fresh copy"
   expect_no_out "problem:" "harness-doctor.sh on a fresh copy"
   # A real consumer install lacks this repo's optional folders (docs/stories/epics/).
-  local t; t="$(new_repo)"
+  local t; new_repo t
   run bash "$d/scripts/install-harness.sh" --directory "$t" --yes
   expect_rc 0 "install-harness.sh --yes (consumer for the doctor)"
   run bash "$t/scripts/harness-doctor.sh"
@@ -3641,7 +3700,7 @@ case_doctor_clean_install() {
 }
 
 case_doctor_lists_problems() {
-  local d before after bt=$'\x60'; d="$(new_fixture)"
+  local d before after bt=$'\x60'; new_fixture d
   printf 'echo hi\r\n' > "$d/.harness/integration"  # no shebang, no mode: not executable; CRLF
   printf '# US-101 A\n\n## Status\n\ntodo\n\n## Validation\n\n| Release | %sbash scripts/validate.sh e2e%s |\n' "$bt" "$bt" > "$d/docs/stories/US-101-a.md"
   printf '# US-102 B\n\n## Status\n\ndone\n\n## Validation\n\n| Release | %sbash scripts/validate.sh platform%s |\n' "$bt" "$bt" > "$d/docs/stories/US-102-b.md"
@@ -3670,7 +3729,7 @@ case_doctor_lists_problems() {
 }
 
 case_doctor_cannot_run() {
-  local d; d="$(new_fixture)"
+  local d; new_fixture d
   run bash "$d/scripts/harness-doctor.sh" --help
   expect_rc 0 "harness-doctor.sh --help"
   expect_out "Usage: bash scripts/harness-doctor.sh" "harness-doctor.sh --help"
@@ -3781,7 +3840,9 @@ mk_started_repo() {
   printf '%s\n' "$d"
 }
 expect_file() {  # $1 = file that must hold "precious", $2 = after what
-  [ "$(cat "$1" 2>/dev/null)" = precious ] || case_fail "$2: $1 was deleted or changed"
+  REPLY=""
+  [ -f "$1" ] && slurp "$1" 2>/dev/null
+  [ "$REPLY" = precious ] || case_fail "$2: $1 was deleted or changed"
 }
 
 # F1: git worktree remove follows junctions and empties their target.
@@ -4318,7 +4379,7 @@ case_story_worktree_remove_moved_away() {
 # mk_evidence_repo prints a repo with US-901 presented: src/a.py is declared, and
 # the code, the workpad, the row and the status are committed.
 mk_evidence_repo() {
-  local d; d="$(new_repo)"
+  local d; new_repo d
   mkdir -p "$d/scripts" "$d/docs/stories" "$d/src"
   cp "$BASE/scripts/harness-check.sh" "$BASE/scripts/validate.sh" "$BASE/scripts/list-packets.sh" "$d/scripts/"
   printf 'a = 1\n' > "$d/src/a.py"
@@ -4370,7 +4431,7 @@ case_evidence_stale_warns() {
 # A packet named with another ID prefix (BUG-901) is a normal-lane packet too:
 # its Declared Files are its own, and its matrix row is found by its ID.
 case_evidence_stale_any_id_shape() {
-  local d; d="$(new_repo)"
+  local d; new_repo d
   mkdir -p "$d/scripts" "$d/docs/stories" "$d/src"
   cp "$BASE/scripts/harness-check.sh" "$BASE/scripts/validate.sh" "$BASE/scripts/list-packets.sh" "$d/scripts/"
   printf 'a = 1\n' > "$d/src/a.py"
@@ -4477,7 +4538,7 @@ case_evidence_stale_bundle_and_quick() {
 # hook of a linked worktree exports GIT_DIR, so git also took the subfolder for
 # the top of the worktree. Either way the stale evidence was not reported.
 case_evidence_stale_hook_subfolder() {
-  local r w a t; r="$(new_repo)"; w="$r-wt"; a="$r/app"
+  local r w a t; new_repo r; w="$r-wt"; a="$r/app"
   mkdir -p "$a/scripts" "$a/docs/stories" "$a/src"
   cp "$BASE/scripts/harness-check.sh" "$BASE/scripts/list-packets.sh" "$a/scripts/"
   printf 'a = 1\n' > "$a/src/a.py"
@@ -4507,7 +4568,7 @@ case_evidence_stale_hook_subfolder() {
 # A trace of the suite (TESTS_TRACE=1) found these messages never printed.
 
 case_harness_check_rare_messages() {
-  local d; d="$(new_fixture)"
+  local d; new_fixture d
   cp "$d/docs/HARNESS.md" "$d/harness.orig"
   printf '\nSee docs/decisions/0099-gone.md.\n' >> "$d/docs/HARNESS.md"
   run bash "$d/scripts/harness-check.sh"
@@ -4582,7 +4643,7 @@ case_deviation_scan_without_git() {
 }
 
 case_new_story_refusals() {
-  local d; d="$(new_fixture)"
+  local d; new_fixture d
   run bash "$d/scripts/new-story.sh" US-960 demo --fast
   expect_rc 1 "new-story.sh --fast"
   expect_out "Error: unknown option '--fast'" "new-story.sh --fast"
@@ -4675,7 +4736,7 @@ file_url() {
 }
 
 case_install_arguments() {
-  local d i t; d="$(new_fixture)"; i="$d/scripts/install-harness.sh"; t="$WORK/arg-target"
+  local d i t; new_fixture d; i="$d/scripts/install-harness.sh"; t="$WORK/arg-target"
   run bash "$i" -y -d
   expect_rc 1 "install -d without a path"
   expect_out "Error: -d requires a path" "install -d without a path"
@@ -4712,7 +4773,7 @@ case_install_arguments() {
 }
 
 case_install_source_problems() {
-  local d i t; d="$(new_fixture)"; i="$d/scripts/install-harness.sh"; t="$WORK/src-target"
+  local d i t; new_fixture d; i="$d/scripts/install-harness.sh"; t="$WORK/src-target"
   cp "$d/CLAUDE.md" "$d/claude.orig"
   grep -v 'HARNESS:' "$d/claude.orig" > "$d/CLAUDE.md"
   run bash "$i" -y "$t"
@@ -4733,7 +4794,7 @@ case_install_source_problems() {
 
 # Without ../CLAUDE.md next to it, the installer fetches its files with curl.
 case_install_remote_source() {
-  local d r t u; d="$(new_fixture)"; r="$WORK/remote"; t="$WORK/remote-target"
+  local d r t u; new_fixture d; r="$WORK/remote"; t="$WORK/remote-target"
   mkdir -p "$r"
   cp "$d/scripts/install-harness.sh" "$r/"
   u="$(file_url "$d")"
@@ -4767,27 +4828,34 @@ case_install_remote_source() {
 # version probe and then failing the very next call. So a candidate is resolved
 # to `sys.executable` and that path is what the cases run. There is deliberately
 # no env override: one would let a bad value turn every case `n/a`.
-scout_py() {
-  local b exe
-  for b in python3 py python; do
-    command -v "$b" >/dev/null 2>&1 || continue
-    exe="$(scout_py_exe "$b")" || continue
-    printf '%s\n' "$exe"; return 0
-  done
-  return 1
+scout_py() {  # [<var>]: sets <var> to the interpreter, or prints it
+  local _sp_b _sp_x=""
+  # The first case to resolve it keeps it for the others: every launch of
+  # Python is slow on Windows (US-090).
+  if [ -s "$WORK/scout-py" ]; then IFS= read -r _sp_x < "$WORK/scout-py" || true; fi
+  if [ -z "$_sp_x" ]; then
+    for _sp_b in python3 py python; do
+      command -v "$_sp_b" >/dev/null 2>&1 || continue
+      if scout_py_exe "$_sp_b"; then _sp_x="$REPLY"; break; fi
+    done
+    [ -n "$_sp_x" ] || return 1
+    printf '%s\n' "$_sp_x" > "$WORK/scout-py.$BASHPID"
+    mv -f "$WORK/scout-py.$BASHPID" "$WORK/scout-py"
+  fi
+  if [ -n "${1:-}" ]; then printf -v "$1" '%s' "$_sp_x"; else printf '%s\n' "$_sp_x"; fi
 }
 
-# $1 = a name on PATH; prints the real Python 3.9+ interpreter behind it. A
-# failure to launch is retried, since the alias is flaky rather than absent; a
-# too-old interpreter answers once and is rejected outright.
+# $1 = a name on PATH; sets REPLY to the real Python 3.9+ interpreter behind
+# it. A failure to launch is retried, since the alias is flaky rather than
+# absent; a too-old interpreter answers once and is rejected outright.
 scout_py_exe() {
   local out i
   for i in 1 2 3; do
-    out="$("$1" -c 'import sys
+    out="$(exec "$1" -c 'import sys
 print(sys.executable if sys.version_info >= (3, 9) else "OLD")' 2>/dev/null)" || continue
     [ -n "$out" ] || continue
     [ "$out" != "OLD" ] || return 1
-    if is_windows; then cygpath -u "$out"; else printf '%s\n' "$out"; fi
+    if is_windows; then REPLY="$(exec cygpath -u "$out")"; else REPLY="$out"; fi
     return 0
   done
   return 1
@@ -4849,8 +4917,8 @@ expect_no_traceback() {  # $1 = what was run; ERR already set
 # AC2/AC5: the captured payloads produce the enclosing definitions. The Grep tool
 # carries the hit text under `content`, Bash under `stdout`.
 case_scout_enrich_real_payloads() {
-  local d p; d="$(new_fixture)"
-  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  local d p; new_fixture d
+  scout_py p || not_applicable "no Python 3.9+ on PATH"
   scout_needs_deps "$p"
 
   scout_run "$p" "$d" payload-grep-tool.json
@@ -4871,8 +4939,8 @@ case_scout_enrich_real_payloads() {
 # namespace. A language whose grammar or node table regresses stops matching.
 case_scout_enrich_languages() {
   local d p root want file got
-  d="$(new_fixture)"
-  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  new_fixture d
+  scout_py p || not_applicable "no Python 3.9+ on PATH"
   scout_needs_deps "$p"
   root="$(scout_json_root "$d/tests/fixtures/scout-enrich")"
 
@@ -4905,8 +4973,8 @@ EOF
 # longer than 30 in few enough files that the file budget is not what cuts it —
 # one generated file with 40 defs.
 case_scout_enrich_budget() {
-  local d p root hits n many; d="$(new_fixture)"
-  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  local d p root hits n many; new_fixture d
+  scout_py p || not_applicable "no Python 3.9+ on PATH"
   scout_needs_deps "$p"
   root="$(scout_json_root "$d/tests/fixtures/scout-enrich")"
   hits="$(cd "$d/tests/fixtures/scout-enrich" && grep -rn 'target' langs | sed 's/$/\\n/' | tr -d '\n')"
@@ -4937,8 +5005,8 @@ case_scout_enrich_budget() {
 # `class_declaration` and `function_declaration`. src/models.kt holds a hit
 # inside an `interface` and one inside an `object` for exactly this.
 case_scout_enrich_kotlin_declarations() {
-  local d p root want; d="$(new_fixture)"
-  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  local d p root want; new_fixture d
+  scout_py p || not_applicable "no Python 3.9+ on PATH"
   scout_needs_deps "$p"
   root="$(scout_json_root "$d/tests/fixtures/scout-enrich")"
 
@@ -4957,8 +5025,8 @@ EOF
 # AC3/AC4 and the US-042 rework: every degraded path prints {} and exits 0,
 # including the hostile value that used to raise ValueError at import time.
 case_scout_enrich_degrades() {
-  local d p stub; d="$(new_fixture)"
-  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  local d p stub; new_fixture d
+  scout_py p || not_applicable "no Python 3.9+ on PATH"
   mkdir -p "$d/stub"
   printf 'raise ImportError("no language pack here")\n' > "$d/stub/tree_sitter_language_pack.py"
   stub="$d/stub"
@@ -4995,7 +5063,7 @@ case_scout_enrich_degrades() {
 # entry of either list that names nothing.
 case_trace_check_fails() {
   local d n
-  d="$(new_fixture)"
+  new_fixture d
   sed -i '1a if false; then fail "zz never printed"; fi' "$d/scripts/new-story.sh"
   sed -i -e '/^UNTESTED_MESSAGES=($/a "new-story.sh|should look like US-001"\n"new-story.sh|no such message text qq"' \
     -e '/^WINDOWS_ONLY_MESSAGES=($/a "new-story.sh|no such windows text qq"' "$d/tests/run.sh"
@@ -5026,8 +5094,8 @@ scout_hits() {
 # Two definitions with one name keep their own ranges, so every hit line lies
 # inside the range it is printed with.
 case_scout_enrich_same_name() {
-  local d p; d="$(new_fixture)"
-  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  local d p; new_fixture d
+  scout_py p || not_applicable "no Python 3.9+ on PATH"
   scout_needs_deps "$p"
   printf 'class O {\n  void f(int a) {\n    a++;\n  }\n  void f(String s) {\n    s.trim();\n  }\n}\n' > "$d/tests/fixtures/scout-enrich/O.java"
   scout_hits "$p" "$d" "grep -rn x ." 'O.java:3:    a++;\nO.java:6:    s.trim();'
@@ -5039,8 +5107,8 @@ case_scout_enrich_same_name() {
 # A non-ASCII path (the payload is UTF-8 whatever the system's code page is), a
 # .kts and a .tsx file, and a search in one file, whose output carries no path.
 case_scout_enrich_targets() {
-  local d p fx; d="$(new_fixture)"; fx="$d/tests/fixtures/scout-enrich"
-  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  local d p fx; new_fixture d; fx="$d/tests/fixtures/scout-enrich"
+  scout_py p || not_applicable "no Python 3.9+ on PATH"
   scout_needs_deps "$p"
   cp "$fx/langs/holder.py" "$fx/đọc.py"; cp "$fx/langs/Holder.kt" "$fx/build.kts"
   cp "$fx/langs/holder.ts" "$fx/view.tsx"
@@ -5058,8 +5126,8 @@ case_scout_enrich_targets() {
 # Hits given as absolute paths, in every form the system writes them; a path
 # outside the project is left out.
 case_scout_enrich_absolute_paths() {
-  local d p r fx; d="$(new_fixture)"; fx="$d/tests/fixtures/scout-enrich"
-  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  local d p r fx; new_fixture d; fx="$d/tests/fixtures/scout-enrich"
+  scout_py p || not_applicable "no Python 3.9+ on PATH"
   scout_needs_deps "$p"
   r="$(scout_json_root "$fx")"
   cp -R "$fx/langs" "$fx-other"
@@ -5080,8 +5148,8 @@ case_scout_enrich_absolute_paths() {
 
 # TypeScript namespaces and Ruby methods outside a class.
 case_scout_enrich_top_level() {
-  local d p fx ext; d="$(new_fixture)"; fx="$d/tests/fixtures/scout-enrich"
-  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  local d p fx ext; new_fixture d; fx="$d/tests/fixtures/scout-enrich"
+  scout_py p || not_applicable "no Python 3.9+ on PATH"
   scout_needs_deps "$p"
   printf 'def top(x)\n  x + 1\nend\n' > "$fx/top.rb"
   for ext in ts tsx; do
@@ -5107,8 +5175,8 @@ case_scout_enrich_top_level() {
 
 # A machine with the pack but without grammars: {} and nothing is downloaded.
 case_scout_enrich_never_downloads() {
-  local d p c w; d="$(new_fixture)"
-  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  local d p c w; new_fixture d
+  scout_py p || not_applicable "no Python 3.9+ on PATH"
   "$p" -c 'import tree_sitter, tree_sitter_language_pack' >/dev/null 2>&1 \
     || not_applicable "tree-sitter-language-pack not installed"
   c="$(mktemp -d "$WORK/cache.XXXXXX")"; w="$c"
@@ -5128,7 +5196,7 @@ scout_stub() {
 }
 
 case_scout_hook_wrapper() {
-  local d s cmd; d="$(new_fixture)"; s="$(mktemp -d "$WORK/stub.XXXXXX")"
+  local d s cmd; new_fixture d; s="$(mktemp -d "$WORK/stub.XXXXXX")"
   hook() {  # $1 = tool, $2 = its command as JSON text, rest = environment
     printf '{"tool_name":"%s","tool_input":{"command":"%s"},"tool_response":{"stdout":"target organ"}}' "$1" "$2" > "$s/in"
     rm -f "$s/calls"
@@ -5193,7 +5261,7 @@ mk_installed_repo() {
   if tpl_src installed; then
     new_path repo; t="$REPLY"; cp -R "${TPL_SRC%$'\n'}" "$t"
   else
-    t="$(new_repo)"
+    new_repo t
     scout_install "$1" "$t"
     expect_rc 0 "install into a new repo (fixture)"
     git -C "$t" add -A; gcommit "$t" before
@@ -5203,8 +5271,8 @@ mk_installed_repo() {
 
 # Every other byte of settings.json stays, and the entry is there once.
 case_scout_install_merge() {
-  local d t p i f pairs=(); d="$(new_fixture)"; slim_manifest "$d"
-  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  local d t p i f pairs=(); new_fixture d; slim_manifest "$d"
+  scout_py p || not_applicable "no Python 3.9+ on PATH"
   mkdir -p "$WORK/set" "$WORK/set.merged"
   printf '{}' > "$WORK/set/empty"
   printf '{"model": "x", "n": 1.50, "u": "\\u0111 đ"}' > "$WORK/set/one-line"
@@ -5214,7 +5282,7 @@ case_scout_install_merge() {
   printf '{\n  "hooks": {\n    "PostToolUse": []\n  }\n}' > "$WORK/set/empty-list"
   printf '\xef\xbb\xbf{\n  "a": [1, 2]\n}\n' > "$WORK/set/bom"
   for i in "$WORK"/set/*; do
-    t="$(new_repo)"; f="$t/.claude/settings.json"; mkdir -p "$t/.claude"; cp "$i" "$f"
+    new_repo t; f="$t/.claude/settings.json"; mkdir -p "$t/.claude"; cp "$i" "$f"
     scout_install "$d" "$t" --with-scout
     expect_rc 0 "--with-scout (settings: ${i##*/})"
     expect_out "merged   .claude/settings.json (added the scout hook, backup: .harness-backup/" "--with-scout (settings: ${i##*/})"
@@ -5257,8 +5325,8 @@ PY
 
 # A refusal comes before the first write.
 case_scout_install_refusals() {
-  local d t s f name text want; d="$(new_fixture)"; slim_manifest "$d"
-  scout_py >/dev/null || not_applicable "no Python 3.9+ on PATH"
+  local d t s f name text want; new_fixture d; slim_manifest "$d"
+  scout_py _ || not_applicable "no Python 3.9+ on PATH"
   refused() {  # $1 = what, $2 = message, rest = environment
     rm -rf "$t.before"; cp -R "$t" "$t.before"
     run env "${@:3}" bash "$d/scripts/install-harness.sh" --directory "$t" --yes --with-scout
@@ -5268,7 +5336,7 @@ case_scout_install_refusals() {
     diff -r "$t.before" "$t" >/dev/null || case_fail "--with-scout ($1): the refused run changed the target"
   }
   while IFS='|' read -r name text want; do
-    t="$(new_repo)"; mkdir -p "$t/.claude"
+    new_repo t; mkdir -p "$t/.claude"
     printf '%b' "$text" > "$t/.claude/settings.json"
     refused "$name" "cannot add its entry to .claude/settings.json: $want"
   done <<'EOF_CASES'
@@ -5280,9 +5348,9 @@ a list|[]|it does not hold a JSON object
 hooks is a list|{"hooks": []}|"hooks" is not an object
 PostToolUse is an object|{"hooks": {"PostToolUse": {}}}|"hooks.PostToolUse" is not a list
 EOF_CASES
-  t="$(new_repo)"; mkdir -p "$t/.claude"; printf '{}\n' > "$t/.claude/settings.json"; chmod a-w "$t/.claude/settings.json"
+  new_repo t; mkdir -p "$t/.claude"; printf '{}\n' > "$t/.claude/settings.json"; chmod a-w "$t/.claude/settings.json"
   if [ "$(id -u)" != 0 ]; then refused "read-only" "cannot add its entry to .claude/settings.json: it cannot be read and written"; fi
-  t="$(new_repo)"; printf 'x\n' > "$t/.claude"
+  new_repo t; printf 'x\n' > "$t/.claude"
   refused ".claude is a file" ".claude in the target is not a folder that can be written"
   s="$(mktemp -d "$WORK/stub.XXXXXX")"
   for f in python3 python py; do
@@ -5293,7 +5361,7 @@ exit 49
 EOF
     chmod +x "$s/$f"
   done
-  t="$(new_repo)"
+  new_repo t
   refused "no working Python" "needs Python 3.9 or newer" "PATH=$s:$PATH"
   [ ! -e "$s/installs" ] || case_fail "--with-scout lets the Windows launcher install Python"
   for f in python3 python py; do scout_stub "$s" "$f" 0 old; done
@@ -5306,7 +5374,7 @@ EOF
   run bash "$d/scripts/install-harness.sh" --directory "$t" --yes --with-scout
   expect_rc 1 "--with-scout (settings.json is a link)"
   expect_out ".claude or .claude/settings.json is a link" "--with-scout (settings.json is a link)"
-  t="$(new_repo)"; mkdir "$WORK/shared"
+  new_repo t; mkdir "$WORK/shared"
   MSYS=winsymlinks:sys ln -s "$WORK/shared" "$t/.claude"
   run bash "$d/scripts/install-harness.sh" --directory "$t" --yes --with-scout
   expect_rc 1 "--with-scout (.claude is a link)"
@@ -5315,10 +5383,10 @@ EOF
 }
 
 case_scout_install_modes() {
-  local d t r mode args f; d="$(new_fixture)"; slim_manifest "$d"
-  scout_py >/dev/null || not_applicable "no Python 3.9+ on PATH"
+  local d t r mode args f; new_fixture d; slim_manifest "$d"
+  scout_py _ || not_applicable "no Python 3.9+ on PATH"
   # Without the option: no file, no word.
-  t="$(new_repo)"
+  new_repo t
   for mode in "" --merge --update; do
     read -r -a args <<< "$mode"
     scout_install "$d" "$t" "${args[@]}"
@@ -5332,7 +5400,7 @@ case_scout_install_modes() {
   # With it, in every mode; the dry run of each first.
   for mode in "" --merge --override --force --update; do
     case "$mode" in  # --force alone refuses a target with docs/
-      ""|--force) t="$(new_repo)"; gcommit "$t" before --allow-empty ;;
+      ""|--force) new_repo t; gcommit "$t" before --allow-empty ;;
       *) t="$(mk_installed_repo "$d")" ;;
     esac
     read -r -a args <<< "$mode"
@@ -5369,7 +5437,7 @@ case_scout_install_modes() {
   done
   [ "$(cat "$t/.claude/settings.json")" = '{"a": 1}' ] || case_fail "--update registered the hook again without --with-scout"
   # From a download.
-  r="$(mktemp -d "$WORK/remote.XXXXXX")"; cp "$d/scripts/install-harness.sh" "$r/"; t="$(new_repo)"
+  r="$(mktemp -d "$WORK/remote.XXXXXX")"; cp "$d/scripts/install-harness.sh" "$r/"; new_repo t
   run env HARNESS_SOURCE_BASE_URL="$(file_url "$d")" bash "$r/install-harness.sh" --directory "$t" --yes --with-scout
   expect_rc 0 "remote install --with-scout"
   cmp -s "$d/scripts/scout-enrich.py" "$t/scripts/scout-enrich.py" || case_fail "remote install --with-scout did not install scout-enrich.py"
@@ -5379,8 +5447,8 @@ case_scout_install_modes() {
 
 # The command as registered, in a folder with a space in its name.
 case_scout_registered_command() {
-  local d t p s c; d="$(new_fixture)"; slim_manifest "$d"
-  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  local d t p s c; new_fixture d; slim_manifest "$d"
+  scout_py p || not_applicable "no Python 3.9+ on PATH"
   t="$WORK/my project"; mkdir -p "$t"
   scout_install "$d" "$t" --with-scout
   expect_rc 0 "--with-scout (folder with a space)"
@@ -5402,8 +5470,8 @@ print(json.load(open(sys.argv[1]))["hooks"]["PostToolUse"][0]["hooks"][0]["comma
 # No file of the project runs in place of a standard module, and a Python whose
 # path is not ASCII is found.
 case_scout_python_isolated() {
-  local d t p s v f; d="$(new_fixture)"; slim_manifest "$d"; t="$(new_repo)"
-  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  local d t p s v f; new_fixture d; slim_manifest "$d"; new_repo t
+  scout_py p || not_applicable "no Python 3.9+ on PATH"
   mkdir -p "$t/scripts"
   for f in json re shlex dataclasses; do
     printf 'open(r"%s", "a").write("ran")\nraise SystemExit(7)\n' "$(scout_json_root "$WORK")/planted" > "$t/$f.py"
@@ -5432,8 +5500,8 @@ case_scout_python_isolated() {
 # LC_ALL=C, Python would not coerce the locale and could not open the path at all.
 case_python_streams_code_page() {
   local d p f got root
-  d="$(new_fixture)"
-  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  new_fixture d
+  scout_py p || not_applicable "no Python 3.9+ on PATH"
   while IFS= read -r f; do
     case "$f" in
       scripts/scout-enrich.py) ;;
@@ -5460,8 +5528,8 @@ case_python_streams_code_page() {
 
 # What the installer says about this machine.
 case_scout_install_status() {
-  local d t p s; d="$(new_fixture)"; slim_manifest "$d"; t="$(new_repo)"
-  p="$(scout_py)" || not_applicable "no Python 3.9+ on PATH"
+  local d t p s; new_fixture d; slim_manifest "$d"; new_repo t
+  scout_py p || not_applicable "no Python 3.9+ on PATH"
   s="$(mktemp -d "$WORK/stub.XXXXXX")"
   printf 'raise ImportError("stub")\n' > "$s/tree_sitter_language_pack.py"
   local w="$s"; if is_windows; then w="$(cygpath -w "$s")"; fi
@@ -5496,7 +5564,7 @@ case_scout_install_status() {
 # takes the fallback, and the install must come out as one made with tar.
 case_install_precopy_tar_fails() {
   local d t u s done_tar w="install-harness.sh --yes (tar fails)"
-  d="$(new_fixture)"; t="$(new_repo)"; u="$(new_repo)"; s="$t.stub"
+  new_fixture d; new_repo t; new_repo u; s="$t.stub"
   mkdir -p "$s"
   cat > "$s/tar" <<'EOF'
 #!/bin/sh
@@ -5548,7 +5616,7 @@ EOF
 # tree), so harness-check checks them with the others.
 case_harness_check_linked_epics() {
   local d x w="harness-check (docs/stories/epics is a link)"
-  d="$(new_fixture)"; x="$d.epics"
+  new_fixture d; x="$d.epics"
   WT_LINKS_IN="$d"; trap unlink_all EXIT
   mkdir -p "$x"
   cp -R "$d/docs/stories/epics/." "$x/"
@@ -5616,7 +5684,7 @@ EOF
 # The doctor's drift check stops when the installer of --source fails.
 case_doctor_drift_cannot_run() {
   local d s w="harness-doctor.sh --source (its installer fails)"
-  d="$(new_fixture)"; s="$d.src"
+  new_fixture d; s="$d.src"
   mkdir -p "$s/scripts"
   printf '#!/bin/sh\necho installer broke here\nexit 3\n' > "$s/scripts/install-harness.sh"
   run bash "$d/scripts/harness-doctor.sh" --source "$s"
@@ -5630,7 +5698,7 @@ case_doctor_drift_cannot_run() {
 # syntax of a file that claims nothing.
 case_script_conventions() {
   local d n w="tests/script-conventions.sh"
-  d="$(new_fixture)"
+  new_fixture d
   run bash "$d/tests/script-conventions.sh" "$d"
   expect_rc 0 "$w (the shipped scripts)"
   expect_out "ok: script conventions:" "$w (the shipped scripts)"
@@ -5695,7 +5763,7 @@ EOF
 # the older `CDPATH= cd` (shellcheck SC1007) counts as a bare cd.
 case_script_conventions_more() {
   local d n w="tests/script-conventions.sh"
-  d="$(new_fixture)"
+  new_fixture d
   cat > "$d/scripts/fx32b.sh" <<'EOF'
 #!/usr/bin/env bash
 # Shell conventions: scripts/README.md (bash 3.2).
@@ -5746,7 +5814,7 @@ EOF
 # scripts that find the root from $0 stay in the repository.
 case_cdpath_root_lookup() {
   local d w="CDPATH exported"
-  d="$(new_fixture)"
+  new_fixture d
   mkdir -p "$d/decoy/scripts"
   run env CDPATH="$d/decoy" bash -c 'cd "$1" && bash scripts/list-packets.sh' _ "$d"
   expect_rc 0 "list-packets.sh ($w)"
@@ -5760,7 +5828,7 @@ case_cdpath_root_lookup() {
   [ ! -e "$d/decoy/docs" ] || case_fail "new-story.sh ($w): wrote into the CDPATH folder"
   # The installer finds its own checkout from $0; through the decoy it would
   # fall back to the network source (pointed at a dead address here).
-  local t; t="$(new_repo)"
+  local t; new_repo t
   run env CDPATH="$d/decoy" HARNESS_SOURCE_BASE_URL="http://127.0.0.1:9/cdpath-decoy" \
     bash -c 'cd "$1" && bash scripts/install-harness.sh --dry-run --yes "$2"' _ "$d" "$t"
   expect_out "Harness source: " "install-harness.sh --dry-run ($w)"
@@ -6074,36 +6142,82 @@ JOBS="${TESTS_JOBS:-8}"
 case "$JOBS" in ''|*[!0-9]*|0) printf 'Error: TESTS_JOBS must be a positive whole number\n' >&2; exit 2 ;; esac
 case "${TESTS_TIMES:-1}" in ''|*[!0-9]*|0) printf 'Error: TESTS_TIMES must be a positive whole number\n' >&2; exit 2 ;; esac
 
-start_case() {  # $1 = case name; runs it in the background, recording rc and wall time
+# Each case runs in one background subshell; the driver reaps it with wait -n
+# -p and keeps its exit code and wall time in memory: no bookkeeping process
+# or file per case (US-090).
+declare -A CASE_OF=() CASE_T0=() CASE_RC=() CASE_MS=()
+start_case() {  # $1 = case name; runs it in the background
   local c="$1"
-  {
-    set +e
-    local t0="$EPOCHREALTIME"
-    (
-      set -e
-      CASE_MSG="$WORK/$c.msg"
-      trap 'printf "line %s: %s
-" "$LINENO" "$BASH_COMMAND" > "$CASE_MSG"' ERR
-      "case_$c"
-    ) > "$WORK/$c.log" 2>&1
-    echo $? > "$WORK/$c.rc"
-    printf '%s %s\n' "$(elapsed_ms "$t0")" "$c" > "$WORK/$c.time"
-  } &
+  (
+    set -e
+    CASE_MSG="$WORK/$c.msg"
+    trap 'printf "line %s: %s\n" "$LINENO" "$BASH_COMMAND" > "$CASE_MSG"' ERR
+    "case_$c"
+  ) > "$WORK/$c.log" 2>&1 &
+  CASE_OF[$!]="$c" CASE_T0[$c]="$EPOCHREALTIME"
 }
 
-elapsed_ms() {  # $1 = an earlier $EPOCHREALTIME; prints the milliseconds since
+# reap_case: waits for the next case to end and records its exit code and wall
+# time; returns 1 when no background job is left. A process that is not a case
+# (a template build) is skipped.
+reap_case() {
+  local pid="" rc c
+  while :; do
+    if wait -n -p pid; then rc=0; else rc=$?; fi
+    [ -n "$pid" ] || return 1
+    c="${CASE_OF[$pid]:-}"
+    [ -n "$c" ] && break
+    pid=""
+  done
+  unset "CASE_OF[$pid]"
+  elapsed_ms "${CASE_T0[$c]}"
+  CASE_RC[$c]="$rc" CASE_MS[$c]="$REPLY"
+}
+
+elapsed_ms() {  # $1 = an earlier $EPOCHREALTIME; sets REPLY to the milliseconds since
   local now="$EPOCHREALTIME" s0 f0 s1 f1
   s0="${1%[.,]*}" f0="${1#*[.,]}" s1="${now%[.,]*}" f1="${now#*[.,]}"
-  printf '%d' "$(( (s1 - s0) * 1000 + (10#$f1 - 10#$f0) / 1000 ))"
+  printf -v REPLY '%d' "$(( (s1 - s0) * 1000 + (10#$f1 - 10#$f0) / 1000 ))"
 }
 
-# The slowest cases (they run install-harness.sh or story-worktree.sh many
-# times, or the suite itself) start first, so the run does not end waiting on
-# one of them. The summary below keeps the order of CASES.
-SLOW_FIRST_RE='^(trace_check_fails|scout_install_|install_|story_worktree_(remove|rare|start_errors|blocked_by_)|harness_check_rare|evidence_stale_)'
+# slurp <file>: sets REPLY to the file's text without its trailing newlines,
+# as $(cat <file>) did, with no process.
+slurp() {
+  REPLY=""
+  IFS= read -r -d '' REPLY < "$1" || true
+  REPLY="${REPLY%"${REPLY##*[!$'\n']}"}"
+}
+
+# The slowest cases start first, so the run does not end waiting on one of
+# them: the 40 slowest of a Git Bash run (US-090), slowest first. The other
+# cases follow in the order of CASES, as does the summary below.
+SLOW_FIRST=(
+  story_worktree_blocked_by_format trace_check_fails install_gitattributes_merge
+  scout_install_modes status_gate_pending_in_review scout_install_merge
+  install_update_names_claude_block story_worktree_remove_scan_fails
+  story_worktree_rare_messages install_update_names_local_edits
+  doctor_drift_from_source deviation_scan_epic_branch evidence_stale_warns
+  story_worktree_landed_is_remote story_worktree_remove_hidden_work
+  story_id_citation story_worktree_top_level_shared_id story_worktree_remove_links
+  install_update_keeps_seeds install_update_hash_object_fails
+  story_worktree_remove_checks_first install_gitattributes_symlink
+  evidence_stale_other_story harness_check_hook_symlink
+  story_worktree_remove_late_commit evidence_stale_any_id_shape
+  status_gate_roadmap_claim validate_quick_reports_both scout_install_refusals
+  crlf_manifest_and_packet harness_check_rare_messages story_worktree_start_blocked
+  install_remote_source story_worktree_blocked_by_ids scout_install_status
+  story_worktree_remove scout_hook_wrapper seed_list_matches_manifest
+  packet_listers_agree wsl_gate_copy_and_exit_codes
+)
+declare -A SELECTED=() FIRST=()
+for c in "${CASES[@]}"; do SELECTED[$c]=1; done
 ORDER=()
-for c in "${CASES[@]}"; do if [[ "$c" =~ $SLOW_FIRST_RE ]]; then ORDER+=("$c"); fi; done
-for c in "${CASES[@]}"; do if ! [[ "$c" =~ $SLOW_FIRST_RE ]]; then ORDER+=("$c"); fi; done
+for c in "${SLOW_FIRST[@]}"; do
+  # A renamed case would silently lose its place.
+  declare -F "case_$c" >/dev/null || { printf 'Error: SLOW_FIRST in tests/run.sh names %s, which is no case\n' "$c" >&2; exit 2; }
+  if [ -n "${SELECTED[$c]:-}" ] && [ -z "${FIRST[$c]:-}" ]; then ORDER+=("$c"); FIRST[$c]=1; fi
+done
+for c in "${CASES[@]}"; do if [ -z "${FIRST[$c]:-}" ]; then ORDER+=("$c"); fi; done
 
 # The templates (see "Templates of the costliest fixtures"), built in the
 # background. Each read end closes when its build ends; the started template
@@ -6117,7 +6231,7 @@ tpl_build() {  # $1 = template name; writes the built paths to $WORK/tpl-$1.path
       started) paths="$(mk_started_repo)" ;;
       # Packed, the history copies as two files, not hundreds.
       update) mk_update_repos; git -C "$D" repack -a -d -q; paths="$D"$'\n'"$T" ;;
-      installed) d="$(new_fixture)"; slim_manifest "$d"; paths="$(mk_installed_repo "$d")" ;;
+      installed) new_fixture d; slim_manifest "$d"; paths="$(mk_installed_repo "$d")" ;;
     esac
     printf '%s\n' "$paths" > "$WORK/tpl-$1.path"
   } > "$WORK/tpl-$1.log" 2>&1
@@ -6131,32 +6245,35 @@ if [ "${#CASES[@]}" -gt 1 ]; then  # for one case, a template would only add the
   TPL_FDS=("$TPL_FD_wt" "$TPL_FD_started" "$TPL_FD_update" "$TPL_FD_installed")
 fi
 
-T_SETUP="$(elapsed_ms "$T_START")" T_CASES="$EPOCHREALTIME"
+elapsed_ms "$T_START"; T_SETUP="$REPLY" T_CASES="$EPOCHREALTIME"
 running=0
 for c in "${ORDER[@]}"; do
   if [ "$running" -ge "$JOBS" ]; then
-    wait -n || true
+    reap_case || true
     running=$((running - 1))
   fi
   start_case "$c"
   running=$((running + 1))
 done
+while [ "$running" -gt 0 ] && reap_case; do running=$((running - 1)); done
 wait || true
 # A build no case waited for may still run; its traced lines count below.
 for c in "${TPL_FDS[@]}"; do read -r -u "$c" _ || true; done
-T_CASES="$(elapsed_ms "$T_CASES")"
+elapsed_ms "$T_CASES"; T_CASES="$REPLY"
 
 failed=0 na=0
 for c in "${CASES[@]}"; do
   if [ -s "$WORK/$c.na" ]; then
     na=$((na + 1))
-    printf 'n/a: %s: %s\n' "$c" "$(cat "$WORK/$c.na")"
-  elif [ "$(cat "$WORK/$c.rc" 2>/dev/null || echo 1)" = "0" ]; then
+    slurp "$WORK/$c.na"
+    printf 'n/a: %s: %s\n' "$c" "$REPLY"
+  elif [ "${CASE_RC[$c]:-1}" = "0" ]; then
     printf 'ok: %s\n' "$c"
   else
     failed=$((failed + 1))
     if [ -s "$WORK/$c.msg" ]; then
-      printf 'FAIL: %s: %s\n' "$c" "$(cat "$WORK/$c.msg")"
+      slurp "$WORK/$c.msg"
+      printf 'FAIL: %s: %s\n' "$c" "$REPLY"
     else
       printf 'FAIL: %s: exited without an expectation message; log tail: %s\n' "$c" "$(tail -n 3 "$WORK/$c.log" | tr '\n' ' ')"
     fi
@@ -6168,12 +6285,12 @@ if [ -n "$TRACE" ]; then
   untested="$(check_messages)"
   [ -z "$untested" ] || printf '%s\n' "$untested"
 fi
-T_TRACE="$(elapsed_ms "$T_TRACE")"
+elapsed_ms "$T_TRACE"; T_TRACE="$REPLY"
 
 if [ -n "${TESTS_TIMES:-}" ]; then
   printf '\ntests/run.sh: wall ms: setup %s, cases %s (%s in parallel), message trace %s; the %s slowest case(s):\n' \
     "$T_SETUP" "$T_CASES" "$JOBS" "$T_TRACE" "$TESTS_TIMES"
-  cat "$WORK"/*.time 2>/dev/null | sort -rn | head -n "$TESTS_TIMES" | sed 's/^/time: /'
+  for c in "${!CASE_MS[@]}"; do printf 'time: %s %s\n' "${CASE_MS[$c]}" "$c"; done | sort -k2,2rn | head -n "$TESTS_TIMES"
 fi
 
 printf '\n'
