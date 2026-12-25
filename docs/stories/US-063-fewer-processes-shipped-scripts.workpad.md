@@ -29,7 +29,7 @@
 
 ## Validation
 
-- [ ] `bash scripts/validate.sh quick` — rung green, message trace clean
+- [x] `bash scripts/validate.sh quick` — rung green, message trace clean
 - [x] differential scenarios, base vs branch — same stdout, stderr, exit, tree
 - [x] traced full run — external commands per script
 
@@ -249,6 +249,11 @@ backlog.
   `5852d48` → `ee86268`, `4f3bbb4` → `ebf1c6d` (same scripts); the old ids are cited
   where a run used them. No bash 3.2 is on this machine and no CI job runs one:
   the 3.2 compatibility is checked by reading, not by a run.
+- 2026-12-25: rebased onto local main `f6f0da6` (the other session's fixes landed
+  first, by agreement), no conflict. `validate.sh quick` green: 156 passed, 1 n/a.
+  Status `in_progress → human_review`: D1 ratified, evidence written, rung green.
+  Open for the human: a failed install can leave more new files than before (all
+  new files are copied before the loop); output and exit code are unchanged.
 - The machine is near its handle limit (about 1.89M System handles, WSL refuses
   to start): AC7 waits for a reboot. Iterate with `TESTS_ONLY`.
 

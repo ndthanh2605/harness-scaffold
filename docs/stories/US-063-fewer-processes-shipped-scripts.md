@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+human_review
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -170,10 +170,12 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-- Commits (rebased onto local main `9568f29`): `25b1191` (start, base profile),
-  `8648498` (cuts), `ee86268` (new files copied before the loop logs them),
-  `ebf1c6d` (differential, after profile), `4f89385` (A/B, D1), `7e6efec`
-  (budgets declared for shellcheck).
+- Commits (rebased onto local main `f6f0da6`): `afeaffa` (start, base profile),
+  `4a9a1e5` (cuts), `3719db3` (new files copied before the loop logs them),
+  `cca52f3` (differential, after profile), `5cb74ca` (A/B, D1), `6f39ab5` (budgets
+  declared for shellcheck), `577d570` (evidence), `98154e0` (supervise fixes: bash
+  3.2, linked epics; D1 ratified). Measurements ran on the pre-rebase ids the workpad
+  names; the scripts were the same.
 - AC1: workpad `## Profile (AC1)`: 11,050 external commands from the shipped
   scripts in a traced full run at `63287d1`, per script, command and line;
   real 7m48.3s, user 4m12.9s, sys 14m23.3s.
@@ -200,10 +202,14 @@ embed execution state in this packet — keep the packet a stable contract.
   −20.2% and −9.8% (mean −15.4%, 8m02.8s → 6m48.7s). 2m00s is not reached (4m49s
   over); any gain from the exclusion is within the drift between runs, at most small. Follow-up filed. Proof method differs from
   the plan: deviation D1 in the workpad.
-- After the rebase onto `9568f29` (`bash scripts/validate.sh quick`,
-  `TMPDIR=/f/harness-tmp`): 156 passed, 1 n/a, no case failed. The rung is red only
-  on items of other stories on local main: seven message-trace entries for US-065
-  code in `story-worktree.sh`, SC1003 (US-065) and SC2016 ×3 (`tests/run.sh`,
-  US-072), and the two ROADMAP lines that name US-063 before it is done. The SC2154
-  findings this story caused are fixed in `7e6efec` (shellcheck 0.12.0 clean on the
-  three scripts apart from US-065's SC1003).
+- Supervise (fresh agent, on `c71c0f6`): two defects of this story, both fixed in
+  `98154e0`: the installer had become bash 4.2-only (now bash 3.2 again, by reading;
+  no bash 3.2 runs here or in CI), and a linked `docs/stories/epics` went unread (now
+  read; differential scenario with a junction and a bad epic packet, the same on both
+  sides). Differential against base `9568f29`: 35 of 35 the same. D1 ratified by the
+  human.
+- Final gate on `98154e0` (`bash scripts/validate.sh quick`,
+  `TMPDIR=/f/harness-tmp`): `tests/run.sh: 156 case(s) passed, 1 not applicable
+  here.` (the mount-point case is Linux-only), harness-check and shellcheck clean,
+  `=== validate:quick passed with 1 skipped check(s) ===`, real 6m29.2s. Linux CI
+  runs after the push.
