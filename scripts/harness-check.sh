@@ -84,7 +84,36 @@ story_id() {
 # a comment or a fenced block counts only when the file ends with it still open.
 # A 'files' fence is tracked on its own: other code blocks (```bash) must not
 # close it.
+#
+# The same awk reads the other files the rules below need, after the packets:
+# a mode before each file (m=b, an awk variable assignment) picks its reader.
+# Their lines come after a line holding only \036, one per fact, tagged by the
+# first character:
+#   b, a   '<title>\t<status>' of an implemented item in HARNESS_BACKLOG.md, in
+#          HARNESS_BACKLOG_ARCHIVE.md
+#   r      '<line>\t<item>' of a ticked ROADMAP.md item
+#   h      a decision record path HARNESS.md names, once per mention
+#   m, s   a manifest heredoc line, a SCOUT_FILES entry of install-harness.sh
+#   d      '<seeds>' at the ADOPTION.md seeds block, then each path in it
+#   c      the line count of CLAUDE.md's managed block, when it has one
+# A file awk cannot open is left out: its rule runs awk (or grep) on it alone,
+# so the same tool reports it at the same point as before.
 declare -A pk_status_h=() pk_ac_h=() pk_status=() pk_files_open=() pk_pending=() pk_open_dev=()
+claims_b="" claims_a="" claims_r="" claude_n=""
+harness_refs=() manifest_entries=() scout_files=() seed_lines=()
+doc_args=()
+doc_add() {  # $1 = mode, $2 = file
+  if [ -f "$2" ] && [ -r "$2" ]; then doc_args+=("m=$1" "$2"); fi
+}
+doc_add b docs/HARNESS_BACKLOG.md
+doc_add a docs/HARNESS_BACKLOG_ARCHIVE.md
+doc_add r docs/ROADMAP.md
+doc_add h docs/HARNESS.md
+doc_add i scripts/install-harness.sh
+doc_add d docs/ADOPTION.md
+doc_add c CLAUDE.md
+# awk cannot open the file, so this prints why; $1 = file.
+doc_unreadable() { awk 1 "$1" > /dev/null; }
 scan_files=()
 for f in "${normal_stories[@]:-}"; do
   [ -n "$f" ] || continue
@@ -96,11 +125,103 @@ for f in "${hr_execplans[@]:-}"; do
   scan_files+=("$f")
   [ -f "${f%/*}/workpad.md" ] && scan_files+=("${f%/*}/workpad.md")
 done
-if [ "${#scan_files[@]}" -gt 0 ]; then
-  while IFS=$'\037' read -r p a b c d e g; do
-    pk_status_h[$p]="$a"; pk_ac_h[$p]="$b"; pk_status[$p]="$c"
-    pk_files_open[$p]="$d"; pk_pending[$p]="$e"; pk_open_dev[$p]="$g"
-  done < <(awk '
+if [ "$(( ${#scan_files[@]} + ${#doc_args[@]} ))" -gt 0 ]; then
+  {
+    while IFS=$'\037' read -r p a b c d e g; do
+      [ "$p" != $'\036' ] || break
+      pk_status_h[$p]="$a"; pk_ac_h[$p]="$b"; pk_status[$p]="$c"
+      pk_files_open[$p]="$d"; pk_pending[$p]="$e"; pk_open_dev[$p]="$g"
+    done
+    while IFS= read -r line; do
+      v="${line#?}"
+      case "$line" in
+        b*) claims_b+="$v"$'\n' ;;
+        a*) claims_a+="$v"$'\n' ;;
+        r*) claims_r+="$v"$'\n' ;;
+        h*) harness_refs+=("$v") ;;
+        m*) manifest_entries+=("$v") ;;
+        s*) scout_files+=("$v") ;;
+        d*) seed_lines+=("$v") ;;
+        c*) claude_n="$v" ;;
+      esac
+    done
+  } < <(awk '
+    # --- The other files, one reader per mode; dflush ends a file. ---
+    function dflush() {
+      if (pm == "b" || pm == "a") bflush()
+      else if (pm == "r") rflush()
+      else if (pm == "c" && cf) out[++no] = "c" (ck + 0)
+    }
+    function bflush(  s) {
+      s = tolower(bst); gsub(/[*_]/, "", s)
+      if (s ~ /^implemented/) out[++no] = pm btitle "\t" bst
+      btitle = ""; bst = ""
+    }
+    function rflush() { if (rn) out[++no] = "r" rn "\t" ritem; rn = 0; ritem = "" }
+    # A backlog or archived item whose "### Status" starts with "implemented",
+    # in any case and through "**" or "_" emphasis. Fenced blocks are skipped.
+    function backlog() {
+      if ($0 ~ /^[[:space:]]*(\140\140\140|~~~)/) { xf = !xf; return }
+      if (xf) return
+      if ($0 ~ /^## /) { bflush(); bsec = ""; return }
+      if ($0 ~ /^### /) { bsec = substr($0, 5); return }
+      if (bsec == "Title" && NF && btitle == "") btitle = $0
+      if (bsec == "Status" && NF) bst = (bst == "" ? $0 : bst " " $0)
+    }
+    # A ROADMAP item ticked "[x]" after a "-", "*", "+" or numbered bullet, with
+    # its indented continuation lines. Fenced blocks are skipped.
+    function roadmap() {
+      if ($0 ~ /^[[:space:]]*(\140\140\140|~~~)/) { rflush(); xf = !xf; return }
+      if (xf) return
+      if ($0 ~ /^[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]]+\[[ xX]\]/) {
+        rflush()
+        if ($0 ~ /^[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]]+\[[xX]\]/) { rn = FNR; ritem = $0 }
+        return
+      }
+      if ($0 ~ /^[[:space:]]+[^[:space:]]/ && rn) { ritem = ritem " " $0; return }
+      rflush()
+    }
+    # Each decision record path, as grep -o finds them.
+    function harness(  s) {
+      s = $0
+      while (match(s, /docs\/decisions\/[0-9][0-9][0-9][0-9]-[a-z0-9-]+\.md/)) {
+        out[++no] = "h" substr(s, RSTART, RLENGTH)
+        s = substr(s, RSTART + RLENGTH)
+      }
+    }
+    # The manifest heredoc lines and the SCOUT_FILES entries of the installer.
+    function installer(  s, nw, w, i) {
+      if ($0 ~ /^SCOUT_FILES=\(/) {
+        s = $0; sub(/^SCOUT_FILES=\(/, "", s); sub(/\).*$/, "", s)
+        nw = split(s, w, " ")
+        for (i = 1; i <= nw; i++) out[++no] = "s" w[i]
+      }
+      if ($0 ~ /^done <<.EOF.$/) { cap = 1; return }
+      if (cap && $0 ~ /^EOF$/) { cap = 0; return }
+      if (cap) out[++no] = "m" $0
+    }
+    # The first ```seeds block of ADOPTION.md, one trimmed path per line.
+    function seeds(  s) {
+      if (sdn) return
+      if (sf2 && $0 ~ /^[ \t]*```/) { sdn = 1; return }
+      if (sf2) { s = $0; sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); if (s != "") out[++no] = "d" s; return }
+      if ($0 ~ /^[ \t]*```seeds[ \t]*$/) { sf2 = 1; out[++no] = "d<seeds>" }
+    }
+    # The lines after a HARNESS:BEGIN line, up to a HARNESS:END line.
+    function claude() {
+      if ($0 ~ /HARNESS:BEGIN/) { cc = 1; cf = 1; return }
+      if ($0 ~ /HARNESS:END/) cc = 0
+      if (cc) ck++
+    }
+    function doc() {
+      if (pm == "b" || pm == "a") backlog()
+      else if (pm == "r") roadmap()
+      else if (pm == "h") harness()
+      else if (pm == "i") installer()
+      else if (pm == "d") seeds()
+      else if (pm == "c") claude()
+    }
+    # --- Packets and workpads. ---
     function emit(i) {
       printf "%s\037%d\037%d\037%s\037%d\037%d\037%d\n", ARGV[i], sh[i], ah[i], sv[i], fo[i], pe[i], (od[i] || hid[i])
     }
@@ -165,12 +286,16 @@ if [ "${#scan_files[@]}" -gt 0 ]; then
       }
     }
     FNR == 1 {
+      dflush(); pm = m
+      xf = 0; bsec = ""; btitle = ""; bst = ""; rn = 0; ritem = ""
+      cap = 0; sf2 = 0; sdn = 0; cc = 0; cf = 0; ck = 0
       while (ARGV[k] != FILENAME) k++
       sf = 0; sdone = 0; infiles = 0; fence = 0; ev = 0
       wp = (FILENAME ~ /workpad\.md$/); inc = 0; dfence = ""; insec = 0; entry = ""
     }
+    { sub(/\r$/, "") }
+    pm != "" { doc(); next }
     {
-      sub(/\r$/, "")
       if ($0 ~ /^## Status/) sh[k] = 1
       if ($0 ~ /^## Acceptance Criteria/) ah[k] = 1
       if (!sdone) {
@@ -191,8 +316,13 @@ if [ "${#scan_files[@]}" -gt 0 ]; then
         }
       }
     }
-    END { for (i = 1; i < ARGC; i++) emit(i) }
-  ' "${scan_files[@]}")
+    END {
+      dflush()
+      for (i = 1; i < ARGC && ARGV[i] !~ /^m=/; i++) emit(i)
+      print "\036"
+      for (i = 1; i <= no; i++) print out[i]
+    }
+  ' ${scan_files[@]+"${scan_files[@]}"} ${doc_args[@]+"${doc_args[@]}"})
 fi
 
 # --- Check one story packet ----------------------------------------------------
@@ -295,56 +425,46 @@ check_claim() {
   done
 }
 
-# A backlog or archived item whose '### Status' starts with 'implemented', in
-# any case and through '**' or '_' emphasis. Fenced blocks are skipped.
+# Backlog and archived items marked implemented, and ROADMAP items ticked [x]:
+# the scan at the top read them (backlog and roadmap readers).
 for bl in docs/HARNESS_BACKLOG.md docs/HARNESS_BACKLOG_ARCHIVE.md; do
   [ -f "$bl" ] || continue
+  [ -r "$bl" ] || doc_unreadable "$bl"
+  case "$bl" in *ARCHIVE*) claims="$claims_a" ;; *) claims="$claims_b" ;; esac
+  [ -n "$claims" ] || continue
   while IFS=$'\t' read -r title text; do
     check_claim "$bl: '$title' is implemented but" "$text"
-  done < <(awk '
-    function flush(  s) {
-      s = tolower(st); gsub(/[*_]/, "", s)
-      if (s ~ /^implemented/) print title "\t" st
-      title = ""; st = ""
-    }
-    { sub(/\r$/, "") }
-    /^[[:space:]]*(\140\140\140|~~~)/ { fence = !fence; next }
-    fence     { next }
-    /^## /    { flush(); sec = ""; next }
-    /^### /   { sec = substr($0, 5); next }
-    sec == "Title"  && NF && title == "" { title = $0 }
-    sec == "Status" && NF { st = (st == "" ? $0 : st " " $0) }
-    END       { flush() }
-  ' "$bl")
+  done <<< "${claims%$'\n'}"
 done
 
-# A ROADMAP item ticked '[x]' after a '-', '*', '+' or numbered bullet, with
-# its indented continuation lines. Fenced blocks are skipped.
 if [ -f docs/ROADMAP.md ]; then
-  while IFS=$'\t' read -r line text; do
-    check_claim "docs/ROADMAP.md:$line: ticked [x] but" "$text"
-  done < <(awk '
-    function flush() { if (n) print n "\t" item; n = 0; item = "" }
-    { sub(/\r$/, "") }
-    /^[[:space:]]*(\140\140\140|~~~)/ { flush(); fence = !fence; next }
-    fence { next }
-    /^[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]]+\[[ xX]\]/ {
-      flush()
-      if ($0 ~ /^[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]]+\[[xX]\]/) { n = NR; item = $0 }
-      next
-    }
-    /^[[:space:]]+[^[:space:]]/ && n { item = item " " $0; next }
-    { flush() }
-    END { flush() }
-  ' docs/ROADMAP.md)
+  [ -r docs/ROADMAP.md ] || doc_unreadable docs/ROADMAP.md
+  if [ -n "$claims_r" ]; then
+    while IFS=$'\t' read -r line text; do
+      check_claim "docs/ROADMAP.md:$line: ticked [x] but" "$text"
+    done <<< "${claims_r%$'\n'}"
+  fi
 fi
 
 # --- Decision records referenced in HARNESS.md must exist ----------------------
+# Each once, in sort order (strcoll, as sort -u), from the scan at the top.
 if [ -f docs/HARNESS.md ]; then
-  while IFS= read -r ref; do
+  [ -r docs/HARNESS.md ] || grep -c '' docs/HARNESS.md > /dev/null
+  refs=()
+  for ref in "${harness_refs[@]:-}"; do
+    [ -n "$ref" ] || continue
+    i=${#refs[@]} dup=0
+    for r in "${refs[@]:-}"; do [ "$r" != "$ref" ] || { dup=1; break; }; done
+    [ "$dup" -eq 0 ] || continue
+    while [ "$i" -gt 0 ] && [[ "${refs[i-1]}" > "$ref" ]]; do
+      refs[i]="${refs[i-1]}"; i=$((i - 1))
+    done
+    refs[i]="$ref"
+  done
+  for ref in "${refs[@]:-}"; do
     [ -n "$ref" ] || continue
     [ -f "$ref" ] || viol "docs/HARNESS.md references missing decision record '$ref' — restore the record, or fix the reference to an existing docs/decisions/ file"
-  done < <(grep -oE 'docs/decisions/[0-9]{4}-[a-z0-9-]+\.md' docs/HARNESS.md | sort -u)
+  done
 fi
 
 # --- Install manifest ⇄ shipped skills drift (L0) -----------------------------
@@ -354,16 +474,30 @@ fi
 # Proven by tests/run.sh case_manifest_skill_file_missing; CRLF handling by
 # case_crlf_manifest_and_packet.
 if [ -f scripts/install-harness.sh ]; then
-  mapfile -t manifest_entries < <(awk '
-    { sub(/\r$/, "") }
-    /^done <<.EOF.$/ { capture=1; next }
-    capture && /^EOF$/ { capture=0; next }
-    capture { print }
-  ' scripts/install-harness.sh)
+  # manifest_entries and scout_files: the installer reader of the scan at the top.
+  [ -r scripts/install-harness.sh ] || doc_unreadable scripts/install-harness.sh
+  manifest_skills_dir_entries=()
+  for me in "${manifest_entries[@]:-}"; do
+    case "$me" in .claude/skills/*) manifest_skills_dir_entries+=("$me") ;; esac
+  done
 
-  mapfile -t manifest_skills_dir_entries < <(printf '%s\n' "${manifest_entries[@]:-}" | grep -E '^\.claude/skills/' || true)
-
-  mapfile -t actual_skill_files < <(find .claude/skills -mindepth 2 -type f 2>/dev/null | sort)
+  # Every regular file below a skill folder, in sort order, as
+  # `find .claude/skills -mindepth 2 -type f | sort` lists them: a symlink is
+  # neither listed nor followed.
+  actual_skill_files=()
+  if [ ! -L .claude/skills ]; then
+    shopt -s globstar dotglob nullglob
+    for sf in .claude/skills/*/**; do
+      [ -f "$sf" ] && [ ! -L "$sf" ] || continue
+      rest="${sf#.claude/skills/}" dir=.claude/skills linked=0
+      while [[ "$rest" == */* ]]; do
+        dir="$dir/${rest%%/*}"; rest="${rest#*/}"
+        if [ -L "$dir" ]; then linked=1; break; fi
+      done
+      [ "$linked" -eq 1 ] || actual_skill_files+=("$sf")
+    done
+    shopt -u globstar dotglob nullglob
+  fi
 
   # Skills kept in this repository as reference only and never installed
   # downstream (retired skills). No file under their directory may be in the
@@ -416,22 +550,19 @@ if [ -f scripts/install-harness.sh ]; then
     scripts/install-harness.sh   # runs from this repository; it does not install itself
     scripts/wsl-gate.sh          # works around one Windows machine's handle leak; runs a rung inside WSL
   )
-  mapfile -t scout_files < <(awk '
-    { sub(/\r$/, "") }
-    /^SCOUT_FILES=\(/ { sub(/^SCOUT_FILES=\(/, ""); sub(/\).*$/, ""); n = split($0, f, " "); for (i = 1; i <= n; i++) print f[i] }
-  ' scripts/install-harness.sh)
+  [ -r scripts/install-harness.sh ] || doc_unreadable scripts/install-harness.sh
   declare -A script_ships=()
   for me in "${manifest_entries[@]:-}" "${local_only_scripts[@]}" "${scout_files[@]:-}"; do
     [ -n "$me" ] && script_ships[${me%%:*}]=1
   done
+  # git ls-files fails outside a git work tree, where every file is listed.
+  scripts_listed="$(exec git ls-files -- scripts 2>/dev/null)" \
+    || scripts_listed="$(find scripts -type f 2>/dev/null | sort)"
   while IFS= read -r sf; do
+    [ -n "$sf" ] || continue
     [ -n "${script_ships[$sf]:-}" ] \
       || viol "scripts/install-harness.sh: '$sf' is not installed downstream — add it to the manifest heredoc or SCOUT_FILES in scripts/install-harness.sh, or to local_only_scripts in scripts/harness-check.sh if it must not ship"
-  done < <(if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-             git ls-files -- scripts
-           else
-             find scripts -type f 2>/dev/null | sort
-           fi)
+  done <<< "$scripts_listed"
 
   # Shipped files must not cite a numbered decision record: the installer ships
   # none, so every consumer would get a citation it cannot resolve. A seed entry
@@ -471,31 +602,34 @@ if [ -f scripts/install-harness.sh ]; then
     [ -n "$src" ] && [ -f "$src" ] || continue
     cite_srcs+=("$src")
   done
-  if [ "${#cite_srcs[@]}" -gt 0 ]; then
-    cite_grep -HnoiE "$decision_cite_re" "${cite_srcs[@]}"
-    while IFS=: read -r file ln m; do
-      [ -n "$ln" ] || continue
-      cite_check "$file" "$ln" "$m"
-    done <<< "$cite_out"
-  fi
   # The managed block is found with cite_grep too, so an unreadable CLAUDE.md
-  # sets cite_unrun instead of skipping the block unseen.
-  cb=0 ce=0
-  if [ -f CLAUDE.md ]; then
+  # sets cite_unrun instead of skipping the block unseen. With a block, CLAUDE.md
+  # joins the greps of both rules as ./CLAUDE.md (no manifest source is spelled
+  # so), after the shipped sources, and only its lines in the block count. An
+  # unreadable one is read after the shipped sources, as its grep reports it.
+  cb=0 ce=0 claude_arg=()
+  cite_block() {
     cite_grep -nF -e '<!-- HARNESS:BEGIN -->' -e '<!-- HARNESS:END -->' CLAUDE.md
     while IFS=: read -r ln m; do
       [ -n "$ln" ] || continue
       case "$m" in *'<!-- HARNESS:BEGIN -->'*) [ "$cb" -gt 0 ] || cb="$ln" ;; esac
       case "$m" in *'<!-- HARNESS:END -->'*) if [ "$cb" -gt 0 ] && [ "$ce" -eq 0 ]; then ce="$ln"; fi ;; esac
     done <<< "$cite_out"
-    if [ "$cb" -gt 0 ] && [ "$ce" -ge "$cb" ]; then
-      cite_grep -noiE "$decision_cite_re" CLAUDE.md
-      while IFS=: read -r ln m; do
-        [ -n "$ln" ] || continue
-        if [ "$ln" -ge "$cb" ] && [ "$ln" -le "$ce" ]; then cite_check CLAUDE.md "$ln" "$m"; fi
-      done <<< "$cite_out"
-    fi
+    if [ "$cb" -gt 0 ] && [ "$ce" -ge "$cb" ]; then claude_arg=(./CLAUDE.md); fi
+  }
+  if [ -f CLAUDE.md ] && [ -r CLAUDE.md ]; then cite_block; fi
+  if [ "$(( ${#cite_srcs[@]} + ${#claude_arg[@]} ))" -gt 0 ]; then
+    cite_grep -HnoiE "$decision_cite_re" ${cite_srcs[@]+"${cite_srcs[@]}"} ${claude_arg[@]+"${claude_arg[@]}"}
+    while IFS=: read -r file ln m; do
+      [ -n "$ln" ] || continue
+      if [ "$file" != ./CLAUDE.md ]; then
+        cite_check "$file" "$ln" "$m"
+      elif [ "$ln" -ge "$cb" ] && [ "$ln" -le "$ce" ]; then
+        cite_check CLAUDE.md "$ln" "$m"
+      fi
+    done <<< "$cite_out"
   fi
+  if [ -f CLAUDE.md ] && [ ! -r CLAUDE.md ]; then cite_block; fi
 
   # Shipped files must not cite a story ID of this repository: a consumer has
   # its own stories, so the ID points at nothing there. Same files as the
@@ -514,35 +648,24 @@ if [ -f scripts/install-harness.sh ]; then
   for sf in "${cite_srcs[@]:-}" "${scout_files[@]:-}"; do
     [ -n "$sf" ] && [ -f "$sf" ] && story_srcs+=("$sf")
   done
-  if [ "${#story_srcs[@]}" -gt 0 ]; then
-    cite_grep -HnoE "$story_cite_re" "${story_srcs[@]}"
+  if [ "$(( ${#story_srcs[@]} + ${#claude_arg[@]} ))" -gt 0 ]; then
+    cite_grep -HnoE "$story_cite_re" ${story_srcs[@]+"${story_srcs[@]}"} ${claude_arg[@]+"${claude_arg[@]}"}
     while IFS=: read -r file ln m; do
       [ -n "$ln" ] || continue
-      story_cite_check "$file" "$ln" "$m"
-    done <<< "$cite_out"
-  fi
-  if [ -f CLAUDE.md ] && [ "$cb" -gt 0 ] && [ "$ce" -ge "$cb" ]; then
-    cite_grep -noE "$story_cite_re" CLAUDE.md
-    while IFS=: read -r ln m; do
-      [ -n "$ln" ] || continue
-      if [ "$ln" -ge "$cb" ] && [ "$ln" -le "$ce" ]; then story_cite_check CLAUDE.md "$ln" "$m"; fi
+      if [ "$file" != ./CLAUDE.md ]; then
+        story_cite_check "$file" "$ln" "$m"
+      elif [ "$ln" -ge "$cb" ] && [ "$ln" -le "$ce" ]; then
+        story_cite_check CLAUDE.md "$ln" "$m"
+      fi
     done <<< "$cite_out"
   fi
 
   # Seed list (L0): the seeds are named once, in a ```seeds fenced block in
   # docs/ADOPTION.md ("Upgrading an Existing Install"). It must equal the
-  # target of every `src:dst` manifest entry, both ways. The awk prints a
-  # '<seeds>' line when it finds the block, then one path per line. Proven by
-  # tests/run.sh case_seed_list_matches_manifest.
-  seed_lines=()
-  if [ -f docs/ADOPTION.md ]; then
-    mapfile -t seed_lines < <(awk '
-      { sub(/\r$/, "") }
-      f && /^[ \t]*```/ { exit }
-      f { sub(/^[ \t]+/, ""); sub(/[ \t]+$/, ""); if ($0 != "") print; next }
-      /^[ \t]*```seeds[ \t]*$/ { f = 1; print "<seeds>" }
-    ' docs/ADOPTION.md)
-  fi
+  # target of every `src:dst` manifest entry, both ways. The seeds reader of the
+  # scan at the top gives a '<seeds>' line when it finds the block, then one
+  # path per line. Proven by tests/run.sh case_seed_list_matches_manifest.
+  if [ -f docs/ADOPTION.md ] && [ ! -r docs/ADOPTION.md ]; then doc_unreadable docs/ADOPTION.md; fi
   if [ "${seed_lines[0]:-}" != "<seeds>" ]; then
     viol "docs/ADOPTION.md: no \`\`\`seeds fenced block — add one under \"Upgrading an Existing Install\" listing the target of every src:dst entry in the scripts/install-harness.sh manifest, one path per line"
   else
@@ -653,21 +776,25 @@ budget_or_default budget_skill "${HARNESS_BUDGET_SKILL:-}" 200 HARNESS_BUDGET_SK
 budget_or_default budget_claude_md "${HARNESS_BUDGET_CLAUDE_MD:-}" 150 HARNESS_BUDGET_CLAUDE_MD
 budget_or_default budget_backlog "${HARNESS_BUDGET_BACKLOG:-}" 800 HARNESS_BUDGET_BACKLOG
 
-# One wc over every SKILL.md: it prints "<n> <path>" per file in argument order
-# (then a total line, which the count bound skips). skill_mds is listed at the top.
-if [ "${#skill_mds[@]}" -gt 0 ]; then
-  i=0
-  while [ "$i" -lt "${#skill_mds[@]}" ] && read -r n _; do
-    sf="${skill_mds[i]}"
-    i=$((i + 1))
-    [ "$n" -le "$budget_skill" ] \
-      || warn "$sf: $n lines, over budget ($budget_skill). Move detail to references/ or replace prose with a check (HARNESS_BUDGET_SKILL overrides)."
-  done < <(wc -l "${skill_mds[@]}")
-fi
+# Lines of every SKILL.md (skill_mds is listed at the top), counted as wc -l
+# counts them: a last line without a newline is not counted.
+for sf in "${skill_mds[@]:-}"; do
+  [ -n "$sf" ] || continue
+  skill_lines=()
+  mapfile skill_lines < "$sf"
+  n=${#skill_lines[@]}
+  [ "$n" -eq 0 ] || [[ "${skill_lines[n-1]}" == *$'\n' ]] || n=$((n - 1))
+  [ "$n" -le "$budget_skill" ] \
+    || warn "$sf: $n lines, over budget ($budget_skill). Move detail to references/ or replace prose with a check (HARNESS_BUDGET_SKILL overrides)."
+done
 
-# Empty when CLAUDE.md has no managed block.
+# Empty when CLAUDE.md has no managed block (the claude reader of the scan at
+# the top).
 n=""
-[ ! -f CLAUDE.md ] || n=$(awk '/HARNESS:BEGIN/{c=1;f=1;next} /HARNESS:END/{c=0} c{k++} END{if(f) print k+0}' CLAUDE.md)
+if [ -f CLAUDE.md ]; then
+  [ -r CLAUDE.md ] || doc_unreadable CLAUDE.md
+  n="$claude_n"
+fi
 if [ -n "$n" ]; then
   [ "$n" -le "$budget_claude_md" ] \
     || warn "CLAUDE.md managed block: $n lines, over budget ($budget_claude_md). Demote prose rules to checks (HARNESS_BUDGET_CLAUDE_MD overrides)."
@@ -696,16 +823,16 @@ hook_git=(git -c core.quotePath=false)
 if [ -n "${GIT_DIR:-}" ] && env -u GIT_DIR -u GIT_WORK_TREE git rev-parse --git-dir >/dev/null 2>&1; then
   hook_git=(env -u GIT_DIR -u GIT_WORK_TREE "${hook_git[@]}")
 fi
-if hook_index="$("${hook_git[@]}" ls-files -s -- .harness/quick .harness/integration .harness/e2e .harness/platform .harness/release 2>/dev/null)"; then
+if hook_index="$(exec "${hook_git[@]}" ls-files -s -- .harness/quick .harness/integration .harness/e2e .harness/platform .harness/release 2>/dev/null)"; then
   while read -r mode oid _ hook; do
     file="$hook"; link=""
     # Follow a link, and a link it points to; the bound stops a loop.
     for _ in 1 2 3 4 5 6 7 8; do
       [ "$mode" = 120000 ] || break
       dir=""; [[ "$file" != */* ]] || dir="${file%/*}/"
-      link="$dir$("${hook_git[@]}" cat-file blob "$oid" 2>/dev/null)"
+      link="$dir$(exec "${hook_git[@]}" cat-file blob "$oid" 2>/dev/null)"
       # A folder lists the files below it, which the exclude removes.
-      read -r mode oid _ file < <("${hook_git[@]}" ls-files -s -- ":(literal)$link" ":(exclude)$link/*" 2>/dev/null)
+      read -r mode oid _ file <<< "$(exec "${hook_git[@]}" ls-files -s -- ":(literal)$link" ":(exclude)$link/*" 2>/dev/null)"
     done
     case "$mode" in
       100755) ;;
@@ -732,44 +859,56 @@ EV_STATUS='^[[:space:]]*human_review[[:space:]]*$'
 # hook_git: the environment of a pre-commit hook of a linked worktree is fixed
 # as for the hook check. --relative: paths from this folder, as declared, when
 # the harness is in a subfolder of the repository.
-ev_git() { "${hook_git[@]}" "$@" 2>/dev/null; }
-# Prints "D<packet>\037<declared file>" for every packet, bundle documents included.
-ev_declared() {
-  local f files=()
-  for f in "${normal_stories[@]:-}"; do [ -z "$f" ] || files+=("$f"); done
-  for f in "${hr_execplans[@]:-}"; do [ -z "$f" ] || files+=("${f%/*}"/*.md); done
-  awk '
-    FNR == 1 { f = 0; p = FILENAME; if (p !~ /\/[A-Za-z]+-[0-9]+[^\/]*\.md$/) sub(/[^\/]*$/, "execplan.md", p) }
-    { sub(/[[:space:]]+$/, "") }
-    /^```files/ { f = 1; next }
-    /^```/ { f = 0 }
-    f && NF && !/</ { printf "D%s\037%s\n", p, $0 }
-  ' "${files[@]}"
+# Each git call is `$(exec git ... 2>/dev/null)`: one process, where a function
+# or a redirect inside $( ) costs one more.
+# ev_prefix NAME TEXT: sets NAME to TEXT with F before each line; empty stays empty.
+ev_prefix() {
+  local -a lines=()
+  local text=""
+  if [ -n "$2" ]; then
+    mapfile -t lines <<< "$2"
+    printf -v text 'F%s\n' "${lines[@]}"
+  fi
+  printf -v "$1" '%s' "${text%$'\n'}"
 }
 ev_workpad() { case "$1" in */execplan.md) REPLY="${1%/*}/workpad.md" ;; *) REPLY="${1%.md}.workpad.md" ;; esac; }
-ev_facts="" ev_rows=""
+ev_facts="" ev_rows="" ev_matrix=""
+[ ! -f docs/TEST_MATRIX.md ] || ev_matrix=1
 for f in "${!pk_status[@]}"; do
   [ "${pk_status[$f]}" = human_review ] || continue
-  presented="$(ev_git log -1 --format=%H -G "$EV_STATUS" -- "$f")"
+  presented="$(exec "${hook_git[@]}" log -1 --format=%H -G "$EV_STATUS" -- "$f" 2>/dev/null)"
   [ -n "$presented" ] || continue   # no git, or not committed yet
-  [ -z "$(ev_git diff --name-only -G "$EV_STATUS" HEAD -- "$f")" ] || continue   # being presented
+  [ -z "$(exec "${hook_git[@]}" diff --name-only -G "$EV_STATUS" HEAD -- "$f" 2>/dev/null)" ] || continue   # being presented
   if [ -z "$ev_facts" ]; then
-    ev_facts="$(ev_declared)"
+    # "D<packet>\037<declared file>" for every packet, bundle documents included.
+    ev_files=()
+    for q in "${normal_stories[@]:-}"; do [ -z "$q" ] || ev_files+=("$q"); done
+    for q in "${hr_execplans[@]:-}"; do [ -z "$q" ] || ev_files+=("${q%/*}"/*.md); done
+    ev_facts="$(exec awk '
+      FNR == 1 { f = 0; p = FILENAME; if (p !~ /\/[A-Za-z]+-[0-9]+[^\/]*\.md$/) sub(/[^\/]*$/, "execplan.md", p) }
+      { sub(/[[:space:]]+$/, "") }
+      /^```files/ { f = 1; next }
+      /^```/ { f = 0 }
+      f && NF && !/</ { printf "D%s\037%s\n", p, $0 }
+    ' "${ev_files[@]}")"
     for q in "${!pk_status[@]}"; do
       ev_workpad "$q"; ev_facts+=$'\n'"S$q"$'\037'"${pk_status[$q]}"$'\037'"$REPLY"
     done
-    ev_facts+=$'\nC\n'"$({ ev_git diff --name-only --relative --no-renames HEAD; ev_git ls-files --others --exclude-standard; } | sed 's/^/F/')"
-    ev_rows="$(ev_git diff -U0 --no-color --no-ext-diff HEAD -- docs/TEST_MATRIX.md)"
+    ev_changed="$(exec "${hook_git[@]}" diff --name-only --relative --no-renames HEAD 2>/dev/null)"
+    ev_untracked="$(exec "${hook_git[@]}" ls-files --others --exclude-standard 2>/dev/null)"
+    ev_prefix ev_changed "$ev_changed${ev_changed:+${ev_untracked:+$'\n'}}$ev_untracked"
+    ev_facts+=$'\nC\n'"$ev_changed"
+    ev_rows="$(exec "${hook_git[@]}" diff -U0 --no-color --no-ext-diff HEAD -- docs/TEST_MATRIX.md 2>/dev/null)"
   fi
   story_id "$f"; epic=""
   if [[ "$f" =~ /epics/(E[0-9]+)- ]]; then epic="${BASH_REMATCH[1]}"; fi
+  # The commits since: an L line, then git's lines with F before each; the awk
+  # takes an "FC<sha>" line there back to "C<sha>".
+  ev_log="$(exec "${hook_git[@]}" log --format='C%H' --name-only --relative --no-renames "$presented..HEAD" 2>/dev/null)"
+  ev_prefix ev_log "$ev_log"
+  ev_mlog="$(exec "${hook_git[@]}" log -p -U0 --no-color --no-ext-diff --format='C%H' "$presented..HEAD" -- docs/TEST_MATRIX.md 2>/dev/null)"
   # Age of a path: 0 = uncommitted, 1 = newest commit, and so on.
-  msg="$({
-    printf '%s\n' "$ev_facts"
-    ev_git log --format='C%H' --name-only --relative --no-renames "$presented..HEAD" | sed '/^C[0-9a-f]\{40,\}$/!s/^/F/'
-    printf 'M\n%s\n' "$ev_rows"
-    ev_git log -p -U0 --no-color --no-ext-diff --format='C%H' "$presented..HEAD" -- docs/TEST_MATRIX.md
-  } | awk -F '\037' -v self="$f" -v id="$SID" -v epic="$epic" -v matrix="$([ -f docs/TEST_MATRIX.md ] && echo 1)" '
+  msg="$(exec awk -F '\037' -v self="$f" -v id="$SID" -v epic="$epic" -v matrix="$ev_matrix" '
     function age(p) { return (p in seen) ? seen[p] : 1e9 }
     function covered(f,  q) {
       for (q in status) {
@@ -779,6 +918,8 @@ for f in "${!pk_status[@]}"; do
       return 0
     }
     { sub(/\r$/, "") }
+    !rows && !lg && $0 == "L" { lg = 1; next }
+    lg && !rows && /^FC[0-9a-f]+$/ && length($0) >= 42 { $0 = substr($0, 2) }
     !rows && /^D/ { p = substr($1, 2); decl[p, $2] = 1; if (p == self) own[++n] = $2; next }
     !rows && /^S/ { p = substr($1, 2); status[p] = $2; pad[p] = $3; next }
     !rows && /^F./ { p = substr($0, 2); if (!(p in seen)) seen[p] = now; next }
@@ -804,7 +945,7 @@ for f in "${!pk_status[@]}"; do
       if (k > 3) list = list " and " (k - 3) " more"
       print list " changed after its " (oldpad ? "workpad" : "") (oldpad && oldrow ? " and its " : "") (oldrow ? "docs/TEST_MATRIX.md row" : "")
     }
-  ')"
+  ' <<< "$ev_facts"$'\nL\n'"$ev_log"$'\nM\n'"$ev_rows"$'\n'"$ev_mlog")"
   [ -z "$msg" ] || warn "evidence: $f: in human_review, but $msg — renew what is out of date and say so to the human, whose earlier check covers the old code, or move the story to rework."
 done
 

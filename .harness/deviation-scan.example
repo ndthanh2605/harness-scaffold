@@ -61,7 +61,6 @@ command -v git >/dev/null 2>&1 || { note "skip: deviation-scan: git is not insta
 # shares: normal <ID>-*.md (not *.workpad.md) at docs/stories/ root or directly in
 # an epic folder, and high-risk bundles via their execplan.md. Listed once, below.
 PACKETS=""
-all_packets() { if [ -n "$PACKETS" ]; then printf '%s\n' "$PACKETS"; fi; }
 # The id of a packet, into REPLY: US-007 from .../US-007-slug.md or
 # .../US-007-slug/execplan.md; empty if the name carries none.
 packet_id() {
@@ -81,7 +80,9 @@ packet_epic() {
 [ -d docs/stories ] || { note "deviation-scan: no docs/stories directory — skip."; exit 0; }
 PACKETS="$(bash scripts/list-packets.sh)" \
   || { note "deviation-scan: could not list the story packets with scripts/list-packets.sh — restore it from the harness (install-harness.sh --update)."; exit 2; }
-branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '')"
+# `$(exec git ... 2>/dev/null)` starts one process; a redirect or `|| ...`
+# inside $( ) costs one more.
+branch="$(exec git rev-parse --abbrev-ref HEAD 2>/dev/null)" || :
 PACKET=""
 if [ -n "${STORY_DIR:-}" ]; then
   [ -d "$STORY_DIR" ] || { note "deviation-scan: STORY_DIR '$STORY_DIR' is not a directory."; exit 2; }
@@ -90,14 +91,15 @@ elif [[ "$branch" == story/* ]]; then
   # epic), never a prefix of a longer one (E07 ≠ E070, and the same for IDs).
   rest="${branch#story/}"; epic=""
   if [[ "$rest" =~ ^E[0-9]+-[A-Za-z]+-[0-9]+ ]]; then epic="${rest%%-*}"; rest="${rest#*-}"; fi
-  id="$(printf '%s' "$rest" | grep -oE '^[A-Za-z]+-[0-9]+' || true)"
+  id="" re='^[A-Za-z]+-[0-9]+'
+  if [[ "$rest" =~ $re ]]; then id="${BASH_REMATCH[0]}"; fi
   [ -n "$id" ] || { note "deviation-scan: branch '$branch' has no story id — skip."; exit 0; }
   n=0
   while IFS= read -r p; do
     packet_id "$p"; [ "$REPLY" = "$id" ] || continue
     if [ -n "$epic" ]; then packet_epic "$p"; [ "$REPLY" = "$epic" ] || continue; fi
     PACKET="${PACKET:+$PACKET$'\n'}$p"; n=$((n + 1))
-  done < <(all_packets)
+  done <<< "$PACKETS"
   # An epic story's branch always names its epic, so a branch without one means
   # the single packet outside docs/stories/epics/, when there is exactly one.
   if [ "$n" -gt 1 ] && [ -z "$epic" ]; then
@@ -121,7 +123,9 @@ else
   # One awk reads every packet and prints, per packet with a status, its path
   # and the first non-blank line after `## Status`; bash drops the whitespace.
   packets=()
-  while IFS= read -r p; do packets+=("$p"); done < <(all_packets)
+  if [ -n "$PACKETS" ]; then
+    while IFS= read -r p; do packets+=("$p"); done <<< "$PACKETS"
+  fi
   active="" n=0
   if [ "${#packets[@]}" -gt 0 ]; then
     while IFS= read -r p && IFS= read -r s; do
@@ -143,7 +147,19 @@ fi
 # Files whose ```files fences declare the story's scope.
 if [ -n "$PACKET" ] && [ "${PACKET##*/}" = execplan.md ]; then STORY_DIR="${PACKET%/*}"; fi
 if [ -n "${STORY_DIR:-}" ]; then
-  PACKET_FILES="$(find "$STORY_DIR" -maxdepth 1 -type f -name '*.md' | sort)"
+  # The regular *.md files directly in it, dotfiles too, sorted: what
+  # `find -maxdepth 1 -type f -name '*.md' | sort` lists (it does not enter a
+  # symlink named without a trailing /), with no process.
+  PACKET_FILES=""
+  linked=0
+  case "$STORY_DIR" in */) ;; *) if [ -L "$STORY_DIR" ]; then linked=1; fi ;; esac
+  if [ "$linked" -eq 0 ]; then
+    shopt -s dotglob nullglob
+    for md in "$STORY_DIR"/*.md; do
+      if [ -f "$md" ] && [ ! -L "$md" ]; then PACKET_FILES="${PACKET_FILES:+$PACKET_FILES$'\n'}$md"; fi
+    done
+    shopt -u dotglob nullglob
+  fi
   WORKPAD="$STORY_DIR/workpad.md"
 else
   PACKET_FILES="$PACKET"
@@ -157,20 +173,20 @@ SCOPE="${STORY_DIR:-$PACKET}"
 # in the workpad.
 # The main branch: DEVIATION_MAIN, else the remote's default (origin/HEAD), else
 # the first of main, master, origin/main, origin/master that exists.
-main_ref() {
-  if [ -n "${DEVIATION_MAIN:-}" ]; then printf '%s\n' "$DEVIATION_MAIN"; return; fi
+main_ref() {  # into REPLY
   local r
-  r="$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null || true)"
-  if [ -n "$r" ]; then printf '%s\n' "$r"; return; fi
+  REPLY="${DEVIATION_MAIN:-}"
+  if [ -n "$REPLY" ]; then return; fi
+  REPLY="$(exec git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null)" || :
+  if [ -n "$REPLY" ]; then return; fi
   for r in main master origin/main origin/master; do
-    if git rev-parse --verify --quiet "${r}^{commit}" >/dev/null; then printf '%s\n' "$r"; return; fi
+    if git rev-parse --verify --quiet "${r}^{commit}" >/dev/null; then REPLY="$r"; return; fi
   done
 }
 if [ -n "${DEVIATION_MAIN:-}" ] && ! git rev-parse --verify --quiet "${DEVIATION_MAIN}^{commit}" >/dev/null; then
   note "deviation-scan: DEVIATION_MAIN '$DEVIATION_MAIN' is not a commit; set it to your main branch (e.g. origin/master)."; exit 2
 fi
-MAIN="$(main_ref)"
-merge_base() { if [ -n "$MAIN" ]; then git merge-base HEAD "$MAIN" 2>/dev/null || true; fi; }
+main_ref; MAIN="$REPLY"
 BASE="${DEVIATION_BASE:-}"; BASE_FROM="DEVIATION_BASE"
 if [ -z "$BASE" ] && [[ "$branch" != story/* ]] && [ -f "$WORKPAD" ]; then
   sha="" re='HEAD: *([0-9a-f]{7,40})'
@@ -179,28 +195,63 @@ if [ -z "$BASE" ] && [[ "$branch" != story/* ]] && [ -f "$WORKPAD" ]; then
   done < "$WORKPAD"
   if [ -n "$sha" ] && git cat-file -e "${sha}^{commit}" 2>/dev/null; then BASE="$sha"; BASE_FROM="workpad HEAD"; fi
 fi
-if [ -z "$BASE" ]; then BASE="$(merge_base)"; BASE_FROM="merge-base with ${MAIN:-?}"; fi
+if [ -z "$BASE" ]; then
+  if [ -n "$MAIN" ]; then BASE="$(exec git merge-base HEAD "$MAIN" 2>/dev/null)" || :; fi
+  BASE_FROM="merge-base with ${MAIN:-?}"
+fi
 [ -n "$BASE" ] || { note "deviation-scan: no diff base (no workpad sync SHA, no main/master branch) — set DEVIATION_MAIN or DEVIATION_BASE."; exit 2; }
 note "deviation-scan: story packet = $SCOPE (base ${BASE:0:12}, from $BASE_FROM)"
-if [ "$(git rev-parse "$BASE" 2>/dev/null)" = "$(git rev-parse HEAD)" ]; then
+# Both commits from one rev-parse; it fails as a whole when BASE does not resolve.
+heads="$(exec git rev-parse "$BASE" HEAD 2>/dev/null)" || heads=""
+if [ -n "$heads" ] && [ "${heads%%$'\n'*}" = "${heads#*$'\n'}" ]; then
   note "deviation-scan: warning — base is HEAD, so only uncommitted changes are scanned. Record \`HEAD: <sha>\` in the workpad (harness-git-pull) or set DEVIATION_BASE."
 fi
 
-filter_src() { grep -E "$SOURCE_RE" | grep -Ev "$EXCLUDE_RE" || true; }
 violations=0
 
+# --- Changed and new files ----------------------------------------------------
+# The paths each check reads: check 1 every path changed since BASE, committed
+# or not, and every untracked one; check 2 the paths added since BASE,
+# committed or staged, and every untracked one. One `git diff --name-status`
+# gives both views of the commits (the last field is the path --name-only
+# prints; A marks an added one). A path changed only in the index has no added
+# line in either diff check 1 reads, so the index is read for check 2 only.
+untracked="$(exec git ls-files --others --exclude-standard 2>/dev/null)" || :
+committed="$(exec git diff --name-status "$BASE" HEAD 2>/dev/null)" || :
+worktree="$(exec git diff --name-only HEAD 2>/dev/null)" || :
+staged_new="$(exec git diff --cached --diff-filter=A --name-only 2>/dev/null)" || :
+all_changed="$worktree" all_new="$staged_new"
+while IFS= read -r l; do
+  [ -n "$l" ] || continue
+  p="${l##*$'\t'}"
+  all_changed="$all_changed"$'\n'"$p"
+  case "$l" in A$'\t'*) all_new="$all_new"$'\n'"$p" ;; esac
+done <<< "$committed"
+all_changed="$all_changed"$'\n'"$untracked" all_new="$all_new"$'\n'"$untracked"
+# Every candidate of either check, sorted once and filtered once by SOURCE_RE
+# and EXCLUDE_RE; grep does every regex match.
+sources="$(sort -u <<< "$all_changed"$'\n'"$all_new" | grep -E "$SOURCE_RE" | grep -Ev "$EXCLUDE_RE")" || :
+changed_src="" new=""
+while IFS= read -r f; do
+  [ -n "$f" ] || continue
+  if is_line "$f" "$all_changed"; then changed_src="${changed_src:+$changed_src$'\n'}$f"; fi
+  if is_line "$f" "$all_new"; then new="${new:+$new$'\n'}$f"; fi
+done <<< "$sources"
+changed=""
+if [ -n "$changed_src" ]; then changed="$(exec grep -E "$EXT_RE" <<< "$changed_src")" || :; fi
+
 # --- Check 1: workaround markers on added lines -----------------------------
-untracked="$(git ls-files --others --exclude-standard 2>/dev/null || true)"
-changed="$({ git diff --name-only "$BASE" HEAD; git diff --name-only HEAD; git diff --cached --name-only; printf '%s\n' "$untracked"; } 2>/dev/null | sort -u | filter_src | grep -E "$EXT_RE" || true)"
 while IFS= read -r f; do
   [ -n "$f" ] && [ -f "$f" ] || continue
   if is_line "$f" "$untracked"; then
     added="$(sed 's/^/+/' "$f")"   # untracked: every line is added
   else
     # Lines that start with `+` but not `+++` (the diff's file header).
-    added="$({ git diff "$BASE" HEAD -- "$f"; git diff HEAD -- "$f"; } 2>/dev/null | grep -E '^\+($|[^+]|\+($|[^+]))' || true)"
+    d1="$(exec git diff "$BASE" HEAD -- "$f" 2>/dev/null)" || :
+    d2="$(exec git diff HEAD -- "$f" 2>/dev/null)" || :
+    added="$(exec grep -E '^\+($|[^+]|\+($|[^+]))' <<< "$d1"$'\n'"$d2")" || :
   fi
-  hit="$(grep -E "$MARKER_RE" <<< "$added" || true)"
+  hit="$(exec grep -E "$MARKER_RE" <<< "$added")" || :
   # Drop the lines that carry a DEVIATION: note; keep the rest, trailing blank
   # lines trimmed as $(...) would.
   kept=""
@@ -220,8 +271,21 @@ while IFS= read -r f; do
 done <<< "$changed"
 
 # --- Check 2: new source files not in `## Declared Files` --------------------
-declared="$(printf '%s\n' "$PACKET_FILES" | while IFS= read -r md; do [ -f "$md" ] && awk '/^```files/{f=1;next} /^```/{f=0} f' "$md"; done 2>/dev/null | sed 's/[[:space:]]*$//' | grep -Ev '(^$|<)' | sort -u || true)"
-new="$({ git diff --diff-filter=A --name-only "$BASE" HEAD; git diff --cached --diff-filter=A --name-only; printf '%s\n' "$untracked"; } 2>/dev/null | sort -u | filter_src || true)"
+# One awk over the packet files: the lines of their ```files fences, trailing
+# blanks trimmed, blank and placeholder (<...>) lines left out.
+md_files=()
+while IFS= read -r md; do
+  if [ -f "$md" ] && [ -r "$md" ]; then md_files+=("$md"); fi
+done <<< "$PACKET_FILES"
+declared=""
+if [ "${#md_files[@]}" -gt 0 ]; then
+  declared="$(exec awk '
+    FNR == 1 { f = 0 }
+    /^```files/ { f = 1; next }
+    /^```/ { f = 0 }
+    f { sub(/[[:space:]]*$/, ""); if ($0 != "" && $0 !~ /</) print }
+  ' "${md_files[@]}" 2>/dev/null)" || :
+fi
 while IFS= read -r f; do
   [ -n "$f" ] || continue
   if ! is_line "$f" "$declared"; then

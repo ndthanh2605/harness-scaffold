@@ -5901,6 +5901,34 @@ case_install_update_byte_fallbacks() {
   done
 }
 
+# US-089: the scan reads the commits with one `git diff --name-status`. A new
+# file that is only staged (deleted again from the work tree) is still a new
+# file, a marker committed since the base still counts when the work tree is
+# back at the base, and a base equal to HEAD still warns.
+case_deviation_scan_index_and_base() {
+  local d w="deviation-scan (staged-only new file, reverted marker)"
+  d="$(mk_scan_repo)"
+  mk_scan_packet "$d/docs/stories/US-901-demo.md" in_progress src/kept.py
+  printf 'x = 1\n' > "$d/src/kept.py"
+  git -C "$d" add -A
+  gcommit "$d" story
+  printf 'HEAD: %s\n' "$(git -C "$d" rev-parse --short HEAD)" > "$d/docs/stories/US-901-demo.workpad.md"
+  printf 'x = 1\n# HACK later\n' > "$d/src/kept.py"
+  git -C "$d" add src/kept.py
+  gcommit "$d" work
+  printf 'x = 1\n' > "$d/src/kept.py"
+  printf 'y = 2\n' > "$d/src/staged.py"
+  git -C "$d" add src/staged.py
+  rm "$d/src/staged.py"
+  run bash "$d/.harness/deviation-scan"
+  expect_rc 1 "$w"
+  expect_out "workaround marker added without a DEVIATION: note in src/kept.py" "$w"
+  expect_out "## Declared Files: src/staged.py" "$w"
+  expect_no_out "Declared Files: src/kept.py" "$w"
+  run env -C "$d" DEVIATION_BASE=HEAD bash .harness/deviation-scan
+  expect_out "warning — base is HEAD" "deviation-scan (DEVIATION_BASE=HEAD)"
+}
+
 ALL_CASES=(
   scout_hook_wrapper scout_install_merge scout_install_refusals scout_install_modes
   scout_registered_command scout_install_status scout_python_isolated
@@ -6062,6 +6090,7 @@ ALL_CASES=(
   cdpath_root_lookup
   story_worktree_remove_git_dir_entries
   install_update_byte_fallbacks
+  deviation_scan_index_and_base
 )
 
 if [ -n "${TESTS_ONLY:-}" ]; then

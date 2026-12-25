@@ -119,7 +119,9 @@ if [ "${#files[@]}" -eq 0 ]; then
   exit 0
 fi
 
-DV_STATUS="$status" DV_STORY="$story" DV_INV="$inv" awk '
+# The last command: exec saves the fork, and the exit code of awk is the script's.
+export DV_STATUS="$status" DV_STORY="$story" DV_INV="$inv"
+exec awk '
 # The visible part of a line: everything outside <!-- ... --> (the comment
 # state is kept in inc across lines). A <!-- after an odd number of backticks
 # is inline code, not a comment.

@@ -65,15 +65,17 @@ not_run_rc() { [ "$1" -eq 2 ] || [ "$1" -eq 126 ] || [ "$1" -eq 127 ]; }  # $1 =
 SKIPPED=""  # the `skip:` and `n/a:` lines the last hook printed, one per line
 HOOK_ERROR=""  # why the last hook failed or could not be started
 
+# Each process is slow on Git Bash: short text is cut with parameter expansion
+# and read loops below, not tr, sed or grep.
 passed() {  # $1 = rung; the final line, naming any skipped check
-  local n
+  local nl l
   if [ -z "$SKIPPED" ]; then
     log "=== validate:$1 passed ==="
     return 0
   fi
-  n="$(printf '%s\n' "$SKIPPED" | grep -c '')"
-  log "=== validate:$1 passed with $n skipped check(s) ==="
-  printf '%s\n' "$SKIPPED" | sed 's/^/skipped: /'
+  nl="${SKIPPED//[!$'\n']/}"
+  log "=== validate:$1 passed with $(( ${#nl} + 1 )) skipped check(s) ==="
+  while IFS= read -r l; do printf 'skipped: %s\n' "$l"; done <<< "$SKIPPED"
 }
 
 run_hook() {  # $1 = rung; returns hook exit code, or 127 if the hook is absent;
@@ -87,13 +89,22 @@ run_hook() {  # $1 = rung; returns hook exit code, or 127 if the hook is absent;
   # can opt out. The opt-out is valid only on a clean exit: a hook that prints
   # `skip` and still fails is a failure, not a pass.
   out="$("$hook" 2>&1)"; rc=$?
-  local only reason
-  only="$(printf '%s\n' "$out" | tr -d '\r' | grep -v '^[[:space:]]*$' || true)"
-  if [ "$rc" -eq 0 ] && [ -n "$only" ] && [ "$(printf '%s\n' "$only" | grep -c '')" -eq 1 ]; then
-    only="$(printf '%s' "$only" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
+  local text lead only first rest reason
+  # The output without CRs. It holds exactly one non-blank line when, from its
+  # first non-blank character, only blanks follow that line. Substrings, not
+  # ${v#"$w"}, keep a long output cheap.
+  text="$out"
+  case "$text" in *$'\r'*) text="${text//$'\r'/}" ;; esac
+  lead="${text%%[![:space:]]*}"
+  only="${text:${#lead}}"
+  first="${only%%$'\n'*}"
+  rest="${only:${#first}}"
+  if [ "$rc" -eq 0 ] && [ -n "$only" ] && [[ "$rest" != *[![:space:]]* ]]; then
+    only="${first%"${first##*[![:space:]]}"}"
     case "$only" in
       skip|skip:*)
-        reason="$(printf '%s' "${only#skip}" | sed -E 's/^:?[[:space:]]*//')"
+        reason="${only#skip}"; reason="${reason#:}"
+        reason="${reason#"${reason%%[![:space:]]*}"}"
         if [ -n "$reason" ]; then
           log "skip: rung '$rung' opted out by its hook: $reason"
         else
@@ -104,7 +115,12 @@ run_hook() {  # $1 = rung; returns hook exit code, or 127 if the hook is absent;
     esac
   fi
   printf '%s\n' "$out"
-  SKIPPED="$(printf '%s\n' "$out" | tr -d '\r' | grep -E '^(skip|n/a):' || true)"
+  # One grep, and only when such a line may be there: a read loop takes a
+  # byte per call from a pipe, too slow for a long output.
+  SKIPPED=""
+  case "$text" in
+    *skip:*|*n/a:*) SKIPPED="$(exec grep -E '^(skip|n/a):' <<< "$text")" || SKIPPED="" ;;
+  esac
   if [ "$rc" -ne 0 ]; then
     if not_run_rc "$rc"; then
       HOOK_ERROR="rung '$rung' could not run (hook exit $rc) — fix what its output names (an unset prerequisite, a setup error; a missing tool should print skip: instead), then rerun"
@@ -116,13 +132,17 @@ run_hook() {  # $1 = rung; returns hook exit code, or 127 if the hook is absent;
 }
 
 rung="${1:-}"
-[ -n "$rung" ] || cannot_run "usage: validate.sh <$(printf '%s' "$VALID_RUNGS" | tr ' ' '|')>"
-grep -qx "$rung" < <(tr ' ' '\n' <<< "$VALID_RUNGS") \
+[ -n "$rung" ] || cannot_run "usage: validate.sh <${VALID_RUNGS// /|}>"
+# A rung named as listed needs no grep; anything else is matched as before
+# (grep reads the name as a pattern).
+known=0
+for r in $VALID_RUNGS; do [ "$r" != "$rung" ] || known=1; done
+[ "$known" -eq 1 ] || grep -qx "$rung" < <(tr ' ' '\n' <<< "$VALID_RUNGS") \
   || cannot_run "unknown rung '$rung' (expected one of: $VALID_RUNGS)"
 
 if [ "$rung" = "quick" ]; then
   log "=== harness-check (base) ==="
-  base="$(bash scripts/harness-check.sh 2>&1)"; base_rc=$?
+  base="$(exec bash scripts/harness-check.sh 2>&1)"; base_rc=$?
   printf '%s\n' "$base"
   hook_rc=0; hook_note=""
   if [ -f ".harness/quick" ]; then
@@ -154,8 +174,9 @@ if [ "$rung" = "quick" ]; then
     exit 2
   fi
   passed quick
-  # Repeated here, where output cut to its last lines still shows them.
-  grep '^warn: evidence: ' <<< "$base"
+  # Repeated here, where output cut to its last lines still shows them; grep
+  # runs only when there may be one.
+  case "$base" in *'warn: evidence: '*) grep '^warn: evidence: ' <<< "$base" ;; esac
   exit 0
 fi
 
