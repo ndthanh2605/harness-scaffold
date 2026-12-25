@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -142,7 +142,7 @@ embed execution state in this packet — keep the packet a stable contract.
   4,775 → 1,662 over 145 launches (workpad `## Notes`).
 - Git Bash: 5 targeted install cases green; shellcheck 0.12.0 and
   `tests/script-conventions.sh` clean; `scripts/harness-check.sh` ok.
-- Pending: the orchestrator's Git Bash `validate.sh quick` run.
+- Git Bash `validate.sh quick` on eb0bd18 (orchestrator, 2026-12-26, all four Phase 19 stories landed): exit 0, 269 s wall (394 s before), 175 passed / 4 n/a.
 
 Optional: when text cannot carry the proof (a visual or device check), keep the
 files in a `US-087-artifacts/` folder next to this story and link them by

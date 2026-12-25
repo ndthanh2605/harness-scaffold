@@ -606,17 +606,17 @@ forks; shipped scripts about 70%, `tests/run.sh` 29%. Bash 5.2 keeps a fork in a
 `$( )` that has a redirect, `|| true` or an EXIT trap; an explicit `exec` inside
 removes it. The four stories touch disjoint files and run in parallel.
 
-- [ ] **US-087 Fewer processes in `install-harness.sh`** (normal). `source_git`
+- [x] **US-087 Fewer processes in `install-harness.sh`** (normal). `source_git`
   without a subshell, path helpers into variables, batched `was_shipped`
   hashing, one awk in `merge_claude_md`, batched copies and compares.
-- [ ] **US-088 Fewer processes in `story-worktree.sh` and `list-packets.sh`**
+- [x] **US-088 Fewer processes in `story-worktree.sh` and `list-packets.sh`**
   (normal). One `for-each-ref` and one multi-query `rev-parse` per launch,
   list-packets sourced as a function, `sort <<<` instead of a loop subshell.
-- [ ] **US-089 Fewer processes in `harness-check.sh`, `validate.sh` and the
+- [x] **US-089 Fewer processes in `harness-check.sh`, `validate.sh` and the
   deviation scan** (normal). One awk pass per input file, `exec` in single
   command `$( )`, parameter expansion in `run_hook`, one `git diff` plus one
   filter in the scan.
-- [ ] **US-090 Cheaper suite driver and fixtures in `tests/run.sh`** (normal).
+- [x] **US-090 Cheaper suite driver and fixtures in `tests/run.sh`** (normal).
   `exec` in `run()` for external commands, git auto maintenance off for the
   suite, driver bookkeeping without forks, longest-first scheduling and a jobs
   default from the core count, cheaper fixture commits and pushes.

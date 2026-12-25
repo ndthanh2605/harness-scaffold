@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -95,5 +95,4 @@ Execution state lives in `docs/stories/US-089-harness-check-fewer-processes.work
 
 ## Evidence
 
-Pending: the orchestrator's final Git Bash measurement. WSL results are in the
-workpad.
+Git Bash `validate.sh quick` on eb0bd18 (orchestrator, 2026-12-26, all four Phase 19 stories landed): exit 0, 269 s wall (394 s before), 175 passed / 4 n/a. WSL results are in the workpad.
