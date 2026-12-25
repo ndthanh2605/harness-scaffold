@@ -581,7 +581,7 @@ US-082 the ID and epic patterns); US-084 lands after US-082, both edit
 
 ### Phase 17 — Quick gate back toward two minutes (unblocked: US-068 is done)
 
-- [ ] **US-085 Test-side cuts toward the 2m00s quick gate** (normal). Backlog: "Quick
+- [x] **US-085 Test-side cuts toward the 2m00s quick gate** (normal). Backlog: "Quick
   Gate Is Still Over 2m00s After the Shipped-Script Cuts". US-068 (the WSL rung,
   `scripts/wsl-gate.sh`) is done: profiling and A/B runs on Git
   Bash leak about 80k handles each, so iterate in WSL and measure on Git Bash once.
@@ -591,7 +591,7 @@ US-082 the ID and epic patterns); US-084 lands after US-082, both edit
 
 ### Phase 18 — Leftovers from the Phase 16 backfill review (added 2026-12-25)
 
-- [ ] **US-086 Doctor reads a relative `--source` from the caller's folder**
+- [x] **US-086 Doctor reads a relative `--source` from the caller's folder**
   (tiny). Backlog: "harness-doctor Resolves a Relative `--source` From the
   Repository Root". Resolve the path before the root lookup; one sub-run with a
   relative path from a subfolder. Any time; touches only `scripts/harness-doctor.sh`
@@ -686,6 +686,7 @@ US-082 the ID and epic patterns); US-084 lands after US-082, both edit
 | ~~Close "Installer Manifest Is Stale Relative to Skills" without a generated manifest~~ — decided 2026-12-25: yes | 2026-12-25 backlog review | any time |
 | ~~Accept the Blocked By parser gaps instead of a CommonMark fence rule~~ — decided 2026-12-25: yes | 2026-12-25 backlog review | any time |
 | ~~Delete the Task Loop step 6 workpad and validation questions~~ — decided 2026-12-25: yes, deleted after the US-067 replays | US-037, US-038 | after US-067 |
+| Quick gate target: keep 2m00s, change it, or run the push gate in WSL (US-085 reached 394 s on Git Bash; test-side cuts cannot close the gap without dropping proofs) | US-085 | before more quick-gate speed work |
 
 ## Done
 

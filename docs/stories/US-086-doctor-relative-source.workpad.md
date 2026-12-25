@@ -58,3 +58,4 @@ None.
 ## Confusions
 
 <!-- only include when something was genuinely unclear during execution -->
+- Close-out 2026-12-25, decided by the orchestrator: status `done`. orchestrator's Git Bash `validate.sh quick` on 1affe80 (2026-12-25): exit 0, 394 s wall (baseline 450 s, −12%), 172 passed / 4 n/a, System handles +35,499.

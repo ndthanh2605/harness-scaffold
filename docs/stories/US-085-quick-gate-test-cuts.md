@@ -2,7 +2,7 @@
 
 ## Status
 
-human_review
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -153,3 +153,4 @@ embed execution state in this packet — keep the packet a stable contract.
   orchestrator, not here (handle leak). Expected: green, about 8% fewer
   processes than the 450 s baseline, so still far over 2m00s. Gap and target
   decision: open, for the human.
+- Final pass: orchestrator's Git Bash `validate.sh quick` on 1affe80 (2026-12-25): exit 0, 394 s wall (baseline 450 s, −12%), 172 passed / 4 n/a, System handles +35,499. The 2m00s target is still not met (gap about 274 s); the target decision stays open for the human (ROADMAP Open Decisions).

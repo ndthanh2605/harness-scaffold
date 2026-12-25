@@ -142,7 +142,7 @@ Normal (test suite only for step 1; step 2 needs the human if any case goes).
 
 ### Status
 
-accepted (2026-12-25 review): placed in docs/ROADMAP.md as US-085 (Phase 17; its blocker US-068 is done).
+accepted (2026-12-25 review), partly done: US-085 (Phase 17) cut the Git Bash quick rung from 450 s to 394 s with test-side templates and no proof dropped. Still over 2m00s; whether the target changes is an open human decision (docs/ROADMAP.md Open Decisions).
 
 ## Missing Harness Capability
 
@@ -279,46 +279,6 @@ Tiny (repo-local checker; nothing ships).
 
 proposed
 
-## Missing Harness Capability
-
-### Title
-
-harness-doctor Resolves a Relative `--source` From the Repository Root
-
-### Discovered While
-
-The Phase 16 backfill review of the CDPATH-safe root lookup (2026-12-25), beside
-the `--source` CDPATH finding that was fixed then.
-
-### Current Pain
-
-`scripts/harness-doctor.sh` changes into the repository root before it resolves
-`--source`, so a relative `--source` is read from the root, not from the folder
-the user ran the command in. Run from a subfolder of a consumer repo,
-`bash ../scripts/harness-doctor.sh --source ../../harness` either dies with
-"is not a directory" or, worse, compares the managed files against a different
-folder that happens to exist at that path from the root.
-
-### Evidence
-
-`scripts/harness-doctor.sh`: the root lookup (`CDPATH='' cd -- "${0%/*}/.."`)
-runs before `source_dir="$(CDPATH='' cd -- "$source_dir" && pwd)"`. The
-`--help` text says `--source <dir>` with no note that it is read from the root.
-
-### Suggested Improvement
-
-Resolve `--source` to an absolute path before the root lookup (keep the
-`CDPATH=''` form and the existing messages), and add a sub-run to the doctor's
-`--source` case that passes a relative path from a subfolder.
-
-### Risk
-
-Tiny (one shipped script, one case).
-
-### Status
-
-accepted (2026-12-25, decided by the orchestrator on the user's request): placed in docs/ROADMAP.md as US-086.
-
 ## Archived
 
 Closed items (implemented, done, rejected) are kept verbatim, in their
@@ -410,3 +370,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - script-conventions.sh Misses Some Forms It Is Meant to Stop (implemented)
 - harness-intake Leaves Some Fields Open on the Already-Done Path (implemented)
 - Small Edges Left by the Phase 14–15 Backfill Review (implemented)
+- harness-doctor Resolves a Relative `--source` From the Repository Root (implemented)

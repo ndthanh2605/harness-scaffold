@@ -2,7 +2,7 @@
 
 ## Status
 
-human_review
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -126,3 +126,4 @@ embed execution state in this packet — keep the packet a stable contract.
   script). shellcheck 0.12.0 clean on both files; `tests/script-conventions.sh`
   and `scripts/harness-check.sh` pass. The full suite was not run here (targeted
   run only, by the orchestrator's instruction).
+- Final pass: orchestrator's Git Bash `validate.sh quick` on 1affe80 (2026-12-25): exit 0, 394 s wall (baseline 450 s, −12%), 172 passed / 4 n/a, System handles +35,499.

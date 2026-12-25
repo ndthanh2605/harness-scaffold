@@ -3554,3 +3554,43 @@ Tiny (test and check edges, no behavior change on today's tree).
 ### Status
 
 implemented (US-084 and, for the ID-shape bullet, US-082, 2026-12-25): CRLF allowlist anchored to `<ID>-artifacts/`, citation rules exit 2 when grep cannot read a file, mount-case proceed sub-run, make's own exit 2 named. Verified in one final `validate.sh quick` pass after all Phase 16 stories landed.
+
+## Missing Harness Capability
+
+### Title
+
+harness-doctor Resolves a Relative `--source` From the Repository Root
+
+### Discovered While
+
+The Phase 16 backfill review of the CDPATH-safe root lookup (2026-12-25), beside
+the `--source` CDPATH finding that was fixed then.
+
+### Current Pain
+
+`scripts/harness-doctor.sh` changes into the repository root before it resolves
+`--source`, so a relative `--source` is read from the root, not from the folder
+the user ran the command in. Run from a subfolder of a consumer repo,
+`bash ../scripts/harness-doctor.sh --source ../../harness` either dies with
+"is not a directory" or, worse, compares the managed files against a different
+folder that happens to exist at that path from the root.
+
+### Evidence
+
+`scripts/harness-doctor.sh`: the root lookup (`CDPATH='' cd -- "${0%/*}/.."`)
+runs before `source_dir="$(CDPATH='' cd -- "$source_dir" && pwd)"`. The
+`--help` text says `--source <dir>` with no note that it is read from the root.
+
+### Suggested Improvement
+
+Resolve `--source` to an absolute path before the root lookup (keep the
+`CDPATH=''` form and the existing messages), and add a sub-run to the doctor's
+`--source` case that passes a relative path from a subfolder.
+
+### Risk
+
+Tiny (one shipped script, one case).
+
+### Status
+
+implemented (US-086, 2026-12-25): harness-doctor resolves `--source` before its root lookup; case `doctor_drift_from_source` runs a relative path from a subfolder (red-before recorded). Verified in the final Git Bash `validate.sh quick` pass (394 s, 172 passed / 4 n/a).
