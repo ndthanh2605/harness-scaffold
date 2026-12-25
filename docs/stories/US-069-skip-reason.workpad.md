@@ -62,3 +62,4 @@
 
 None.
 - 2026-12-25: approved and landed by the orchestrator under the human's go-ahead (speed mode: verification deferred to one final pass). human_review → merging → done.
+- 2026-12-25: independent supervise (post-landing): pass. Reran TESTS_JOBS=1 validate_skip_reason validate_skip_nonzero validate_skip_line_counted (+4 validate cases): 7/7 ok; shellcheck 0.12.0 clean; harness-check green; no story id in shipped text. Close-out commit cacf65b touched docs/HARNESS_BACKLOG.md, docs/HARNESS_BACKLOG_ARCHIVE.md, docs/ROADMAP.md, not declared (orchestrator bookkeeping). red-before: validate_skip_reason FAILs with scripts/validate.sh from 86a4045^ in a scratch worktree at 67e250b (got "passed with 1 skipped check(s)" instead of "opted out by its hook: no browser UI").

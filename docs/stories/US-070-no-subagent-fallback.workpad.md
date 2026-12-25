@@ -57,3 +57,4 @@
 
 ## Confusions
 - 2026-12-25: approved and landed by the orchestrator under the human's go-ahead (speed mode: verification deferred to one final pass). human_review → merging → done.
+- 2026-12-25: independent supervise (post-landing): pass. AC1-AC3 sections present (supervise 178 lines, scout 72); each added passage 3-4 lines, cites no story or ledger id; harness-check green (skill budget). Close-out commit 9b9b132 touched docs/HARNESS_BACKLOG.md, docs/HARNESS_BACKLOG_ARCHIVE.md, docs/ROADMAP.md, not declared (orchestrator bookkeeping). red-before: n/a (text-only).

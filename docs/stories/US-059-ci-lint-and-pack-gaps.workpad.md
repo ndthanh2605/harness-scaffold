@@ -80,5 +80,7 @@ empty.
 
 - 2026-12-25: implemented: pin in `.harness/quick`, "Pinned shellcheck" step, deny-by-default `n/a` check. AC2/AC3 scratch runs as in the packet Evidence. Verification deferred to the final orchestrator pass. in_progress → human_review.
 
+- 2026-12-25: independent supervise (post-landing): clean. Declared Files cover every file of 146ec5b, f7fdeba and 55a9c3b; D1-D3 ratified; shellcheck 0.12.0 clean on every gated file; `harness-check.sh` passed (72 packets). AC2 rerun on the final hook (after the D3 version-parse edit) with a stub shellcheck: 0.11.0 prints the `skip:` line, rc 0; 0.12.0 prints none; an unparseable `--version` prints `skip: shellcheck of unknown version ...`, rc 0. AC3 check rerun: passes on the run 51737181687 log (two junction `n/a`) and on a `skipped: n/a:` line, fails naming `n/a: python_streams_code_page: ...`. CI run 51737181687 (67e250b, first run after the push) green: `Pinned shellcheck` sha256 OK, `Tool versions` prints `version: 0.12.0`, `ok: shellcheck: shell gates clean`, no version skip. red-before: no `tests/run.sh` case (CI workflow); the old check `grep 'n/a: scout_'` passes the fabricated `python_streams_code_page` n/a log (misses it), and run 51718673266 (before) prints `version: 0.11.0`; the scratch proofs are adequate.
+
 ## Confusions
 - 2026-12-25: approved and landed by the orchestrator under the human's go-ahead (speed mode: verification deferred to one final pass). human_review → merging → done.

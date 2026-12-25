@@ -152,5 +152,5 @@ question and delete only the validation one.
 ## Evidence
 
 Two runs, one per arm, both 6/6: `docs/stories/US-067-artifacts/runs.md` (score committed
-in `898e97c` before the runs). Verification (`harness-check.sh`, full validation) deferred
+in `939f6dd` before the runs). Verification (`harness-check.sh`, full validation) deferred
 to the final orchestrator pass.

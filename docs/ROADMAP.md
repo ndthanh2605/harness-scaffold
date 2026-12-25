@@ -10,21 +10,27 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-25, after US-063 (Phase 10). Phase 7 is complete.
+Last updated: 2026-12-25, after US-059 to US-072 (Phases 9 to 13 except US-068).
+Phase 7 is complete.
 Phases 2, 2b, 3, 4b and 5 are complete. Phase 4 has only the parked
 justification-comment item left. Phase 6: 6a and 6b are complete. Rule
 ablation (US-037) ran on replays of closed stories, at the human's request,
 instead of waiting for five consumer stories. 6c stays parked. 6d is
 complete. 6e (Scout) is complete. Phase 8 (US-056 to US-058) is complete.
 2026-12-25: every open backlog item reviewed and placed in Phases 9 to 12, or
-parked with a recommendation; Phase 9 is next.
+parked with a recommendation. Later that day Phases 9, 11, 12 and 13 (US-059
+to US-062, US-064 to US-067, US-069 to US-072) were landed in parallel by an
+orchestrator in speed mode, then verified after landing (one full quick on the
+combined tree, Linux CI run 51737181687, an independent supervise pass and a
+gardener sweep). Phase 10 has only US-068 (WSL gate) left, owned by another
+session. The two Task Loop step 6 questions were deleted (human decision).
 
 ## Resume Checklist (start of every session)
 
 1. `git pull` (via `harness-git-pull` once a story is open), then
    `bash scripts/validate.sh quick`. It must be green before new work starts.
 2. Read this file, then the newest story workpad
-   (`docs/stories/US-058-python-code-page.workpad.md` at the time
+   (`docs/stories/US-072-install-doctor.workpad.md` at the time
    of writing)
    for open decisions.
 3. Pick the first unticked item below. Run `harness-intake` on it.

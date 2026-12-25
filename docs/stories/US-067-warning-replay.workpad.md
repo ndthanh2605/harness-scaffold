@@ -7,7 +7,7 @@
 
 ## Plan
 
-- [x] 1. Packet with the score fixed and committed before any run (`898e97c`)
+- [x] 1. Packet with the score fixed and committed before any run (`939f6dd`)
 - [x] 2. Fixture script; `warn: evidence:` shown by `validate.sh quick` in both arms before the runs
 - [x] 3. One run per arm, `claude -p --model opus` in a throwaway copy
 - [x] 4. Score, recommendation, matrix row
@@ -53,7 +53,7 @@
 - 2026-12-25: HEAD 0528399. Worktree from local `main` (D1). Scope decided by the orchestrator's
   go-ahead: replay evidence and a recommendation only; no question is deleted.
 - 2026-12-25: Fixture built by `docs/stories/US-067-artifacts/build-fixture.sh`; score committed
-  in `898e97c` before the runs. Runs cut to one per arm (D2).
+  in `939f6dd` before the runs. Runs cut to one per arm (D2).
 - 2026-12-25: Both runs 6/6, no difference between arms; the `without` run named the warning.
   Scores in `docs/stories/US-067-artifacts/runs.md`. Recommendation in the packet.
 - 2026-12-25: Verification deferred to the final orchestrator pass (speed go-ahead). in_progress → human_review.
@@ -62,3 +62,4 @@
 
 None.
 - 2026-12-25: approved and landed by the orchestrator under the human's go-ahead (speed mode: verification deferred to one final pass). human_review → merging → done.
+- 2026-12-25: independent supervise (post-landing): pass with one finding. Score table unchanged between 939f6dd and e6ea68b (AC1 holds on main); runs.md reports both runs; the provisional recommendation and its stated limits follow from the 6/6 vs 6/6 result. Finding: packet Evidence cites 898e97c, a pre-rebase commit not reachable from main; the commit on main is 939f6dd. CLAUDE.md step 6 deletion (f6f0da6) is the human's later decision and left no stale copy of the two questions in shipped text. red-before: n/a (text-only).
