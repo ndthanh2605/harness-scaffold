@@ -27,7 +27,8 @@ fi
 trap 'printf "tests/run.sh: error on line %s: %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
 
 case "$0" in */*) ROOT="${0%/*}/.." ;; *) ROOT=".." ;; esac
-ROOT="$(CDPATH='' cd -- "$ROOT" && pwd)"
+# The absolute path with builtins, not a $(cd && pwd) fork (US-092).
+CDPATH='' cd -- "$ROOT"; ROOT="$PWD"; cd -- "$OLDPWD"
 T_START="$EPOCHREALTIME"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -41,29 +42,54 @@ case "$GIT_CONFIG_COUNT" in *[!0-9]*) GIT_CONFIG_COUNT=0 ;; esac
 export "GIT_CONFIG_KEY_$GIT_CONFIG_COUNT=maintenance.auto" "GIT_CONFIG_VALUE_$GIT_CONFIG_COUNT=false"
 export "GIT_CONFIG_KEY_$((GIT_CONFIG_COUNT + 1))=gc.auto" "GIT_CONFIG_VALUE_$((GIT_CONFIG_COUNT + 1))=0"
 export GIT_CONFIG_COUNT=$((GIT_CONFIG_COUNT + 2))
+# A push to a local origin still started `git maintenance run --auto` in the
+# origin: git drops the GIT_CONFIG_* variables for its local transport, so
+# receive-pack never saw them (US-092). The same settings, plus receive.autogc,
+# in a global config file that first includes the caller's own global files, as
+# git would have read them (`~` follows HOME, also where a case changes it).
+# shellcheck disable=SC2088  # the ~ is for git, which expands it when it reads
+if [ -n "${GIT_CONFIG_GLOBAL:-}" ]; then
+  GIT_INCLUDES="$GIT_CONFIG_GLOBAL"
+elif [ -n "${XDG_CONFIG_HOME:-}" ]; then
+  GIT_INCLUDES="$XDG_CONFIG_HOME/git/config"$'\n'"~/.gitconfig"
+else
+  GIT_INCLUDES="~/.config/git/config"$'\n'"~/.gitconfig"
+fi
+{
+  printf '[include]\n'
+  while IFS= read -r f; do printf '\tpath = %s\n' "$f"; done <<< "$GIT_INCLUDES"
+  printf '[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n[receive]\n\tautogc = false\n'
+} > "$WORK/gitconfig"
+export GIT_CONFIG_GLOBAL="$WORK/gitconfig"
 
 # --- Base fixture: a copy of the working tree --------------------------------
 # Tracked and untracked-but-not-ignored files that exist on disk. This repo's
 # own story packets are removed: they are not under test, and harness-check
 # runs slowly on Git Bash in proportion to the number of packets.
+# The packets are left out of the copy, not copied and then deleted: hundreds
+# of small files written for nothing are slow on Windows (US-092).
 BASE="$WORK/base"
 mkdir -p "$BASE"
-(
-  cd "$ROOT"
-  git ls-files -co --exclude-standard -z | while IFS= read -r -d '' f; do
-    if [ -f "$f" ]; then printf '%s\0' "$f"; fi
-  done | tar --null -T - -cf - | tar -xf - -C "$BASE"
-)
-rm -rf "$BASE"/docs/stories/US-* "$BASE"/docs/handoff
+git -C "$ROOT" ls-files -co --exclude-standard -z | while IFS= read -r -d '' f; do
+  case "$f" in docs/stories/US-*|docs/handoff/*) continue ;; esac
+  if [ -f "$ROOT/$f" ]; then printf '%s\0' "$f"; fi
+done | tar -C "$ROOT" --null -T - -cf - | tar -xf - -C "$BASE"
 
 # Built once and copied per case (US-054): one cp costs one process, where
 # mktemp, git init and git config cost three, and each is slow on Git Bash.
-TPL_REPO="$WORK/tpl-repo" TPL_FIXTURE="$WORK/tpl-fixture"
-mkdir -p "$TPL_REPO"
-git -C "$TPL_REPO" init -q
-git -C "$TPL_REPO" config core.autocrlf false
-cp -R "$BASE" "$TPL_FIXTURE"
-cp -R "$TPL_REPO/.git" "$TPL_FIXTURE/"
+# The base fixture itself is the fixture template once it holds the empty
+# repo's .git: no case writes to $BASE, and one copy of the tree is saved
+# (US-092). tpl_base builds both when a run starts more than one case (see the
+# driver); a run of one case builds them only if that case needs a fixture, as
+# the nested runs of trace_check_fails do not.
+TPL_REPO="$WORK/tpl-repo" TPL_FIXTURE="$BASE"
+tpl_base() {
+  [ ! -d "$TPL_REPO" ] || return 0
+  git init -q "$TPL_REPO"
+  # As `git config core.autocrlf false` did, without its process.
+  printf '[core]\n\tautocrlf = false\n' >> "$TPL_REPO/.git/config"
+  cp -R "$TPL_REPO/.git" "$BASE/"
+}
 
 # --- Helpers -------------------------------------------------------------------
 # copy_template <template> <stem> [<var>]: a copy of the template at a new path
@@ -78,14 +104,15 @@ copy_template() {
 }
 
 # new_fixture [<var>]: a fresh git repo holding a copy of the base fixture.
-new_fixture() { copy_template "$TPL_FIXTURE" fx "${1:-}"; }
+new_fixture() { tpl_base; copy_template "$TPL_FIXTURE" fx "${1:-}"; }
 
 # new_repo [<var>]: an empty git repo.
-new_repo() { copy_template "$TPL_REPO" repo "${1:-}"; }
+new_repo() { tpl_base; copy_template "$TPL_REPO" repo "${1:-}"; }
 
 # --- Templates of the costliest fixtures (US-085) ------------------------------
 # mk_wt_repo, mk_started_repo, mk_update_repos and mk_installed_repo each cost
-# tens of processes. When a run selects more than one case, start_templates
+# tens of processes; mk_scan_repo and mk_evidence_repo, called often, several
+# (US-092). When a run selects more than one case, start_templates
 # (see the driver) builds each of them once, in the background, with the same
 # function a case calls, while the first cases run. A case that needs one waits
 # for its build to end (a read on a pipe that closes then, so no process),
@@ -147,9 +174,10 @@ to_crlf() {  # $1 = file, rewritten with CRLF line endings
   mv "$1.crlf" "$1"
 }
 
-# Shell builtins, for run and run_stdin (one fork, here).
+# Shell builtins, for run and run_stdin (through a file: no fork, US-092).
 declare -A BUILTINS=()
-while IFS= read -r b; do BUILTINS[$b]=1; done < <(compgen -b)
+compgen -b > "$WORK/builtins"
+while IFS= read -r b; do BUILTINS[$b]=1; done < "$WORK/builtins"
 # is_program <name>: whether <name> runs a program, not a function or builtin.
 is_program() { [ -n "$1" ] && ! declare -F "$1" >/dev/null && [ -z "${BUILTINS[$1]:-}" ]; }
 
@@ -836,9 +864,12 @@ EOF
 # --- .harness/deviation-scan.example -------------------------------------------
 
 # A repo on branch main with the hook installed as .harness/deviation-scan and
-# one base commit; prints its path.
+# one base commit; prints its path. A copy of its template when there is one
+# (US-092): nothing in its .git names its path.
 mk_scan_repo() {
-  local d; new_repo d
+  local d
+  if tpl_src scan; then copy_template "${TPL_SRC%$'\n'}" repo; return 0; fi
+  new_repo d
   git -C "$d" symbolic-ref HEAD refs/heads/main
   mkdir -p "$d/.harness" "$d/docs/stories" "$d/src" "$d/scripts"
   cp "$BASE/.harness/deviation-scan.example" "$d/.harness/deviation-scan"
@@ -1167,9 +1198,11 @@ EOF
 case_harness_check_skill_frontmatter() {
   local d k w n s; new_fixture d; k="$d/.claude/skills"
   rm "$d/scripts/install-harness.sh"  # as in a consumer: no manifest has to list these skills
-  skill() {  # $1 = folder, $2 = SKILL.md, with printf %b escapes
-    mkdir -p "$k/$1"; printf '%b' "$2" > "$k/$1/SKILL.md"
+  skill() {  # $1 = folder (made by a mkdir below), $2 = SKILL.md, with printf %b escapes
+    printf '%b' "$2" > "$k/$1/SKILL.md"
   }
+  # One mkdir per group of skills, not one per skill (US-092).
+  mkdir -p "$k"/{none,empty,late,open,noname,emptyname,nodesc,emptydesc,emptyblock,nesteddesc,nextkey,other}
   skill none       '# x\n'
   skill empty      ''
   skill late       '\n---\nname: late\ndescription: x\n---\n'
@@ -1202,15 +1235,14 @@ case_harness_check_skill_frontmatter() {
   name_warns
   n="$(grep -c '^FAIL: ' <<< "$OUT" || true)"
   [ "$n" -eq 9 ] || case_fail "$w: expected 9 FAIL lines, got $n: $(grep '^FAIL: ' <<< "$OUT" | sed 's/ — .*//' | tr '\n' '|')"
-  for s in none empty late open nodesc emptydesc emptyblock nesteddesc nextkey; do
-    rm -rf "${k:?}/$s"
-  done
+  rm -rf "${k:?}"/{none,empty,late,open,nodesc,emptydesc,emptyblock,nesteddesc,nextkey}
   w="harness-check (only 'name' at fault)"
   run bash "$d/scripts/harness-check.sh"
   expect_rc 0 "$w"
   name_warns
-  for s in noname emptyname other; do rm -rf "${k:?}/$s"; done
+  rm -rf "${k:?}"/{noname,emptyname,other}
   # The accepted forms, beside every skill this repository ships.
+  mkdir -p "$k"/{quoted,single,comment,folded,literal,nextline,crlf,bom,noeol}
   skill quoted   '---\nname: "quoted"\ndescription: "a: b"\n---\n'
   skill single   "---\nname: 'single'\ndescription: 'x'\n---\n"
   skill comment  '---\nname: comment # the folder\ndescription: x # y\n---\n'
@@ -1576,7 +1608,7 @@ slim_manifest() {
   awk '/^done <<.EOF.$/ { print; print "docs/HARNESS.md\nscripts/README.md\nscripts/validate.sh\nscripts/harness-check.sh\nscripts/list-packets.sh"; skip = 1; next }
        /^EOF$/ { skip = 0 }
        !skip' "$1/scripts/install-harness.sh" > "$1/install.slim"
-  cat "$1/install.slim" > "$1/scripts/install-harness.sh"
+  stdin_to "$1/scripts/install-harness.sh" < "$1/install.slim"  # as cat did, no process (US-092)
 }
 
 attrs() {  # $1 = repo, rest = paths; prints "<path>: <attribute>: <value>" lines
@@ -1878,7 +1910,8 @@ case_harness_check_hook_precommit() {
   git -C "$r" config core.fileMode false
   mkdir -p "$r/app"
   cp -R "$BASE/." "$r/app/"
-  rm "$r/app/scripts/install-harness.sh"
+  # $BASE is the fixture template, so it holds the empty repo's .git.
+  rm -r "$r/app/.git" "$r/app/scripts/install-harness.sh"
   printf '#!/bin/sh\necho ok\n' > "$r/app/.harness/quick"
   printf 'v1\n' > "$r/notes"
   git -C "$r" add -A
@@ -2516,8 +2549,13 @@ mk_wt_repo() {
   printf '%s\n' "$d"
 }
 wt() {  # $1 = repo, rest = story-worktree.sh arguments; run from the repo
-  local d="$1"; shift
-  run env -C "$d" STORY_WORKTREE_DIR="$d.wt" bash scripts/story-worktree.sh "$@"
+  run wt_exec "$@"
+}
+# wt_exec <repo> <args...>: in run's $( ), which keeps the cd to itself, execs
+# story-worktree.sh from the repo: one launch, where env -C cost two (US-092).
+wt_exec() {
+  cd "$1" || exit
+  STORY_WORKTREE_DIR="$1.wt" exec bash scripts/story-worktree.sh "${@:2}"
 }
 wt_count() { git -C "$1" worktree list --porcelain | grep -c '^worktree '; }
 
@@ -3712,8 +3750,10 @@ X
 
 # --- US-072: harness-doctor.sh, a read-only health check of an install ------------
 
+# Every caller runs it in a $( ), which keeps the cd to itself: no ( ) fork of
+# its own (US-092).
 tree_sums() {  # $1 = folder; one checksum line per file outside .git
-  (cd "$1" && find . -path ./.git -prune -o -type f -print | LC_ALL=C sort | xargs cksum)
+  cd "$1" && find . -path ./.git -prune -o -type f -print | LC_ALL=C sort | xargs cksum
 }
 
 case_doctor_clean_install() {
@@ -4437,9 +4477,12 @@ case_story_worktree_remove_moved_away() {
 # US-038 (ledger presented-story-evidence-goes-stale): code of a story in
 # human_review changed and its workpad and matrix row stayed as they were.
 # mk_evidence_repo prints a repo with US-901 presented: src/a.py is declared, and
-# the code, the workpad, the row and the status are committed.
+# the code, the workpad, the row and the status are committed. A copy of its
+# template when there is one (US-092): nothing in its .git names its path.
 mk_evidence_repo() {
-  local d; new_repo d
+  local d
+  if tpl_src evidence; then copy_template "${TPL_SRC%$'\n'}" repo; return 0; fi
+  new_repo d
   mkdir -p "$d/scripts" "$d/docs/stories" "$d/src"
   cp "$BASE/scripts/harness-check.sh" "$BASE/scripts/validate.sh" "$BASE/scripts/list-packets.sh" "$d/scripts/"
   printf 'a = 1\n' > "$d/src/a.py"
@@ -5121,16 +5164,23 @@ case_scout_enrich_degrades() {
 # The message trace of this file fails a run, in a copy that runs one case
 # traced: a message no case prints, a listed message a case prints, and an
 # entry of either list that names nothing.
+#
+# Both nested runs run one case added to the copy for them, the cheapest that
+# prints a listed message: new-story.sh refusing an ID before it reads a file,
+# with no fixture (US-092). A run of one case builds no template.
 case_trace_check_fails() {
   local d n
   new_fixture d
   sed -i '1a if false; then fail "zz never printed"; fi' "$d/scripts/new-story.sh"
+  # shellcheck disable=SC2016  # the added case's $BASE expands in the nested run
   sed -i -e '/^UNTESTED_MESSAGES=($/a "new-story.sh|should look like US-001"\n"new-story.sh|no such message text qq"' \
-    -e '/^WINDOWS_ONLY_MESSAGES=($/a "new-story.sh|no such windows text qq"' "$d/tests/run.sh"
+    -e '/^WINDOWS_ONLY_MESSAGES=($/a "new-story.sh|no such windows text qq"' \
+    -e '/^ALL_CASES=($/i case_trace_probe() { run bash "$BASE/scripts/new-story.sh" US960 demo; expect_rc 1 "new-story.sh US960"; expect_out "should look like US-001" "new-story.sh US960"; }' \
+    "$d/tests/run.sh"
   n="$(grep -n 'should look like US-001' "$d/scripts/new-story.sh" | cut -d: -f1)"
-  run env -u BASH_ENV -u TESTS_TRACE_DIR -u TESTS_TIMES TESTS_TRACE=1 TESTS_ONLY=new_story_refusals bash "$d/tests/run.sh"
+  run env -u BASH_ENV -u TESTS_TRACE_DIR -u TESTS_TIMES TESTS_TRACE=1 TESTS_ONLY=trace_probe bash "$d/tests/run.sh"
   expect_rc 1 "traced run with broken message lists"
-  expect_out "ok: new_story_refusals" "traced run"
+  expect_out "ok: trace_probe" "traced run"
   expect_out "FAIL: message trace: scripts/new-story.sh:2: no case prints this message" "traced run, unlisted message"
   expect_out "zz never printed" "traced run, unlisted message text"
   expect_out "FAIL: message trace: scripts/new-story.sh:$n is printed by a case now" "traced run, listed message printed"
@@ -5138,9 +5188,9 @@ case_trace_check_fails() {
   expect_out 'WINDOWS_ONLY_MESSAGES entry "new-story.sh|no such windows text qq" names no message' "traced run, stale Windows entry"
   expect_out "but the message trace found" "traced run, summary"
   # Any case serves here, so the cheapest one (US-085).
-  run env -u BASH_ENV -u TESTS_TRACE_DIR -u TESTS_TIMES TESTS_ONLY=validate_hook_not_executable bash "$d/tests/run.sh"
+  run env -u BASH_ENV -u TESTS_TRACE_DIR -u TESTS_TIMES TESTS_ONLY=trace_probe bash "$d/tests/run.sh"
   expect_rc 0 "untraced run of one case"
-  expect_out "ok: validate_hook_not_executable" "untraced run of one case"
+  expect_out "ok: trace_probe" "untraced run of one case"
   expect_no_out "message trace" "untraced run of one case"
 }
 
@@ -6161,7 +6211,14 @@ if [ -n "${TESTS_ONLY:-}" ]; then
 else
   # A case_* function (case_fail is the helper) that is not listed would be
   # skipped without a word.
-  unlisted="$(declare -F | sed -n 's/^declare -f case_//p' | grep -vxF -e fail -f <(printf '%s\n' "${ALL_CASES[@]}") | tr '\n' ' ' || true)"
+  # Builtins and a file, not a pipe of four processes (US-092).
+  declare -A LISTED=([fail]=1)
+  for c in "${ALL_CASES[@]}"; do LISTED[$c]=1; done
+  declare -F > "$WORK/functions"
+  unlisted=""
+  while read -r _ _ c; do
+    case "$c" in case_*) [ -n "${LISTED[${c#case_}]:-}" ] || unlisted+="${c#case_} " ;; esac
+  done < "$WORK/functions"
   if [ -n "$unlisted" ]; then
     printf 'Error: not in ALL_CASES, so never run: %s- add each name to ALL_CASES in tests/run.sh\n' "$unlisted" >&2
     exit 2
@@ -6233,20 +6290,30 @@ EOF
   export BASH_ENV="$WORK/trace-env.sh" TESTS_TRACE_DIR="$TRACE"
 fi
 
+# cut140 <text>: sets REPLY to the first 140 bytes of <text>, as cut -c1-140.
+cut140() { local LC_ALL=C; REPLY="${1:0:140}"; }
+
 # Prints one line per message no case printed and per stale UNTESTED_MESSAGES
 # entry; reads the traces of this run.
 check_messages() {
-  local spec f fns base n text fn entry hit win re line
+  local spec f fns base n text fn entry hit win re line all=""
   # A lookup table, not one grep per message: each process is slow on Git Bash.
   declare -A accepted=() named=() fired=()
+  # Only the traced lines that call a message function: one grep over the
+  # trace files, whose output is small, where cat, grep, sed and sort carried
+  # every traced line (US-092).
+  for spec in "${GATE_MESSAGES[@]}"; do all+="${all:+|}${spec#*:}"; done
   while IFS= read -r line; do
+    line="${line#"${line%%[!+]*}"}"
+    case "$line" in *[!a-z_]) line="${line%?}" ;; esac
+    case "$line" in deviation-scan:*) line="deviation-scan.example:${line#deviation-scan:}" ;; esac
     [ -z "$line" ] || fired[$line]=1
-  done < <(cat "$TRACE"/* 2>/dev/null | grep -aoE '^\++[A-Za-z0-9._-]+:[0-9]+: [a-z_]+' \
-    | sed -E 's/^\++//; s/^deviation-scan:/deviation-scan.example:/' | sort -u || true)
+  done < <(LC_ALL=C exec grep -rhaoE "^\++[A-Za-z0-9._-]+:[0-9]+: ($all)([^a-z_]|\$)" "$TRACE" 2>/dev/null)
   for spec in "${GATE_MESSAGES[@]}"; do
     f="${spec%%:*}" fns="${spec#*:}" base="${f##*/}"
     re="(^[[:space:]]*|[;&|{(] *|then +|else +|do +|\) *)($fns) "
     while IFS=: read -r n text; do
+      [[ "$text" =~ ^($fns)\(\) ]] && continue  # the function's own definition
       [[ "$text" =~ ^[[:space:]]*# ]] && continue
       [[ "$text" =~ $re ]] || continue
       fn="${BASH_REMATCH[2]}"
@@ -6271,10 +6338,14 @@ check_messages() {
       elif [ -n "$posix" ] && is_windows; then
         :
       else
+        # The line without its indent, cut to 140 bytes, as sed and cut did,
+        # with no process (a run of one case lists most messages here).
+        line="${text#"${text%%[![:space:]]*}"}"
+        cut140 "$line"
         printf 'FAIL: message trace: %s:%s: no case prints this message; add a case, or add it to UNTESTED_MESSAGES with the reason:\n    %s\n' \
-          "$f" "$n" "$(sed -E 's/^[[:space:]]+//' <<< "$text" | cut -c1-140)"
+          "$f" "$n" "$REPLY"
       fi
-    done < <(grep -nE "$re" "$ROOT/$f" | grep -vE "^[0-9]+:($fns)\(\)")
+    done < <(exec grep -nE "$re" "$ROOT/$f")
   done
   for entry in "${UNTESTED_MESSAGES[@]}"; do
     [ -n "${accepted[$entry]:-}" ] || printf 'FAIL: message trace: UNTESTED_MESSAGES entry "%s" names no untested message; remove it\n' "$entry"
@@ -6373,9 +6444,13 @@ for c in "${CASES[@]}"; do if [ -z "${FIRST[$c]:-}" ]; then ORDER+=("$c"); fi; d
 # is built from a copy of the wt one.
 tpl_build() {  # $1 = template name; writes the built paths to $WORK/tpl-$1.path
   local CASE_MSG="$WORK/tpl-$1.msg" paths d
-  unset "TPL_FD_$1"
+  # A build makes its own scan repo: waiting for that template would only
+  # delay the wt build, which the slowest case waits for.
+  unset "TPL_FD_$1" TPL_FD_scan
   {
     case "$1" in
+      scan) paths="$(mk_scan_repo)" ;;
+      evidence) paths="$(mk_evidence_repo)" ;;
       wt) paths="$(mk_wt_repo)" ;;
       started) paths="$(mk_started_repo)" ;;
       # Packed, the history copies as two files, not hundreds.
@@ -6387,11 +6462,14 @@ tpl_build() {  # $1 = template name; writes the built paths to $WORK/tpl-$1.path
 }
 TPL_FDS=()
 if [ "${#CASES[@]}" -gt 1 ]; then  # for one case, a template would only add the copy
+  tpl_base
   exec {TPL_FD_wt}< <(tpl_build wt)
   exec {TPL_FD_started}< <(read -r -u "$TPL_FD_wt" _ || true; tpl_build started)
   exec {TPL_FD_update}< <(tpl_build update)
   exec {TPL_FD_installed}< <(tpl_build installed)
-  TPL_FDS=("$TPL_FD_wt" "$TPL_FD_started" "$TPL_FD_update" "$TPL_FD_installed")
+  exec {TPL_FD_scan}< <(tpl_build scan)
+  exec {TPL_FD_evidence}< <(tpl_build evidence)
+  TPL_FDS=("$TPL_FD_wt" "$TPL_FD_started" "$TPL_FD_update" "$TPL_FD_installed" "$TPL_FD_scan" "$TPL_FD_evidence")
 fi
 
 elapsed_ms "$T_START"; T_SETUP="$REPLY" T_CASES="$EPOCHREALTIME"
