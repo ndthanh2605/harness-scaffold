@@ -231,6 +231,34 @@ case_epic_packet_missing_status() {
   expect_out "docs/stories/epics/E01-demo/US-901-demo.md: missing '## Status'" "harness-check (epic packet without Status)"
 }
 
+# Ledger crlf-committed-from-windows-edit (count 3): files edited on Windows
+# were committed with CRLF, and nothing failed, as harness-check reads CRLF on
+# purpose. No file this repository tracks may hold CRLF in the index, and the
+# .gitattributes rule stores docs/**/*.md with LF whatever the editor wrote.
+# The allowlist: a story's <ID>-artifacts/ folder keeps captured output byte for
+# byte (two US-055 run captures hold mixed endings).
+crlf_in_index() {  # $1 = repo; prints each tracked path whose index copy has CRLF
+  git -C "$1" ls-files --eol |
+    awk -F '\t' '$1 ~ /^i[/](crlf|mixed)[[:space:]]/ && $2 !~ /-artifacts[/]/ { print $2 }'
+}
+case_no_committed_crlf() {
+  local r found
+  r="$(new_repo)"
+  cp "$ROOT/.gitattributes" "$r/"
+  mkdir -p "$r/docs/a"
+  printf 'x\r\ny\r\n' > "$r/notes.txt"
+  printf 'x\r\ny\r\n' > "$r/docs/a/b.md"
+  mkdir -p "$r/docs/stories/US-900-artifacts"
+  printf 'x\r\ny\n' > "$r/docs/stories/US-900-artifacts/run.json"
+  git -C "$r" -c core.safecrlf=false add -A
+  found="$(crlf_in_index "$r")" || case_fail "git ls-files --eol failed in the fixture"
+  [ "$found" = "notes.txt" ] ||
+    case_fail "fixture: expected only notes.txt with CRLF in the index (docs/a/b.md stored with LF, the artifacts capture allowed), got: $(printf '%s' "$found" | tr '\n' ' ')"
+  found="$(crlf_in_index "$ROOT")" || case_fail "git ls-files --eol failed in $ROOT"
+  [ -z "$found" ] ||
+    case_fail "tracked with CRLF in the index: $(printf '%s' "$found" | tr '\n' ' '); convert each to LF and git add it again"
+}
+
 # 8ea0076: a trailing \r on the manifest marker lines made the manifest parse
 # capture nothing. MSYS gawk strips \r on read, which hides the defect on Git
 # Bash; an awk shim with BINMODE=3 keeps \r there, as every other awk does.
@@ -5012,6 +5040,7 @@ ALL_CASES=(
   validate_skip_line_fails
   epic_packet_missing_status
   crlf_manifest_and_packet
+  no_committed_crlf
   budget_non_numeric
   decision_citation
   status_gate_pending_evidence

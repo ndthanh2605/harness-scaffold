@@ -2,6 +2,9 @@
 # name them; bash on Linux and WSL runs them too.
 /scripts/*.sh text eol=lf
 /tests/*.sh text eol=lf
+# Python text-mode writes on Windows give CRLF; story packets and docs are stored
+# with LF whatever the editor wrote (tests/run.sh case no_committed_crlf).
+/docs/**/*.md text eol=lf
 # HARNESS:BEGIN
 # Managed by the harness installer, which replaces this block. Bash on Linux
 # and WSL cannot run CRLF scripts, so these files get LF in every checkout.
