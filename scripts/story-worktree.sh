@@ -425,7 +425,7 @@ refuse_mounts() {
     table="$(awk '{ print $5 }' /proc/self/mountinfo)" \
       || fail "could not read /proc/self/mountinfo, so it is not safe to delete $1."
   else
-    table="$(mount | sed -n 's/^.* on \(\/.*\) (.*$/\1/p; s/^.* on \(\/.*\) type .*$/\1/p')" \
+    table="$(mount | sed -n 's/^.* on \(\/.*\) type .*$/\1/p; t; s/^.* on \(\/.*\) (.*$/\1/p')" \
       || fail "could not list the mount points with mount, so it is not safe to delete $1."
     [ -n "$table" ] || fail "could not list the mount points with mount, so it is not safe to delete $1."
   fi
