@@ -221,53 +221,6 @@ there is still no supported way out.
 
 ### Title
 
-A Top-Level Packet That Shares Its ID With an Epic Packet Cannot Be Started
-
-### Discovered While
-
-US-053, 2026-12-24 (AC2, moved to a follow-up by workpad deviation D1). First
-listed under "Story Worktree Script Edge Cases Left After US-034".
-
-### Current Pain
-
-The bare ID is ambiguous and no qualified form names the top-level packet, so
-`scripts/story-worktree.sh start` refuses it. `remove <ID>` still removes the
-top-level story's branch when an epic packet shares the ID, also when the epic
-story was meant.
-
-### Evidence
-
-Reproduced by the reviews of US-031 and US-034 in throwaway repos. US-053 found
-(workpad D1, from the scan's resolution rules) that no branch name makes the
-unchanged `.harness/deviation-scan` resolve that packet: a branch without an epic
-matches every packet with the ID, and any other prefix switches the gate off.
-
-### Suggested Improvement
-
-Both halves in one change:
-
-1. `.harness/deviation-scan.example`: on a story branch without an epic, when
-   several packets carry the ID and exactly one is outside `docs/stories/epics/`,
-   take that one (epic stories' branches always carry the epic).
-2. `scripts/story-worktree.sh`: accept `top-<ID>` for the top-level packet in all
-   three commands, keep the branch `story/<ID>-<slug>`, and name `top-<ID>` in the
-   "several packets" message. Then `remove <ID>` can refuse every ambiguous bare
-   ID, also for a branch without an epic.
-
-Consumers who copied the scan need the new copy.
-
-### Risk
-
-Normal.
-
-### Status
-
-proposed
-
-## Missing Harness Capability
-
-### Title
-
 Shipped Scripts Create Most of the Quick Gate's Processes
 
 ### Discovered While
@@ -428,3 +381,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - A Hard Gate Does Not Say What "Narrowed Scope" Means (implemented)
 - A Rung Opted Out With `skip` Is Never Asked Again (implemented)
 - Checks Use One Exit Code for "Found Problems" and "Could Not Run" (implemented)
+- A Top-Level Packet That Shares Its ID With an Epic Packet Cannot Be Started (implemented)

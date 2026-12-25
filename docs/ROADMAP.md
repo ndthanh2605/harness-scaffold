@@ -465,7 +465,7 @@ change `tests/run.sh`, and US-061 and US-062 both touch the gate messages that
 
 Both change `scripts/story-worktree.sh`.
 
-- [ ] **US-064 A top-level packet that shares an epic packet's ID** (normal).
+- [x] **US-064 A top-level packet that shares an epic packet's ID** (normal).
   Backlog: "A Top-Level Packet That Shares Its ID With an Epic Packet Cannot Be
   Started". Changes `.harness/deviation-scan.example` too, so consumers need the new
   copy.
