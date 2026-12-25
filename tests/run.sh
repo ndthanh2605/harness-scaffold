@@ -5274,7 +5274,10 @@ case_story_worktree_remove_mount_fallback() {
   local d w s rw; is_windows && not_applicable "Windows has no /proc/self/mountinfo (refuse_mounts returns at once there)"
   unshare -Urm true 2>/dev/null || not_applicable "unshare cannot make a user mount namespace here"
   d="$(mk_started_repo)"; w="$d.wt/US-101-alpha"; s="$d.mnt"
-  mkdir -p "$s/noproc"
+  # The empty /proc keeps only self/fd, linked to the real one bound at
+  # realproc: bash's process substitution needs /dev/fd (-> /proc/self/fd).
+  mkdir -p "$s/noproc/self" "$s/realproc"
+  ln -s "$s/realproc/self/fd" "$s/noproc/self/fd"
   rw="$(cd "$w" && pwd -P)"
   cat > "$s/mount" <<'EOF'
 #!/bin/sh
@@ -5283,19 +5286,19 @@ exit "${MOUNT_RC:-0}"
 EOF
   chmod +x "$s/mount"
   run env MOUNT_OUT="$(printf 'proc on /proc type proc (rw)\n/dev/x on %s/vendor/m nt type ext4 (rw)\n' "$rw")" \
-    unshare -Urm bash -c 'mount --bind "$1/noproc" /proc && cd "$2" && PATH="$1:$PATH" STORY_WORKTREE_DIR="$2.wt" bash scripts/story-worktree.sh remove US-101' \
+    unshare -Urm bash -c 'mount --rbind /proc "$1/realproc" && mount --bind "$1/noproc" /proc && cd "$2" && PATH="$1:$PATH" STORY_WORKTREE_DIR="$2.wt" bash scripts/story-worktree.sh remove US-101' \
     _ "$s" "$d"
   expect_rc 1 "remove (mount names a mount point inside the worktree)"
   expect_out "vendor/m nt is a mount point inside" "remove (mount names a mount point inside the worktree)"
   [ -d "$w" ] || case_fail "remove (mount fallback): the worktree is gone"
   run env MOUNT_OUT="$(printf 'proc on /proc type proc (rw)\n')" MOUNT_RC=1 \
-    unshare -Urm bash -c 'mount --bind "$1/noproc" /proc && cd "$2" && PATH="$1:$PATH" STORY_WORKTREE_DIR="$2.wt" bash scripts/story-worktree.sh remove US-101' \
+    unshare -Urm bash -c 'mount --rbind /proc "$1/realproc" && mount --bind "$1/noproc" /proc && cd "$2" && PATH="$1:$PATH" STORY_WORKTREE_DIR="$2.wt" bash scripts/story-worktree.sh remove US-101' \
     _ "$s" "$d"
   expect_rc 1 "remove (mount fails)"
   expect_out "could not list the mount points with mount" "remove (mount fails)"
   [ -d "$w" ] || case_fail "remove (mount fails): the worktree is gone"
   run env MOUNT_OUT="" \
-    unshare -Urm bash -c 'mount --bind "$1/noproc" /proc && cd "$2" && PATH="$1:$PATH" STORY_WORKTREE_DIR="$2.wt" bash scripts/story-worktree.sh remove US-101' \
+    unshare -Urm bash -c 'mount --rbind /proc "$1/realproc" && mount --bind "$1/noproc" /proc && cd "$2" && PATH="$1:$PATH" STORY_WORKTREE_DIR="$2.wt" bash scripts/story-worktree.sh remove US-101' \
     _ "$s" "$d"
   expect_rc 1 "remove (mount prints no mount point)"
   expect_out "could not list the mount points with mount" "remove (mount prints no mount point)"
