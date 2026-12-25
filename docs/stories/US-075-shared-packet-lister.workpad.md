@@ -110,3 +110,69 @@ deviation-scan lists the bundle subfolder and `E070-misc`; deviations.sh lists t
 ## Confusions
 
 - 2026-12-25: landed on main by the orchestrator; deferred verification ran in the final `validate.sh quick` pass; packet set to done.
+
+## Backfill review (2026-12-25)
+
+Independent post-landing review (fresh agent, harness-supervise rubric where it
+applies; GARDEN_LEDGER rows not written: findings only). Reviewed 01f100f + 7f4a39b
+against parent 8838e29, on main 091d101.
+
+- Declared Files: every file in `git diff --name-only 8838e29 7f4a39b` is declared.
+- Deviations: D1, D2 both `(status: ratified)`.
+- Red-before: detached worktree at 8838e29 (the parent's five callers), main's
+  `tests/` and `scripts/list-packets.sh` copied over it, then
+  `TESTS_JOBS=1 TESTS_ONLY="packet_listers_agree" bash tests/run.sh` → rc=1:
+  `FAIL: packet_listers_agree: harness-check.sh (not a packet: docs/stories/US-001-e/US-001-e2/execplan.md): expected no '...execplan.md:' in output, got: FAIL: docs/stories/US-001-e/US-001-e2/execplan.md: invalid status 'bogus' ...`
+  / `tests/run.sh: 1 of 1 case(s) failed.`
+- Green on main: `TESTS_JOBS=1 TESTS_ONLY="packet_listers_agree script_conventions" bash tests/run.sh`
+  → `ok: packet_listers_agree` / `tests/run.sh: all 2 case(s) passed.`
+- bash 3.2: static read of `scripts/list-packets.sh` and the changed caller lines finds no
+  bash 4 syntax (`local`, `<<<`, `$'\t'`, `shopt -s nullglob`, `"${a[@]:-}"` are 3.2);
+  harness-check.sh lost its `mapfile` in this change. No bash 3.2 binary was available to run it.
+- `--ref`: reads `git ls-tree -r <rev> -- docs/stories`, skips modes 120000/160000, dies 2
+  on an unreadable ref; ls-tree order equals byte order of the full paths, so both modes
+  sort alike. A linked folder is followed in the working tree but not in a ref (documented).
+
+### Findings
+
+1. **should-fix** — non-`US-` story IDs are now invisible to every script.
+   `scripts/list-packets.sh:64-65,81-82` keep only `US-*.md` / `US-*.workpad.md`, but
+   `scripts/new-story.sh:33` accepts any `^[A-Za-z]+-[0-9]+$` ID and
+   `scripts/story-worktree.sh:55` parses any `[A-Za-z]+-[0-9]+`. Scenario:
+   `new-story.sh BUG-001 x` creates `docs/stories/BUG-001-x.md` + `.workpad.md`; before,
+   `deviations.sh` listed its open deviation, the doctor checked its workpad, and
+   `story-worktree.sh start BUG-001` found it; now the lister prints nothing for it, so
+   `deviations.sh` says "no workpad found" and story-worktree refuses "no packet for
+   BUG-001". Probe (scratch repo, main's lister + deviations.sh vs the parent's
+   deviations.sh): main → `deviations: no workpad found under docs/stories`; parent →
+   `BUG-001 D1 open | x | invariant: y | docs/stories/BUG-001-x.workpad.md`. Inconsistent
+   too: `new-story.sh BUG-002 y --high-risk` makes a bundle the lister does list
+   (`docs/stories/BUG-002-y/execplan.md`). Fix: either widen the lister to the
+   `[A-Za-z]+-[0-9]+` names the other scripts accept, or narrow new-story.sh and
+   story-worktree.sh to `US-` and say so.
+2. **should-fix (backlog)** — epic folders not matching `E[0-9][0-9]-*`
+   (`scripts/list-packets.sh:56,82-84`) vanish silently, while
+   `scripts/story-worktree.sh:55,157,182`, `scripts/harness-check.sh:257,731` and
+   `scripts/deviations.sh:161` all read epics as `E[0-9]+`. Scenario: the 100th epic
+   `docs/stories/epics/E100-big/` — its packets, bundles and open deviations disappear
+   from the doctor, deviations.sh, deviation-scan and story-worktree with no message
+   (probe: parent deviations.sh prints `E100-US-500 D1 open ...`, main prints nothing).
+   The workpad accepts this for `E7-`/`E070-`, but nothing reports a story file that
+   the rule skips. Suggest a harness-check `warn:` for a `docs/stories/**/*.md` that
+   looks like a packet (ID-shaped name, or execplan.md) but is not listed.
+3. **nit** — the header says "artifacts/ ... are not packets"
+   (`scripts/list-packets.sh:15`), but the glob `docs/stories/*/execplan.md` (and the
+   epic form) lists `docs/stories/artifacts/execplan.md`,
+   `docs/stories/epics/E01-a/artifacts/execplan.md`, `.../artifacts/workpad.md` and
+   `docs/stories/epics/execplan.md` as bundles (probe confirmed). Pre-existing in the old
+   find/glob rules, so not a regression; harness-check would then fail L0 on that file.
+4. **nit** — process count. The workpad says harness-check keeps "the same count"; the
+   new path is `$(...)` fork + `bash` + the `for ... | sort` subshell + `sort` = 4
+   (`scripts/harness-check.sh:33`) against `<(find | sort)` = 3 before. The doctor
+   (`scripts/harness-doctor.sh:107`) and deviations.sh (`scripts/deviations.sh:109`)
+   went from pure globs (0) to the same 4 per run. Small, but the project budgets forks.
+5. **nit (accept)** — a symlinked packet/workpad file is now dropped by the doctor,
+   deviations.sh and story-worktree, which followed it before. Documented rule change.
+
+Recommendation: accept the story; take finding 1 as a small fix soon (pick one ID rule
+for new-story.sh, story-worktree.sh and the lister), finding 2 to the backlog, 3-5 accept.

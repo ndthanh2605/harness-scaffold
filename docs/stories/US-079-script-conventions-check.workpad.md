@@ -67,3 +67,59 @@
 ## Confusions
 
 - 2026-12-25: landed on main by the orchestrator; deferred verification ran in the final `validate.sh quick` pass; packet set to done.
+
+## Backfill review (2026-12-25)
+
+Independent post-landing review (fresh agent, harness-supervise rubric where it
+applies; GARDEN_LEDGER rows not written: findings only). Reviewed 4603524 against
+parent 656507d, on main 091d101.
+
+- Declared Files: every file in `git diff --name-only 656507d 4603524` is declared.
+- Deviations: none open.
+- Red-before: detached worktree at 656507d, main's `tests/run.sh` and
+  `tests/script-conventions.sh` copied over it, then
+  `TESTS_JOBS=1 TESTS_ONLY="script_conventions" bash tests/run.sh` → rc=1:
+  `FAIL: script_conventions: tests/script-conventions.sh (the shipped scripts): expected exit 0, got 1; output: ... scripts/validate.sh:54: $(dirname starts a process ... .harness/deviation-scan.example:38: $(dirname starts a process ... script-conventions: FAIL — 5 finding(s) above`
+  / `tests/run.sh: 1 of 1 case(s) failed.`
+- Green on main: `TESTS_JOBS=1 TESTS_ONLY="packet_listers_agree script_conventions" bash tests/run.sh`
+  → `ok: script_conventions` / `tests/run.sh: all 2 case(s) passed.`
+- Root lookup `case "$0" in */*) cd "${0%/*}/.." ;; *) cd .. ;; esac` vs the old
+  `$(dirname "$0")/..`, per `$0` form: `scripts/x.sh`, `./x.sh`, `x.sh`, an absolute path,
+  `../r/scripts/x.sh`, `scripts//x.sh`, `/x.sh` all resolve to the same directory. Run
+  for real with `scripts/list-packets.sh`: `bash scripts/x.sh` from the root,
+  `bash x.sh` and `./x.sh` from `scripts/`, an absolute path from `/c`,
+  `bash ../scripts/x.sh` from `docs/` and `--ref HEAD` from `scripts/` all list the same 80
+  packets. A symlinked script: neither form resolves the link (`$0` is the link path), so
+  the behavior is unchanged; a native link could not be made on this machine
+  (`ln: ... Operation not permitted`), so this rests on the `$0` string comparison.
+  `bash x.sh` found through PATH (bash's own script lookup) gives `$0=x.sh` and so `..` of
+  the caller's directory, the same as `dirname` (`./..`). No regression found.
+
+### Findings
+
+1. **nit (backlog, pre-existing)** — an exported `CDPATH` breaks the root lookup now
+   copied into every script (`scripts/list-packets.sh:47`, `scripts/validate.sh:54`,
+   `scripts/deviations.sh:105`, `scripts/harness-doctor.sh:69`, `scripts/new-story.sh:17`,
+   `scripts/story-worktree.sh:64`, `.harness/deviation-scan.example:38`). `cd scripts/..`
+   searches CDPATH first and prints the directory it picked. Probe with
+   `CDPATH=<dir that has a scripts/ folder>`: `bash scripts/list-packets.sh` prints that
+   directory as its first "packet"; `bash scripts/harness-check.sh` exits 2 with "could not
+   list the story packets". The old `ROOT="$(cd "$(dirname "$0")/.." && pwd)"` failed too
+   (two lines in ROOT), so not a regression. Fix: `CDPATH= cd -- "${0%/*}/.."` (or
+   `unset CDPATH` once), and add the form to the check.
+2. **nit (backlog)** — the check misses forms it is meant to stop. With the claim line,
+   `a=$( dirname "$0")`, a backtick `` `dirname "$0"` ``, `[[ -v a ]]` (bash 4.2),
+   `read -N 1 c` (bash 4) and `shopt -s lastpipe` (bash 4.2) all pass:
+   `ok: script conventions: no $(dirname or $(basename in 1 files, no bash 4 syntax in the 1 that claim bash 3.2`.
+   `PROCESS_RE` (`tests/script-conventions.sh:24`) needs `$(` glued to the name; the
+   bash 4 list (`tests/script-conventions.sh:29-42`, and scripts/README.md) has no `-v`
+   test, `read -N/-i` or `lastpipe`. None is in the tree today.
+3. **nit (accept)** — the bash 3.2 claim is opt-in, so five shipped scripts that are
+   3.2-clean today (`commit-lint.sh`, `new-story.sh`, `scout-hook.sh`, `story-worktree.sh`,
+   `validate.sh`) are not guarded: bash 4 syntax added to them later passes. Probe (claim
+   added to every script): only `harness-check.sh` (declare -A, mapfile) and
+   `secret-scan.sh` (`declare -A`, `${p,,}`) hit, which matches their bash 4 status.
+   Worth claiming the five clean ones.
+
+Recommendation: accept the story; findings 1-2 to the backlog (one small change each),
+3 accept or claim the five clean scripts in a follow-up.
