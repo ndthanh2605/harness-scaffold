@@ -5151,11 +5151,20 @@ UNTESTED_MESSAGES=(
   "install-harness.sh|installation stopped by user."         # needs a terminal
   "install-harness.sh|unknown choice:"                       # needs a terminal
   "install-harness.sh|curl is required"                      # needs a PATH without curl, which also holds git and bash
+  "story-worktree.sh||| fail \"cannot read \$1.\""              # the worktree path was entered a moment before
+  "story-worktree.sh|could not read /proc/self/mountinfo"      # needs a Linux /proc that hides the file
+  "story-worktree.sh|could not list the mount points with mount" # needs a system with neither /proc nor a working mount
+  "story-worktree.sh|could not list the refs/worktree/ refs"   # needs for-each-ref to fail inside a valid worktree
+)
+# Messages only a run off Windows prints (its mount case is n/a on Windows).
+# Off Windows each must be printed like any other.
+POSIX_ONLY_MESSAGES=(
+  "story-worktree.sh|is a mount point inside"
 )
 # Messages only a run on Windows prints (its junction cases are n/a elsewhere).
 # On Windows each must be printed like any other.
 WINDOWS_ONLY_MESSAGES=(
-  "story-worktree.sh|is a junction this script cannot unlink"
+  "story-worktree.sh|is a junction or a mount point this script cannot unlink"
   "story-worktree.sh|could not list the junctions in"
   "story-worktree.sh|is a link, but git tracks files there"  # on Linux the other letter case is another, untracked name
 )
@@ -5202,11 +5211,17 @@ check_messages() {
       for entry in "${WINDOWS_ONLY_MESSAGES[@]}"; do
         if [ "${entry%%|*}" = "$base" ] && [[ "$text" == *"${entry#*|}"* ]]; then win="$entry"; named[$entry]=1; fi
       done
+      posix=""
+      for entry in "${POSIX_ONLY_MESSAGES[@]}"; do
+        if [ "${entry%%|*}" = "$base" ] && [[ "$text" == *"${entry#*|}"* ]]; then posix="$entry"; named[$entry]=1; fi
+      done
       if [ -n "${fired["$base:$n: $fn"]:-}" ]; then
         if [ -n "$hit" ]; then accepted[$hit]=1; printf 'FAIL: message trace: %s:%s is printed by a case now; remove it from UNTESTED_MESSAGES\n' "$f" "$n"; fi
       elif [ -n "$hit" ]; then
         accepted[$hit]=1
       elif [ -n "$win" ] && ! is_windows; then
+        :
+      elif [ -n "$posix" ] && is_windows; then
         :
       else
         printf 'FAIL: message trace: %s:%s: no case prints this message; add a case, or add it to UNTESTED_MESSAGES with the reason:\n    %s\n' \
@@ -5219,6 +5234,9 @@ check_messages() {
   done
   for entry in "${WINDOWS_ONLY_MESSAGES[@]}"; do
     [ -n "${named[$entry]:-}" ] || printf 'FAIL: message trace: WINDOWS_ONLY_MESSAGES entry "%s" names no message; remove it\n' "$entry"
+  done
+  for entry in "${POSIX_ONLY_MESSAGES[@]}"; do
+    [ -n "${named[$entry]:-}" ] || printf 'FAIL: message trace: POSIX_ONLY_MESSAGES entry "%s" names no message; remove it\n' "$entry"
   done
 }
 
