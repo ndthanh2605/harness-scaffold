@@ -135,9 +135,51 @@ tr 282, find 239 (−208), cmp 209 (−421), cp 176 (−644), mkdir 150 (−316)
 (−632), basename 0 (−130), date 0 (−130). Forks of `$( )` without an exec are not
 counted (budgets, `main_ref`, the path helpers also lost theirs).
 
+## A/B (AC7)
+
+Base `eefc782` and branch `4f3bbb4` (scripts as `5852d48`), each a `git clone
+--shared` checkout in `F:\harness-tmp\ab`, `TESTS_JOBS=8 bash tests/run.sh`,
+`TMPDIR=/f/harness-tmp`, one run at a time, round 2 in the swapped order. The
+human's Defender exclusion was in place (`F:\harness-tmp`, `C:\Program Files\Git`;
+it cannot be read back without admin rights). No reboot: about 2.21M System
+handles at the start. Other sessions ran no suites during the runs. All four runs:
+`all 146 case(s) passed.`
+
+| Run (in order) | real | user | sys | user+sys |
+| --- | --- | --- | --- | --- |
+| round 1: base `eefc782` | 8m40.6s | 4m08.5s | 13m54.4s | 18m02.9s |
+| round 1: branch | 6m55.6s | 3m16.8s | 10m32.5s | 13m49.3s |
+| round 2: branch | 6m41.8s | 3m14.0s | 10m32.5s | 13m46.5s |
+| round 2: base `eefc782` | 7m25.0s | 3m58.7s | 13m18.7s | 17m17.4s |
+
+CPU (user+sys): −23.4% in round 1, −20.3% in round 2, mean −21.9%. Wall: −20.2% and
+−9.8%, mean −15.4% (8m02.8s → 6m48.7s); the branch is faster in both orders.
+
+Defender exclusion: no gain that shows. Without it, the AC1 base run took 7m48.3s and
+the AC6 branch run 6m14.3s (single traced runs); with it, base 7m25s–8m41s and
+branch 6m42s–6m56s. The handle count grew between the runs, which slows every
+process creation, so the exclusion's effect cannot be separated from that drift; it
+is at most small.
+
+Target: 2m00s is not reached. The branch takes about 6m49s, 4m49s over. The bound
+is still process creation (sys time 10m32s of 13m47s CPU): the shipped scripts now
+start 7.5k external commands per run and the suite itself about 4k plus 4.5k forks
+(US-054 profile). Follow-up, as settled at intake: the test-side template (step D,
+about 1k+ processes) and fewer or cheaper install and worktree cases; filed in the
+backlog.
+
 ## Deviations
 
-None.
+### D1 — AC7 measured only with the exclusion, without a reboot  (status: open)
+- Planned: A/B after a reboot, two rounds without and then two rounds with the
+  human's Defender exclusion (AC7 proof method, `[INVARIANT]`).
+- Actual: the human added the exclusion before the runs and chose not to reboot
+  ("ko reboot"). Two rounds ran with the exclusion; the "without" side is the AC1
+  and AC6 single runs from earlier the same day.
+- Crosses invariant: AC7 proof method.
+- Why: a reboot would end every running session; the exclusion cannot be removed
+  and re-added without the human's admin shell.
+- Resolution: needs the human's ratification.
 
 ## Notes
 
