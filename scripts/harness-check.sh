@@ -477,8 +477,16 @@ if [ -f scripts/install-harness.sh ]; then
       cite_check "$file" "$ln" "$m"
     done <<< "$cite_out"
   fi
+  # The managed block is found with cite_grep too, so an unreadable CLAUDE.md
+  # sets cite_unrun instead of skipping the block unseen.
+  cb=0 ce=0
   if [ -f CLAUDE.md ]; then
-    read -r cb ce < <(awk '/<!-- HARNESS:BEGIN -->/ && !b {b=NR} /<!-- HARNESS:END -->/ && b && !e {e=NR} END {print b+0, e+0}' CLAUDE.md)
+    cite_grep -nF -e '<!-- HARNESS:BEGIN -->' -e '<!-- HARNESS:END -->' CLAUDE.md
+    while IFS=: read -r ln m; do
+      [ -n "$ln" ] || continue
+      case "$m" in *'<!-- HARNESS:BEGIN -->'*) [ "$cb" -gt 0 ] || cb="$ln" ;; esac
+      case "$m" in *'<!-- HARNESS:END -->'*) if [ "$cb" -gt 0 ] && [ "$ce" -eq 0 ]; then ce="$ln"; fi ;; esac
+    done <<< "$cite_out"
     if [ "$cb" -gt 0 ] && [ "$ce" -ge "$cb" ]; then
       cite_grep -noiE "$decision_cite_re" CLAUDE.md
       while IFS=: read -r ln m; do

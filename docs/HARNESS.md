@@ -442,7 +442,9 @@ This is the one statement of the rule; other files link here.
   `make check || { rc=$?; [ "$rc" -ne 2 ] || rc=1; exit "$rc"; }`. `make` also
   exits `2` on its own setup errors (no makefile, "No rule to make target"),
   which that mapping would report as a finding, so check the target first:
-  `make -n check >/dev/null 2>&1 || exit 2` before the line above. `diff` and
+  `make -n check >/dev/null || exit 2` before the line above (stderr stays, so
+  the report shows why). GNU `make -n` still runs `+` recipe lines and `$(MAKE)`
+  calls, so in a recursive Makefile the check is not free of side effects. `diff` and
   `grep` already exit `1` on a difference or no match and `2` on trouble (a
   missing file), so leave their `2` as "could not run".
 

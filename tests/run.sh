@@ -400,6 +400,17 @@ case_citation_unreadable_file() {
   expect_out "grep could not read a file the citation rules scan" "$w, and a citation elsewhere"
   expect_out "cites story ID 'US-075'" "$w, and a citation elsewhere"
   chmod 644 "$d/docs/GLOSSARY.md"
+  # CLAUDE.md is read first for its managed block; unreadable, that read must
+  # count as a rule that did not run, not skip the block.
+  w="harness-check (CLAUDE.md cannot be read)"
+  d="$(new_fixture)"
+  chmod 000 "$d/CLAUDE.md"
+  run bash "$d/scripts/harness-check.sh"
+  chmod 644 "$d/CLAUDE.md"
+  expect_rc 2 "$w"
+  expect_out "grep could not read a file the citation rules scan" "$w"
+  expect_no_out "integer expression expected" "$w"
+  expect_no_out "harness-check passed" "$w"
 }
 
 # A minimal story packet. $1 = path, $2 = status, $3 = Evidence body.
