@@ -574,6 +574,160 @@ Normal.
 
 proposed
 
+## Missing Harness Capability
+
+### Title
+
+Checks Use One Exit Code for "Found Problems" and "Could Not Run"
+
+### Discovered While
+
+Comparing the harness with pbakaus/impeccable (`dfc1d23`, 2026-12-25), whose
+`impeccable detect` exits 2 for findings and 1 when a target could not be scanned,
+and writes JSON, SARIF 2.1.0, GitHub annotations or a GitLab Code Quality report.
+
+### Current Pain
+
+`scripts/harness-check.sh` exits 1 both when it finds violations (line 729) and when
+it cannot start (`cd "$ROOT" || exit 1`, line 16); `scripts/validate.sh` does the
+same. A caller (CI, `harness-supervise`, an agent) cannot tell a broken run from a
+real finding without reading the text, and the output is free text only, so nothing
+can be posted as code-scanning alerts or diffed between runs.
+
+### Evidence
+
+Read in the scripts on 2026-12-25 (line numbers above). No failure has been traced to
+it yet: this is a gap found by comparison, not a reproduced incident.
+
+### Suggested Improvement
+
+Give the checks a distinct exit code for "could not run" (keeping 1 for findings, so
+existing callers stay correct), and an opt-in `--json` output with one record per
+finding (`rule`, `file`, `line`, `message`). Leave SARIF until a project asks for it.
+
+### Risk
+
+Normal (changes the contract every rung hook and CI step relies on).
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+No Doctor Command for a Broken or Stale Install
+
+### Discovered While
+
+Comparing the harness with pbakaus/impeccable (`dfc1d23`, 2026-12-25), whose
+`/impeccable doctor` finds stale context files, unused settings and broken hooks.
+
+### Current Pain
+
+`harness-check.sh` checks story records and the manifest, but nothing answers "is
+this install healthy?" in one place: a `.harness/<rung>` hook that is missing or not
+executable, a workpad with no story, a skill that names a file that no longer exists,
+or managed files that drifted from the installed version. Each surfaces only when the
+rung or story that needs it fails.
+
+### Evidence
+
+Comparison only, 2026-12-25. Partly overlaps the gardener's `audit` mode, which
+measures the harness once rather than checking an install on demand.
+
+### Suggested Improvement
+
+A read-only `scripts/harness-doctor.sh` (or an `install-harness.sh --check` mode)
+that lists install problems with a fix hint each, and exits non-zero when any is
+found. Decide first whether it belongs in `harness-check.sh` instead of a new script.
+
+### Risk
+
+Normal.
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+A Rung Opted Out With `skip` Is Never Asked Again
+
+### Discovered While
+
+Comparing the harness with pbakaus/impeccable (`dfc1d23`, 2026-12-25), whose
+`detect --report-unused-ignores` lists inline ignores that waive nothing.
+
+### Current Pain
+
+A project opts a rung out by making `.harness/<rung>` print `skip` (see
+`scripts/validate.sh`, lines 25-26). The opt-out has no reason or date, and nothing
+reports it later, so a rung skipped while a project had no tests stays skipped after
+tests exist. The same holds for `skip:` lines inside a hook.
+
+### Evidence
+
+Comparison only, 2026-12-25; no project has been seen keeping a stale skip.
+
+### Suggested Improvement
+
+Ask an opted-out hook to print a reason (`skip: <reason>`), and have the gardener (or
+the doctor item above) list every skipped rung with its reason so a human can decide
+whether it still applies.
+
+### Risk
+
+Tiny to normal.
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+Skills Do Not Say How to Run Without Subagents or Hooks
+
+### Discovered While
+
+Comparing the harness with pbakaus/impeccable (`dfc1d23`, 2026-12-25), which installs
+into about 19 agent tools and, where a tool has no hooks or subagents, runs the agent
+roles inline from a `reference/degraded/` folder.
+
+### Current Pain
+
+`harness-supervise` needs a fresh agent with no shared context, and `harness-scout`
+hands work to an Explore subagent. Only `harness-scout`, `principle-default-posture`
+and the pstack routing reference mention a fallback. In a tool without subagents
+(or without Claude Code hooks for `scout-hook.sh`), an agent has no written way to
+keep the independence `harness-supervise` depends on.
+
+### Evidence
+
+`grep -rln -i 'fallback|without subagent|no subagent' .claude/skills`, 2026-12-25:
+three files. The harness has not yet been installed into a non-Claude-Code agent, so
+the pain is expected, not observed.
+
+### Suggested Improvement
+
+Before the first install into another agent tool, add a short "Without subagents"
+section to each skill that spawns one, saying what to do instead and what assurance
+is lost (for `harness-supervise`: the rerun is no longer independent, so say so in
+the report).
+
+### Risk
+
+Normal.
+
+### Status
+
+proposed
+
 ## Archived
 
 Closed items (implemented, done, rejected) are kept verbatim, in their
