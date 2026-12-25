@@ -2736,10 +2736,17 @@ case_story_worktree_start_blocked() {
   expect_out "is blocked by US-102 (in_progress)" "start US-105 (blocker added after the start)"
 }
 
+# The stories that only read state are pushed together (US-091: three pushes
+# in place of seven); each start reads its own packet.
 case_story_worktree_blocked_by_ids() {
-  local d bundle
-  d="$(mk_wt_repo)"
-  push_packet "$d" US-105-eta.md todo '- US-999'
+  local d st
+  d="$(mk_wt_repo)"; st="$d/docs/stories"
+  # US-105: a blocker with no packet; US-107: a blocker two packets carry;
+  # US-106: a high-risk story lists its blockers in execplan.md.
+  mk_scan_packet "$st/US-105-eta.md" todo; printf '\n## Blocked By\n\n- US-999\n' >> "$st/US-105-eta.md"
+  mk_scan_packet "$st/US-107-iota.md" todo; printf '\n## Blocked By\n\n- US-103\n' >> "$st/US-107-iota.md"
+  mkdir -p "$st/US-106-theta"
+  push_packet "$d" US-106-theta/execplan.md todo '- US-101'
   wt "$d" start US-105
   expect_rc 1 "start US-105 (unknown blocker)"
   expect_out "## Blocked By of US-105-eta on origin/main lists US-999" "start US-105 (unknown blocker)"
@@ -2748,142 +2755,168 @@ case_story_worktree_blocked_by_ids() {
   run env -C "$d" STORY_WORKTREE_DIR="$d.wt" PATH="$d.shim:$PATH" GIT_FAIL_ON='* show *' bash scripts/story-worktree.sh start US-105
   expect_rc 1 "start US-105 (the packet cannot be read)"
   expect_out "Error: could not read docs/stories/US-105-eta.md on origin/main" "start US-105 (the packet cannot be read)"
-  push_packet "$d" US-105-eta.md todo '- US-103'
-  wt "$d" start US-105
-  expect_rc 1 "start US-105 (ambiguous blocker)"
-  expect_out "name one: E02-US-103, E07-US-103" "start US-105 (ambiguous blocker names the fix)"
-  # The epic form picks one of the two; a high-risk blocker's status is in its
-  # execplan.md.
-  push_packet "$d" epics/E02-y/US-103-two.md "done"
-  push_packet "$d" US-105-eta.md todo '- E02-US-103' '- US-102'
-  wt "$d" start US-105
-  expect_rc 1 "start US-105 (bundle blocker not done)"
-  expect_out "is blocked by US-102 (in_progress) —" "start US-105 (bundle blocker)"
-  push_packet "$d" US-102-beta/execplan.md "done"
-  wt "$d" start US-105
-  expect_rc 0 "start US-105 (epic-qualified and bundle blockers done)"
-  # A high-risk story lists its blockers in execplan.md.
-  bundle=US-106-theta/execplan.md
-  mkdir -p "$d/docs/stories/US-106-theta"
-  push_packet "$d" "$bundle" todo '- US-101'
+  wt "$d" start US-107
+  expect_rc 1 "start US-107 (ambiguous blocker)"
+  expect_out "name one: E02-US-103, E07-US-103" "start US-107 (ambiguous blocker names the fix)"
   wt "$d" start US-106
   expect_rc 1 "start US-106 (blocked high-risk story)"
   expect_out "US-106-theta is blocked by US-101 (in_progress)" "start US-106"
+  # The epic form picks one of the two; a high-risk blocker's status is in its
+  # execplan.md.
+  mk_scan_packet "$st/epics/E02-y/US-103-two.md" "done"
+  push_packet "$d" US-108-kappa.md todo '- E02-US-103' '- US-102'
+  wt "$d" start US-108
+  expect_rc 1 "start US-108 (bundle blocker not done)"
+  expect_out "is blocked by US-102 (in_progress) —" "start US-108 (bundle blocker)"
+  # When git cat-file fails, each blocker is read on its own, with the same answer.
+  run env -C "$d" STORY_WORKTREE_DIR="$d.wt" PATH="$d.shim:$PATH" GIT_FAIL_ON='* cat-file *' bash scripts/story-worktree.sh start US-108
+  expect_rc 1 "start US-108 (git cat-file fails)"
+  expect_out "US-108-kappa is blocked by US-102 (in_progress) —" "start US-108 (git cat-file fails)"
+  # And when the packet of a blocker cannot be read then either, start says which.
+  mkdir "$d.shim2"; hash git
+  printf '#!/bin/sh\ncase "$*" in *cat-file*|*"show origin/main:docs/stories/US-102-beta/"*) echo "shim: git $*: failed" >&2; exit 1 ;; esac\nexec "%s" "$@"\n' \
+    "${BASH_CMDS[git]}" > "$d.shim2/git"
+  chmod +x "$d.shim2/git"
+  run env -C "$d" STORY_WORKTREE_DIR="$d.wt" PATH="$d.shim2:$PATH" bash scripts/story-worktree.sh start US-108
+  expect_rc 1 "start US-108 (git cat-file fails, a blocker's packet cannot be read)"
+  expect_out "## Blocked By of US-108-kappa on origin/main lists US-102 (fix it there if the ID is wrong): shim: git show" "start US-108 (a blocker's packet cannot be read)"
+  push_packet "$d" US-102-beta/execplan.md "done"
+  wt "$d" start US-108
+  expect_rc 0 "start US-108 (epic-qualified and bundle blockers done)"
 }
 
+# Each way to write the section is a packet of its own (US-201 to US-224), all
+# pushed in one commit, so that each start reads only its packet (US-091: one
+# push in place of one per shape). The outcome of a start depends only on its
+# packet and on the blockers' status, which no start changes.
 case_story_worktree_blocked_by_format() {
-  local d f bt
-  d="$(mk_wt_repo)"; f="$d/docs/stories/US-105-eta.md"; bt="$(printf '\140')"
+  local d s f bt t id line shape tpl n=216
+  d="$(mk_wt_repo)"; s="$d/docs/stories"; printf -v bt '\140'
+  # blocked <file> <line...>: a todo packet whose ## Blocked By holds the lines.
+  blocked() {
+    local f="$s/$1"; shift
+    mk_scan_packet "$f" todo
+    { printf '\n## Blocked By\n\n'; printf '%s\n' "$@"; } >> "$f"
+  }
   # Every way to write a blocker; US-999 is only a note and never looked up.
-  push_packet "$d" US-105-eta.md todo \
+  blocked US-201-a.md \
     "- **US-101**, [US-007](epics/E07-x/US-007-big.md) and ${bt}E02-US-103$bt - after US-999" \
     '  the note goes on here, with UTF-8' \
     '  - and in a sub-bullet' \
     'US-102-beta'
-  wt "$d" start US-105
-  expect_rc 1 "start US-105 (bold, link, code, several IDs, a bare line)"
-  expect_out "is blocked by US-101 (in_progress), US-007 (todo), E02-US-103 (todo), US-102 (in_progress) —" "start US-105 (every ID is read)"
-  push_packet "$d" US-105-eta.md todo '- after US-101'
-  wt "$d" start US-105
-  expect_rc 1 "start US-105 (ID not first)"
-  expect_out "cannot read this line of ## Blocked By in US-105-eta on origin/main: '- after US-101'" "start US-105 (ID not first)"
-  push_packet "$d" US-105-eta.md todo '- US-101' 'and the schema story'
-  wt "$d" start US-105
-  expect_rc 1 "start US-105 (a line of prose)"
-  expect_out ": 'and the schema story' — start each bullet with a story ID" "start US-105 (a line of prose)"
+  blocked US-202-b.md '- after US-101'
+  blocked US-203-c.md '- US-101' 'and the schema story'
   # "Blocked by" in lower case, with trailing blanks, is the same section.
-  mk_scan_packet "$f" todo
-  printf '\n## Blocked by  \n\n- US-101\n' >> "$f"
-  git -C "$d" add -A; gcommit "$d" "lower case"; git -C "$d" push -q origin main
-  wt "$d" start US-105
-  expect_rc 1 "start US-105 (## Blocked by)"
-  # The templates as shipped block nothing, and a bullet under their heading does.
-  local t
+  mk_scan_packet "$s/US-204-d.md" todo
+  printf '\n## Blocked by  \n\n- US-101\n' >> "$s/US-204-d.md"
+  # The templates as shipped block nothing, and a bullet under their heading
+  # does: US-205/US-206 from story.md, US-207/US-208 from execplan.md.
+  id=205
   for t in story.md high-risk-story/execplan.md; do
-    grep -q '^## Blocked By' "$BASE/docs/templates/$t" || case_fail "template $t: no ## Blocked By section"
-    sed 's/US-XXX/US-105/g' "$BASE/docs/templates/$t" > "$f"
-    awk '{print} /^## Blocked By/ {print "\n- US-101"}' "$f" > "$f.blocked"
-    git -C "$d" add "$f"; gcommit "$d" "$t as shipped"; git -C "$d" push -q origin main
-    wt "$d" start US-105
-    expect_rc 0 "start US-105 ($t as shipped)"
-    mv "$f.blocked" "$f"
-    git -C "$d" add "$f"; gcommit "$d" "$t blocked"; git -C "$d" push -q origin main
-    wt "$d" start US-105
-    expect_rc 1 "start US-105 ($t with a blocker)"
-    expect_out "is blocked by US-101 (in_progress)" "start US-105 ($t with a blocker)"
+    IFS= read -r -d '' tpl < "$BASE/docs/templates/$t" || true
+    case $'\n'"$tpl" in *$'\n## Blocked By'*) ;; *) case_fail "template $t: no ## Blocked By section" ;; esac
+    printf '%s' "${tpl//US-XXX/US-$id}" > "$s/US-$id-shipped.md"
+    f="$s/US-$((id + 1))-blocked.md"
+    printf '%s' "${tpl//US-XXX/US-$((id + 1))}" > "$f.src"
+    while IFS= read -r line || [ -n "$line" ]; do
+      printf '%s\n' "$line"
+      case "$line" in "## Blocked By"*) printf '\n- US-101\n' ;; esac
+    done < "$f.src" > "$f"
+    rm "$f.src"
+    id=$((id + 2))
   done
   # None, comments and fenced examples block nothing; neither does a later section.
-  mk_scan_packet "$f" todo
+  f="$s/US-209-g.md"; mk_scan_packet "$f" todo
   { printf '\n<!--\n## Blocked By\n\n- US-101\n-->\n\n%s\n## Blocked By\n- US-101\n%s\n' "$bt$bt$bt" "$bt$bt$bt"
     printf '\n## Blocked By <!-- optional -->\n\n<!-- one per bullet:\n- US-101\n-->\n- None.\n'
     printf '\n## Design Notes\n\n- US-101 is a neighbour.\n'
   } >> "$f"
-  git -C "$d" add "$f"; gcommit "$d" "nothing blocks"; git -C "$d" push -q origin main
-  wt "$d" start US-105
-  expect_rc 0 "start US-105 (None, comments, fenced example)"
   # Only a heading that is exactly "## Blocked By" opens the section.
-  mk_scan_packet "$f" todo
+  f="$s/US-210-h.md"; mk_scan_packet "$f" todo
   printf '\n## Blocked by upstream vendor\n\n- US-101\nTheir API is not out yet.\n' >> "$f"
-  git -C "$d" add "$f"; gcommit "$d" "another heading"; git -C "$d" push -q origin main
-  wt "$d" start US-105
-  expect_rc 0 "start US-105 (## Blocked by upstream vendor)"
   # A fenced block inside the section blocks nothing; one it leaves open is refused.
-  push_packet "$d" US-105-eta.md todo '- None.' "$bt$bt$bt" '- US-101' "$bt$bt$bt"
-  wt "$d" start US-105
-  expect_rc 0 "start US-105 (fenced block inside the section)"
-  push_packet "$d" US-105-eta.md todo "$bt$bt$bt" '- US-101'
-  wt "$d" start US-105
-  expect_rc 1 "start US-105 (fence left open)"
-  expect_out "'a fenced block that is never closed'" "start US-105 (fence left open)"
+  blocked US-211-i.md '- None.' "$bt$bt$bt" '- US-101' "$bt$bt$bt"
+  blocked US-212-j.md "$bt$bt$bt" '- US-101'
   # A fence left open before the section would hide it, so it is refused too.
-  mk_scan_packet "$f" todo
+  f="$s/US-213-k.md"; mk_scan_packet "$f" todo
   printf '\n%s\n\n## Blocked By\n\n- US-101\n' "$bt$bt$bt" >> "$f"
-  git -C "$d" add "$f"; gcommit "$d" "hidden section"; git -C "$d" push -q origin main
-  wt "$d" start US-105
-  expect_rc 1 "start US-105 (fence left open before the section)"
-  expect_out "'a fenced block that is never closed'" "start US-105 (fence left open before the section)"
-  expect_out "close the fence" "start US-105 (fence left open: the hint fits)"
   # With no Blocked By heading in the packet, a fence left open blocks nothing.
-  mk_scan_packet "$f" todo
+  f="$s/US-214-l.md"; mk_scan_packet "$f" todo
   printf '\n## Notes\n\n%s\n- US-101\n' "$bt$bt$bt" >> "$f"
-  git -C "$d" add "$f"; gcommit "$d" "open fence, no section"; git -C "$d" push -q origin main
-  wt "$d" start US-105
-  expect_rc 0 "start US-105 (fence left open, no ## Blocked By)"
   # Two spaces or tabs in the heading still open the section.
-  mk_scan_packet "$f" todo
+  f="$s/US-215-m.md"; mk_scan_packet "$f" todo
   printf '\n##  Blocked By\n\n- US-101\n' >> "$f"
-  git -C "$d" add "$f"; gcommit "$d" "two spaces"; git -C "$d" push -q origin main
-  wt "$d" start US-105
-  expect_rc 1 "start US-105 (##  Blocked By)"
-  expect_out "is blocked by US-101 (in_progress)" "start US-105 (##  Blocked By)"
-  mk_scan_packet "$f" todo
+  f="$s/US-216-n.md"; mk_scan_packet "$f" todo
   printf '\n##\tBlocked\tBy\t\n\n- US-101\n' >> "$f"
-  git -C "$d" add "$f"; gcommit "$d" "tabs"; git -C "$d" push -q origin main
-  wt "$d" start US-105
-  expect_rc 1 "start US-105 (heading with tabs)"
-  expect_out "is blocked by US-101 (in_progress)" "start US-105 (heading with tabs)"
-  # A line that looks like the heading, when no section is read, is refused.
-  local shape
+  # A line that looks like the heading, when no section is read, is refused:
+  # US-217 to US-222, one per shape.
   for shape in '<!-- draft\n\n## Blocked By' '## Blocked By ##' ' ## Blocked By' \
       '## Blocked By <!-- note\nmore -->' '## **Blocked By**' '## Blocked By:'; do
-    mk_scan_packet "$f" todo
+    n=$((n + 1)); f="$s/US-$n-o.md"; mk_scan_packet "$f" todo
     printf '\n%b\n\n- US-101\n' "$shape" >> "$f"
-    git -C "$d" add "$f"; gcommit "$d" "look-alike heading"; git -C "$d" push -q origin main
-    wt "$d" start US-105
-    expect_rc 1 "start US-105 (look-alike heading: $shape)"
-    expect_out "a line looks like that heading but is not read as one (" "start US-105 (look-alike heading: $shape)"
-    expect_out "on its own line, outside any comment or fenced block" "start US-105 (look-alike heading: $shape)"
   done
   # A comment left open in the section is refused like an open fence.
-  push_packet "$d" US-105-eta.md todo '<!-- one per bullet' '- US-101'
-  wt "$d" start US-105
-  expect_rc 1 "start US-105 (comment left open)"
-  expect_out "'an HTML comment that is never closed' — close the comment" "start US-105 (comment left open)"
+  blocked US-223-p.md '<!-- one per bullet' '- US-101'
   # A semicolon separates IDs too.
-  push_packet "$d" US-105-eta.md todo '- US-102; US-101'
-  wt "$d" start US-105
-  expect_rc 1 "start US-105 (IDs split by ;)"
-  expect_out "is blocked by US-102 (in_progress), US-101 (in_progress) —" "start US-105 (IDs split by ;)"
+  blocked US-224-q.md '- US-102; US-101'
+  git -C "$d" add -A; gcommit "$d" "every shape of ## Blocked By"; git -C "$d" push -q origin main
+
+  wt "$d" start US-201
+  expect_rc 1 "start US-201 (bold, link, code, several IDs, a bare line)"
+  expect_out "is blocked by US-101 (in_progress), US-007 (todo), E02-US-103 (todo), US-102 (in_progress) —" "start US-201 (every ID is read)"
+  wt "$d" start US-202
+  expect_rc 1 "start US-202 (ID not first)"
+  expect_out "cannot read this line of ## Blocked By in US-202-b on origin/main: '- after US-101'" "start US-202 (ID not first)"
+  wt "$d" start US-203
+  expect_rc 1 "start US-203 (a line of prose)"
+  expect_out ": 'and the schema story' — start each bullet with a story ID" "start US-203 (a line of prose)"
+  wt "$d" start US-204
+  expect_rc 1 "start US-204 (## Blocked by)"
+  id=205
+  for t in story.md high-risk-story/execplan.md; do
+    wt "$d" start "US-$id"
+    expect_rc 0 "start US-$id ($t as shipped)"
+    wt "$d" start "US-$((id + 1))"
+    expect_rc 1 "start US-$((id + 1)) ($t with a blocker)"
+    expect_out "is blocked by US-101 (in_progress)" "start US-$((id + 1)) ($t with a blocker)"
+    id=$((id + 2))
+  done
+  wt "$d" start US-209
+  expect_rc 0 "start US-209 (None, comments, fenced example)"
+  wt "$d" start US-210
+  expect_rc 0 "start US-210 (## Blocked by upstream vendor)"
+  wt "$d" start US-211
+  expect_rc 0 "start US-211 (fenced block inside the section)"
+  wt "$d" start US-212
+  expect_rc 1 "start US-212 (fence left open)"
+  expect_out "'a fenced block that is never closed'" "start US-212 (fence left open)"
+  wt "$d" start US-213
+  expect_rc 1 "start US-213 (fence left open before the section)"
+  expect_out "'a fenced block that is never closed'" "start US-213 (fence left open before the section)"
+  expect_out "close the fence" "start US-213 (fence left open: the hint fits)"
+  wt "$d" start US-214
+  expect_rc 0 "start US-214 (fence left open, no ## Blocked By)"
+  wt "$d" start US-215
+  expect_rc 1 "start US-215 (##  Blocked By)"
+  expect_out "is blocked by US-101 (in_progress)" "start US-215 (##  Blocked By)"
+  wt "$d" start US-216
+  expect_rc 1 "start US-216 (heading with tabs)"
+  expect_out "is blocked by US-101 (in_progress)" "start US-216 (heading with tabs)"
+  n=216
+  for shape in '<!-- draft\n\n## Blocked By' '## Blocked By ##' ' ## Blocked By' \
+      '## Blocked By <!-- note\nmore -->' '## **Blocked By**' '## Blocked By:'; do
+    n=$((n + 1))
+    wt "$d" start "US-$n"
+    expect_rc 1 "start US-$n (look-alike heading: $shape)"
+    expect_out "a line looks like that heading but is not read as one (" "start US-$n (look-alike heading: $shape)"
+    expect_out "on its own line, outside any comment or fenced block" "start US-$n (look-alike heading: $shape)"
+  done
+  wt "$d" start US-223
+  expect_rc 1 "start US-223 (comment left open)"
+  expect_out "'an HTML comment that is never closed' — close the comment" "start US-223 (comment left open)"
+  wt "$d" start US-224
+  expect_rc 1 "start US-224 (IDs split by ;)"
+  expect_out "is blocked by US-102 (in_progress), US-101 (in_progress) —" "start US-224 (IDs split by ;)"
 }
 
 case_story_worktree_remove() {
@@ -4070,7 +4103,7 @@ case_story_worktree_remove_lists_ignored() {
 
 # Nothing is unlinked before every check has passed, git's own checks included.
 case_story_worktree_remove_checks_first() {
-  local d w g; d="$(mk_started_repo)"; w="$d.wt/US-101-alpha"
+  local d w g stash; d="$(mk_started_repo)"; w="$d.wt/US-101-alpha"
   WT_LINKS_IN="$d"; trap unlink_all EXIT
   mkdir -p "$d/node_modules"; printf 'precious\n' > "$d/node_modules/keep.txt"
   mk_link "$w/node_modules" "$d/node_modules"
@@ -4105,7 +4138,8 @@ case_story_worktree_remove_checks_first() {
   git -C "$w" checkout -q story/US-101-alpha
   [ -z "$(git -C "$w" status --porcelain)" ] || case_fail "fixture: the stopped rebase should leave a clean tree"
   refused "git rebase --quit" "edits in a rebase autostash"
-  [ "$(git -C "$w" show "$(cat "$g/rebase-merge/autostash"):README.md")" = precious ] || case_fail "remove: the rebase autostash is gone"
+  IFS= read -r stash < "$g/rebase-merge/autostash" || true
+  [ "$(git -C "$w" show "$stash:README.md")" = precious ] || case_fail "remove: the rebase autostash is gone"
   git -C "$w" rebase --quit 2>/dev/null
   [ "$(git -C "$w" show 'stash@{0}:README.md')" = precious ] || case_fail "rebase --quit, as the message says, did not keep the edits"
   printf 'mine\n' > "$w/side.txt"; git -C "$w" add side.txt; gcommit "$w" mine
@@ -4134,14 +4168,18 @@ case_story_worktree_remove_checks_first() {
 
 # A search for links that fails halfway must not pass for "no links".
 case_story_worktree_remove_scan_fails() {
-  local d w t real; d="$(mk_started_repo)"; w="$d.wt/US-101-alpha"
+  local d w t real tools="find xargs rm" mkdirs=() shims=(); d="$(mk_started_repo)"; w="$d.wt/US-101-alpha"
   WT_LINKS_IN="$d"; trap unlink_all EXIT
   mkdir -p "$d/node_modules"; printf 'precious\n' > "$d/node_modules/keep.txt"
   mk_link "$w/node_modules" "$d/node_modules"
-  for t in find xargs rm powershell.exe; do
-    if [ "$t" = powershell.exe ] && ! is_windows; then continue; fi
-    real="$(command -v "$t")"
-    mkdir "$d.$t"
+  if is_windows; then tools="$tools powershell.exe"; fi
+  # Every stand-in is written first, with one mkdir (the git one's folder too)
+  # and one chmod (US-091); the hash table gives each real path, as command -v
+  # did, with no $( ).
+  for t in $tools; do mkdirs+=("$d.$t"); done
+  mkdir "${mkdirs[@]}" "$d.git"
+  for t in $tools; do
+    hash "$t" 2>/dev/null || true; real="${BASH_CMDS[$t]:-}"
     # find stops early with its exit code as the only sign; xargs fails for
     # ls-files alone, so that the unlinking itself would still work.
     case "$t" in
@@ -4149,7 +4187,10 @@ case_story_worktree_remove_scan_fails() {
       xargs) printf '#!/bin/sh\ncase "$*" in *ls-files*) exit 1 ;; esac\nexec "%s" "$@"\n' "$real" ;;
       *)     printf '#!/bin/sh\nexit 1\n' ;;
     esac > "$d.$t/$t"
-    chmod +x "$d.$t/$t"
+  done
+  for t in $tools; do shims+=("$d.$t/$t"); done
+  chmod +x "${shims[@]}"
+  for t in $tools; do
     PATH="$d.$t:$PATH" wt "$d" remove US-101
     expect_rc 1 "remove ($t fails)"
     [ -L "$w/node_modules" ] || case_fail "remove ($t fails): refused, but the link is gone"
@@ -4164,9 +4205,10 @@ case_story_worktree_remove_scan_fails() {
   [ -L "$w" ] || case_fail "remove (the worktree's folder is a link): the link is gone"
   [ -f "$d.real/README.md" ] || case_fail "remove (the worktree's folder is a link): its target was emptied"
   # git drops the worktree and reports success, but the folder is still there.
-  rm -f "$w"; mv "$d.real" "$w"; mkdir "$d.git"
+  rm -f "$w"; mv "$d.real" "$w"
+  hash git; real="${BASH_CMDS[git]}"
   printf '#!/bin/sh\ncase "$*" in "worktree remove"*) rm -rf "%s"; exit 0 ;; esac\nexec "%s" "$@"\n' \
-    "$(git -C "$w" rev-parse --absolute-git-dir)" "$(command -v git)" > "$d.git/git"
+    "$(git -C "$w" rev-parse --absolute-git-dir)" "$real" > "$d.git/git"
   chmod +x "$d.git/git"
   PATH="$d.git:$PATH" wt "$d" remove US-101
   expect_rc 1 "remove (git reports success, the folder is left)"
@@ -4195,6 +4237,10 @@ case_story_worktree_remove_ambiguous_id() {
 # story's branch.
 case_story_worktree_top_level_shared_id() {
   local d w; d="$(mk_wt_repo)"; w="$d.wt/US-007-top"
+  # US-105, used at the end, goes in the same push (US-091): no start before
+  # then reads it.
+  mk_scan_packet "$d/docs/stories/US-105-eta.md" todo
+  printf '\n## Blocked By\n\n- top-US-007\n' >> "$d/docs/stories/US-105-eta.md"
   push_packet "$d" US-007-top.md todo
   wt "$d" start US-007
   expect_rc 1 "start US-007 (a top-level and an epic packet)"
@@ -4224,7 +4270,6 @@ case_story_worktree_top_level_shared_id() {
   expect_rc 0 "remove top-US-007"
   expect_out "branch story/US-007-top" "remove top-US-007"
   # A blocker can name the top-level story the same way.
-  push_packet "$d" US-105-eta.md todo '- top-US-007'
   wt "$d" start US-105
   expect_rc 1 "start US-105 (blocked by top-US-007)"
   expect_out "is blocked by top-US-007 (todo)" "start US-105 (blocked by top-US-007)"
@@ -4264,6 +4309,21 @@ case_story_worktree_start_origin_head() {
   wt "$d" start US-007
   expect_rc 0 "start US-007 (after set-head)"
   expect_no_out "warn:" "start US-007 (after set-head)"
+  # origin's refs are read with one git call (US-091). Where that could answer
+  # otherwise than git name by name, git is asked as before: origin/HEAD on an
+  # annotated tag (rev-parse peels it), and a local branch origin/trunk, which
+  # makes the short name of the remote one remotes/origin/trunk.
+  git -C "$d" -c user.name=t -c user.email=t@example.invalid tag -a -m t t1 origin/main
+  git -C "$d" update-ref refs/remotes/origin/tagged refs/tags/t1
+  git -C "$d" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/tagged
+  wt "$d" start US-104
+  expect_rc 1 "start US-104 (origin/HEAD on an annotated tag)"
+  expect_out "no packet for US-104 on origin/tagged" "start US-104 (origin/HEAD on an annotated tag)"
+  git -C "$d" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/trunk
+  git -C "$d" update-ref refs/heads/origin/trunk main
+  wt "$d" start US-104
+  expect_rc 1 "start US-104 (a local branch origin/trunk)"
+  expect_out "no packet for US-104 on remotes/origin/trunk" "start US-104 (a local branch origin/trunk)"
 }
 
 # The branch is deleted only at the commit that was checked to be on main.

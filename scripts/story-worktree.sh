@@ -82,7 +82,46 @@ WT_ROOT="${STORY_WORKTREE_DIR:-$MAIN_TREE.worktrees}"
 LEFT_KEY=storyWorktreeLeft
 
 # Filled on first use (an exported variable of the same name is not trusted).
-HAS_ORIGIN=0 COMMON_DIR="" LISTED_REF=""
+HAS_ORIGIN=0 COMMON_DIR="" LISTED_REF="" ORIGIN_OK=0
+
+# The refs under refs/remotes/origin/, read with one git for-each-ref in place
+# of a symbolic-ref and a rev-parse per name. Sets ORIGIN_REFS (one
+# "<refname> <objecttype>" per line, a newline on each side), ORIGIN_HEAD (the
+# ref origin/HEAD points to; empty when it is not a symbolic ref) and
+# ORIGIN_OK=1. ORIGIN_OK stays 0, and the callers ask git name by name as
+# before, when the answer could differ from theirs: a ref outside
+# refs/remotes/origin/ that a short name origin/<x> could also mean (rev-parse
+# reads refs/tags/ and refs/heads/ first), an origin/HEAD that for-each-ref does
+# not list (unset, or dangling), or one that points outside refs/remotes/origin/.
+read_origin_refs() {
+  local out line name type sym
+  ORIGIN_OK=0 ORIGIN_REFS=$'\n' ORIGIN_HEAD=""
+  out="$(exec git for-each-ref --format='%(refname) %(objecttype) %(symref)' \
+    refs/remotes/origin/ refs/heads/origin/ refs/tags/origin/ refs/origin/ 2>/dev/null)" || return 0
+  while IFS=' ' read -r name type sym; do
+    [ -n "$name" ] || continue
+    case "$name" in refs/remotes/origin/*) ;; *) return 0 ;; esac
+    if [ "$name" = refs/remotes/origin/HEAD ]; then ORIGIN_HEAD="$sym" line=1; fi
+    ORIGIN_REFS="$ORIGIN_REFS$name $type"$'\n'
+  done <<< "$out"
+  [ "${line:-}" = 1 ] || return 0
+  case "$ORIGIN_HEAD" in ""|refs/remotes/origin/*) ORIGIN_OK=1 ;; esac
+}
+
+# Whether origin/<x> ($1 = origin/<x>) names a commit, from ORIGIN_REFS as
+# rev-parse --verify "$1^{commit}" would answer: refs/remotes/origin/<x>, else
+# refs/remotes/origin/<x>/HEAD. An annotated tag is left to rev-parse (it peels).
+origin_is_commit() {
+  local n
+  for n in "refs/remotes/$1" "refs/remotes/$1/HEAD"; do
+    case "$ORIGIN_REFS" in
+      *$'\n'"$n commit"$'\n'*) return 0 ;;
+      *$'\n'"$n tag"$'\n'*) git rev-parse --verify --quiet "${1}^{commit}" >/dev/null; return ;;
+      *$'\n'"$n "*) return 1 ;;
+    esac
+  done
+  return 1
+}
 
 # With an origin, only its refs count: a commit on local main is not landed.
 # Sets MAIN (empty when none is found); a found ref is already a commit.
@@ -90,6 +129,16 @@ main_ref() {
   local r refs="main master"
   MAIN=""
   if [ -n "${DEVIATION_MAIN:-}" ]; then MAIN="$DEVIATION_MAIN"; return; fi
+  if [ "$HAS_ORIGIN" -eq 1 ]; then
+    read_origin_refs
+  fi
+  if [ "${ORIGIN_OK:-0}" -eq 1 ]; then
+    refs="${ORIGIN_HEAD:+origin/${ORIGIN_HEAD#refs/remotes/origin/}} origin/main origin/master"
+    for r in $refs; do
+      if origin_is_commit "$r"; then MAIN="$r"; return; fi
+    done
+    return
+  fi
   if [ "$HAS_ORIGIN" -eq 1 ]; then
     # exec: a $( ) with a redirect otherwise costs a fork more.
     refs="$(exec git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null)" || true
@@ -110,7 +159,8 @@ resolve_main() {
   [ -n "$MAIN" ] || fail "no main branch found on the remote or locally — run: git remote set-head origin -a (or set DEVIATION_MAIN, e.g. origin/trunk)."
   [ -z "${DEVIATION_MAIN:-}" ] || git rev-parse --verify --quiet "${MAIN}^{commit}" >/dev/null \
     || fail "DEVIATION_MAIN '$MAIN' is not a commit; set it to your main branch (e.g. origin/master)."
-  if [ "$HAS_ORIGIN" -eq 1 ]; then
+  # A MAIN read from ORIGIN_REFS is a ref under refs/remotes/origin/.
+  if [ "$HAS_ORIGIN" -eq 1 ] && [ "$ORIGIN_OK" -eq 0 ]; then
     case "$(git rev-parse --symbolic-full-name "$MAIN")" in
       refs/remotes/*) ;;
       *) fail "DEVIATION_MAIN '$MAIN' is not a remote branch; a story lands on the remote, so use e.g. origin/main." ;;
@@ -123,7 +173,8 @@ resolve_main() {
 warn_origin_head() {
   local a b c head remote default=""
   if [ "$HAS_ORIGIN" -eq 0 ] || [ -n "${DEVIATION_MAIN:-}" ]; then return 0; fi
-  head="$(exec git symbolic-ref --quiet refs/remotes/origin/HEAD)" || true
+  if [ "$ORIGIN_OK" -eq 1 ]; then head="$ORIGIN_HEAD"
+  else head="$(exec git symbolic-ref --quiet refs/remotes/origin/HEAD)" || true; fi
   remote="$(exec git ls-remote --symref origin HEAD 2>/dev/null)" || true
   while read -r a b c; do
     if [ "$a $c" = "ref: HEAD" ]; then default="${b#refs/heads/}"; fi
@@ -175,22 +226,23 @@ names_story() {
   case "$rest" in "$ID"|"$ID"-*) return 0 ;; *) return 1 ;; esac
 }
 
-# The story's local branch, into BRANCH (empty if none), from the id alone.
+# The story's local branch, into BRANCH (empty if none), from the id alone,
+# and its commit into BRANCH_TIP: the commit cmd_remove checks and deletes at.
 # STORY_REFS keeps the full names, for cmd_start's check of the branch.
 find_branch() {
-  local b found="" n=0 refs
-  refs="$(git for-each-ref --format='%(refname) %(refname:short)' refs/heads/story/)" || true
+  local b found="" tip="" n=0 refs
+  refs="$(git for-each-ref --format='%(refname) %(objectname) %(refname:short)' refs/heads/story/)" || true
   STORY_REFS=$'\n'
   while IFS= read -r b; do
     [ -n "$b" ] || continue
     STORY_REFS="$STORY_REFS${b%% *}"$'\n' b="${b#* }"
-    if names_story "${b#story/}"; then found="${found:+$found }$b"; n=$((n + 1)); fi
+    if names_story "${b#* story/}"; then found="${found:+$found }${b#* }" tip="${b%% *}"; n=$((n + 1)); fi
   done <<< "$refs"
   [ "$n" -le 1 ] || fail "several branches carry $WANT: $found — name the epic (E07-$ID) or top-$ID (the story outside an epic), or delete the stale branch."
-  BRANCH="$found"
+  BRANCH="$found" BRANCH_TIP="$tip"
 }
 
-# The packets on MAIN, into LISTED, read once per run: status_on_main asks again
+# The packets on MAIN, into LISTED, read once per run: check_blockers asks again
 # for each blocker. A lister that defines list_packets_ref is sourced, which
 # saves a bash; any other (an older copy, or none) runs as a script, as before.
 list_main_packets() {
@@ -215,9 +267,18 @@ list_main_packets() {
 # in front for a packet in an epic folder, and its file into PACKET. Refuses
 # when several packets carry the ID, and when none does unless $1 is remove.
 find_packet() {
+  lookup_packet "${1:-}" || fail "$FP_ERR"
+}
+
+# find_packet without the exit: on a refusal, sets FP_ERR to the message and
+# returns 1, so that check_blockers can look up each blocker in this process.
+lookup_packet() {
   local p src name epic epic_re='^docs/stories/epics/(E[0-9]+)-' found="" ids="" n=0
-  list_main_packets \
-    || fail "could not list the story packets on $MAIN with scripts/list-packets.sh — restore it from the harness (install-harness.sh --update)."
+  FP_ERR=""
+  if ! list_main_packets; then
+    FP_ERR="could not list the story packets on $MAIN with scripts/list-packets.sh — restore it from the harness (install-harness.sh --update)."
+    return 1
+  fi
   while IFS= read -r p; do
     [ -n "$p" ] || continue
     src="$p"
@@ -231,14 +292,20 @@ find_packet() {
     NAME="${epic:+$epic-}$name" NAME_EPIC="$epic" PACKET="$src"
     found="${found:+$found, }$NAME" ids="${ids:+$ids, }${epic:-top}-$ID"; n=$((n + 1))
   done <<< "$LISTED"
-  [ "$n" -gt 0 ] || [ "${1:-}" = remove ] || fail "no packet for ${QUAL:+$QUAL-}$ID on $MAIN — commit the packet there and push it first."
-  [ "$n" -le 1 ] || [ -z "$QUAL" ] \
-    || fail "several packets carry ${QUAL}-$ID on $MAIN: $found — rename or delete all but one there."
-  [ "$n" -le 1 ] || fail "several packets carry $ID on $MAIN: $found — name one: $ids."
+  if [ "$n" -eq 0 ] && [ "${1:-}" != remove ]; then
+    FP_ERR="no packet for ${QUAL:+$QUAL-}$ID on $MAIN — commit the packet there and push it first."
+  elif [ "$n" -gt 1 ] && [ -n "$QUAL" ]; then
+    FP_ERR="several packets carry ${QUAL}-$ID on $MAIN: $found — rename or delete all but one there."
+  elif [ "$n" -gt 1 ]; then
+    FP_ERR="several packets carry $ID on $MAIN: $found — name one: $ids."
+  fi
+  [ -z "$FP_ERR" ]
 }
 
 # The '## Status' value of story $1 on MAIN. Call it only in $( ): find_packet
-# sets globals, and a subshell of its own would cost a fork more.
+# sets globals, and a subshell of its own would cost a fork more. check_blockers
+# reads every blocker's status at once (blocker_statuses) and calls this only
+# when that read cannot be trusted.
 status_on_main() {
   parse_id "$1"
   find_packet
@@ -247,6 +314,52 @@ status_on_main() {
     want && NF { gsub(/[[:space:]]/, ""); print; want = 0; seen = 1 }
     !seen && /^## Status/ { want = 1 }
   '
+}
+
+# The '## Status' of each blocker ($1: IDs split by blanks) on MAIN, into BL_IDS and BL_STATUS, as
+# status_on_main reads it, with two processes in all: each packet is
+# looked up in this process (the story's own names are put back after), then
+# one git cat-file --batch reads them all and one awk takes each status. A
+# blocker with no packet, or several, is refused as status_on_main refuses it.
+# Returns 1 when the read cannot be trusted (git or awk failed, an object is
+# missing, a status is missing); the caller then reads blocker by blocker.
+blocker_statuses() {
+  local b err="" names="" raw sts line
+  local s_id="$ID" s_epic="$EPIC" s_top="$TOP" s_qual="$QUAL"
+  local s_name="$NAME" s_name_epic="$NAME_EPIC" s_packet="$PACKET"
+  BL_IDS=() BL_STATUS=()
+  for b in $1; do
+    parse_id "$b" || true
+    if ! lookup_packet; then err="$b"; break; fi
+    BL_IDS+=("$b") names="$names$MAIN:$PACKET"$'\n'
+  done
+  ID="$s_id" EPIC="$s_epic" TOP="$s_top" QUAL="$s_qual"
+  NAME="$s_name" NAME_EPIC="$s_name_epic" PACKET="$s_packet"
+  [ -z "$err" ] || fail "## Blocked By of $NAME on $MAIN lists $err (fix it there if the ID is wrong): $FP_ERR"
+  # Each object is "<oid> blob <size>", its <size> bytes and a newline; the
+  # lines of that body are counted off in bytes (LC_ALL=C), and $( ) may drop
+  # the last newlines, so an object cut short ends at END. A line is "s" and
+  # the status (it may be empty), or "m" for an object git did not find.
+  raw="$(exec git cat-file --batch <<< "${names%$'\n'}")" || return 1
+  sts="$(LC_ALL=C exec awk '
+    function done_obj() { print "s" st; open = 0 }
+    !open {
+      if (NF != 3 || $2 != "blob") { print "m"; next }
+      left = $3 + 1; st = ""; want = 0; seen = 0; open = 1; next
+    }
+    {
+      left -= length($0) + 1
+      sub(/\r$/, "")
+      if (want && NF) { gsub(/[[:space:]]/, ""); st = $0; want = 0; seen = 1 }
+      if (!seen && /^## Status/) want = 1
+      if (left <= 0) done_obj()
+    }
+    END { if (open) done_obj() }
+  ' <<< "$raw")" || return 1
+  while IFS= read -r line; do
+    case "$line" in s*) BL_STATUS+=("${line#s}") ;; *) return 1 ;; esac
+  done <<< "$sts"
+  [ "${#BL_STATUS[@]}" -eq "${#BL_IDS[@]}" ]
 }
 
 # Refuses a story whose packet lists a blocker that is not done on MAIN. Only the
@@ -258,7 +371,7 @@ status_on_main() {
 # refused, so no blocker is passed over unread. awk marks each such case with a
 # line that starts with \001.
 check_blockers() {
-  local content section line rest b st blockers="" open="" items=0
+  local content section line rest b st blockers="" open="" items=0 i
   # Groups 2 and 5: the ID, and what follows it (and its slug, if written).
   local id='((E[0-9]+-|top-)?[A-Za-z]+-[0-9]+)(-[A-Za-z0-9_-]*)?([^A-Za-z0-9].*)?$'
   local first="^[[:space:]]*([-*+]|[0-9]+[.)])?[[:space:]]*$id"
@@ -304,12 +417,19 @@ check_blockers() {
       fail "cannot read this line of ## Blocked By in $NAME on $MAIN: '$line' — start each bullet with a story ID (- US-007, or - E07-US-007), or write None."
     fi
   done <<< "$section"
-  for b in $blockers; do
-    if ! st="$(status_on_main "$b" 2>&1)"; then
-      fail "## Blocked By of $NAME on $MAIN lists $b (fix it there if the ID is wrong): ${st#Error: }"
-    fi
-    [ "$st" = "done" ] || open="${open:+$open, }$b (${st:-no status})"
-  done
+  if [ -n "$blockers" ] && blocker_statuses "$blockers"; then
+    for ((i = 0; i < ${#BL_IDS[@]}; i++)); do
+      st="${BL_STATUS[i]}"
+      [ "$st" = "done" ] || open="${open:+$open, }${BL_IDS[i]} (${st:-no status})"
+    done
+  else
+    for b in $blockers; do
+      if ! st="$(status_on_main "$b" 2>&1)"; then
+        fail "## Blocked By of $NAME on $MAIN lists $b (fix it there if the ID is wrong): ${st#Error: }"
+      fi
+      [ "$st" = "done" ] || open="${open:+$open, }$b (${st:-no status})"
+    done
+  fi
   [ -z "$open" ] || fail "$NAME is blocked by $open — land each with status done on $MAIN. Ask the human before you take one out of ## Blocked By in the packet there."
 }
 
@@ -583,7 +703,7 @@ delete_branch() {
 }
 
 cmd_remove() {
-  local status gitdir ignored p tip caller_top staged nl=$'\n' line_out
+  local status gitdir="" ignored p tip caller_top staged nl=$'\n' line_out wt_info="" stash=0 stash_known=0
   find_branch
   WT=""
   if [ -z "$BRANCH" ]; then refuse_leftover; log "skip: no story branch for $WANT, nothing to remove."; exit 0; fi
@@ -598,7 +718,19 @@ cmd_remove() {
     [ "$WT" != "$MAIN_TREE" ] || fail "$BRANCH is checked out in the main working tree — switch that tree to another branch first."
     [ "$WT_STATE" = ok ] || fail "HEAD in $WT is not on $BRANCH — finish or abort the rebase, or check the branch out."
     caller_top="$(exec git -C "$CALLER_PWD" rev-parse --show-toplevel 2>/dev/null)" || true
-    [ "$(git -C "$WT" rev-parse --show-toplevel)" != "$caller_top" ] \
+    # One rev-parse for the top folder, the git folder and the autostash of an
+    # unfinished merge (exit 1: none); when it fails otherwise, each is asked
+    # again on its own below.
+    if wt_info="$(exec git -C "$WT" rev-parse --show-toplevel --absolute-git-dir --verify --quiet MERGE_AUTOSTASH)"; then
+      stash=1 stash_known=1
+    elif [ "$?" -eq 1 ]; then
+      stash_known=1
+    fi
+    case "$wt_info" in
+      *"$nl"*) gitdir="${wt_info#*"$nl"}" gitdir="${gitdir%%"$nl"*}" ;;
+      *) wt_info="" stash=0 stash_known=0 ;;
+    esac
+    [ "${wt_info%%"$nl"*}" != "$caller_top" ] \
       || fail "you are inside $WT — cd to $MAIN_TREE and run this again."
     status="$(git -C "$WT" status --porcelain --untracked-files=all)" \
       || fail "git status failed in $WT — fix the error above first."
@@ -606,12 +738,15 @@ cmd_remove() {
       || fail "$WT has uncommitted changes — commit or discard them first."
     find_hidden "$WT"
     [ -z "$HIDDEN" ] || fail "git status hides changes to $HIDDEN in $WT — run: git update-index --no-skip-worktree --no-assume-unchanged '$HIDDEN', then check it."
-    if git -C "$WT" rev-parse --verify --quiet MERGE_AUTOSTASH >/dev/null; then
+    if [ "$stash_known" -eq 0 ] && git -C "$WT" rev-parse --verify --quiet MERGE_AUTOSTASH >/dev/null; then
+      stash=1
+    fi
+    if [ "$stash" -eq 1 ]; then
       fail "an unfinished merge in $WT holds uncommitted changes in its autostash — finish it, or run: git merge --abort"
     fi
     # The other commands that keep work in the worktree's git folder. A
     # cherry-pick, revert or bisect leaves uncommitted edits where status sees them.
-    gitdir="$(git -C "$WT" rev-parse --absolute-git-dir)"
+    [ -n "$gitdir" ] || gitdir="$(git -C "$WT" rev-parse --absolute-git-dir)"
     if [ -e "$gitdir/rebase-apply/applying" ]; then
       fail "an unfinished git am in $WT still holds patches — finish it, or drop them with: git am --quit"
     elif [ -e "$gitdir/rebase-merge" ] || [ -e "$gitdir/rebase-apply" ]; then
@@ -620,7 +755,7 @@ cmd_remove() {
       fail "an unfinished notes merge in $WT holds its conflicts — run: git notes merge --commit (or --abort)"
     fi
   fi
-  tip="$(git rev-parse --verify "refs/heads/$BRANCH")"
+  tip="$BRANCH_TIP"   # find_branch read it
   git merge-base --is-ancestor "$tip" "$MAIN" \
     || fail "$BRANCH has commits that are not on $MAIN — land them first (harness-git-push), or delete the branch yourself to abandon them."
   if [ -n "$WT" ]; then
