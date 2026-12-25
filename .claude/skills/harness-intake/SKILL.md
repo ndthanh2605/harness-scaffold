@@ -26,7 +26,9 @@ docs/FEATURE_INTAKE.md   ← classification rules and lane definitions
 docs/stories/            ← list what stories already exist
 ```
 
-Do not rely on memory of prior reads. Harness docs are living documents.
+Do not rely on memory of prior reads. Harness docs are living documents. Also
+search `docs/HARNESS_BACKLOG.md` and the code the request names: an open item or
+existing code may already cover it.
 
 ---
 
@@ -82,6 +84,8 @@ Search `docs/stories/` for an existing story that covers this request.
   Do not create it until the human confirms.
 - **Not found (high-risk):** propose creating the full high-risk bundle
   (`story.md`, `execplan.md`, `workpad.md`). Do not create until confirmed.
+- **Already done:** if the code or a `done` story already does what is asked,
+  create nothing: show the facts and ask what, if anything, should change.
 
 Before you propose a new packet or fill in a draft one, settle its open decisions:
 
@@ -117,7 +121,9 @@ If the request would violate this, surface it explicitly before proceeding.
 
 ## Step 6 — Produce the intake report
 
-Before doing any implementation work, output a short report in this exact format:
+Before doing any implementation work, output a short report in this exact format.
+In one message, put the facts and the proposal first, then the numbered question
+round, and this report last.
 
 ```
 ## Intake Report
