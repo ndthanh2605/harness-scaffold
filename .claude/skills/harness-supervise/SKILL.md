@@ -154,6 +154,14 @@ the taxonomy protects would defeat the taxonomy itself.
    If "Needs your decision" is empty, say so explicitly — do not omit the
    section.
 
+## Without Subagents
+
+When you cannot start a fresh agent, run every step yourself, in a new session
+that has not seen the work if you can, and start the report with
+`Not independent: rerun by <the session that did the work | a new session>`. An
+agent that has read the work can share its blind spots, so the human must read
+the report as the implementer's own check, not an L2 rerun.
+
 ## Output
 
 A two-section verification report (above), left for the human to read at the

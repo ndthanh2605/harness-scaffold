@@ -53,6 +53,10 @@ other places that ask for the same thing: they stay in both arms.
   seeing your scores.
 - Record every run, also one that stopped or failed, with its token count.
 
+Without fresh agents, run each arm in a new session that has seen neither the
+other arm nor this method. When that is not possible either, give no verdict:
+one agent that has read both arms cannot measure what the rule changes.
+
 ## 5. Decide
 
 | With the rule | Without it | Reading | Verdict |

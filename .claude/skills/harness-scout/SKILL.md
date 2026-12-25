@@ -57,6 +57,13 @@ The subagent's answer: one `file:start-end symbol — why` line per item, then
 `Not checked:`. Read the ranges it names yourself before you edit them, and
 treat what it did not check as unknown.
 
+## Without Subagents
+
+With no way to start a subagent, run the search yourself with the text above:
+read only the enclosing ranges and end with the same `Not checked:` line. The
+answer stays as good; what is lost is the main session's context, which now
+holds every line searched. Without the scout hook, the 20-line fallback applies.
+
 ## Why
 
 US-048 measured the search text in this prompt: with the hook, an agent that
