@@ -448,6 +448,12 @@ change `tests/run.sh`, and US-061 and US-062 both touch the gate messages that
 
 ### Phase 10 — Quick gate speed in shipped scripts
 
+- [ ] **US-068 Run a validation rung inside WSL** (normal). Added 2026-12-25 at the
+  human's request. Every Windows process leaks kernel handles on the maintainer's
+  machine; a repo-local `scripts/wsl-gate.sh` runs the rung on a copy in WSL,
+  where processes leak nothing and start about 18 times faster. Before US-063,
+  so US-063 can iterate without the leak.
+
 - [ ] **US-063 Fewer processes in the shipped scripts** (normal). Backlog: "Shipped
   Scripts Create Most of the Quick Gate's Processes". Cut forks in
   `install-harness.sh`, `harness-check.sh` and `story-worktree.sh`, each with the
