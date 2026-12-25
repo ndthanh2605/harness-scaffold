@@ -5864,6 +5864,43 @@ case_story_worktree_remove_git_dir_entries() {
   [ ! -e "$w" ] || case_fail "remove (an empty notes-merge folder): the worktree is still there"
 }
 
+# US-087: the installer compares text in bash strings, which cannot hold a NUL
+# byte, and hashes through a here-string, which needs a final newline. Files
+# without either take the old processes and must give the same answers.
+case_install_update_byte_fallbacks() {
+  local w k args
+  mk_update_repos; k="$T.claude"
+  # Shipped once, then changed: the project's copies hold no edits of its own.
+  printf 'no final newline' > "$D/docs/HARNESS.md"
+  printf 'nul\0byte\n' > "$D/scripts/README.md"
+  git -C "$D" add -A; gcommit "$D" v3
+  cp "$D/docs/HARNESS.md" "$T/docs/HARNESS.md"; cp "$D/scripts/README.md" "$T/scripts/README.md"
+  printf '\n# v4\n' >> "$D/docs/HARNESS.md"; printf '# v4\n' >> "$D/scripts/README.md"
+  printf 'nul\0x\n' > "$D/scripts/validate.sh"
+  git -C "$D" add -A; gcommit "$D" v4
+  printf 'nul\0x\r\n' > "$T/scripts/validate.sh"            # current once the CRs are out
+  printf 'own text' > "$T/scripts/harness-check.sh"          # never shipped, no final newline
+  { printf 'own\0line\r\n'; awk '/<!-- HARNESS:BEGIN -->/ { f = 1 } f { printf "%s\r\n", $0 } /<!-- HARNESS:END -->/ { f = 0 }' "$D/CLAUDE.md"; } > "$T/CLAUDE.md"
+  cp "$T/CLAUDE.md" "$k"
+  { printf 'bin\0ary -text\n'; cat "$T/.gitattributes"; } > "$T/.gitattributes.new"; mv "$T/.gitattributes.new" "$T/.gitattributes"
+  for w in "--update --dry-run" "--update"; do
+    read -ra args <<< "$w"
+    run bash "$D/scripts/install-harness.sh" --directory "$T" --yes "${args[@]}"
+    expect_rc 0 "$w"
+    expect_out "docs/HARNESS.md (backup" "$w (no final newline)"
+    expect_out "scripts/README.md (backup" "$w (NUL byte)"
+    expect_no_out "edited   docs/HARNESS.md" "$w (a shipped version without a final newline)"
+    expect_no_out "edited   scripts/README.md" "$w (a shipped version with a NUL byte)"
+    expect_out "edited   scripts/harness-check.sh" "$w (own text without a final newline)"
+    expect_out "skip     scripts/validate.sh (already current)" "$w (NUL byte, CRLF)"
+    expect_out "skip     CLAUDE.md (managed block already current)" "$w (NUL byte, CRLF)"
+    expect_no_out "edited   CLAUDE.md" "$w (NUL byte, CRLF)"
+    expect_out "skip     .gitattributes (managed block already current)" "$w (NUL byte)"
+    cmp -s "$k" "$T/CLAUDE.md" || case_fail "$w rewrote a current CLAUDE.md that holds a NUL byte"
+    [ ! -e "$T/CLAUDE.md.harness-tmp" ] || case_fail "$w left CLAUDE.md.harness-tmp"
+  done
+}
+
 ALL_CASES=(
   scout_hook_wrapper scout_install_merge scout_install_refusals scout_install_modes
   scout_registered_command scout_install_status scout_python_isolated
@@ -6024,6 +6061,7 @@ ALL_CASES=(
   script_conventions_more
   cdpath_root_lookup
   story_worktree_remove_git_dir_entries
+  install_update_byte_fallbacks
 )
 
 if [ -n "${TESTS_ONLY:-}" ]; then

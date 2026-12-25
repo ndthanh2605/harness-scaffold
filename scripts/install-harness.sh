@@ -69,9 +69,10 @@ warn_stop() {
   exit 1
 }
 
-# Opens the terminal: without one, /dev/tty can still look readable.
+# Opens the terminal: without one, /dev/tty can still look readable. A group,
+# not a subshell: no process.
 can_prompt() {
-  (: < /dev/tty > /dev/tty) 2>/dev/null
+  { : < /dev/tty > /dev/tty; } 2>/dev/null
 }
 
 prompt_tty() {
@@ -84,33 +85,58 @@ read_tty() {
   printf '%s\n' "$value"
 }
 
+# Drops the trailing newlines of REPLY, as $( ) does to what it captures.
+chomp_reply() {
+  while [ "${REPLY%$'\n'}" != "$REPLY" ]; do REPLY="${REPLY%$'\n'}"; done
+}
+
+# Sets REPLY to path $1 made absolute. Helpers below set REPLY instead of
+# printing for a $( ), which would cost a process each on Git Bash.
 expand_path() {
   case "$1" in
     "~")
-      printf '%s\n' "$HOME"
+      REPLY="$HOME"
       ;;
     \~/*)
-      printf '%s/%s\n' "$HOME" "${1#\~/}"
+      REPLY="$HOME/${1#\~/}"
       ;;
     /*)
-      printf '%s\n' "$1"
+      REPLY="$1"
       ;;
     [A-Za-z]:[/\\]*)
       # A Windows drive path: absolute where cygpath exists (Git Bash, MSYS2,
       # Cygwin); elsewhere it is an ordinary relative name.
       if command -v cygpath >/dev/null 2>&1; then
-        local unix_path
-        unix_path="$(cygpath -u "$1")" && [ -n "$unix_path" ] \
+        REPLY="$(exec cygpath -u "$1")" && [ -n "$REPLY" ] \
           || fail "cygpath could not convert the drive path: $1"
-        printf '%s\n' "$unix_path"
       else
-        printf '%s/%s\n' "$PWD" "$1"
+        REPLY="$PWD/$1"
       fi
       ;;
     *)
-      printf '%s/%s\n' "$PWD" "$1"
+      REPLY="$PWD/$1"
       ;;
   esac
+  chomp_reply
+}
+
+# Enters folder $1 logically, then with `cd -P .`: the same folder as `cd`
+# then `pwd -P`. leave_dir goes back to the folder the script was in.
+HERE=""
+enter_physical() {
+  HERE="$PWD"
+  cd "$@" && cd -P .
+}
+leave_dir() {
+  cd -- "$HERE" 2>/dev/null || PWD="$HERE"
+}
+
+# Sets REPLY to the physical path of folder $1, or to "" when it cannot be
+# entered, as `$(CDPATH='' cd -- "$1" 2>/dev/null && pwd -P)` would.
+physical_dir() {
+  REPLY=""
+  if CDPATH='' enter_physical -- "$1" 2>/dev/null; then REPLY="$PWD"; fi
+  leave_dir
 }
 
 # Sets PARENT and BASE to what dirname and basename print for $1, without
@@ -128,13 +154,14 @@ split_path() {
   esac
 }
 
-# Prints $1 with its parent folder resolved; run it in $( ), as it changes
-# the current folder.
+# Sets REPLY to $1 with its parent folder resolved.
 make_absolute_parent() {
   split_path "$1"
   [ -d "$PARENT" ] || fail "Parent directory does not exist: $PARENT"
-  # A logical cd, then `cd -P .`: the same folder as `cd` then `pwd -P`.
-  cd "$PARENT" && cd -P . && printf '%s/%s\n' "$PWD" "$BASE"
+  enter_physical "$PARENT" || exit 1
+  REPLY="$PWD/$BASE"
+  leave_dir
+  chomp_reply
 }
 
 # Create the folder that will hold file $1. Uses bash builtins and calls mkdir
@@ -144,16 +171,28 @@ make_parent() {
   [ -d "$dir" ] || mkdir -p "$dir"
 }
 
-# Copies $1 (relative to the target) into this run's backup folder and prints
-# the path of the copy. The folder ignores itself, so `git add -A` in the
-# project does not stage it and the project's .gitignore stays as it is.
+# Copies $1 (relative to the target) into this run's backup folder and sets
+# REPLY to the path of the copy. The folder ignores itself, so `git add -A` in
+# the project does not stage it and the project's .gitignore stays as it is.
+# The folder is named when the first file is backed up: most runs back up
+# nothing and start no date.
 backup_file() {
+  [ -n "$BACKUP_DIR" ] || BACKUP_DIR="$BACKUP_ROOT/$(exec date +%Y%m%d%H%M%S)"  # printf %(...)T needs bash 4.2
   local backup="$BACKUP_DIR/$1"
-  # Each step stops the function itself: bash turns `set -e` off inside $( ).
   make_parent "$backup" || return 1
   [ -e "$BACKUP_ROOT/.gitignore" ] || printf '*\n' > "$BACKUP_ROOT/.gitignore" || return 1
   cp -p "$TARGET_DIR/$1" "$backup" || return 1
-  printf '%s\n' "${backup#"$TARGET_DIR"/}"
+  REPLY="${backup#"$TARGET_DIR"/}"
+}
+
+# Sets REPLY to the text of file $1 with every CR taken out, read by bash
+# instead of a tr process. Fails for a file bash cannot hold whole (one with a
+# NUL byte) or cannot read; the caller then starts the processes as before.
+read_text() {
+  REPLY=""
+  [ -f "$1" ] && [ -r "$1" ] || return 1
+  ! IFS= read -r -d '' REPLY < "$1" || return 1  # read stopped at a NUL byte
+  REPLY="${REPLY//$'\r'/}"
 }
 
 # --- What --update takes out of use -------------------------------------------
@@ -162,30 +201,41 @@ backup_file() {
 # record in the project, and works for installs of any age. Without the full
 # history (remote source, download, shallow clone) the summary says so.
 
-source_git() {
-  (unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE; git -C "$SOURCE_ROOT" "$@" 2>/dev/null)
-}
-
+# Every git below runs as `git -C "$SOURCE_ROOT" … 2>/dev/null`, written out and
+# not wrapped in a function: a function in $( ) or in a pipe costs one more
+# process each call.
 HISTORY=""  # "<blob> <path>" lines, one per committed version of each file
 EDITED=""   # the replaced files that held edits, one per line
 load_history() {
   [ "$SOURCE_MODE" = "local" ] || return 0
-  # Fails outside a git repository; prints a path inside some other one.
-  [ "$(source_git rev-parse --show-prefix || echo none)" = "" ] || return 0
-  [ "$(source_git rev-parse --is-shallow-repository)" = "false" ] || return 0
-  HISTORY="$(source_git -c log.showRoot=true -c core.quotePath=false \
-    log --all -m --raw --no-abbrev --no-renames --no-color --format= \
+  # Git of this run reads the source repository from here on, not the one a
+  # caller such as a hook names. No git before this point needs them, and no
+  # other program the installer starts reads them.
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+  local probe
+  # Fails outside a git repository; the prefix is a path inside some other one.
+  probe="$(exec git -C "$SOURCE_ROOT" rev-parse --show-prefix --is-shallow-repository 2>/dev/null)" || return 0
+  [ "$probe" = $'\nfalse' ] || return 0
+  HISTORY="$(git -C "$SOURCE_ROOT" -c log.showRoot=true -c core.quotePath=false \
+    log --all -m --raw --no-abbrev --no-renames --no-color --format= 2>/dev/null \
     | awk -F '\t' '{ split($1, m, " "); if (m[4] !~ /^0+$/) print m[4], $2 }' | LC_ALL=C sort -u)" || HISTORY=""
 }
 
-was_shipped() {  # $1 = path; true if the target's file is a committed version of it
+was_shipped() {  # $1 = path; true if the target's file, CRs taken out, is a committed version of it
   local blob
-  blob="$(tr -d '\r' < "$TARGET_DIR/$1" | source_git hash-object --stdin)" || return 1
-  grep -qxF -- "$blob $1" <<< "$HISTORY"
+  if read_text "$TARGET_DIR/$1" && [ "${REPLY%$'\n'}" != "$REPLY" ]; then
+    # The here-string adds back the final newline taken off here.
+    blob="$(exec git -C "$SOURCE_ROOT" hash-object --stdin 2>/dev/null <<< "${REPLY%$'\n'}")" || return 1
+  else  # a NUL byte, or no final newline, which a here-string cannot give
+    blob="$(tr -d '\r' < "$TARGET_DIR/$1" | git -C "$SOURCE_ROOT" hash-object --stdin 2>/dev/null)" || return 1
+  fi
+  case $'\n'"$HISTORY"$'\n' in *$'\n'"$blob $1"$'\n'*) return 0 ;; esac
+  return 1
 }
 
 history_of() {  # $1 = path; prints every committed version of it, one after the other
-  awk -v p="$1" 'substr($0, index($0, " ") + 1) == p { print $1 }' <<< "$HISTORY" | source_git cat-file --batch
+  awk -v p="$1" 'substr($0, index($0, " ") + 1) == p { print $1 }' <<< "$HISTORY" \
+    | git -C "$SOURCE_ROOT" cat-file --batch 2>/dev/null
 }
 
 note_edited() {  # $1 = path, $2 = note
@@ -193,9 +243,9 @@ note_edited() {  # $1 = path, $2 = note
 }
 
 # The managed block of the target's CLAUDE.md, against the block of the source
-# (file $1) and of every committed version.
+# (text $1) and of every committed version.
 claude_block_was_shipped() {
-  { cat "$1"; history_of CLAUDE.md; } | awk -v target="$TARGET_DIR/CLAUDE.md" '
+  { printf '%s' "$1"; history_of CLAUDE.md; } | awk -v target="$TARGET_DIR/CLAUDE.md" '
     function block(l) {  # true when l ends a block, which is then in text
       sub(/\r$/, "", l)
       if (l ~ /<!-- HARNESS:BEGIN -->/) { inside = 1; text = "" }
@@ -237,17 +287,20 @@ report_update() {
     [ "$UPDATED" -eq 0 ] || log "Note: cannot tell which of the replaced files held edits of this project, or which retired files are left: the harness source has no full git history. Compare the replaced files with their backups, or run --update from a full clone of the harness."
     return 0
   fi
-  local retired
+  local retired line count from=", from the backup" nl=$'\n'
   if [ -n "$EDITED" ]; then
+    # Every line of EDITED ends in a newline: count them, as grep -c '' would.
+    count="${EDITED//[!$nl]/}"
+    [ "$DRY_RUN" -eq 0 ] || from=""
     log ""
-    log "Warning: $(printf '%s' "$EDITED" | grep -c '') file(s) below held edits of this project, which the new version does not have. Move what you still need to a file the harness does not manage$([ "$DRY_RUN" -eq 1 ] || printf ', from the backup')."
-    printf '%s' "$EDITED" | sed 's/^/edited   /'
+    log "Warning: ${#count} file(s) below held edits of this project, which the new version does not have. Move what you still need to a file the harness does not manage$from."
+    while IFS= read -r line; do printf 'edited   %s\n' "$line"; done <<< "${EDITED%$'\n'}"
   fi
   retired="$(retired_files)"
   if [ -n "$retired" ]; then
     log ""
     log "Note: the harness no longer ships the file(s) below. They were left in place; delete those the project does not use."
-    printf '%s\n' "$retired" | sed 's/^/retired  /'
+    while IFS= read -r line; do printf 'retired  %s\n' "$line"; done <<< "$retired"
   fi
 }
 
@@ -256,7 +309,7 @@ report_update() {
 DOWNLOAD_TMP=""
 download_tmp() {
   if [ -z "$DOWNLOAD_TMP" ]; then
-    DOWNLOAD_TMP="$(mktemp)"
+    DOWNLOAD_TMP="$(exec mktemp)"
     trap 'rm -f "$DOWNLOAD_TMP"' EXIT
   fi
 }
@@ -301,7 +354,8 @@ copy_file() {
         log "overwrite $tgt_relative (backup first)"
       else
         local backup
-        backup="$(backup_file "$tgt_relative")"
+        backup_file "$tgt_relative"
+        backup="$REPLY"
         write_source_file "$src_relative" "$target"
         log "updated $tgt_relative (backup: $backup)"
       fi
@@ -368,7 +422,7 @@ load_same_as_source() {
     files+=("$SOURCE_ROOT/$r" "$TARGET_DIR/$r")
   done
   [ "${#rel[@]}" -gt 0 ] || return 0
-  while IFS= read -r id; do ids+=("$id"); done < <(git hash-object --no-filters -- "${files[@]}" 2>/dev/null || true)
+  while IFS= read -r id; do ids+=("$id"); done < <(exec git hash-object --no-filters -- "${files[@]}" 2>/dev/null)
   [ "${#ids[@]}" -eq "${#files[@]}" ] || return 0
   for i in "${!rel[@]}"; do
     [ "${ids[2*i]}" != "${ids[2*i+1]}" ] || SAME_AS_SOURCE="$SAME_AS_SOURCE${rel[i]}"$'\n'
@@ -416,7 +470,8 @@ update_file() {
     UPDATED=$((UPDATED + 1))
   else
     local backup
-    backup="$(backup_file "$tgt_relative")"
+    backup_file "$tgt_relative"
+    backup="$REPLY"
     if [ -n "$download" ]; then
       # Write through the existing file so it keeps its mode; mktemp's 0600
       # must not reach the target.
@@ -430,7 +485,17 @@ update_file() {
   fi
 }
 
+# True when files $1 and $2 hold the same bytes once every CR is taken out.
+# Compared by bash, unless read_text cannot hold one of them.
 same_ignoring_cr() {
+  local first
+  if read_text "$1"; then
+    first="$REPLY"
+    if read_text "$2"; then
+      [ "$first" = "$REPLY" ]
+      return
+    fi
+  fi
   cmp -s "$1" "$2" && return 0
   cmp -s <(tr -d '\r' < "$1") <(tr -d '\r' < "$2")
 }
@@ -473,88 +538,146 @@ merge_claude_md() {
     # Local mode is chosen only when this file exists.
     source_claude="$SOURCE_ROOT/CLAUDE.md"
   else
-    source_claude="$(mktemp)"
+    source_claude="$(exec mktemp)"
     curl -fsSL "$SOURCE_BASE_URL/CLAUDE.md" -o "$source_claude" \
       || fail "Could not download $SOURCE_BASE_URL/CLAUDE.md"
   fi
 
-  local block_file
-  block_file="$(mktemp)"
-  awk '
-    /<!-- HARNESS:BEGIN -->/ { f=1 }
-    f { print }
-    /<!-- HARNESS:END -->/ { f=0 }
-  ' "$source_claude" > "$block_file"
+  # One awk reads the managed block of the source and the target. It prints
+  # "<both> <n>": both is 1 when the target has a BEGIN and an END marker, n is
+  # the number of lines of the block. Then the block, then, when both is 1, the
+  # target with its block replaced. The x keeps trailing newlines from $( ).
+  # A target with a NUL byte, which a bash string cannot hold, gets its merged
+  # text written to a file instead, as every target did before.
+  local scan=/dev/null text="" merged_file="" out both n block="" merged i=0
+  if [ -f "$target" ] && [ -r "$target" ]; then
+    scan="$target"
+    if read_text "$target"; then
+      text="$REPLY"
+    else
+      merged_file="${target}.harness-tmp"
+      [ "$DRY_RUN" -eq 0 ] || merged_file="$(exec mktemp)"  # the dry run writes outside the project
+    fi
+  fi
+  out="$(exec awk -v src="$source_claude" -v merged="$merged_file" '
+    function put(l) { if (merged == "") print l; else print l > merged }
+    BEGIN {
+      while ((r = (getline line < src)) > 0) {
+        if (line ~ /<!-- HARNESS:BEGIN -->/) f = 1
+        if (f) block[++n] = line
+        if (line ~ /<!-- HARNESS:END -->/) f = 0
+      }
+      if (r < 0) { bad = 1; exit 2 }  # END runs after an exit in BEGIN
+      close(src)
+    }
+    { t[++m] = $0 }
+    /<!-- HARNESS:BEGIN -->/ { b = 1 }
+    /<!-- HARNESS:END -->/ { e = 1 }
+    END {
+      if (bad) exit 2
+      printf "%d %d\n", (b && e), n
+      for (i = 1; i <= n; i++) print block[i]
+      if (b && e) {
+        for (j = 1; j <= m; j++) {
+          if (t[j] ~ /<!-- HARNESS:BEGIN -->/) { inblock = 1; for (i = 1; i <= n; i++) put(block[i]); continue }
+          if (t[j] ~ /<!-- HARNESS:END -->/) { inblock = 0; continue }
+          if (!inblock) put(t[j])
+        }
+        if (merged != "") close(merged)
+      }
+      printf "x"
+    }
+  ' "$scan")"
   [ "$SOURCE_MODE" = "local" ] || rm -f "$source_claude"
-  [ -s "$block_file" ] || fail "Source CLAUDE.md has no HARNESS:BEGIN/END block"
+  out="${out%x}"
+  both="${out%% *}"
+  n="${out%%$'\n'*}" n="${n#* }"
+  out="${out#*$'\n'}"
+  while [ "$i" -lt "$n" ]; do
+    block="$block${out%%$'\n'*}"$'\n'
+    out="${out#*$'\n'}"
+    i=$((i + 1))
+  done
+  merged="$out"
+  [ "$n" -gt 0 ] || fail "Source CLAUDE.md has no HARNESS:BEGIN/END block"
 
   if [ ! -e "$target" ]; then
     if [ "$DRY_RUN" -eq 1 ]; then
       log "create   CLAUDE.md"
     else
       make_parent "$target"
-      cp "$block_file" "$target"
+      # The mode cp gave it from the 0600 temporary file this used to be.
+      (umask u-x,go-rwx; printf '%s' "$block" > "$target")
       log "created  CLAUDE.md"
     fi
     CREATED=$((CREATED + 1))
-    rm -f "$block_file"
     return
   fi
 
-  if grep -q '<!-- HARNESS:BEGIN -->' "$target" && grep -q '<!-- HARNESS:END -->' "$target"; then
-    if [ -n "$HISTORY" ] && ! claude_block_was_shipped "$block_file"; then
+  if [ "$both" = 1 ]; then
+    if [ -n "$HISTORY" ] && ! claude_block_was_shipped "$block"; then
       note_edited CLAUDE.md " (inside the managed block)"
     fi
-    # The dry run builds the merged file too, outside the project.
-    local merged="${target}.harness-tmp"
-    [ "$DRY_RUN" -eq 0 ] || merged="$(mktemp)"
-    awk -v blockfile="$block_file" '
-      BEGIN { n = 0; while ((getline line < blockfile) > 0) block[++n] = line; close(blockfile) }
-      /<!-- HARNESS:BEGIN -->/ { inblock = 1; for (i = 1; i <= n; i++) print block[i]; next }
-      /<!-- HARNESS:END -->/   { inblock = 0; next }
-      !inblock { print }
-    ' "$target" > "$merged"
-    if same_ignoring_cr "$merged" "$target"; then
-      rm -f "$merged" "$block_file"
+    local same=0
+    if [ -n "$merged_file" ]; then
+      ! same_ignoring_cr "$merged_file" "$target" || same=1
+    elif [ "${merged//$'\r'/}" = "$text" ]; then
+      same=1
+    fi
+    if [ "$same" -eq 1 ]; then
+      [ -z "$merged_file" ] || rm -f "$merged_file"
       log "skip     CLAUDE.md (managed block already current)"
       SKIPPED=$((SKIPPED + 1))
       return
     fi
     if [ "$DRY_RUN" -eq 1 ]; then
-      rm -f "$merged"
+      [ -z "$merged_file" ] || rm -f "$merged_file"
       log "merge    CLAUDE.md (replace managed block; content outside untouched)"
     else
       local backup
-      backup="$(backup_file CLAUDE.md)"
-      mv "$merged" "$target"
+      backup_file CLAUDE.md
+      backup="$REPLY"
+      [ -n "$merged_file" ] || printf '%s' "$merged" > "${target}.harness-tmp"
+      mv "${target}.harness-tmp" "$target"
       log "merged   CLAUDE.md (replaced managed block, backup: $backup)"
     fi
     UPDATED=$((UPDATED + 1))
   else
+    # Only the dry run made a file for a merge that is not done.
+    [ "$DRY_RUN" -eq 0 ] || [ -z "$merged_file" ] || rm -f "$merged_file"
     if [ "$DRY_RUN" -eq 1 ]; then
       log "merge    CLAUDE.md (append managed block; existing content preserved)"
     else
       local backup
-      backup="$(backup_file CLAUDE.md)"
-      printf '\n' >> "$target"
-      cat "$block_file" >> "$target"
+      backup_file CLAUDE.md
+      backup="$REPLY"
+      printf '\n%s' "$block" >> "$target"
       log "merged   CLAUDE.md (appended managed block, backup: $backup)"
     fi
     UPDATED=$((UPDATED + 1))
   fi
-  rm -f "$block_file"
 }
 
-# Prints "<first> <last>" line numbers for each managed block of file $1. A
-# marker without its partner is not a block, so the text next to it is kept.
-# Every block is refreshed in place and none is removed: removal could pair up
-# two lone markers, and the next run would take the lines between for a block.
+# Sets REPLY to "<first> <last>" line numbers for each managed block of file
+# $1, one block per line. A marker without its partner is not a block, so the
+# text next to it is kept. Every block is refreshed in place and none is
+# removed: removal could pair up two lone markers, and the next run would take
+# the lines between for a block.
 attr_blocks() {
-  LC_ALL=C awk '
+  REPLY="$(LC_ALL=C exec awk '
     { sub(/\r$/, "") }
     $0 == "# HARNESS:BEGIN" { b = NR; next }
     $0 == "# HARNESS:END" && b { print b, NR; b = 0 }
-  ' "$1"
+  ' "$1")"
+}
+
+# Sets REPLY to lines $2 to $3 of text $1, joined by newlines.
+text_lines() {
+  local rest="$1" i=1
+  REPLY=""
+  while [ "$i" -lt "$2" ]; do rest="${rest#*$'\n'}"; i=$((i + 1)); done
+  while [ "$i" -lt "$3" ]; do REPLY="$REPLY${rest%%$'\n'*}"$'\n'; rest="${rest#*$'\n'}"; i=$((i + 1)); done
+  REPLY="$REPLY${rest%%$'\n'*}"
 }
 
 # The target's .gitattributes belongs to the project, like CLAUDE.md: only the
@@ -592,12 +715,19 @@ ${ATTR_SCRIPTS}# HARNESS:END"
     return
   fi
 
-  local blocks first last current
-  blocks="$(attr_blocks "$target")"
+  local blocks first last current text="" by_bash=0
+  attr_blocks "$target"
+  blocks="$REPLY"
   if [ -n "$blocks" ]; then
     current=1
+    if read_text "$target"; then text="$REPLY" by_bash=1; fi
     while read -r first last; do
-      [ "$(head -n "$last" "$target" | tail -n +"$first" | tr -d '\r')" = "$block" ] || current=0
+      if [ "$by_bash" -eq 1 ]; then
+        text_lines "$text" "$first" "$last"
+        [ "$REPLY" = "$block" ] || current=0
+      else
+        [ "$(head -n "$last" "$target" | tail -n +"$first" | tr -d '\r')" = "$block" ] || current=0
+      fi
     done <<< "$blocks"
     if [ "$current" -eq 1 ]; then
       log "skip     .gitattributes (managed block already current)"
@@ -615,7 +745,8 @@ ${ATTR_SCRIPTS}# HARNESS:END"
   fi
 
   local shown backup
-  shown="$(backup_file .gitattributes)"
+  backup_file .gitattributes
+  shown="$REPLY"
   backup="$TARGET_DIR/$shown"
   # Written from the backup. head and tail copy the project's bytes as they
   # are; awk on Git Bash would drop every CR.
@@ -650,9 +781,9 @@ SCOUT_PYTHON=""
 # Without a Python, `py` on Windows would download and install one.
 export PYTHON_MANAGER_AUTOMATIC_INSTALL=false
 
-# Prints the real interpreter behind the first name that works, in the order
-# scripts/scout-hook.sh tries them. The Windows aliases fail now and then, so
-# each name gets three tries.
+# Sets REPLY to the real interpreter behind the first name that works, in the
+# order scripts/scout-hook.sh tries them. The Windows aliases fail now and then,
+# so each name gets three tries.
 find_python() {
   local name exe names="python3 python py"
   case "${OSTYPE:-}" in msys*|cygwin*) names="py python3 python" ;; esac
@@ -660,12 +791,12 @@ find_python() {
     command -v "$name" >/dev/null 2>&1 || continue
     for _ in 1 2 3; do
       # fsencode: a path in UTF-8, not in the code page of Windows.
-      exe="$("$name" -c 'import os, sys
+      exe="$(exec "$name" -c 'import os, sys
 sys.stdout.buffer.write(os.fsencode(sys.executable) if sys.version_info >= (3, 9) else b"old")' 2>/dev/null)" || exe=""
       [ -z "$exe" ] || break
     done
     case "$exe" in ""|old) continue ;; esac
-    printf '%s\n' "$exe"
+    REPLY="$exe"
     return 0
   done
   return 1
@@ -675,8 +806,15 @@ sys.stdout.buffer.write(os.fsencode(sys.executable) if sys.version_info >= (3, 9
 # write, also adds the entry. The entry is put into the text, so every other byte
 # of the file stays as it is, and the result is parsed and compared before it
 # counts. Exit 3: the file cannot be merged; the reason is printed.
+# The program is read into SCOUT_SETTINGS_PY by load_scout_settings, once, so a
+# check in $( ) can exec Python: one process instead of two. The here-strings add
+# back the final newline taken off.
+SCOUT_SETTINGS_PY=""
 scout_settings() {
-  "$SCOUT_PYTHON" - "$1" "$2" <<'PY'
+  "$SCOUT_PYTHON" - "$1" "$2" <<< "${SCOUT_SETTINGS_PY%$'\n'}"
+}
+load_scout_settings() {
+  IFS= read -r -d '' SCOUT_SETTINGS_PY <<'PY' || true
 import os, sys
 
 # Not from the current folder: a json.py of the project would run.
@@ -805,26 +943,29 @@ PY
 check_scout() {
   local folder="$TARGET_DIR/.claude" reason
   local settings="$folder/settings.json"
-  SCOUT_PYTHON="$(find_python)" \
+  find_python \
     || fail "--with-scout needs Python 3.9 or newer, and none of python3, python and py starts one. Install Python, or run again without --with-scout. Nothing was written."
+  SCOUT_PYTHON="$REPLY"
   [ ! -L "$settings" ] && [ ! -L "$folder" ] \
     || fail ".claude or .claude/settings.json is a link, so --with-scout does not change it. Replace the link with a regular folder or file, or run again without --with-scout. Nothing was written."
   [ ! -e "$folder" ] || { [ -d "$folder" ] && [ -w "$folder" ]; } \
     || fail ".claude in the target is not a folder that can be written, and --with-scout needs to. Nothing was written."
-  reason="$(scout_settings check "$settings")" \
+  load_scout_settings
+  reason="$(exec "$SCOUT_PYTHON" - check "$settings" <<< "${SCOUT_SETTINGS_PY%$'\n'}")" \
     || fail "--with-scout cannot add its entry to .claude/settings.json: ${reason:-Python failed}. Fix the file, or run again without --with-scout. Nothing was written."
 }
 
 register_scout() {
   local settings="$TARGET_DIR/.claude/settings.json" shown
-  if [ "$(scout_settings check "$settings")" = "present" ]; then
+  if [ "$(exec "$SCOUT_PYTHON" - check "$settings" <<< "${SCOUT_SETTINGS_PY%$'\n'}")" = "present" ]; then
     log "skip     .claude/settings.json (scout hook already registered)"
     SKIPPED=$((SKIPPED + 1))
   elif [ -e "$settings" ]; then
     if [ "$DRY_RUN" -eq 1 ]; then
       log "merge    .claude/settings.json (add the scout hook; existing content preserved)"
     else
-      shown="$(backup_file .claude/settings.json)"
+      backup_file .claude/settings.json
+      shown="$REPLY"
       scout_settings write "$settings" >/dev/null
       log "merged   .claude/settings.json (added the scout hook, backup: $shown)"
     fi
@@ -845,7 +986,11 @@ register_scout() {
 report_scout() {
   local state
   log ""
-  state="$("$SCOUT_PYTHON" "$TARGET_DIR/scripts/scout-enrich.py" --status 2>/dev/null | tr -d '\r')" || state=""
+  # CRs out, then trailing newlines, as `| tr -d '\r'` in the $( ) did.
+  state="$(exec "$SCOUT_PYTHON" "$TARGET_DIR/scripts/scout-enrich.py" --status 2>/dev/null)" || state=""
+  REPLY="${state//$'\r'/}"
+  chomp_reply
+  state="$REPLY"
   case "$state" in
     active)
       log "Scout hook: active. New Claude Code sessions in this project use it." ;;
@@ -1018,14 +1163,17 @@ fi
 
 SCRIPT_PATH="${BASH_SOURCE[0]:-$0}"
 split_path "$SCRIPT_PATH"
-SCRIPT_DIR="$(CDPATH='' cd -- "$PARENT" 2>/dev/null && pwd -P || printf '')"
+physical_dir "$PARENT"
+SCRIPT_DIR="$REPLY"
 SOURCE_ROOT=""
 SOURCE_MODE="remote"
 SOURCE_BASE_URL="${HARNESS_SOURCE_BASE_URL:-https://raw.githubusercontent.com/ndthanh2605/harness-scaffold/main}"
 SOURCE_BASE_URL="${SOURCE_BASE_URL%/}"
 
 if [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/../CLAUDE.md" ] && [ -f "$SCRIPT_DIR/../docs/HARNESS.md" ]; then
-  SOURCE_ROOT="$(cd "$SCRIPT_DIR/.." && pwd -P)"
+  enter_physical "$SCRIPT_DIR/.." || exit 1
+  SOURCE_ROOT="$PWD"
+  leave_dir
   SOURCE_MODE="local"
 fi
 
@@ -1039,12 +1187,14 @@ elif [ "$YES" -eq 0 ]; then
   fi
 fi
 
-# Two steps, so a failed expand_path stops the install instead of passing an
-# empty path (which would resolve to the current directory).
-TARGET_EXPANDED="$(expand_path "$TARGET_INPUT")"
-TARGET_DIR="$(make_absolute_parent "$TARGET_EXPANDED")"
+# A failed expand_path stops the install (fail exits) instead of passing an
+# empty path, which would resolve to the current directory.
+expand_path "$TARGET_INPUT"
+TARGET_EXPANDED="$REPLY"
+make_absolute_parent "$TARGET_EXPANDED"
+TARGET_DIR="$REPLY"
 BACKUP_ROOT="$TARGET_DIR/.harness-backup"
-BACKUP_DIR="$BACKUP_ROOT/$(date +%Y%m%d%H%M%S)"  # printf %(...)T needs bash 4.2
+BACKUP_DIR=""  # named by backup_file, at the first backup
 CREATED=0
 UPDATED=0
 SKIPPED=0
