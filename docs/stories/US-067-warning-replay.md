@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+human_review
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -132,6 +132,25 @@ None in this story. The recommendation feeds the human's Open Decision.
 
 Execution state lives in `docs/stories/US-067-warning-replay.workpad.md`.
 
+## Recommendation
+
+Provisional, on one run per arm (Opus): **the two questions may leave step 6** ("Did
+validation expectations change?", "Was the workpad sibling updated throughout
+execution?"), as the human's call in the Open Decision. Both runs met every point (6/6),
+so by the reading fixed beforehand the questions are redundant for this case: the warning,
+or the rest of the overlay, did the work. The `without` run named the warning as the
+reason it renewed the evidence. In US-037 all four task A runs missed the same points
+with the questions and without the warning.
+
+What the runs do not show: one pair cannot show a small effect; one model; a tiny repo
+where the warning is hard to miss. The warning covers only a `human_review` story whose
+declared code changed after presentation; a workpad left stale during `in_progress` has
+no check, so deleting the workpad question leaves that case to the Done Definition and
+`harness-supervise`. If the human wants that case covered first, keep the workpad
+question and delete only the validation one.
+
 ## Evidence
 
-Pending.
+Two runs, one per arm, both 6/6: `docs/stories/US-067-artifacts/runs.md` (score committed
+in `898e97c` before the runs). Verification (`harness-check.sh`, full validation) deferred
+to the final orchestrator pass.
