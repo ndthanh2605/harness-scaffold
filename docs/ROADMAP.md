@@ -483,7 +483,7 @@ items share one replay setup.
   replay** (normal). Backlog: "Intake Gaps Seen in the US-051 Cold Starts" (three
   sentences in `harness-intake`), and the open check of "A Hard Gate Does Not Say
   What 'Narrowed Scope' Means" (replay tasks A and C with the 2026-12-16 text).
-- [ ] **US-067 Replay whether agents act on the US-038 warning** (normal). Backlog:
+- [x] **US-067 Replay whether agents act on the US-038 warning** (normal). Backlog:
   "Task Loop Step 6 Questions Are Prose That Checks Could Answer". The result decides
   whether the two workpad and validation questions leave `CLAUDE.md`; deleting them
   stays the human's call (see Open Decisions).
