@@ -3,7 +3,7 @@
 <!-- This is the live execution log for the story. Mutate freely.
      Do not store contract material here — that belongs in US-075-shared-packet-lister.md. -->
 
-**Environment:** `F:/Projects/harness-scaffold.worktrees/US-075-shared-packet-lister@7d69e72`
+**Environment:** `F:/Projects/harness-scaffold.worktrees/US-075-shared-packet-lister (from main 7d69e72, rebased onto 8838e29)`
 
 ## Plan
 
@@ -99,6 +99,12 @@ deviation-scan lists the bundle subfolder and `E070-misc`; deviations.sh lists t
   `case_evidence_stale_hook_subfolder` and `slim_manifest` now carry the lister.
 - For landing: the gardener row `packet-discovery-divergent` and the backlog item
   can move to fixed/archived once the final pass is green.
+- Rebased onto main after US-074 (c35bf00) and US-078 (8838e29): deviation-scan
+  keeps US-074's exit 2 codes, and the lister failure exits 2 too; TEST_MATRIX
+  conflicts kept both rows. US-078 put `harness-doctor.sh:die|problem` in the
+  trace: the doctor's new `die` is printed by `packet_listers_agree`. US-078's
+  `harness_check_linked_epics` should still pass: the lister's glob follows a
+  linked `epics/` folder, which replaces harness-check's removed second path.
 - in_progress → human_review.
 
 ## Confusions
