@@ -107,5 +107,5 @@ embed execution state in this packet — keep the packet a stable contract.
 ## Evidence
 
 2026-12-25, Windows (Git Bash). Skill text only; no rung run here (speed mode).
-Line counts after the change: harness-supervise 178, harness-scout 73 (budget 200).
+Line counts after the change: harness-supervise 178, harness-scout 72 (budget 200).
 harness-check and the quick rung are deferred to the final orchestrator pass.
