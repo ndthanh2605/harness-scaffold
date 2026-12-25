@@ -10,7 +10,7 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-24, after US-049 to US-058. Phase 7 is complete.
+Last updated: 2026-12-25, after US-063 (Phase 10). Phase 7 is complete.
 Phases 2, 2b, 3, 4b and 5 are complete. Phase 4 has only the parked
 justification-comment item left. Phase 6: 6a and 6b are complete. Rule
 ablation (US-037) ran on replays of closed stories, at the human's request,
@@ -454,7 +454,9 @@ change `tests/run.sh`, and US-061 and US-062 both touch the gate messages that
   where processes leak nothing and start about 18 times faster. Before US-063,
   so US-063 can iterate without the leak.
 
-- [ ] **US-063 Fewer processes in the shipped scripts** (normal). Backlog: "Shipped
+- [x] **US-063 Fewer processes in the shipped scripts** (normal). Done 2026-12-25:
+  32% fewer external commands, CPU −22%, wall −15%; 2m00s not reached, the test-side
+  template and the gap went to a new backlog item. Backlog: "Shipped
   Scripts Create Most of the Quick Gate's Processes". Cut forks in
   `install-harness.sh`, `harness-check.sh` and `story-worktree.sh`, each with the
   US-030 differential proof; then the pre-installed test template. Before Phase 11,

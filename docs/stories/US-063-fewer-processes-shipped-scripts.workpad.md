@@ -254,6 +254,9 @@ backlog.
   Status `in_progress → human_review`: D1 ratified, evidence written, rung green.
   Open for the human: a failed install can leave more new files than before (all
   new files are copied before the loop); output and exit code are unchanged.
+- 2026-12-25: the human accepted the failed-install file state ("duyet ca 2") and
+  approved landing. `human_review → merging → done`: backlog item archived, ROADMAP
+  ticked, local main fast-forwarded; the other session pushes.
 - The machine is near its handle limit (about 1.89M System handles, WSL refuses
   to start): AC7 waits for a reboot. Iterate with `TESTS_ONLY`.
 
