@@ -268,7 +268,10 @@ what it always caught, with human review remaining the backstop at the
   shipped file (a manifest source, or the managed block of `CLAUDE.md`)
   cites a numbered decision record (`docs/decisions/<NNNN>-*`, `Decision
   <NNNN>`, `ADR-<NNNN>`), because the installer ships none; cite the section
-  of this file that states the rule instead. It also fails when git tracks a
+  of this file that states the rule instead. On the same files, and the scout
+  hook's, it fails on a story ID of the harness repository (`US-<n>`), which
+  means nothing in a consumer repo; the example IDs `US-001` and `US-007` pass.
+  It also fails when git tracks a
   rung hook (`.harness/quick`, `integration`, `e2e`, `platform`, `release`)
   without the exec bit, which `validate.sh` could not run in a Linux checkout;
   a hook that is a symlink is judged by the file it points to. It fails when a

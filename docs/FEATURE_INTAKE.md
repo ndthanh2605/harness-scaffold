@@ -138,6 +138,6 @@ At the end of intake, the agent should be able to say:
 Lane: normal
 Reason: touches authorization, API contract, and audit behavior.
 Docs: permissions, account-settings, audit-log.
-Story: docs/stories/epics/E02-access-control/US-014-manager-updates-role.md.
+Story: docs/stories/epics/E02-access-control/US-007-manager-updates-role.md.
 Validation: unit, integration, E2E.
 ```

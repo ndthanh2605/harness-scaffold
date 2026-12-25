@@ -66,7 +66,7 @@ holds every line searched. Without the scout hook, the 20-line fallback applies.
 
 ## Why
 
-US-048 measured the search text in this prompt: with the hook, an agent that
-had it read 0 lines instead of 20 and cost 24% less, equally right. The
-fallback is what keeps the skill useful where the hook is not installed or a
-grammar is missing (US-055).
+The search text in this prompt was measured when the harness was built: with
+the hook, an agent that had it read 0 lines instead of 20 and cost 24% less,
+equally right. The fallback is what keeps the skill useful where the hook is
+not installed or a grammar is missing.

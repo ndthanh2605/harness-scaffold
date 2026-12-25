@@ -225,8 +225,8 @@ check_packet() {
   fi
 
   # From human_review on, no '## Evidence' line may start "Pending": the human
-  # reviews the proof in the packet (US-045), and done needs all of it (US-019).
-  # Each hint names a change docs/HARNESS.md → State Machine allows (US-056).
+  # reviews the proof in the packet, and done needs all of it. Each hint names a
+  # change docs/HARNESS.md → State Machine allows.
   if [ "${pk_pending[$f]:-0}" -eq 1 ]; then
     case "$st" in
       done) viol "$f: status is done but '## Evidence' still reads Pending — record the proof (commands, pushed range, CI run), or move the story to blocked until it is" ;;
@@ -400,7 +400,7 @@ if [ -f scripts/install-harness.sh ]; then
     [ -f "$me" ] || viol "scripts/install-harness.sh: manifest entry '$me' does not exist in this repo — remove the entry from the manifest heredoc, or restore the file"
   done
 
-  # Every tracked file under scripts/ ships (US-057): it is a manifest source, a
+  # Every tracked file under scripts/ ships: it is a manifest source, a
   # SCOUT_FILES entry (installed with --with-scout), or listed here as never
   # installed downstream. Untracked files (__pycache__, editor swap files) are
   # not checked; outside a git work tree every file is.
@@ -463,6 +463,36 @@ if [ -f scripts/install-harness.sh ]; then
         if [ "$ln" -ge "$cb" ] && [ "$ln" -le "$ce" ]; then cite_check CLAUDE.md "$ln" "$m"; fi
       done < <(grep -noiE "$decision_cite_re" CLAUDE.md)
     fi
+  fi
+
+  # Shipped files must not cite a story ID of this repository: a consumer has
+  # its own stories, so the ID points at nothing there. Same files as the
+  # decision rule above, plus SCOUT_FILES. The IDs in story_cite_examples are
+  # the examples the templates and docs use, and pass. The leading char is
+  # consumed as in decision_cite_re. Proven by case_story_id_citation in
+  # tests/run.sh.
+  story_cite_examples=" US-001 US-007 "
+  story_cite_re='(^|[^[:alnum:]_])US-[0-9]+'
+  story_cite_check() {  # $1 = file, $2 = line, $3 = match
+    local id="${3#[^[:alnum:]]}"
+    case "$story_cite_examples" in *" $id "*) return 0 ;; esac
+    viol "$1:$2: cites story ID '$id' of this repository, which means nothing in a consumer repo — state the reason itself, or use an example ID (US-001, US-007)"
+  }
+  story_srcs=()
+  for sf in "${cite_srcs[@]:-}" "${scout_files[@]:-}"; do
+    [ -n "$sf" ] && [ -f "$sf" ] && story_srcs+=("$sf")
+  done
+  if [ "${#story_srcs[@]}" -gt 0 ]; then
+    while IFS=: read -r file ln m; do
+      [ -n "$ln" ] || continue
+      story_cite_check "$file" "$ln" "$m"
+    done < <(grep -HnoE "$story_cite_re" "${story_srcs[@]}")
+  fi
+  if [ -f CLAUDE.md ] && [ "$cb" -gt 0 ] && [ "$ce" -ge "$cb" ]; then
+    while IFS=: read -r ln m; do
+      [ -n "$ln" ] || continue
+      if [ "$ln" -ge "$cb" ] && [ "$ln" -le "$ce" ]; then story_cite_check CLAUDE.md "$ln" "$m"; fi
+    done < <(grep -noE "$story_cite_re" CLAUDE.md)
   fi
 
   # Seed list (L0): the seeds are named once, in a ```seeds fenced block in

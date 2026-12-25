@@ -61,8 +61,8 @@ command -v git >/dev/null 2>&1 || { note "skip: deviation-scan: git is not insta
 # an epic folder, and high-risk bundles via their execplan.md. Listed once, below.
 PACKETS=""
 all_packets() { if [ -n "$PACKETS" ]; then printf '%s\n' "$PACKETS"; fi; }
-# The id of a packet, into REPLY: US-011 from .../US-011-slug.md or
-# .../US-011-slug/execplan.md; empty if the name carries none.
+# The id of a packet, into REPLY: US-007 from .../US-007-slug.md or
+# .../US-007-slug/execplan.md; empty if the name carries none.
 packet_id() {
   local p="$1" re='^[A-Za-z]+-[0-9]+'
   if [ "${p##*/}" = execplan.md ]; then p="${p%/*}"; fi
@@ -86,7 +86,7 @@ if [ -n "${STORY_DIR:-}" ]; then
   [ -d "$STORY_DIR" ] || { note "deviation-scan: STORY_DIR '$STORY_DIR' is not a directory."; exit 2; }
 elif [[ "$branch" == story/* ]]; then
   # story/<ID>-<slug> or story/<epic>-<ID>-<slug>: match the exact id (and
-  # epic), never a substring (US-01 ≠ US-010, E07 ≠ E070).
+  # epic), never a prefix of a longer one (E07 ≠ E070, and the same for IDs).
   rest="${branch#story/}"; epic=""
   if [[ "$rest" =~ ^E[0-9]+-[A-Za-z]+-[0-9]+ ]]; then epic="${rest%%-*}"; rest="${rest#*-}"; fi
   id="$(printf '%s' "$rest" | grep -oE '^[A-Za-z]+-[0-9]+' || true)"

@@ -36,7 +36,7 @@ high-risk.
 Suggested path:
 
 ```text
-docs/stories/epics/E02-risky-domain/US-012-risky-story-title/
+docs/stories/epics/E02-risky-domain/US-007-risky-story-title/
   execplan.md
   overview.md
   design.md

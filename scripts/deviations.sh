@@ -2,7 +2,7 @@
 #
 # scripts/deviations.sh — list the plan deviations recorded in the story workpads.
 #
-# Read-only report (US-032): it reads every workpad of the current tree and
+# Read-only report: it reads every workpad of the current tree and
 # prints one line per `### D<n>` entry. It is not a gate; the gates are
 # scripts/harness-check.sh (an open deviation on a `done` story) and
 # .harness/deviation-scan. It writes nothing and keeps no store.

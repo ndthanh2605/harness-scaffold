@@ -127,7 +127,7 @@ run by its repo-local `.harness/quick`. Neither is installed downstream.
 
 A full run of `tests/run.sh` also traces the gate scripts and fails when a message
 they can print was printed by no case and is not in its `UNTESTED_MESSAGES` list,
-which gives the reason for each entry (US-043).
+which gives the reason for each entry.
 
 A project adapts validation by editing `.harness/` hooks, never these scripts.
 

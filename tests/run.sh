@@ -329,6 +329,42 @@ case_decision_citation() {
   expect_no_out "cites decision record" "harness-check (shipped file mentions Decision 12345 and ADR 2026)"
 }
 
+# Shipped files cited this repository's story IDs, which mean nothing in a
+# consumer repo. The example IDs US-001 and US-007 pass; files that do not ship
+# and CLAUDE.md outside its HARNESS block are not checked.
+case_story_id_citation() {
+  local d; d="$(new_fixture)"
+  cp "$d/docs/GLOSSARY.md" "$d/glossary.orig"
+  printf '\nUS-048 measured this.\n' >> "$d/docs/GLOSSARY.md"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (shipped doc cites US-048)"
+  expect_out "docs/GLOSSARY.md:" "harness-check (shipped doc cites US-048)"
+  expect_out "cites story ID 'US-048' of this repository" "harness-check (shipped doc cites US-048)"
+  cp "$d/glossary.orig" "$d/docs/GLOSSARY.md"
+  cp "$d/scripts/list-packets.sh" "$d/list-packets.orig"
+  printf '\n# Lists the packets (US-075).\n' >> "$d/scripts/list-packets.sh"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (shipped script cites US-075)"
+  expect_out "scripts/list-packets.sh:" "harness-check (shipped script cites US-075)"
+  expect_out "cites story ID 'US-075'" "harness-check (shipped script cites US-075)"
+  cp "$d/list-packets.orig" "$d/scripts/list-packets.sh"
+  cp "$d/CLAUDE.md" "$d/claude.orig"
+  awk '/<!-- HARNESS:END -->/ { print "See US-1234." } { print }' "$d/claude.orig" > "$d/CLAUDE.md"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (CLAUDE.md HARNESS block cites US-1234)"
+  expect_out "CLAUDE.md:" "harness-check (CLAUDE.md HARNESS block cites US-1234)"
+  expect_out "cites story ID 'US-1234'" "harness-check (CLAUDE.md HARNESS block cites US-1234)"
+  # Not citations: the example IDs, a file that does not ship, CLAUDE.md
+  # outside the block, and a word that only ends in US-.
+  cp "$d/claude.orig" "$d/CLAUDE.md"
+  printf '\nSee US-048.\n' >> "$d/CLAUDE.md"
+  printf '\nBranch story/E07-US-007-login; packet US-001-short.md; BUS-123.\n' >> "$d/docs/GLOSSARY.md"
+  printf 'Landed in US-048.\n' > "$d/notes.txt"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (example IDs, unshipped file, CLAUDE.md outside its block)"
+  expect_no_out "cites story ID" "harness-check (example IDs, unshipped file, CLAUDE.md outside its block)"
+}
+
 # A minimal story packet. $1 = path, $2 = status, $3 = Evidence body.
 mk_packet() {
   mkdir -p "$(dirname "$1")"
@@ -5304,6 +5340,7 @@ ALL_CASES=(
   no_committed_crlf
   budget_non_numeric
   decision_citation
+  story_id_citation
   status_gate_pending_evidence
   status_gate_backlog_claim
   status_gate_roadmap_claim
