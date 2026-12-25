@@ -19,9 +19,9 @@ A normal story packet may also sit directly at the root of `docs/stories/`
 (`docs/stories/US-001-short-story-title.md`) when no epic grouping exists yet.
 Both locations are checked by `scripts/harness-check.sh`.
 
-Because `US-*.md` (except `*.workpad.md`) is reserved for story packets in
-those two locations, supporting material for a story — findings, notes,
-exports — goes under `artifacts/` instead of beside the packet:
+Because `<ID>-*.md` (such as `US-*.md`, except `*.workpad.md`) is reserved
+for story packets in those two locations, supporting material for a story —
+findings, notes, exports — goes under `artifacts/` instead of beside the packet:
 
 ```text
 docs/stories/epics/E01-domain-name/artifacts/US-001-findings.md

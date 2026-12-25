@@ -9,12 +9,16 @@
 #
 # A location is docs/stories/ or an epic folder docs/stories/epics/E<NN>-<slug>/
 # (two digits, then a dash). In a location:
-#   packet   US-*.md that is not *.workpad.md (normal lane), and
+#   packet   <ID>-<slug>.md that is not *.workpad.md (normal lane), and
 #            <folder>/execplan.md (a high-risk bundle);
-#   workpad  US-*.workpad.md, and <folder>/workpad.md.
-# Nothing deeper counts (artifacts/ and bundle subfolders are not packets), and a
-# file that is a symbolic link is never listed. In the working tree a linked
-# folder is followed; in a git ref a link is only a link, so it is not.
+#   workpad  <ID>-<slug>.workpad.md, and <folder>/workpad.md.
+# <ID> is the story ID shape scripts/new-story.sh accepts: letters, a dash,
+# digits (US-007, BUG-001); the name is the ID alone or the ID, a dash and more.
+# Nothing deeper counts: a file in artifacts/ or in a bundle's subfolder is not a
+# packet. Any folder's execplan.md and workpad.md are read as a bundle's, whatever
+# the folder's name (artifacts/ and epics/ too). A file that is a symbolic link is
+# never listed. In the working tree a linked folder is followed; in a git ref a
+# link is only a link, so it is not.
 #
 # Usage: bash scripts/list-packets.sh [--ref <rev>] [--workpads | --all]
 #   (none)       the packets in the working tree
@@ -46,10 +50,13 @@ done
 
 case "$0" in */*) cd "${0%/*}/.." ;; *) cd .. ;; esac || die "cannot enter the repository root"
 
+# The story ID at the start of a file name: <ID> alone or <ID>-<more>.
+id_re='^[A-Za-z]+-[0-9]+(-|$)'
+
 # Prints $1 when it is a packet or a workpad that $want asks for. $1 is a path
 # from the root; case patterns let * match a slash, so each level is checked.
 keep() {
-  local p="${1#docs/stories/}" kind=""
+  local p="${1#docs/stories/}" kind="" name=""
   case "$p" in
     epics/*/*)
       p="${p#epics/}"
@@ -61,10 +68,11 @@ keep() {
     */execplan.md) kind=packets ;;
     */workpad.md) kind=workpads ;;
     */*) return 0 ;;
-    US-*.workpad.md) kind=workpads ;;
-    US-*.md) kind=packets ;;
+    *.workpad.md) kind=workpads name="${p%.workpad.md}" ;;
+    *.md) kind=packets name="${p%.md}" ;;
     *) return 0 ;;
   esac
+  if [ -n "$name" ] && ! [[ "$name" =~ $id_re ]]; then return 0; fi
   if [ "$want" = all ] || [ "$want" = "$kind" ]; then printf '%s\n' "$1"; fi
 }
 
@@ -78,8 +86,8 @@ if [ "$have_ref" -eq 1 ]; then
   done <<< "$tree"
 else
   shopt -s nullglob
-  for f in docs/stories/US-*.md docs/stories/*/execplan.md docs/stories/*/workpad.md \
-           docs/stories/epics/E[0-9][0-9]-*/US-*.md \
+  for f in docs/stories/*-[0-9]*.md docs/stories/*/execplan.md docs/stories/*/workpad.md \
+           docs/stories/epics/E[0-9][0-9]-*/*-[0-9]*.md \
            docs/stories/epics/E[0-9][0-9]-*/*/execplan.md \
            docs/stories/epics/E[0-9][0-9]-*/*/workpad.md; do
     if [ -f "$f" ] && [ ! -L "$f" ]; then keep "$f"; fi

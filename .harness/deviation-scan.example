@@ -58,7 +58,7 @@ command -v git >/dev/null 2>&1 || { note "skip: deviation-scan: git is not insta
 
 # --- Resolve the active story packet -----------------------------------------
 # Packets come from scripts/list-packets.sh, the rule every harness script
-# shares: normal US-*.md (not *.workpad.md) at docs/stories/ root or directly in
+# shares: normal <ID>-*.md (not *.workpad.md) at docs/stories/ root or directly in
 # an epic folder, and high-risk bundles via their execplan.md. Listed once, below.
 PACKETS=""
 all_packets() { if [ -n "$PACKETS" ]; then printf '%s\n' "$PACKETS"; fi; }

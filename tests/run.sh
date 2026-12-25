@@ -2254,11 +2254,11 @@ wt_count() { git -C "$1" worktree list --porcelain | grep -c '^worktree '; }
 # US-075: harness-check.sh, harness-doctor.sh, deviations.sh, story-worktree.sh
 # and .harness/deviation-scan each found packets their own way, so a packet one
 # saw could be invisible to another. All five now list them with
-# scripts/list-packets.sh: one tree with the edge paths, every packet named
-# US-001, and each script must name exactly the four packets (and deviations.sh
-# exactly their four workpads).
+# scripts/list-packets.sh: one tree with the edge paths, four packets named
+# US-001 and two with another ID new-story.sh accepts (BUG-), and each script
+# must name exactly those six packets (and deviations.sh exactly their workpads).
 case_packet_listers_agree() {
-  local d s e p w want wpads skip ln=""; d="$(mk_scan_repo)"; s="$d/docs/stories"; e="$s/epics"
+  local d s e p w want wpads other owps all allw skip ln=""; d="$(mk_scan_repo)"; s="$d/docs/stories"; e="$s/epics"
   cp "$BASE/scripts/harness-check.sh" "$BASE/scripts/harness-doctor.sh" \
     "$BASE/scripts/deviations.sh" "$BASE/scripts/story-worktree.sh" "$d/scripts/"
   printf '# Harness\n' > "$d/docs/HARNESS.md"
@@ -2272,19 +2272,27 @@ docs/stories/epics/E01-x/US-001-d/execplan.md"
 docs/stories/US-001-b/workpad.md
 docs/stories/epics/E01-x/US-001-c.workpad.md
 docs/stories/epics/E01-x/US-001-d/workpad.md"
+  other="docs/stories/BUG-002-k.md
+docs/stories/epics/E01-x/BUG-003-m.md"
+  owps="docs/stories/BUG-002-k.workpad.md
+docs/stories/epics/E01-x/BUG-003-m.workpad.md"
+  all="$(LC_ALL=C sort <<< "$want"$'\n'"$other")"
+  allw="$(LC_ALL=C sort <<< "$wpads"$'\n'"$owps")"
   # Not packets: a bundle subfolder, artifacts/, an epic folder without two
-  # digits and a dash, a README, and a link (when this system can make one).
-  skip="docs/stories/US-001-e/US-001-e2/execplan.md
+  # digits and a dash, a name without a story ID, a README, and a link (when
+  # this system can make one).
+  skip="docs/stories/plan-v2.md
+docs/stories/US-001-e/US-001-e2/execplan.md
 docs/stories/artifacts/US-001-f.md
 docs/stories/epics/E01-x/artifacts/US-001-g.md
 docs/stories/epics/E7-old/US-001-h.md
 docs/stories/epics/E070-misc/US-001-i/execplan.md"
   while IFS= read -r p; do
     printf '# x\n\n## Status\n\nbogus\n\n## Validation\n\nvalidate.sh integration\n' > "$d/$p"
-  done <<< "$want"$'\n'"$skip"
+  done <<< "$all"$'\n'"$skip"
   while IFS= read -r w; do
     printf '# W\n\n## Deviations\n\n### D1 — x  (status: open)\n' > "$d/$w"
-  done <<< "$wpads"$'\n''docs/stories/epics/E7-old/US-001-h.workpad.md'$'\n''docs/stories/epics/E070-misc/US-001-i/workpad.md'
+  done <<< "$allw"$'\n''docs/stories/epics/E7-old/US-001-h.workpad.md'$'\n''docs/stories/epics/E070-misc/US-001-i/workpad.md'
   printf '# Stories\n' > "$s/README.md"
   if (cd "$s" && MSYS=winsymlinks:nativestrict ln -s US-001-a.md US-001-j.md) 2>/dev/null && [ -L "$s/US-001-j.md" ]; then
     ln="docs/stories/US-001-j.md"; skip="$skip"$'\n'"$ln"
@@ -2294,24 +2302,28 @@ docs/stories/epics/E070-misc/US-001-i/execplan.md"
   gcommit "$d" packets
 
   run bash "$d/scripts/list-packets.sh"
-  [ "$OUT" = "$want" ] || case_fail "list-packets.sh: expected the four packets, got: $(tr '\n' ' ' <<< "$OUT")"
+  [ "$OUT" = "$all" ] || case_fail "list-packets.sh: expected the six packets, got: $(tr '\n' ' ' <<< "$OUT")"
   run bash "$d/scripts/list-packets.sh" --ref main
-  [ "$OUT" = "$want" ] || case_fail "list-packets.sh --ref main: expected the four packets, got: $(tr '\n' ' ' <<< "$OUT")"
+  [ "$OUT" = "$all" ] || case_fail "list-packets.sh --ref main: expected the six packets, got: $(tr '\n' ' ' <<< "$OUT")"
   run bash "$d/scripts/list-packets.sh" --workpads
-  [ "$OUT" = "$wpads" ] || case_fail "list-packets.sh --workpads: expected the four workpads, got: $(tr '\n' ' ' <<< "$OUT")"
+  [ "$OUT" = "$allw" ] || case_fail "list-packets.sh --workpads: expected the six workpads, got: $(tr '\n' ' ' <<< "$OUT")"
 
   run bash "$d/scripts/harness-check.sh"
-  while IFS= read -r p; do expect_out "FAIL: $p: invalid status 'bogus'" "harness-check.sh (packet $p)"; done <<< "$want"
+  while IFS= read -r p; do expect_out "FAIL: $p: invalid status 'bogus'" "harness-check.sh (packet $p)"; done <<< "$all"
   while IFS= read -r p; do expect_no_out "$p:" "harness-check.sh (not a packet: $p)"; done <<< "$skip"
   run bash "$d/scripts/harness-doctor.sh"
-  while IFS= read -r p; do expect_out "problem: $p expects 'validate.sh integration'" "harness-doctor.sh (packet $p)"; done <<< "$want"
+  while IFS= read -r p; do expect_out "problem: $p expects 'validate.sh integration'" "harness-doctor.sh (packet $p)"; done <<< "$all"
   while IFS= read -r p; do expect_no_out "problem: $p " "harness-doctor.sh (not a packet: $p)"; done <<< "$skip"
   run bash "$d/scripts/deviations.sh"
-  while IFS= read -r w; do expect_out "| $w" "deviations.sh (workpad $w)"; done <<< "$wpads"
+  while IFS= read -r w; do expect_out "| $w" "deviations.sh (workpad $w)"; done <<< "$allw"
   expect_no_out "E7-old" "deviations.sh (no workpad in E7-old)"
   expect_no_out "E070-misc" "deviations.sh (no workpad in E070-misc)"
   wt "$d" start US-001
   expect_out "several packets carry US-001 on main: US-001-a, US-001-b, E01-US-001-c, E01-US-001-d — name one" "story-worktree.sh start US-001"
+  wt "$d" start BUG-002
+  expect_out "branch: story/BUG-002-k" "story-worktree.sh start BUG-002"
+  run bash "$d.wt/BUG-002-k/.harness/deviation-scan"
+  expect_out "story packet = docs/stories/BUG-002-k.md" "deviation-scan (story/BUG-002-k)"
   git -C "$d" checkout -q -b story/US-001-z
   run bash "$d/.harness/deviation-scan"
   expect_out "several packets carry id US-001" "deviation-scan (story/US-001-z)"

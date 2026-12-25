@@ -92,9 +92,10 @@ toolchain — that keeps the scaffold general.
 - **`list-packets.sh [--ref <rev>] [--workpads | --all]`** — the one rule for
   where story packets are, used by `harness-check.sh`, `harness-doctor.sh`,
   `deviations.sh`, `story-worktree.sh` and `.harness/deviation-scan`. A packet
-  is `US-*.md` (not `*.workpad.md`) or `<folder>/execplan.md`, directly in
+  is `<ID>-*.md` (not `*.workpad.md`; `<ID>` as `new-story.sh` takes it, such
+  as `US-007` or `BUG-001`) or `<folder>/execplan.md`, directly in
   `docs/stories/` or in an epic folder `docs/stories/epics/E<NN>-<slug>/`; a
-  workpad is `US-*.workpad.md` or `<folder>/workpad.md` there. Nothing deeper
+  workpad is `<ID>-*.workpad.md` or `<folder>/workpad.md` there. Nothing deeper
   (`artifacts/`, bundle subfolders) and no symbolic link counts. Prints one path
   per line in byte order; `--ref` reads a git tree instead of the working tree.
   Exit 2 on wrong usage or an unreadable ref; a script that cannot run it says
