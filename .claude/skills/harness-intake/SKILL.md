@@ -127,8 +127,9 @@ round, and this report last. On the already-done path the facts stand in for the
 proposal and the "what should change?" question is the one open decision: write
 **Lane:** `n/a — already done`, **Story:** the `done` story that owns it,
 **Open decisions:** `1 waiting for answers` and **Cleared to proceed:** `no`;
-the other fields read **Risk flags:** `0 — none`, **Hard gate:** `no` and
-**Relevant principles:** `none (no implementation)`.
+the other fields read **Risk flags:** `0 — none`, **Hard gate:** `no`,
+**v0 constraint:** `clear` and **Relevant principles:** `none (no implementation)`.
+Step 3 (risk flags and hard gates) is not run on this path.
 
 ```
 ## Intake Report
