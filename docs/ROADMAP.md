@@ -527,6 +527,24 @@ stories touch `.harness/deviation-scan.example` both, so the second to land reba
   Scripts Each Find Story Packets Their Own Way". Human decision: one shipped script,
   used by the five that list packets today.
 
+### Phase 15 — Leftovers from the post-landing sweep (added 2026-12-25)
+
+The five `proposed` items of the 2026-12-25 sweep. US-076 and US-077 touch no file
+that Phase 14 touches and run first; US-078 to US-080 share `tests/run.sh`,
+`.harness/quick` and `scripts/harness-check.sh` with each other and with US-075, so
+they land after US-075 and rebase in order.
+
+- [ ] **US-076 Intake names the already-done path** (small). Backlog: "Intake Gaps
+  Left From the US-066 Cold Start". Text only; the skill stays under its line budget.
+- [ ] **US-077 Committed CRLF files fail the quick rung** (small). Backlog:
+  "Committed CRLF Files Are Not Caught".
+- [ ] **US-078 Cases for the untested fallback paths** (normal). Backlog: "Untested
+  Fallback Paths and Messages After US-063 and US-072".
+- [ ] **US-079 Shipped-script conventions as an L1 check** (normal). Backlog:
+  "Shipped-Script Conventions Live Only in Comments".
+- [ ] **US-080 Shipped files cite no repo-local story IDs** (normal). Backlog:
+  "Shipped Files Cite This Repository's Story IDs".
+
 ### Parked or waiting for a decision
 
 - **Justification-comment detection**: stays parked in Phase 4 (ledger count 0).
