@@ -166,6 +166,9 @@ if [ "${#skill_files[@]}" -gt 0 ]; then
     esac
     [ -e "$target" ] && continue
     [ -e "$target.example" ] && continue
+    # A folder (trailing /) is the project's to create, e.g. docs/stories/epics/;
+    # the installer restores files only.
+    case "$target" in */) continue ;; esac
     case "$target" in scripts/scout-hook.sh|scripts/scout-enrich.py) continue ;; esac
     problem "$f names '$path', which does not exist — restore it (install-harness.sh --update brings back a managed file), or fix the skill"
   done < <(awk '

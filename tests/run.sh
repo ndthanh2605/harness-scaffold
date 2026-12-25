@@ -3213,6 +3213,13 @@ case_doctor_clean_install() {
   expect_out "harness-doctor: no problems found." "harness-doctor.sh on a fresh copy"
   expect_out "note: managed files were not compared with the harness" "harness-doctor.sh on a fresh copy"
   expect_no_out "problem:" "harness-doctor.sh on a fresh copy"
+  # A real consumer install lacks this repo's optional folders (docs/stories/epics/).
+  local t; t="$(new_repo)"
+  run bash "$d/scripts/install-harness.sh" --directory "$t" --yes
+  expect_rc 0 "install-harness.sh --yes (consumer for the doctor)"
+  run bash "$t/scripts/harness-doctor.sh"
+  expect_rc 0 "harness-doctor.sh on a fresh consumer install"
+  expect_no_out "problem:" "harness-doctor.sh on a fresh consumer install"
 }
 
 case_doctor_lists_problems() {

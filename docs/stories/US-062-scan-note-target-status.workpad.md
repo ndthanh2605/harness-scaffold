@@ -55,5 +55,7 @@
 - Full validation is deferred to one final orchestrator pass; only targeted cases ran here.
 - in_progress → human_review.
 
+- 2026-12-25: independent supervise (post-landing): findings. This packet and workpad were committed with CRLF in bf18a28 (`git ls-files --eol`: `i/crlf`, the only CRLF files in the repo; ledger `crlf-committed-from-windows-edit`); this line keeps CRLF so the file stays consistent until it is normalized. Minor: the close-out 55a9c3b edits `docs/ROADMAP.md`, `docs/HARNESS_BACKLOG.md` and `docs/HARNESS_BACKLOG_ARCHIVE.md`, not in Declared Files. Otherwise verified: D1 ratified; `status_hints_follow_state_machine`, `status_gate_pending_in_review`, `deviation_scan_main_workpad_base` passed with `TESTS_JOBS=1`; shellcheck clean; `harness-check.sh` passed; `in_progress -> blocked` is allowed (`any -> blocked`). red-before reproduced in a scratch worktree at 67e250b: with bf18a28's two message lines reverted, `status_hints_follow_state_machine` fails with "deviation-scan.example: line 138: the hint names no status to move to" and "new-story.sh: line 87: the hint does not name the status it fires on" (the record says line 128; the file has since grown by 10 lines).
+
 ## Confusions
 - 2026-12-25: approved and landed by the orchestrator under the human's go-ahead (speed mode: verification deferred to one final pass). human_review → merging → done.
