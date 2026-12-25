@@ -69,6 +69,65 @@ None.
   the WSL rung does not lint and skips the scout cases. Decision: record that as is;
   installing tools in the maintainer's distro is the human's call.
 
+### harness-supervise (2026-12-25, fresh agent, range e00362b..fee2c6e)
+
+**Verified (L0–L2):**
+
+- Declared Files: `git diff --name-only e00362b..HEAD` touches 7 files, all in
+  `## Declared Files` (`docs/GARDEN_LEDGER.md` declared, untouched until this pass).
+  The exec bit (`fee2c6e`, mode 100644 → 100755) and the `local_only_scripts`
+  comment are on `scripts/wsl-gate.sh` and `scripts/harness-check.sh`, both declared.
+- Deviations: `None.`
+- Nothing shipped changed: no diff in `scripts/install-harness.sh` (manifest),
+  `scripts/validate.sh`, `.harness/quick` or `.claude/skills/`. The `harness-check.sh`
+  change is one `local_only_scripts` entry, inside the block that runs only where
+  `scripts/install-harness.sh` exists. No `US-<n>` in shipped files: the only one
+  added is in the local-only `scripts/wsl-gate.sh:10`, and `harness-check` passes.
+- Reruns: shellcheck 0.12.0 on `scripts/wsl-gate.sh scripts/harness-check.sh
+  tests/run.sh` clean; `bash scripts/harness-check.sh` passed (84 packets);
+  `bash tests/script-conventions.sh` ok; `TESTS_ONLY="wsl_gate_copy_and_exit_codes
+  manifest_script_not_shipped" bash tests/run.sh` 2 of 2 passed.
+- Real `bash scripts/wsl-gate.sh`: exit 0, 22 s, System handles 2,851,896 →
+  2,852,416 (+520, including two PowerShell reads), `164 case(s) passed, 12 not
+  applicable`, `=== validate:quick passed with 13 skipped check(s) ===`, `skip:
+  shellcheck not installed`. Matches the recorded run.
+- Git Bash `validate.sh quick` not rerun (the machine's System process is at about
+  2.85M handles); the recorded run is specific (exit, wall time, handle counts,
+  final line, case counts) and accepted as is.
+- AC2 / the never-a-pass invariant, by code path: a missing `wsl.exe`, no work
+  tree, or a failed bundle/tar call `not_run` (exit 2, cause, Git Bash command).
+  After `wsl.exe`, exit is its code only when `$xfer/started` exists, which the
+  inner script touches just before `validate.sh`; otherwise exit 2. `PIPESTATUS[0]`
+  is read in the `||` of the same pipeline, so it is `wsl.exe`'s code. No path
+  exits 0 without the rung having started.
+- AC3: the case drives stub `wsl.exe`/`wslpath` from `PATH`, no real WSL; it
+  covers modified, staged, untracked, deleted and ignored files, exit 5 and 0,
+  removal of the copy, and a failing `wsl.exe` → exit 2 with the message.
+- AC1 `WSL_GATE_KEEP=1` (not in the case) tried with the stubs: prints `keeping
+  the copy at …/repo`.
+- AC4, AC5: `local_only_scripts` entry with its reason; TEST_MATRIX row; ROADMAP
+  Working Note says when to use WSL and when Git Bash is still needed.
+
+**Needs your decision:**
+
+- Wrong (AC1: "a copy holding HEAD's history plus the working tree's staged,
+  unstaged, deleted … changes"): a staged rename leaves its old path in the copy.
+  `scripts/wsl-gate.sh:54,56` use `--diff-filter=d`/`D` with rename detection on,
+  so `git mv old new` lists only `new`. Reproduced with the case's stubs: the copy
+  held `old` and `new`, the header said `0 deleted`, exit 0. A rung could pass or
+  fail on a tree that is not the working tree. Fix: `git diff --no-renames` on both
+  lines, plus a staged `git mv` in the case. Medium. `rename-hides-deletion`
+- Low: before `wsl.exe` runs, a failing `mktemp`, `git diff`, `git ls-files` or
+  `cat` exits through `set -e` with its own code and no message, not 2 with a
+  cause. Never a pass, so the invariant holds; the "2 when the copy failed" header
+  comment (`scripts/wsl-gate.sh:25-27`) is not quite true. No ledger row (same
+  class as `silent-exit-under-pipefail`, not hit in practice).
+- Missing or partial: none besides the rename above.
+- Not asked for: none.
+- L3: none. The `harness-check.sh` change only lists a repo-local script; no
+  validation requirement is removed or weakened, and the Git Bash run stays the
+  final gate per the ROADMAP note.
+
 ## Confusions
 
 None.
