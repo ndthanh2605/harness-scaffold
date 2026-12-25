@@ -16,7 +16,7 @@
 set -uo pipefail   # deliberately not -e: collect every violation before exiting
 
 # Builtins only: this runs on every gate. Shell conventions: scripts/README.md.
-case "$0" in */*) CDPATH= cd -- "${0%/*}/.." ;; *) cd .. ;; esac && ROOT="$PWD" || exit 2
+case "$0" in */*) CDPATH='' cd -- "${0%/*}/.." ;; *) cd .. ;; esac || exit 2
 
 VALID_STATUS_RE='^(todo|in_progress|human_review|merging|rework|done|blocked)$'
 violations=0

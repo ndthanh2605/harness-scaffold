@@ -208,7 +208,7 @@ Repro in the US-079 workpad (`## Backfill review (2026-12-25)`, finding 1):
 
 ### Suggested Improvement
 
-Use `CDPATH= cd -- "${0%/*}/.."` (or `unset CDPATH` once) in every script and
+Use `CDPATH='' cd -- "${0%/*}/.."` (or `unset CDPATH` once) in every script and
 `.harness/*.example`, and add the bare form to `tests/script-conventions.sh`.
 
 ### Risk

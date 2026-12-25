@@ -21,7 +21,7 @@ Every shipped script found the repository root with a bare
 `cd "${0%/*}/.."`. With `CDPATH` exported, `cd scripts/..` searches CDPATH
 first, may enter another folder and prints its name: `list-packets.sh` then
 lists that name as a packet and `harness-check.sh` exits 2. After this story
-every root lookup is `CDPATH= cd -- …`, and `tests/script-conventions.sh`
+every root lookup is `CDPATH='' cd -- …`, and `tests/script-conventions.sh`
 fails on the bare form. The check also catches the forms it let through:
 `$( dirname` with a blank, backtick `dirname`/`basename`, and in a file that
 claims bash 3.2 the `-v` test, `read -N`/`read -i` and `shopt -s lastpipe`.
@@ -41,15 +41,15 @@ Some Forms It Is Meant to Stop".
 - AC1: the root lookup of `validate.sh`, `harness-check.sh`, `new-story.sh`,
   `story-worktree.sh`, `deviations.sh`, `harness-doctor.sh`, `list-packets.sh`,
   `.harness/deviation-scan.example` and the installer's own `SCRIPT_DIR`
-  lookup in `install-harness.sh` is `CDPATH= cd -- …`; run by a relative path
+  lookup in `install-harness.sh` is `CDPATH='' cd -- …`; run by a relative path
   with CDPATH holding a decoy folder with a `scripts/` folder, `list-packets.sh`,
   `harness-check.sh` and `new-story.sh` stay in the repository (case
   `cdpath_root_lookup`).
 - AC2: `tests/script-conventions.sh` reports a non-comment `cd` whose argument
-  starts with `$0` or `${0…}` unless written `CDPATH= cd`, in any checked file;
+  starts with `$0` or `${0…}` unless written `CDPATH='' cd`, in any checked file;
   `$( dirname`/`$( basename` with blanks and the backtick forms; and, in a file
   that claims bash 3.2, `[[ -v`/`[ -v`/`test -v`, `read -N`/`read -i` and
-  `shopt -s lastpipe`. `CDPATH= cd`, `read -r` and `grep -v` pass (case
+  `shopt -s lastpipe`. `CDPATH='' cd`, `read -r` and `grep -v` pass (case
   `script_conventions_more`).
 - AC3: `commit-lint.sh`, `new-story.sh`, `scout-hook.sh`, `story-worktree.sh`
   and `validate.sh` carry the line
@@ -63,7 +63,7 @@ Some Forms It Is Meant to Stop".
 - The cd rule is narrow on purpose: it flags a `cd` whose argument starts
   with `$0`, the root lookup. A `cd` to a path held in another variable is not
   flagged (the check cannot tell an absolute path from a relative one).
-- `CDPATH= cd` is masked before the match (bash 3.2 pattern substitution), so
+- `CDPATH='' cd` is masked before the match (bash 3.2 pattern substitution), so
   ERE needs no look-behind.
 - `cd ..` (the `*)` branch) is left bare: CDPATH is not searched for a path
   that starts with `..`.

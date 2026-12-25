@@ -5503,7 +5503,8 @@ EOF
 # The forms the first check let through: $( dirname with a blank, a backtick
 # dirname or basename, [[ -v / test -v, read -N / read -i, shopt -s lastpipe in
 # a file that claims bash 3.2, and a bare cd into the folder of $0 in any file
-# (an exported CDPATH can redirect it). CDPATH= cd, read -r and grep -v pass.
+# (an exported CDPATH can redirect it). CDPATH='' cd, read -r and grep -v pass;
+# the older `CDPATH= cd` (shellcheck SC1007) counts as a bare cd.
 case_script_conventions_more() {
   local d n w="tests/script-conventions.sh"
   d="$(new_fixture)"
@@ -5518,7 +5519,7 @@ read -r -i x line < /dev/null
 shopt -s lastpipe
 case "$0" in */*) cd "${0%/*}/.." ;; *) cd .. ;; esac
 top="$(cd "${0%/*}" && pwd)"
-case "$0" in */*) CDPATH= cd -- "${0%/*}/.." ;; *) cd .. ;; esac
+case "$0" in */*) CDPATH='' cd -- "${0%/*}/.." ;; *) cd .. ;; esac
 read -r line < /dev/null
 grep -v x /dev/null | while read -r l; do :; done
 test -v here
@@ -5527,6 +5528,7 @@ EOF
 #!/usr/bin/env bash
 [[ -v x ]] && shopt -s lastpipe
 cd "$0/.."
+CDPATH= cd -- "${0%/*}/.."
 EOF
   run bash "$d/tests/script-conventions.sh" "$d"
   expect_rc 1 "$w (more forms)"
@@ -5543,9 +5545,10 @@ EOF
   expect_out "scripts/fx32b.sh:10: a bare cd into the folder of \$0" "$w (bare cd in \$( ))"
   expect_out "scripts/fx32b.sh:14: the -v test" "$w (test -v)"
   expect_out "scripts/fx4b.sh:3: a bare cd into the folder of \$0" "$w (bare cd, no claim)"
-  expect_out "script-conventions: FAIL — 10 finding(s) above" "$w (more forms)"
+  expect_out "scripts/fx4b.sh:4: a bare cd into the folder of \$0" "$w (CDPATH= cd, the SC1007 form)"
+  expect_out "script-conventions: FAIL — 11 finding(s) above" "$w (more forms)"
   for n in 11 12 13; do
-    expect_no_out "scripts/fx32b.sh:$n: " "$w (CDPATH= cd, read -r, grep -v)"
+    expect_no_out "scripts/fx32b.sh:$n: " "$w (CDPATH='' cd, read -r, grep -v)"
   done
   expect_no_out "scripts/fx4b.sh:2: " "$w (no claim)"
 }

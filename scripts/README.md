@@ -151,7 +151,7 @@ points here with one comment line, `# Shell conventions: scripts/README.md.`
   `basename`, `case` or `[[ ]]` for a match. Read many files with one `awk` or
   `grep`, not one process per file or line.
 - A script enters the repository root from its own path with
-  `case "$0" in */*) CDPATH= cd -- "${0%/*}/.." ;; *) cd .. ;; esac`: with
+  `case "$0" in */*) CDPATH='' cd -- "${0%/*}/.." ;; *) cd .. ;; esac`: with
   `CDPATH` exported, a bare `cd scripts/..` may enter another folder and print
   its name.
 - A script that must also run under macOS `/bin/bash` (bash 3.2, as in

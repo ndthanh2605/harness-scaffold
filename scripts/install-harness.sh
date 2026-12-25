@@ -1018,7 +1018,7 @@ fi
 
 SCRIPT_PATH="${BASH_SOURCE[0]:-$0}"
 split_path "$SCRIPT_PATH"
-SCRIPT_DIR="$(CDPATH= cd -- "$PARENT" 2>/dev/null && pwd -P || printf '')"
+SCRIPT_DIR="$(CDPATH='' cd -- "$PARENT" 2>/dev/null && pwd -P || printf '')"
 SOURCE_ROOT=""
 SOURCE_MODE="remote"
 SOURCE_BASE_URL="${HARNESS_SOURCE_BASE_URL:-https://raw.githubusercontent.com/ndthanh2605/harness-scaffold/main}"

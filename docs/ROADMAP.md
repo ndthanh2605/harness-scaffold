@@ -569,7 +569,7 @@ US-082 the ID and epic patterns); US-084 lands after US-082, both edit
   shipped script). Backlog: "An Exported CDPATH Breaks the Root Lookup in Every
   Shipped Script" and "script-conventions.sh Misses Some Forms It Is Meant to Stop":
   both change the same root-lookup lines and `tests/script-conventions.sh`, so one
-  story. `CDPATH= cd -- …` everywhere, the check catches the bare `cd` form, `$( dirname`,
+  story. `CDPATH='' cd -- …` everywhere, the check catches the bare `cd` form, `$( dirname`,
   backtick `dirname`, `[[ -v`, `read -N`, `shopt -s lastpipe`, and the five
   3.2-clean scripts declare bash 3.2.
 - [ ] **US-084 Small edges from the backfill review** (small, after US-082). Backlog:

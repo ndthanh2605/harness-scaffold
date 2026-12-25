@@ -60,3 +60,23 @@ None.
   "$source_dir"`). Out of this story's file scope; candidates for a backlog item.
 - Open edge: the check scans `scripts/*.sh` and `.harness/*.example` only; no
   skill ships a shell script today (checked the installer manifest).
+
+### Final-pass fixes (decided by the fix agent)
+
+The final `validate.sh quick` after Phase 16 failed; fixed on `fix/phase16-quick`:
+
+- The root-lookup form is now `CDPATH='' cd -- …`: shellcheck 0.12.0 reports
+  `CDPATH= cd` as SC1007. Changed in every script, the example hook, the checker,
+  `scripts/README.md`, this story, `docs/TEST_MATRIX.md`, `docs/ROADMAP.md` and
+  `docs/HARNESS_BACKLOG.md`. Workpads keep the old text as a record.
+- The checker masks only `CDPATH='' cd`, so the older `CDPATH= cd` now counts as
+  a bare cd; `script_conventions_more` proves it (fx4b.sh line 4, 11 findings).
+- The process message printed `BASH_REMATCH[3]` (the character after the
+  command) instead of `[2]` (the command), so `$(dirname` became `$("`. The
+  convention cases stopped at that first failed expectation, so the usage,
+  cannot-enter and no-scripts messages were never printed: the message trace
+  findings came from that, not from a missing case. No UNTESTED_MESSAGES entry.
+- `harness-check.sh`: `ROOT` was set but never read (SC2034); the assignment
+  is gone, `|| exit 2` stays.
+- The `ok:` line passes `$0` as a `%s` argument (SC2016).
+- `tests/run.sh`: the `done` status argument of `mk_packet` is quoted (SC1010).

@@ -9,7 +9,7 @@
 # Checks scripts/*.sh and .harness/*.example, skipping comment lines:
 #   process  no `$(dirname` or `$(basename`, also with blanks after `$(` or in
 #            backticks: ${p%/*} and ${p##*/} start no process.
-#   cdpath   a `cd` into the folder of `$0` is written `CDPATH= cd -- …`: with
+#   cdpath   a `cd` into the folder of `$0` is written `CDPATH='' cd -- …`: with
 #            CDPATH exported, a bare `cd scripts/..` may enter another folder
 #            and print its name.
 #   bash32   a file with the line `# Shell conventions: scripts/README.md (bash 3.2).`
@@ -25,7 +25,7 @@ export LC_ALL=C
 CLAIM='Shell conventions: scripts/README.md (bash 3.2)'
 COMMENT_RE='^[[:space:]]*#'
 PROCESS_RE='([$][(]|`)[[:space:]]*(dirname|basename)([^[:alnum:]_-]|$)'
-# A cd whose argument starts with $0 or ${0...}; `CDPATH= cd` is masked first.
+# A cd whose argument starts with $0 or ${0...}; `CDPATH='' cd` is masked first.
 ROOTCD_RE='(^|[^[:alnum:]_])cd[[:space:]]+(--[[:space:]]+)?"?[$][{]?0([^[:alnum:]_]|$)'
 
 # Syntax of bash 4 or later: a label and the regex (ERE) that finds it.
@@ -59,7 +59,7 @@ if [ $# -eq 1 ]; then
 else
   case "$0" in */*) root="${0%/*}/.." ;; *) root=.. ;; esac
 fi
-CDPATH= cd -- "$root" 2>/dev/null || cannot_run "cannot enter $root, so nothing was checked"
+CDPATH='' cd -- "$root" 2>/dev/null || cannot_run "cannot enter $root, so nothing was checked"
 [ -d scripts ] || cannot_run "no scripts/ folder in $root, so nothing was checked"
 
 files=()
@@ -72,11 +72,11 @@ while IFS= read -r hit; do
   f="${hit%%:*}" rest="${hit#*:}"; n="${rest%%:*}" text="${rest#*:}"
   if [[ "$text" =~ $COMMENT_RE ]]; then continue; fi
   if [[ "$text" =~ $PROCESS_RE ]]; then
-    viol "$f:$n: ${BASH_REMATCH[1]}${BASH_REMATCH[3]} starts a process — use \${p%/*} for dirname, \${p##*/} for basename (scripts/README.md)"
+    viol "$f:$n: ${BASH_REMATCH[1]}${BASH_REMATCH[2]} starts a process — use \${p%/*} for dirname, \${p##*/} for basename (scripts/README.md)"
   fi
-  masked="${text//CDPATH=[[:space:]]cd/CDPATH=_cd}"
+  masked="${text//"CDPATH='' cd"/CDPATH=_cd}"
   if [[ "$masked" =~ $ROOTCD_RE ]]; then
-    viol "$f:$n: a bare cd into the folder of \$0 follows an exported CDPATH — write CDPATH= cd -- \"\${0%/*}/..\" (scripts/README.md)"
+    viol "$f:$n: a bare cd into the folder of \$0 follows an exported CDPATH — write CDPATH='' cd -- \"\${0%/*}/..\" (scripts/README.md)"
   fi
 done < <(grep -nE "$PROCESS_RE|$ROOTCD_RE" "${files[@]}" /dev/null)
 
@@ -103,5 +103,5 @@ if [ "$found" -gt 0 ]; then
   printf 'script-conventions: FAIL — %s finding(s) above\n' "$found" >&2
   exit 1
 fi
-printf 'ok: script conventions: no %s and no bare cd into the folder of $0 in %s files, no bash 4 syntax in the %s that claim bash 3.2\n' \
-  "\$(dirname or \$(basename" "${#files[@]}" "${#claimed[@]}"
+printf 'ok: script conventions: no %s and no bare cd into the folder of %s in %s files, no bash 4 syntax in the %s that claim bash 3.2\n' \
+  "\$(dirname or \$(basename" "\$0" "${#files[@]}" "${#claimed[@]}"

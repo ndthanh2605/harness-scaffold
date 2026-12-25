@@ -52,7 +52,7 @@
 # Shell conventions: scripts/README.md (bash 3.2).
 set -uo pipefail
 
-case "$0" in */*) CDPATH= cd -- "${0%/*}/.." ;; *) cd .. ;; esac || exit 2
+case "$0" in */*) CDPATH='' cd -- "${0%/*}/.." ;; *) cd .. ;; esac || exit 2
 
 VALID_RUNGS="quick integration e2e platform release"
 

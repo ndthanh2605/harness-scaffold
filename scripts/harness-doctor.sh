@@ -66,7 +66,7 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-case "$0" in */*) CDPATH= cd -- "${0%/*}/.." ;; *) cd .. ;; esac || die "cannot find the repository root"
+case "$0" in */*) CDPATH='' cd -- "${0%/*}/.." ;; *) cd .. ;; esac || die "cannot find the repository root"
 ROOT="$PWD"
 [ -f docs/HARNESS.md ] \
   || die "no Harness install in $ROOT (no docs/HARNESS.md) — install it first with install-harness.sh"

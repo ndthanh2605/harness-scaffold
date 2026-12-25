@@ -15,7 +15,7 @@
 # Shell conventions: scripts/README.md (bash 3.2).
 set -euo pipefail
 
-case "$0" in */*) CDPATH= cd -- "${0%/*}/.." ;; *) cd .. ;; esac
+case "$0" in */*) CDPATH='' cd -- "${0%/*}/.." ;; *) cd .. ;; esac
 
 log()  { printf '%s\n' "$*"; }
 fail() { printf 'Error: %s\n' "$*" >&2; exit 1; }
