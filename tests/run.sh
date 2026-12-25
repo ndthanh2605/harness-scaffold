@@ -5069,6 +5069,126 @@ case_scout_install_status() {
   expect_out "its state could not be read" "--with-scout (no status)"
 }
 
+# --- US-078: one case per fallback branch that prints what the main path prints ----
+
+# precopy_new_files copies the new files of a local install in one tar pipe; when
+# tar fails, copy_file copies each one itself. A tar on PATH that always fails
+# takes the fallback, and the install must come out as one made with tar.
+case_install_precopy_tar_fails() {
+  local d t u s done_tar w="install-harness.sh --yes (tar fails)"
+  d="$(new_fixture)"; t="$(new_repo)"; u="$(new_repo)"; s="$t.stub"
+  mkdir -p "$s"
+  cat > "$s/tar" <<'EOF'
+#!/bin/sh
+echo "tar $*" >> "$TAR_STUB_LOG"
+exit 1
+EOF
+  chmod +x "$s/tar"
+  run env PATH="$s:$PATH" TAR_STUB_LOG="$s/log" bash "$d/scripts/install-harness.sh" --directory "$t" --yes
+  expect_rc 0 "$w"
+  [ -s "$s/log" ] || case_fail "$w: the failing tar was never called, so the fallback did not run"
+  expect_out "created  docs/HARNESS.md" "$w"
+  done_tar="$(grep -F 'Done.' <<< "$OUT" || true)"
+  [ -n "$done_tar" ] || case_fail "$w: no Done. line"
+  [ -x "$t/scripts/validate.sh" ] || case_fail "$w: scripts/validate.sh lost its exec bit"
+  run bash "$d/scripts/install-harness.sh" --directory "$u" --yes
+  expect_rc 0 "install-harness.sh --yes (tar works)"
+  [ "$(grep -F 'Done.' <<< "$OUT" || true)" = "$done_tar" ] \
+    || case_fail "$w: the counts differ from an install with tar: '$done_tar'"
+  [ "$(tree_sums "$t")" = "$(tree_sums "$u")" ] || case_fail "$w: the files differ from an install with tar"
+}
+
+# load_same_as_source hashes every managed pair with one git hash-object; when
+# that fails it returns early and each file is compared by same_ignoring_cr. A
+# git on PATH whose hash-object --no-filters fails takes the early return, and
+# --update must decide each file as with a working git.
+case_install_update_hash_object_fails() {
+  local s fallback w="install-harness.sh --update --dry-run (git hash-object fails)"
+  mk_update_repos; s="$T.stub"
+  mkdir -p "$s"
+  printf "#!/bin/sh\nreal='%s'\n" "$(command -v git)" > "$s/git"
+  cat >> "$s/git" <<'EOF'
+case " $* " in *" hash-object --no-filters "*) echo "git $*" >> "$GIT_STUB_LOG"; exit 1 ;; esac
+exec "$real" "$@"
+EOF
+  chmod +x "$s/git"
+  run env PATH="$s:$PATH" GIT_STUB_LOG="$s/log" bash "$D/scripts/install-harness.sh" --directory "$T" --update --dry-run --yes
+  expect_rc 0 "$w"
+  [ -s "$s/log" ] || case_fail "$w: the failing hash-object was never called, so the early return did not run"
+  expect_out "skip     scripts/harness-check.sh (already current)" "$w"
+  expect_out "update   scripts/validate.sh (backup first)" "$w"
+  fallback="$OUT"
+  run bash "$D/scripts/install-harness.sh" --directory "$T" --update --dry-run --yes
+  expect_rc 0 "install-harness.sh --update --dry-run (git works)"
+  [ "$OUT" = "$fallback" ] || case_fail "$w: the output differs from a run with a working git"
+}
+
+# find does not enter a linked docs/stories/epics, so harness-check lists the
+# epic packets behind the link apart and sorts them in with the others.
+case_harness_check_linked_epics() {
+  local d x w="harness-check (docs/stories/epics is a link)"
+  d="$(new_fixture)"; x="$d.epics"
+  WT_LINKS_IN="$d"; trap unlink_all EXIT
+  mkdir -p "$x"
+  cp -R "$d/docs/stories/epics/." "$x/"
+  rm -rf "$d/docs/stories/epics"
+  mkdir -p "$x/E01-demo"
+  printf '# US-901 Demo\n\n## Acceptance Criteria\n\n- AC1: x\n' > "$x/E01-demo/US-901-demo.md"
+  printf '# US-902 Root\n\n## Acceptance Criteria\n\n- AC1: x\n' > "$d/docs/stories/US-902-root.md"
+  mk_link "$d/docs/stories/epics" "$x"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "$w"
+  expect_out "docs/stories/epics/E01-demo/US-901-demo.md: missing '## Status'" "$w"
+  expect_out "docs/stories/US-902-root.md: missing '## Status'" "$w"
+}
+
+# Without a readable /proc/self/mountinfo, refuse_mounts lists the mount points
+# with mount(8). In a user mount namespace an empty folder is bound over /proc,
+# and a mount on PATH prints the table: a mount point inside the worktree that
+# only that table names, a mount that fails, and a mount that prints nothing.
+case_story_worktree_remove_mount_fallback() {
+  local d w s rw; is_windows && not_applicable "Windows has no /proc/self/mountinfo (refuse_mounts returns at once there)"
+  unshare -Urm true 2>/dev/null || not_applicable "unshare cannot make a user mount namespace here"
+  d="$(mk_started_repo)"; w="$d.wt/US-101-alpha"; s="$d.mnt"
+  mkdir -p "$s/noproc"
+  rw="$(cd "$w" && pwd -P)"
+  cat > "$s/mount" <<'EOF'
+#!/bin/sh
+printf '%s' "$MOUNT_OUT"
+exit "${MOUNT_RC:-0}"
+EOF
+  chmod +x "$s/mount"
+  run env MOUNT_OUT="$(printf 'proc on /proc type proc (rw)\n/dev/x on %s/vendor/m nt type ext4 (rw)\n' "$rw")" \
+    unshare -Urm bash -c 'mount --bind "$1/noproc" /proc && cd "$2" && PATH="$1:$PATH" STORY_WORKTREE_DIR="$2.wt" bash scripts/story-worktree.sh remove US-101' \
+    _ "$s" "$d"
+  expect_rc 1 "remove (mount names a mount point inside the worktree)"
+  expect_out "vendor/m nt is a mount point inside" "remove (mount names a mount point inside the worktree)"
+  [ -d "$w" ] || case_fail "remove (mount fallback): the worktree is gone"
+  run env MOUNT_OUT="$(printf 'proc on /proc type proc (rw)\n')" MOUNT_RC=1 \
+    unshare -Urm bash -c 'mount --bind "$1/noproc" /proc && cd "$2" && PATH="$1:$PATH" STORY_WORKTREE_DIR="$2.wt" bash scripts/story-worktree.sh remove US-101' \
+    _ "$s" "$d"
+  expect_rc 1 "remove (mount fails)"
+  expect_out "could not list the mount points with mount" "remove (mount fails)"
+  [ -d "$w" ] || case_fail "remove (mount fails): the worktree is gone"
+  run env MOUNT_OUT="" \
+    unshare -Urm bash -c 'mount --bind "$1/noproc" /proc && cd "$2" && PATH="$1:$PATH" STORY_WORKTREE_DIR="$2.wt" bash scripts/story-worktree.sh remove US-101' \
+    _ "$s" "$d"
+  expect_rc 1 "remove (mount prints no mount point)"
+  expect_out "could not list the mount points with mount" "remove (mount prints no mount point)"
+  [ -d "$w" ] || case_fail "remove (mount prints nothing): the worktree is gone"
+}
+
+# The doctor's drift check stops when the installer of --source fails.
+case_doctor_drift_cannot_run() {
+  local d s w="harness-doctor.sh --source (its installer fails)"
+  d="$(new_fixture)"; s="$d.src"
+  mkdir -p "$s/scripts"
+  printf '#!/bin/sh\necho installer broke here\nexit 3\n' > "$s/scripts/install-harness.sh"
+  run bash "$d/scripts/harness-doctor.sh" --source "$s"
+  expect_rc 2 "$w"
+  expect_out "harness-doctor.sh: the drift check could not run: installer broke here" "$w"
+}
+
 ALL_CASES=(
   scout_hook_wrapper scout_install_merge scout_install_refusals scout_install_modes
   scout_registered_command scout_install_status scout_python_isolated
@@ -5215,6 +5335,11 @@ ALL_CASES=(
   trace_check_fails
   harness_check_duplicate_ids
   new_story_id_in_use
+  install_precopy_tar_fails
+  install_update_hash_object_fails
+  harness_check_linked_epics
+  story_worktree_remove_mount_fallback
+  doctor_drift_cannot_run
 )
 
 if [ -n "${TESTS_ONLY:-}" ]; then
@@ -5248,6 +5373,7 @@ GATE_MESSAGES=(
   "scripts/story-worktree.sh:fail|usage"
   "scripts/install-harness.sh:fail|warn_stop"
   ".harness/deviation-scan.example:note"
+  "scripts/harness-doctor.sh:die|problem"
 )
 # <file name>|<text on the message's line>: messages no case prints, and why.
 UNTESTED_MESSAGES=(
@@ -5259,13 +5385,17 @@ UNTESTED_MESSAGES=(
   "install-harness.sh|curl is required"                      # needs a PATH without curl, which also holds git and bash
   "story-worktree.sh||| fail \"cannot read \$1.\""              # the worktree path was entered a moment before
   "story-worktree.sh|could not read /proc/self/mountinfo"      # needs a Linux /proc that hides the file
-  "story-worktree.sh|could not list the mount points with mount" # needs a system with neither /proc nor a working mount
   "story-worktree.sh|could not list the refs/worktree/ refs"   # needs for-each-ref to fail inside a valid worktree
+  "harness-doctor.sh|problem with a fix: a rung hook"          # a line of the --help text, not a message
+  "harness-doctor.sh|cannot find the repository root"          # needs cd or pwd to fail on the script's own folder
+  "harness-doctor.sh|cannot enter \$ROOT"                      # the folder was entered a moment before
+  "harness-doctor.sh|cannot enter --source"                    # a folder without search access: Windows cannot make one
 )
-# Messages only a run off Windows prints (its mount case is n/a on Windows).
+# Messages only a run off Windows prints (its mount cases are n/a on Windows).
 # Off Windows each must be printed like any other.
 POSIX_ONLY_MESSAGES=(
   "story-worktree.sh|is a mount point inside"
+  "story-worktree.sh|could not list the mount points with mount"
 )
 # Messages only a run on Windows prints (its junction cases are n/a elsewhere).
 # On Windows each must be printed like any other.
@@ -5282,7 +5412,7 @@ if [ -z "${TESTS_ONLY:-}" ] || [ -n "${TESTS_TRACE:-}" ]; then
   # has no .example suffix.
   cat > "$WORK/trace-env.sh" <<'EOF'
 case "${0##*/}" in
-  validate.sh|harness-check.sh|new-story.sh|story-worktree.sh|install-harness.sh|deviation-scan)
+  validate.sh|harness-check.sh|new-story.sh|story-worktree.sh|install-harness.sh|deviation-scan|harness-doctor.sh)
     exec {__trace_fd}>>"$TESTS_TRACE_DIR/$$.$RANDOM"
     BASH_XTRACEFD=$__trace_fd
     PS4='+${BASH_SOURCE##*/}:${LINENO}: '
