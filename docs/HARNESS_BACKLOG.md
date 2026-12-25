@@ -317,6 +317,11 @@ Backfill review of US-074..US-080, 2026-12-25 (US-077 finding 2, US-080 finding 
 - `story_worktree_remove_mount_fallback` has only refusal sub-runs: no sub-run shows
   the `mount` branch letting `remove` proceed when every listed mount point is
   outside the worktree.
+- `scripts/harness-check.sh` `story_id()` and `check_claim` read only `US-[0-9]+`,
+  so closure-claim rules skip stories with another prefix (`BUG-002`), which
+  `list-packets.sh` now lists and harness-check checks for structure.
+- The documented `make check || { rc=$?; [ "$rc" -ne 2 ] || rc=1; ... }` mapping also
+  turns make's own setup error ("No rule to make target", exit 2) into a finding.
 
 ### Evidence
 
@@ -330,6 +335,9 @@ US-078) name the lines and a failure scenario for each.
   could not run), for both citation rules together.
 - Add one sub-run where `mount` lists only paths outside the worktree and `remove`
   goes ahead.
+- Read story IDs with the `new-story.sh` shape (`[A-Za-z]+-[0-9]+`) in harness-check.
+- Name the make caveat next to the mapping (check the target exists first, e.g.
+  `make -n check >/dev/null` before mapping), or accept it in the doc.
 
 ### Risk
 
