@@ -34,6 +34,14 @@
   `TESTS_ONLY="wsl_gate_copy_and_exit_codes manifest_script_not_shipped script_conventions"` 3 of 3.
 - [x] `bash scripts/wsl-gate.sh` real run (AC4): exit 0, 23 s, passed with 13 skipped.
 - [x] `bash scripts/validate.sh quick` in Git Bash: exit 0, 450 s, passed with 4 skipped.
+- [x] Rework red-before: the extended case fails "a staged rename deletes its old
+  path in the copy" without `--no-renames` (copy had `before.mv` and `after.mv`);
+  with `--no-renames` only, it fails "mktemp fails" (exit 1, no output). Both green
+  after the fix.
+- [x] Rework reruns: shellcheck 0.12.0 clean (`scripts/wsl-gate.sh tests/run.sh`);
+  script-conventions ok; harness-check passed; `TESTS_ONLY="wsl_gate_copy_and_exit_codes
+  manifest_script_not_shipped"` 2 of 2; real `bash scripts/wsl-gate.sh` exit 0, 22 s,
+  164 passed, 12 n/a, passed with 13 skipped. Git Bash full suite not rerun (handles).
 
 ## Deviations
 
@@ -127,6 +135,22 @@ None.
 - L3: none. The `harness-check.sh` change only lists a repo-local script; no
   validation requirement is removed or weakened, and the Git Bash run stays the
   final gate per the ROADMAP note.
+
+### Rework (2026-12-25)
+
+- Status `human_review → rework`: the orchestrator decided to fix both supervise
+  findings now.
+- Fix 1: `--no-renames` on both `git diff` calls that build the overlay and the
+  deletion list. Fix 2: `mktemp`, both `git diff`, `git ls-files` and `cat` call
+  `not_run` on failure (exit 2, cause, Git Bash command). `wsl-gate.sh` is not in
+  `GATE_MESSAGES`, so the message trace does not read it; the new `mktemp` message
+  is printed by the case anyway, the other three are not (git cannot be made to
+  fail there without a stub git).
+- Case: a staged `git mv before.mv after.mv` and a stub `mktemp` that exits 1
+  (`WG_PATH_PREFIX` puts it before the stubs).
+- The kept copy `/tmp/tmp.r9VGdfYIaM` from the supervise `WSL_GATE_KEEP` trial no
+  longer exists, in msys `/tmp` or WSL `/tmp`; nothing to remove.
+- Status `rework → human_review`.
 
 ## Confusions
 

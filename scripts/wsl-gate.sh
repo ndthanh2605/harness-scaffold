@@ -39,7 +39,7 @@ command -v wsl.exe >/dev/null 2>&1 || not_run "wsl.exe is not on PATH (this scri
 root="$(git rev-parse --show-toplevel 2>/dev/null)" || not_run "not inside a git work tree"
 CDPATH='' cd -- "$root"
 
-xfer="$(mktemp -d)"
+xfer="$(mktemp -d)" || not_run "could not make the transfer folder (mktemp -d failed)"
 trap 'rm -rf "$xfer"' EXIT
 
 branch="$(git symbolic-ref -q --short HEAD || true)"
@@ -50,11 +50,16 @@ else
 fi
 
 # Changed files that still exist, untracked files that are not ignored, and
-# deletions, all NUL-separated and relative to the top level.
-git diff --name-only -z --diff-filter=d HEAD > "$xfer/changed"
-git ls-files -o --exclude-standard -z > "$xfer/untracked"
-git diff --name-only -z --diff-filter=D HEAD > "$xfer/deleted"
-cat "$xfer/changed" "$xfer/untracked" > "$xfer/overlay.list"
+# deletions, all NUL-separated and relative to the top level. --no-renames: a
+# staged rename must list its old path as deleted, not hide it.
+git diff --no-renames --name-only -z --diff-filter=d HEAD > "$xfer/changed" \
+  || not_run "git diff could not list the changed files"
+git ls-files -o --exclude-standard -z > "$xfer/untracked" \
+  || not_run "git ls-files could not list the untracked files"
+git diff --no-renames --name-only -z --diff-filter=D HEAD > "$xfer/deleted" \
+  || not_run "git diff could not list the deleted files"
+cat "$xfer/changed" "$xfer/untracked" > "$xfer/overlay.list" \
+  || not_run "could not write the overlay file list"
 if [ -s "$xfer/overlay.list" ]; then
   tar -cf "$xfer/overlay.tar" --null -T "$xfer/overlay.list" || not_run "tar of the uncommitted files failed"
 fi

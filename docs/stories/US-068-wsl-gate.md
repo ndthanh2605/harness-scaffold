@@ -177,3 +177,17 @@ Execution state lives in `docs/stories/US-068-wsl-gate.workpad.md`.
 - Targeted: shellcheck 0.12.0 clean on `scripts/wsl-gate.sh`,
   `scripts/harness-check.sh`, `tests/run.sh`; `bash tests/script-conventions.sh` ok;
   `bash scripts/harness-check.sh` passed.
+- Rework (supervise findings, 2026-12-25): every `git diff` that builds the copy
+  runs with `--no-renames`, so a staged `git mv` deletes its old path in the copy;
+  a failing `mktemp`, `git diff`, `git ls-files` or `cat` before WSL exits 2 with
+  the cause and the Git Bash command. The case adds a staged `git mv` (old path
+  absent, new present) and a stub `mktemp` that fails (exit 2, message).
+  Red-before: without `--no-renames` the case fails "a staged rename deletes its
+  old path in the copy" (the copy held `before.mv` and `after.mv`); with it but
+  without the `not_run` guards it fails "mktemp fails" (exit 1, no output).
+  Reruns: shellcheck 0.12.0 clean on `scripts/wsl-gate.sh tests/run.sh`;
+  `bash tests/script-conventions.sh` ok; `bash scripts/harness-check.sh` passed (84
+  packets); `TESTS_ONLY="wsl_gate_copy_and_exit_codes manifest_script_not_shipped"`
+  2 of 2 passed; real `bash scripts/wsl-gate.sh` (with the fix uncommitted, so it
+  rode the overlay) exit 0 in 22 s, 164 passed, 12 n/a, `passed with 13 skipped
+  check(s)`. The Git Bash quick run was not repeated (System handles ~2.85M).

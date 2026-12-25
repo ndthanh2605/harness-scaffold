@@ -1013,25 +1013,27 @@ if command -v cygpath >/dev/null 2>&1; then cygpath -u "$p"; else printf '%s\n' 
 EOF
   chmod +x "$b/wsl.exe" "$b/wslpath"
   wg() {  # runs wsl-gate.sh from inside the repo with the stubs first on PATH
-    PATH="$b:$PATH" WG_PWD="$r.pwd" run bash -c 'cd "$1" && exec bash scripts/wsl-gate.sh "${@:2}"' wsl-gate-case "$r" "$@"
+    PATH="${WG_PATH_PREFIX:-}$b:$PATH" WG_PWD="$r.pwd" run bash -c 'cd "$1" && exec bash scripts/wsl-gate.sh "${@:2}"' wsl-gate-case "$r" "$@"
   }
   cp "$ROOT/scripts/wsl-gate.sh" "$r/scripts/"
   # The rung reports what the copy holds and where it ran, then exits with rc's content.
   cat > "$r/scripts/validate.sh" <<'EOF'
 #!/usr/bin/env bash
 echo "rung=$1 jobs=${TESTS_JOBS:-} branch=$(git symbolic-ref -q --short HEAD)"
-for f in mod staged untracked deleted ignored.log; do
+for f in mod staged untracked deleted ignored.log before.mv after.mv; do
   if [ -e "$f" ]; then echo "has $f=$(cat "$f")"; else echo "no $f"; fi
 done
 printf '%s\n' "$PWD" > "$WG_PWD"
 exit "$(cat rc)"
 EOF
   printf 'old\n' > "$r/mod"; printf 'old\n' > "$r/staged"; printf 'x\n' > "$r/deleted"
+  printf 'mv\n' > "$r/before.mv"
   printf '*.log\n' > "$r/.gitignore"; printf '0\n' > "$r/rc"
   git -C "$r" checkout -q -b story/US-1-x
   git -C "$r" add -A; gcommit "$r" init
   printf 'new\n' > "$r/mod"; printf 'new\n' > "$r/staged"; git -C "$r" add staged
   printf 'u\n' > "$r/untracked"; rm "$r/deleted"; printf 'i\n' > "$r/ignored.log"
+  git -C "$r" mv before.mv after.mv
   printf '5\n' > "$r/rc"
   TESTS_JOBS=3 wg integration
   expect_rc 5 "wsl-gate (a failing rung's exit code passes through)"
@@ -1041,6 +1043,8 @@ EOF
   expect_out "has untracked=u" "wsl-gate (an untracked file reaches the copy)"
   expect_out "no deleted" "wsl-gate (a deleted file is deleted in the copy)"
   expect_out "no ignored.log" "wsl-gate (an ignored file stays out of the copy)"
+  expect_out "no before.mv" "wsl-gate (a staged rename deletes its old path in the copy)"
+  expect_out "has after.mv=mv" "wsl-gate (a staged rename's new path reaches the copy)"
   [ ! -e "$(cat "$r.pwd")" ] || case_fail "wsl-gate: the copy at $(cat "$r.pwd") was not removed"
   printf '0\n' > "$r/rc"
   wg
@@ -1050,6 +1054,12 @@ EOF
   expect_rc 2 "wsl-gate (WSL fails to start)"
   expect_out "stub: WSL failed to start" "wsl-gate (wsl.exe's own error is shown)"
   expect_out "The rung did not run; run it in Git Bash instead: bash scripts/validate.sh quick" "wsl-gate (WSL fails to start)"
+  # A failure while building the copy, before WSL runs: exit 2 with the cause.
+  local mk="$WORK/wslmk.$BASHPID"; mkdir -p "$mk"
+  printf '#!/usr/bin/env bash\nexit 1\n' > "$mk/mktemp"; chmod +x "$mk/mktemp"
+  WG_PATH_PREFIX="$mk:" wg
+  expect_rc 2 "wsl-gate (mktemp fails)"
+  expect_out "wsl-gate: FAIL — could not make the transfer folder (mktemp -d failed). The rung did not run" "wsl-gate (mktemp fails)"
 }
 
 # US-049: a skill with broken or incomplete frontmatter may never be offered to
