@@ -123,7 +123,10 @@ If the request would violate this, surface it explicitly before proceeding.
 
 Before doing any implementation work, output a short report in this exact format.
 In one message, put the facts and the proposal first, then the numbered question
-round, and this report last.
+round, and this report last. On the already-done path the facts stand in for the
+proposal and the "what should change?" question is the one open decision: write
+**Lane:** `n/a — already done`, **Story:** the `done` story that owns it,
+**Open decisions:** `1 waiting for answers` and **Cleared to proceed:** `no`.
 
 ```
 ## Intake Report
