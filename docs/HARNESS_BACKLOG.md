@@ -262,44 +262,6 @@ there is still no supported way out.
 
 ### Title
 
-A Pipe Under pipefail Reports the Writer's SIGPIPE
-
-### Discovered While
-
-`harness-gardener diff fec2e8b..50b81e0` (US-048), 2026-12-24.
-
-### Current Pain
-
-Under `set -o pipefail`, a pipeline whose reader exits before reading all its input
-fails with the writer's 141 even when the reader, the command that matters, exited 0.
-Whether the writer is still writing depends on load, so the failure is flaky.
-
-### Evidence
-
-`docs/GARDEN_LEDGER.md` → `pipefail-head-sigpipe`, count 2: `scripts/commit-lint.sh`
-(US-034 reviewer, 8 of 15,000 runs on WSL) and the `scout_run` helpers in
-`tests/run.sh` (US-048 push gate red once on Git Bash, fixed in `0c86ca3`).
-
-### Suggested Improvement
-
-Structure first: one `tests/run.sh` helper that runs `<writer> | <command>` and sets
-`RC` to the command's status only (`PIPESTATUS`, or `set +o pipefail` in its
-subshell), used by every case that pipes into the program under test. Then an L0
-grep in the quick rung for a new `| "$p"`-style pipe in a case that bypasses it, if
-one can be written without false hits.
-
-### Risk
-
-Normal: test harness only.
-
-### Status
-
-proposed
-
-## Missing Harness Capability
-
-### Title
-
 Intake Gaps Seen in the US-051 Cold Starts
 
 ### Discovered While
@@ -322,81 +284,6 @@ not stated.
 
 `.claude/skills/harness-intake/SKILL.md`: a short sentence for each of the three,
 proved by a cold start.
-
-### Risk
-
-Normal.
-
-### Status
-
-proposed
-
-## Missing Harness Capability
-
-### Title
-
-Evidence-Stale Warning Is Blind Under GIT_DIR
-
-### Discovered While
-
-US-049, 2026-12-24.
-
-### Current Pain
-
-The `warn: evidence:` check of `scripts/harness-check.sh` can read the repository
-wrongly when the harness is in a subfolder of a linked worktree and the check
-runs from a pre-commit hook. It only warns, so no gate result changes, but a
-stale presented story can go unreported.
-
-### Evidence
-
-US-049 reproduced git's hook environment (workpad Notes, git 2.47.1.windows.1): a
-pre-commit hook of a linked worktree gets an absolute `GIT_DIR`, and git then
-takes the current folder for the top of the worktree. The hook exec-bit check
-unsets `GIT_DIR` for that reason; `ev_git`, which the evidence check uses, does
-not. The missed warning itself was seen in the code, not reproduced.
-
-### Suggested Improvement
-
-`scripts/harness-check.sh`: give `ev_git` the same environment as `hook_git`
-(`GIT_DIR` and `GIT_WORK_TREE` unset when git finds the repository without them,
-`GIT_INDEX_FILE` kept). Add a `tests/run.sh` case with a real pre-commit hook of a
-linked worktree, red before the change.
-
-### Risk
-
-Tiny to normal: one check, no new file.
-
-### Status
-
-proposed
-
-## Missing Harness Capability
-
-### Title
-
-Local and CI Shellcheck Versions Differ
-
-### Discovered While
-
-US-052 landing, 2026-12-24.
-
-### Current Pain
-
-The local gate can pass while the lint of Linux CI fails, so the failure shows
-only after the push to `main`.
-
-### Evidence
-
-`bash scripts/validate.sh quick` passed on `5931a6d` with local shellcheck 0.12.0.
-Linux CI run 51586879375 then failed on SC2030/SC2031 (`status_on_main` set
-`WANT` inside a subshell), which 0.12.0 does not flag; shellcheck 0.9.0 flags
-them too. Fixed in `26e5384` (CI run 51587769705 green).
-
-### Suggested Improvement
-
-Pin one shellcheck version: CI downloads a pinned release, and the README or the
-installer names it for local use.
 
 ### Risk
 
@@ -500,75 +387,6 @@ writes to is a machine setting that only the human can make.
 ### Risk
 
 Normal (shipped scripts).
-
-### Status
-
-proposed
-
-## Missing Harness Capability
-
-### Title
-
-A Deviation-Scan Note Names No Target Status
-
-### Discovered While
-
-US-056 supervise, 2026-12-24.
-
-### Current Pain
-
-`.harness/deviation-scan.example` (about line 128) tells the agent to "move all but
-one out of in_progress" when several stories are in progress. It names no target,
-so an agent can move a story back to `todo`, which the State Machine does not allow
-(from `in_progress` only `human_review` or `blocked`).
-
-### Evidence
-
-US-056 supervise report: the new `case_status_hints_follow_state_machine` scans only
-`viol`/`warn` lines of `scripts/harness-check.sh`, so it does not see this `note`.
-
-### Suggested Improvement
-
-Name the target (`blocked`) in the note, and widen the US-056 case to the `note`
-lines of `.harness/deviation-scan.example` and the "Set Status to" line of
-`scripts/new-story.sh`.
-
-### Risk
-
-Normal.
-
-### Status
-
-proposed
-
-## Missing Harness Capability
-
-### Title
-
-CI Does Not Flag a Python Stream Case That Went n/a
-
-### Discovered While
-
-US-058 supervise, 2026-12-25.
-
-### Current Pain
-
-`.github/workflows/` fails the run when a `scout_` case prints `n/a` (the tree-sitter
-pack or its grammars are missing), but `case_python_streams_code_page` (US-058) is not
-named `scout_*`, so if it went `n/a` on CI the run would stay green with no Linux proof.
-
-### Evidence
-
-US-058 supervise report: the workflow greps `n/a: scout_` only.
-
-### Suggested Improvement
-
-Grep the case names that need the pack from one list, or rename the case with the
-`scout_` prefix; prove it with a CI run where the pack install is skipped.
-
-### Risk
-
-Normal.
 
 ### Status
 
@@ -792,3 +610,8 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - Python Scripts Use the Windows Code Page for Standard Streams (done)
 - Installer Manifest Is Stale Relative to Skills (done)
 - Blocked By Parser Known Gaps (done)
+- Local and CI Shellcheck Versions Differ (implemented)
+- CI Does Not Flag a Python Stream Case That Went n/a (implemented)
+- A Pipe Under pipefail Reports the Writer's SIGPIPE (implemented)
+- Evidence-Stale Warning Is Blind Under GIT_DIR (implemented)
+- A Deviation-Scan Note Names No Target Status (implemented)

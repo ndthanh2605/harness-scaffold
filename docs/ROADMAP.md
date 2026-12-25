@@ -433,16 +433,16 @@ Each item makes a gate report the truth. They run one after another: all of them
 change `tests/run.sh`, and US-061 and US-062 both touch the gate messages that
 `case_status_hints_follow_state_machine` scans.
 
-- [ ] **US-059 CI lint and pack gaps** (normal). Backlog: "Local and CI Shellcheck
+- [x] **US-059 CI lint and pack gaps** (normal). Backlog: "Local and CI Shellcheck
   Versions Differ", "CI Does Not Flag a Python Stream Case That Went n/a". Both change
   `.github/workflows/`. First, because a pinned shellcheck stops later stories from
   pushing a red `main` (it happened on 2026-12-23 and 2026-12-24).
-- [ ] **US-060 One helper for pipes into the program under test** (normal). Backlog:
+- [x] **US-060 One helper for pipes into the program under test** (normal). Backlog:
   "A Pipe Under pipefail Reports the Writer's SIGPIPE". Ledger count 2; it made a
   push gate flaky. Structure first, the L0 grep only if it has no false hits.
-- [ ] **US-061 Evidence-stale check under a hook's GIT_DIR** (tiny to normal).
+- [x] **US-061 Evidence-stale check under a hook's GIT_DIR** (tiny to normal).
   Backlog: "Evidence-Stale Warning Is Blind Under GIT_DIR".
-- [ ] **US-062 The deviation-scan note names its target status** (normal). Backlog:
+- [x] **US-062 The deviation-scan note names its target status** (normal). Backlog:
   "A Deviation-Scan Note Names No Target Status". Widens the US-056 case to `note`
   lines and `new-story.sh`. Consumers get the scan with their next overlay update.
 

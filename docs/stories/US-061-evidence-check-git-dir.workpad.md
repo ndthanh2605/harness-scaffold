@@ -41,3 +41,4 @@
 
 - 2026-12-25: worktree from main at 0528399. US-063 (other session) also edits `scripts/harness-check.sh`; the edit here is kept to the `ev_git` line, its comment, and two `--relative` flags.
 - 2026-12-25: `ls-files --others` already prints paths from the current folder; the `TEST_MATRIX.md` diffs are limited by pathspec and their awk reads only `+`/`-` rows, so they needed no change.
+- 2026-12-25: approved and landed by the orchestrator under the human's go-ahead (speed mode: verification deferred to one final pass). human_review → merging → done.

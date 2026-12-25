@@ -49,3 +49,4 @@
 - 2026-12-25: not changed: `grep ... | head -1` at the top of
   `case_python_streams_code_page` (writer is grep on a small file, not the
   program under test).
+- 2026-12-25: approved and landed by the orchestrator under the human's go-ahead (speed mode: verification deferred to one final pass). human_review → merging → done.
