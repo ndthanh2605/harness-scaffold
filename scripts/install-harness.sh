@@ -271,6 +271,16 @@ copy_file() {
   local tgt_relative="$2"
   local target="$TARGET_DIR/$tgt_relative"
 
+  if [ -n "${NEW_FILE[$tgt_relative]:-}" ]; then
+    if [ "$PRECOPIED" -eq 0 ]; then
+      make_parent "$target"
+      write_source_file "$src_relative" "$target"
+    fi
+    log "created  $tgt_relative"
+    CREATED=$((CREATED + 1))
+    return
+  fi
+
   if [ -e "$target" ]; then
     if [ "$SOURCE_MODE" = "local" ] && [ "$SOURCE_ROOT/$src_relative" -ef "$target" ]; then
       log "skip     $tgt_relative (source file)"
@@ -305,10 +315,6 @@ copy_file() {
 
   if [ "$DRY_RUN" -eq 1 ]; then
     log "create   $tgt_relative"
-  elif [ "$SOURCE_MODE" = "local" ] && [ "$src_relative" = "$tgt_relative" ]; then
-    [ -f "$SOURCE_ROOT/$src_relative" ] || fail "Source file missing: $SOURCE_ROOT/$src_relative"
-    PENDING_COPIES+=("$src_relative")
-    log "created  $tgt_relative"
   else
     make_parent "$target"
     write_source_file "$src_relative" "$target"
@@ -317,17 +323,31 @@ copy_file() {
   CREATED=$((CREATED + 1))
 }
 
-# The new files of a local install, copied by flush_copies in one tar pipe
-# instead of a mkdir and a cp each. A seed, whose path changes, is copied at once.
-PENDING_COPIES=()
-flush_copies() {
-  [ "${#PENDING_COPIES[@]}" -gt 0 ] || return 0
-  local status
+# The files a local install creates (no target file yet, same path in the
+# source), copied before the loop in one tar pipe instead of a mkdir and a cp
+# each; copy_file then only logs them, in manifest order. When tar fails,
+# copy_file copies them one by one as before, so the file that cannot be written
+# stops the install with its own error. The list stops at a missing source file,
+# where copy_file fails as before.
+declare -A NEW_FILE=()
+PRECOPIED=0
+precopy_new_files() {
+  [ "$SOURCE_MODE" = "local" ] && [ "$DRY_RUN" -eq 0 ] || return 0
+  local r t
+  local -a files=()
+  for r in "$@"; do
+    t="$TARGET_DIR/$r"
+    if [ -e "$t" ] || [ -L "$t" ]; then continue; fi
+    [ -f "$SOURCE_ROOT/$r" ] || break
+    NEW_FILE[$r]=1
+    files+=("$r")
+  done
+  [ "${#files[@]}" -gt 0 ] || return 0
   # -h follows a linked source file, as cp does; -p keeps the mode, as cp -p.
-  tar -C "$SOURCE_ROOT" -chf - "${PENDING_COPIES[@]}" | tar -C "$TARGET_DIR" -xpf -
-  status="${PIPESTATUS[*]}"
-  [ "$status" = "0 0" ] || fail "Could not copy the new files into $TARGET_DIR (tar exit $status)."
-  PENDING_COPIES=()
+  if tar -C "$SOURCE_ROOT" -chf - "${files[@]}" 2>/dev/null \
+     | tar -C "$TARGET_DIR" -xpf - 2>/dev/null; then
+    PRECOPIED=1
+  fi
 }
 
 # Managed files whose target bytes equal the source's, found for a local --update
@@ -1143,6 +1163,11 @@ for line in "${MANIFEST[@]}"; do
   case "$line" in *:*) ;; *) managed+=("$line") ;; esac
 done
 load_same_as_source "${managed[@]}" "${SCOUT_FILES[@]}"
+# The scout files are copied after the manifest, under the same condition as below.
+if [ "$WITH_SCOUT" -eq 1 ] || { [ -e "$TARGET_DIR/scripts/scout-hook.sh" ] && [ "$CONFLICT_ACTION" = "update" ]; }; then
+  managed+=("${SCOUT_FILES[@]}")
+fi
+precopy_new_files "${managed[@]}"
 
 for line in "${MANIFEST[@]}"; do
   case "$line" in
@@ -1167,7 +1192,6 @@ if [ "$WITH_SCOUT" -eq 1 ] || [ -e "$TARGET_DIR/scripts/scout-hook.sh" ]; then
     for scout_file in "${SCOUT_FILES[@]}"; do copy_file "$scout_file" "$scout_file"; done
   fi
 fi
-flush_copies
 [ "$WITH_SCOUT" -eq 0 ] || register_scout
 
 merge_gitattributes
