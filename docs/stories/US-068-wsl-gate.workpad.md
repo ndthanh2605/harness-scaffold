@@ -155,3 +155,4 @@ None.
 ## Confusions
 
 None.
+- Close-out 2026-12-25, decided by the orchestrator (takeover on the user's request): status `done` after the independent supervise pass and the rework (staged rename, exit 2 on a failed copy). Real WSL run green after the rework; Git Bash quick green before it (450 s); Linux CI on the push.

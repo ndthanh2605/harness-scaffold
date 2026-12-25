@@ -142,7 +142,7 @@ Normal (test suite only for step 1; step 2 needs the human if any case goes).
 
 ### Status
 
-accepted (2026-12-25 review): placed in docs/ROADMAP.md as US-085 (Phase 17, blocked by US-068).
+accepted (2026-12-25 review): placed in docs/ROADMAP.md as US-085 (Phase 17; its blocker US-068 is done).
 
 ## Missing Harness Capability
 

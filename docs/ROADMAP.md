@@ -11,7 +11,8 @@ tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
 Last updated: 2026-12-25, after US-074 to US-080 (Phases 14 and 15) and the review of
-the backfill items (Phases 16 and 17). Phases 9 to 13 are complete except US-068.
+the backfill items (Phases 16 and 17). Phases 9 to 13 are complete (US-068 landed
+later that day, taken over at the human's request). Phase 16 is complete.
 Phase 7 is complete.
 Phases 2, 2b, 3, 4b and 5 are complete. Phase 4 has only the parked
 justification-comment item left. Phase 6: 6a and 6b are complete. Rule
@@ -23,8 +24,8 @@ parked with a recommendation. Later that day Phases 9, 11, 12 and 13 (US-059
 to US-062, US-064 to US-067, US-069 to US-072) were landed in parallel by an
 orchestrator in speed mode, then verified after landing (one full quick on the
 combined tree, Linux CI run 51737181687, an independent supervise pass and a
-gardener sweep). Phase 10 has only US-068 (WSL gate) left, owned by another
-session. The two Task Loop step 6 questions were deleted (human decision).
+gardener sweep). Phase 10 is complete: US-068 (WSL gate) was taken over from
+another session at the human's request and landed after a supervise pass. The two Task Loop step 6 questions were deleted (human decision).
 
 ## Resume Checklist (start of every session)
 
@@ -455,7 +456,7 @@ change `tests/run.sh`, and US-061 and US-062 both touch the gate messages that
 
 ### Phase 10 — Quick gate speed in shipped scripts
 
-- [ ] **US-068 Run a validation rung inside WSL** (normal). Added 2026-12-25 at the
+- [x] **US-068 Run a validation rung inside WSL** (normal). Added 2026-12-25 at the
   human's request. Every Windows process leaks kernel handles on the maintainer's
   machine; a repo-local `scripts/wsl-gate.sh` runs the rung on a copy in WSL,
   where processes leak nothing and start about 18 times faster. Before US-063,
@@ -578,11 +579,11 @@ US-082 the ID and epic patterns); US-084 lands after US-082, both edit
   rules fail with exit 2 when grep cannot read a file, add the mount case's proceed
   sub-run, and name make's own exit 2 next to the mapping rule.
 
-### Phase 17 — Quick gate back toward two minutes (after US-068)
+### Phase 17 — Quick gate back toward two minutes (unblocked: US-068 is done)
 
 - [ ] **US-085 Test-side cuts toward the 2m00s quick gate** (normal). Backlog: "Quick
-  Gate Is Still Over 2m00s After the Shipped-Script Cuts". Blocked by US-068 (the
-  WSL rung, owned by the `multi-harness` session): profiling and A/B runs on Git
+  Gate Is Still Over 2m00s After the Shipped-Script Cuts". US-068 (the WSL rung,
+  `scripts/wsl-gate.sh`) is done: profiling and A/B runs on Git
   Bash leak about 80k handles each, so iterate in WSL and measure on Git Bash once.
   Pre-installed template for `mk_update_repos` and the scout install cases, then
   fewer or cheaper duplicate cases without dropping a proof. If 2m00s stays out of
