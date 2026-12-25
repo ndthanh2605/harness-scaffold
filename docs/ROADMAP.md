@@ -511,7 +511,7 @@ install manifest in `scripts/install-harness.sh`, so they wait for US-063.
   Use One Exit Code for "Found Problems" and "Could Not Run"".
 - [x] **US-072 A read-only doctor for a broken or stale install** (normal). Backlog:
   "No Doctor Command for a Broken or Stale Install".
-- [ ] **US-073 The doctor never asks the install question** (normal). Found
+- [x] **US-073 The doctor never asks the install question** (normal). Done 2026-12-25. Found
   2026-12-25 when the full suite, run from `wsl.exe` with a terminal, hung in
   `harness-doctor.sh`: its `--update --dry-run` installer call has no `--yes`.
 

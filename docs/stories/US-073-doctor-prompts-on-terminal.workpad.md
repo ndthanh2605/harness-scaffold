@@ -51,6 +51,8 @@ None.
   run hung for over 10 minutes; `/proc` showed the installer under
   `harness-doctor.sh` reading `/dev/tty` at the target prompt
   (`install-harness.sh:1035`). Without a terminal (`setsid -w`) the same suite passed.
+- 2026-12-25: supervise found no defect; the human approved landing ("duyet").
+  `human_review → merging → done`; main fast-forwarded and pushed.
 - The pseudo-terminal of `script` gets EOF on stdin from `/dev/null`, so the old code
   printed the question and went on with the default instead of hanging; the case
   checks the question, and `timeout 60` bounds a hang.
