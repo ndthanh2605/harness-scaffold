@@ -9,6 +9,7 @@
 # print `skip: <tool> not installed — <how to get it>` and go on. GNU make exits
 # 2 when a recipe fails, which would read as "could not run"; map it to 1 (diff
 # and grep need no mapping: 1 is a difference or no match, 2 is real trouble):
+#   make -n check >/dev/null 2>&1 || exit 2   # make's own setup error is 2 too
 #   make check || { rc=$?; [ "$rc" -ne 2 ] || rc=1; exit "$rc"; }
 # Until you edit it, this hook is "not configured" and exits 2, like a missing hook.
 #

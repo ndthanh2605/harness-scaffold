@@ -8,7 +8,9 @@
 #
 # Exit 0 = clean. 1 = one or more violations (all are reported, not just the
 # first). 2 = it could not run (it cannot enter the repository root, or
-# scripts/list-packets.sh cannot list the packets), so nothing was checked. It is strict on core invariants and lenient on optional/newer
+# scripts/list-packets.sh cannot list the packets), so nothing was checked; it
+# also exits 2, when no violation was found, if grep cannot read a file the
+# citation rules scan, as those rules did not run in full. It is strict on core invariants and lenient on optional/newer
 # sections (checked only when present) so it stays green on pre-existing stories.
 #
 set -uo pipefail   # deliberately not -e: collect every violation before exiting
@@ -447,7 +449,21 @@ if [ -f scripts/install-harness.sh ]; then
   }
   # One grep over every shipped source, in manifest order. A source path holds
   # no ':' (the manifest splits `src:dst` on the first one), so each output line
-  # splits as file, line, match.
+  # splits as file, line, match. cite_grep keeps grep's exit code, which a
+  # process substitution drops: 1 is no match, 2 or more a file grep could not
+  # read, so the citation rules did not run in full (cite_unrun; the report
+  # exits 2 when nothing else failed). Proven by case_citation_unreadable_file
+  # in tests/run.sh.
+  cite_unrun=0
+  cite_grep() {  # grep "$@"; the output goes to cite_out
+    local rc=0
+    cite_out="$(grep "$@")" || rc=$?
+    if [ "$rc" -ge 2 ]; then
+      cite_unrun=1
+      printf 'harness-check.sh: grep could not read a file the citation rules scan (exit %d, its message is above), so those rules did not run in full — make the file readable and run again\n' "$rc" >&2
+    fi
+    return 0
+  }
   cite_srcs=()
   for me in "${manifest_entries[@]:-}"; do
     src="${me%%:*}"
@@ -455,18 +471,20 @@ if [ -f scripts/install-harness.sh ]; then
     cite_srcs+=("$src")
   done
   if [ "${#cite_srcs[@]}" -gt 0 ]; then
+    cite_grep -HnoiE "$decision_cite_re" "${cite_srcs[@]}"
     while IFS=: read -r file ln m; do
       [ -n "$ln" ] || continue
       cite_check "$file" "$ln" "$m"
-    done < <(grep -HnoiE "$decision_cite_re" "${cite_srcs[@]}")
+    done <<< "$cite_out"
   fi
   if [ -f CLAUDE.md ]; then
     read -r cb ce < <(awk '/<!-- HARNESS:BEGIN -->/ && !b {b=NR} /<!-- HARNESS:END -->/ && b && !e {e=NR} END {print b+0, e+0}' CLAUDE.md)
     if [ "$cb" -gt 0 ] && [ "$ce" -ge "$cb" ]; then
+      cite_grep -noiE "$decision_cite_re" CLAUDE.md
       while IFS=: read -r ln m; do
         [ -n "$ln" ] || continue
         if [ "$ln" -ge "$cb" ] && [ "$ln" -le "$ce" ]; then cite_check CLAUDE.md "$ln" "$m"; fi
-      done < <(grep -noiE "$decision_cite_re" CLAUDE.md)
+      done <<< "$cite_out"
     fi
   fi
 
@@ -488,16 +506,18 @@ if [ -f scripts/install-harness.sh ]; then
     [ -n "$sf" ] && [ -f "$sf" ] && story_srcs+=("$sf")
   done
   if [ "${#story_srcs[@]}" -gt 0 ]; then
+    cite_grep -HnoE "$story_cite_re" "${story_srcs[@]}"
     while IFS=: read -r file ln m; do
       [ -n "$ln" ] || continue
       story_cite_check "$file" "$ln" "$m"
-    done < <(grep -HnoE "$story_cite_re" "${story_srcs[@]}")
+    done <<< "$cite_out"
   fi
   if [ -f CLAUDE.md ] && [ "$cb" -gt 0 ] && [ "$ce" -ge "$cb" ]; then
+    cite_grep -noE "$story_cite_re" CLAUDE.md
     while IFS=: read -r ln m; do
       [ -n "$ln" ] || continue
       if [ "$ln" -ge "$cb" ] && [ "$ln" -le "$ce" ]; then story_cite_check CLAUDE.md "$ln" "$m"; fi
-    done < <(grep -noE "$story_cite_re" CLAUDE.md)
+    done <<< "$cite_out"
   fi
 
   # Seed list (L0): the seeds are named once, in a ```seeds fenced block in
@@ -782,6 +802,10 @@ done
 # --- Report --------------------------------------------------------------------
 printf '\n'
 if [ "$violations" -eq 0 ]; then
+  if [ "${cite_unrun:-0}" -eq 1 ]; then
+    printf 'harness-check.sh: no violations, but the citation rules could not read every file (see above), so the check did not run in full\n' >&2
+    exit 2
+  fi
   ok "harness-check passed — $packet_count story packet(s) validated, no violations."
   exit 0
 fi

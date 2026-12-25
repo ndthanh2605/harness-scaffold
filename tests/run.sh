@@ -235,11 +235,12 @@ case_epic_packet_missing_status() {
 # were committed with CRLF, and nothing failed, as harness-check reads CRLF on
 # purpose. No file this repository tracks may hold CRLF in the index, and the
 # .gitattributes rule stores docs/**/*.md with LF whatever the editor wrote.
-# The allowlist: a story's <ID>-artifacts/ folder keeps captured output byte for
-# byte (two US-055 run captures hold mixed endings).
+# The allowlist: a story's <ID>-artifacts/ folder (the new-story.sh ID shape,
+# any prefix) keeps captured output byte for byte (two US-055 run captures hold
+# mixed endings); a folder that only ends in -artifacts/ is not exempt.
 crlf_in_index() {  # $1 = repo; prints each tracked path whose index copy has CRLF
   git -C "$1" ls-files --eol |
-    awk -F '\t' '$1 ~ /^i[/](crlf|mixed)[[:space:]]/ && $2 !~ /-artifacts[/]/ { print $2 }'
+    awk -F '\t' '$1 ~ /^i[/](crlf|mixed)[[:space:]]/ && $2 !~ /(^|[/])[A-Za-z]+-[0-9]+-artifacts[/]/ { print $2 }'
 }
 case_no_committed_crlf() {
   local r found
@@ -248,12 +249,14 @@ case_no_committed_crlf() {
   mkdir -p "$r/docs/a"
   printf 'x\r\ny\r\n' > "$r/notes.txt"
   printf 'x\r\ny\r\n' > "$r/docs/a/b.md"
-  mkdir -p "$r/docs/stories/US-900-artifacts"
+  mkdir -p "$r/docs/stories/US-900-artifacts" "$r/docs/stories/epics/E01-x/BUG-002-artifacts" "$r/tools/build-artifacts"
   printf 'x\r\ny\n' > "$r/docs/stories/US-900-artifacts/run.json"
+  printf 'x\r\ny\n' > "$r/docs/stories/epics/E01-x/BUG-002-artifacts/log.txt"
+  printf 'x\r\ny\r\n' > "$r/tools/build-artifacts/env.sh"
   git -C "$r" -c core.safecrlf=false add -A
   found="$(crlf_in_index "$r")" || case_fail "git ls-files --eol failed in the fixture"
-  [ "$found" = "notes.txt" ] ||
-    case_fail "fixture: expected only notes.txt with CRLF in the index (docs/a/b.md stored with LF, the artifacts capture allowed), got: $(printf '%s' "$found" | tr '\n' ' ')"
+  [ "$found" = "$(printf 'notes.txt\ntools/build-artifacts/env.sh')" ] ||
+    case_fail "fixture: expected notes.txt and tools/build-artifacts/env.sh with CRLF in the index (docs/a/b.md stored with LF, the <ID>-artifacts captures allowed, build-artifacts/ not), got: $(printf '%s' "$found" | tr '\n' ' ')"
   found="$(crlf_in_index "$ROOT")" || case_fail "git ls-files --eol failed in $ROOT"
   [ -z "$found" ] ||
     case_fail "tracked with CRLF in the index: $(printf '%s' "$found" | tr '\n' ' '); convert each to LF and git add it again"
@@ -372,6 +375,31 @@ case_story_id_citation() {
   run bash "$d/scripts/harness-check.sh"
   expect_rc 0 "harness-check (example IDs, unshipped file, CLAUDE.md outside its block)"
   expect_no_out "cites story ID" "harness-check (example IDs, unshipped file, CLAUDE.md outside its block)"
+}
+
+# The citation rules read grep's exit code: a shipped file grep cannot read
+# (exit 2) makes harness-check exit 2, as those rules did not run in full, unless
+# another rule found a violation, which wins (exit 1). Nothing else in
+# harness-check reads docs/GLOSSARY.md.
+case_citation_unreadable_file() {
+  local d w="harness-check (a shipped file grep cannot read)"
+  d="$(new_fixture)"
+  chmod 000 "$d/docs/GLOSSARY.md"
+  if [ -r "$d/docs/GLOSSARY.md" ]; then
+    chmod 644 "$d/docs/GLOSSARY.md"
+    not_applicable "chmod 000 leaves the file readable here (Windows, or root)"
+  fi
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 2 "$w"
+  expect_out "grep could not read a file the citation rules scan" "$w"
+  expect_out "the check did not run in full" "$w"
+  expect_no_out "harness-check passed" "$w"
+  printf '\n# Lists the packets (US-075).\n' >> "$d/scripts/list-packets.sh"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "$w, and a citation elsewhere"
+  expect_out "grep could not read a file the citation rules scan" "$w, and a citation elsewhere"
+  expect_out "cites story ID 'US-075'" "$w, and a citation elsewhere"
+  chmod 644 "$d/docs/GLOSSARY.md"
 }
 
 # A minimal story packet. $1 = path, $2 = status, $3 = Evidence body.
@@ -5350,7 +5378,8 @@ case_harness_check_linked_epics() {
 # Without a readable /proc/self/mountinfo, refuse_mounts lists the mount points
 # with mount(8). In a user mount namespace an empty folder is bound over /proc,
 # and a mount on PATH prints the table: a mount point inside the worktree that
-# only that table names, a mount that fails, and a mount that prints nothing.
+# only that table names, a mount that fails, a mount that prints nothing, and
+# a table with only mount points outside the worktree, which lets remove proceed.
 case_story_worktree_remove_mount_fallback() {
   local d w s rw; is_windows && not_applicable "Windows has no /proc/self/mountinfo (refuse_mounts returns at once there)"
   unshare -Urm true 2>/dev/null || not_applicable "unshare cannot make a user mount namespace here"
@@ -5384,6 +5413,16 @@ EOF
   expect_rc 1 "remove (mount prints no mount point)"
   expect_out "could not list the mount points with mount" "remove (mount prints no mount point)"
   [ -d "$w" ] || case_fail "remove (mount prints nothing): the worktree is gone"
+  # Last, as it deletes the worktree: every mount point is outside it (its parent
+  # folder, and a sibling whose name only starts with the worktree's), so remove
+  # goes ahead.
+  run env MOUNT_OUT="$(printf 'proc on /proc type proc (rw)\n/dev/x on %s type ext4 (rw)\n/dev/y on %s-other/m type ext4 (rw)\n' "${rw%/*}" "$rw")" \
+    unshare -Urm bash -c 'mount --rbind /proc "$1/realproc" && mount --bind "$1/noproc" /proc && cd "$2" && PATH="$1:$PATH" STORY_WORKTREE_DIR="$2.wt" bash scripts/story-worktree.sh remove US-101' \
+    _ "$s" "$d"
+  expect_rc 0 "remove (mount names only mount points outside the worktree)"
+  expect_out "removed: " "remove (mount names only mount points outside the worktree)"
+  expect_no_out "is a mount point inside" "remove (mount names only mount points outside the worktree)"
+  [ ! -e "$w" ] || case_fail "remove (mount names only outside mount points): the worktree is still there"
 }
 
 # The doctor's drift check stops when the installer of --source fails.
@@ -5558,6 +5597,7 @@ ALL_CASES=(
   budget_non_numeric
   decision_citation
   story_id_citation
+  citation_unreadable_file
   status_gate_pending_evidence
   status_gate_backlog_claim
   status_gate_roadmap_claim

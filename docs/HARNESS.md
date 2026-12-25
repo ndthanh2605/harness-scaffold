@@ -433,12 +433,16 @@ This is the one statement of the rule; other files link here.
 - **Exit `2` is for anything else that stops the run:** bad usage, a repository it
   cannot enter, a rung with no hook or a hook that is not executable, an unedited
   `.harness/*.example` ("not configured"), or a scan with nothing to scan (no packet
-  for the branch, no diff base).
+  for the branch, no diff base). A check that ran only in part, as when `grep`
+  cannot read a file it scans, exits `2` too when the part that ran found nothing.
 - **Map a wrapped tool's own `2` to `1`.** `validate.sh` reports a hook's `2`, `126`
   or `127` as "could not run" and exits `2`, and any other non-zero code as a
   finding. Only a tool that uses `2` for a finding needs this: GNU `make` exits `2`
   when a recipe fails, so a hook that ends on it maps the `2` itself:
-  `make check || { rc=$?; [ "$rc" -ne 2 ] || rc=1; exit "$rc"; }`. `diff` and
+  `make check || { rc=$?; [ "$rc" -ne 2 ] || rc=1; exit "$rc"; }`. `make` also
+  exits `2` on its own setup errors (no makefile, "No rule to make target"),
+  which that mapping would report as a finding, so check the target first:
+  `make -n check >/dev/null 2>&1 || exit 2` before the line above. `diff` and
   `grep` already exit `1` on a difference or no match and `2` on trouble (a
   missing file), so leave their `2` as "could not run".
 
