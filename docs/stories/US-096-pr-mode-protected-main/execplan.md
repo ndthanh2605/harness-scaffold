@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -158,4 +158,4 @@ Machine; `story-worktree.sh remove` recognises a squash or rebase merge in PR mo
 
 ## Evidence
 
-Pending.
+Cases `git_mode_absent_is_ff`, `git_mode_unknown_fails_closed`, `new_story_pr_mode`, `story_worktree_pr_mode` pass; the doctor skip for `.harness/git-mode` was added in a984fcc. Landed: fast-forward on main (this repository is in ff mode). Phase 21 final pass (orchestrator, speed mode, 2026-12-26): Git Bash `validate.sh quick` on 7f10182 failed 4 of 186 cases (`deviations_filter_story`, `doctor_clean_install`, `doctor_lists_problems`, `cdpath_root_lookup`), fixed in a984fcc; the 4 cases then passed with shellcheck 0.12.0 clean; `bash scripts/wsl-gate.sh` on a984fcc: 174 passed, 12 n/a, exit 0; pushed 934d6d5..a984fcc; Linux CI run 51895626266 green. Red-before proofs and a per-story independent review were skipped (speed mode).
