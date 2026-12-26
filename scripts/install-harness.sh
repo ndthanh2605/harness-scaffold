@@ -69,8 +69,7 @@ warn_stop() {
   exit 1
 }
 
-# Opens the terminal: without one, /dev/tty can still look readable. A group,
-# not a subshell: no process.
+# Opens the terminal: without one, /dev/tty can still look readable.
 can_prompt() {
   { : < /dev/tty > /dev/tty; } 2>/dev/null
 }
@@ -90,8 +89,7 @@ chomp_reply() {
   while [ "${REPLY%$'\n'}" != "$REPLY" ]; do REPLY="${REPLY%$'\n'}"; done
 }
 
-# Sets REPLY to path $1 made absolute. Helpers below set REPLY instead of
-# printing for a $( ), which would cost a process each on Git Bash.
+# Sets REPLY to path $1 made absolute.
 expand_path() {
   case "$1" in
     "~")
@@ -139,8 +137,7 @@ physical_dir() {
   leave_dir
 }
 
-# Sets PARENT and BASE to what dirname and basename print for $1, without
-# starting either.
+# Sets PARENT and BASE to what dirname and basename print for $1.
 split_path() {
   local p="$1"
   while [ "${#p}" -gt 1 ] && [ "${p%/}" != "$p" ]; do p="${p%/}"; done
@@ -164,8 +161,7 @@ make_absolute_parent() {
   chomp_reply
 }
 
-# Create the folder that will hold file $1. Uses bash builtins and calls mkdir
-# only for a folder that is missing: this runs once per manifest file.
+# Create the folder that will hold file $1.
 make_parent() {
   local dir="${1%/*}"
   [ -d "$dir" ] || mkdir -p "$dir"
@@ -185,9 +181,9 @@ backup_file() {
   REPLY="${backup#"$TARGET_DIR"/}"
 }
 
-# Sets REPLY to the text of file $1 with every CR taken out, read by bash
-# instead of a tr process. Fails for a file bash cannot hold whole (one with a
-# NUL byte) or cannot read; the caller then starts the processes as before.
+# Sets REPLY to the text of file $1 with every CR taken out. Fails for a file
+# bash cannot hold whole (one with a NUL byte) or cannot read; the caller then
+# reads it with other tools.
 # READ_CR: 1 when the file held a CR.
 READ_CR=0
 read_text() {
@@ -203,13 +199,10 @@ read_text() {
 # record in the project, and works for installs of any age. Without the full
 # history (remote source, download, shallow clone) the summary says so.
 
-# Every git below runs as `git -C "$SOURCE_ROOT" … 2>/dev/null`, written out and
-# not wrapped in a function: a function in $( ) or in a pipe costs one more
-# process each call.
 # HISTORY: git's raw lines (":<mode> <mode> <blob> <blob> <status>\t<path>"), one
 # per file a commit changed, so the blob after the status's space is a committed
-# version of that path. Taken as git prints it: one process, where an awk and a
-# sort cost three more (a blob is looked for, never listed in order).
+# version of that path. Kept as git prints it, unsorted: a blob is looked for,
+# never listed in order.
 HISTORY=""
 EDITED=""   # the replaced files that held edits, one per line
 load_history() {
@@ -832,7 +825,7 @@ SCOUT_TEXT=""   # with add: the bytes register_scout writes
 # a Python 3.9+, in the order scripts/scout-hook.sh tries them. The Windows
 # aliases fail now and then, so each name gets three tries. Sets SCOUT_PYTHON,
 # SCOUT_RC to the program's exit code and REPLY to what it printed after the
-# path. Each run is `$(exec ...)`: one process.
+# path.
 scout_probe() {
   local name out exe rc names="python3 python py"
   case "${OSTYPE:-}" in msys*|cygwin*) names="py python3 python" ;; esac

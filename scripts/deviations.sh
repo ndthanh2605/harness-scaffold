@@ -19,7 +19,6 @@
 #
 # Exit codes: 0 listed, or nothing to list (says so); 2 wrong usage.
 #
-# One awk reads every workpad.
 # Shell conventions: scripts/README.md (bash 3.2).
 #
 set -euo pipefail
@@ -127,7 +126,6 @@ if [ "${#files[@]}" -eq 0 ]; then
   exit 0
 fi
 
-# The last command: exec saves the fork, and the exit code of awk is the script's.
 export DV_STATUS="$status" DV_STORY="$story" DV_INV="$inv" DV_WANTEPIC="$wantepic"
 exec awk '
 # The visible part of a line: everything outside <!-- ... --> (the comment

@@ -46,8 +46,6 @@ MARKER_RE='(TODO|FIXME|HACK|(^|[^-A-Za-z])XXX([^A-Za-z]|$)|unimplemented!|todo!|
 # ----------------------------------------------------------------------------
 
 note() { printf '%s\n' "$*"; }
-# Per-line and per-packet work below uses bash builtins; grep still does every
-# content regex match.
 # Shell conventions: scripts/README.md (bash 3.2).
 # True when $1 is a whole line of $2.
 is_line() { case $'\n'"$2"$'\n' in *$'\n'"$1"$'\n'*) return 0 ;; esac; return 1; }
@@ -67,8 +65,6 @@ PACKETS=""
 [ -d docs/stories ] || { note "deviation-scan: no docs/stories directory — skip."; exit 0; }
 PACKETS="$(bash scripts/list-packets.sh --ids)" \
   || { note "deviation-scan: could not list the story packets with scripts/list-packets.sh — restore it from the harness (install-harness.sh --update)."; exit 2; }
-# `$(exec git ... 2>/dev/null)` starts one process; a redirect or `|| ...`
-# inside $( ) costs one more.
 branch="$(exec git rev-parse --abbrev-ref HEAD 2>/dev/null)" || :
 PACKET=""
 if [ -n "${STORY_DIR:-}" ]; then
@@ -138,7 +134,7 @@ if [ -n "$PACKET" ] && [ "${PACKET##*/}" = execplan.md ]; then STORY_DIR="${PACK
 if [ -n "${STORY_DIR:-}" ]; then
   # The regular *.md files directly in it, dotfiles too, sorted: what
   # `find -maxdepth 1 -type f -name '*.md' | sort` lists (it does not enter a
-  # symlink named without a trailing /), with no process.
+  # symlink named without a trailing /).
   PACKET_FILES=""
   linked=0
   case "$STORY_DIR" in */) ;; *) if [ -L "$STORY_DIR" ]; then linked=1; fi ;; esac

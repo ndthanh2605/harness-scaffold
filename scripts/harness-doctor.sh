@@ -24,7 +24,6 @@
 # Exit codes: 0 no problem found; 1 one or more problems; 2 could not run (wrong
 # usage, no Harness install here, or the drift check failed to run).
 #
-# One awk per check that reads many files, the rest in bash builtins.
 # Shell conventions: scripts/README.md (bash 3.2).
 #
 set -uo pipefail

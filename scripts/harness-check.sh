@@ -15,7 +15,7 @@
 #
 set -uo pipefail   # deliberately not -e: collect every violation before exiting
 
-# Builtins only: this runs on every gate. Shell conventions: scripts/README.md.
+# Shell conventions: scripts/README.md.
 case "$0" in */*) CDPATH='' cd -- "${0%/*}/.." ;; *) cd .. ;; esac || exit 2
 
 VALID_STATUS_RE='^(todo|in_progress|human_review|merging|rework|done|blocked)$'
@@ -72,10 +72,9 @@ EPIC_RE='E[0-9]+'
 story_id() { SID="${pk_id[$1]:-}"; }
 
 # --- Scan every packet and workpad in one awk pass -----------------------------
-# Process creation dominates the run time on Windows Git Bash, so the per-file
-# facts come from one awk over all files, not several greps per packet. One
-# line per file, fields split by \037 (a tab would let `read` merge an empty
-# status field with its neighbour), in argument order (an empty file gets one too):
+# The per-file facts come from one awk over all files. One line per file,
+# fields split by \037 (a tab would let `read` merge an empty status field
+# with its neighbour), in argument order (an empty file gets one too):
 #   path, has '## Status', has '## Acceptance Criteria', status value
 #   (first non-empty line after '## Status', all whitespace removed), 'files'
 #   fence left open, '## Evidence' line starting "Pending" (outside fenced
@@ -862,8 +861,6 @@ EV_STATUS='^[[:space:]]*human_review[[:space:]]*$'
 # hook_git: the environment of a pre-commit hook of a linked worktree is fixed
 # as for the hook check. --relative: paths from this folder, as declared, when
 # the harness is in a subfolder of the repository.
-# Each git call is `$(exec git ... 2>/dev/null)`: one process, where a function
-# or a redirect inside $( ) costs one more.
 # ev_prefix NAME TEXT: sets NAME to TEXT with F before each line; empty stays empty.
 ev_prefix() {
   local -a lines=()

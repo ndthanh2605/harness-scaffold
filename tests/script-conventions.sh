@@ -14,6 +14,10 @@
 #            and print its name.
 #   bash32   a file with the line `# Shell conventions: scripts/README.md (bash 3.2).`
 #            claims bash 3.2, so it uses no syntax of bash 4 or later.
+#   comment  a comment (whole-line or trailing) in a common wording of the
+#            process rules (`slow on Git Bash`, `$(exec ...` `one process`,
+#            `costs a fork more`, `one process fewer`): scripts/README.md states
+#            them once, so the comment says only what is particular to its site.
 #
 # Output: one `<file>:<line>: <what> — <fix>` line per finding, then an `ok:`
 # line or the count. Exit 0 clean, 1 one or more findings, 2 could not run
@@ -25,6 +29,7 @@ export LC_ALL=C
 CLAIM='Shell conventions: scripts/README.md (bash 3.2)'
 COMMENT_RE='^[[:space:]]*#'
 PROCESS_RE='([$][(]|`)[[:space:]]*(dirname|basename)([^[:alnum:]_-]|$)'
+COSTRULE_RE='#.*((slow|cost|dominates)[^.]* on (Windows )?Git Bash|[$][(]exec .*one process|costs? (a|one) (fork|process) more|costs? one more process|(one|a) (process|fork) fewer)'
 # A cd whose argument starts with $0 or ${0...}; `CDPATH='' cd` is masked first.
 ROOTCD_RE='(^|[^[:alnum:]_])cd[[:space:]]+(--[[:space:]]+)?"?[$][{]?0([^[:alnum:]_]|$)'
 
@@ -70,6 +75,9 @@ done
 # grep prints <file>:<line>:<text>; /dev/null keeps the file name with one file.
 while IFS= read -r hit; do
   f="${hit%%:*}" rest="${hit#*:}"; n="${rest%%:*}" text="${rest#*:}"
+  if [[ "$text" =~ $COSTRULE_RE ]]; then
+    viol "$f:$n: a comment restates the process rules of scripts/README.md — delete it, or keep only what is particular to this site"
+  fi
   if [[ "$text" =~ $COMMENT_RE ]]; then continue; fi
   if [[ "$text" =~ $PROCESS_RE ]]; then
     viol "$f:$n: ${BASH_REMATCH[1]}${BASH_REMATCH[2]} starts a process — use \${p%/*} for dirname, \${p##*/} for basename (scripts/README.md)"
@@ -78,7 +86,7 @@ while IFS= read -r hit; do
   if [[ "$masked" =~ $ROOTCD_RE ]]; then
     viol "$f:$n: a bare cd into the folder of \$0 follows an exported CDPATH — write CDPATH='' cd -- \"\${0%/*}/..\" (scripts/README.md)"
   fi
-done < <(grep -nE "$PROCESS_RE|$ROOTCD_RE" "${files[@]}" /dev/null)
+done < <(grep -nE "$PROCESS_RE|$ROOTCD_RE|$COSTRULE_RE" "${files[@]}" /dev/null)
 
 claimed=() all_re=""
 while IFS= read -r f; do claimed+=("$f"); done < <(grep -lF -- "# $CLAIM" "${files[@]}" /dev/null)
@@ -103,5 +111,5 @@ if [ "$found" -gt 0 ]; then
   printf 'script-conventions: FAIL — %s finding(s) above\n' "$found" >&2
   exit 1
 fi
-printf 'ok: script conventions: no %s and no bare cd into the folder of %s in %s files, no bash 4 syntax in the %s that claim bash 3.2\n' \
+printf 'ok: script conventions: no %s, no bare cd into the folder of %s and no comment restating the process rules in %s files, no bash 4 syntax in the %s that claim bash 3.2\n' \
   "\$(dirname or \$(basename" "\$0" "${#files[@]}" "${#claimed[@]}"

@@ -6411,6 +6411,37 @@ EOF
   expect_no_out "scripts/fx4b.sh:2: " "$w (no claim)"
 }
 
+# A comment that restates the process rules of scripts/README.md fails the check
+# in each common wording, whole-line or trailing; a comment about a cost that is
+# particular to its site, and the same words outside a comment, pass.
+case_script_conventions_comments() {
+  local d n w="tests/script-conventions.sh"
+  new_fixture d
+  cat > "$d/scripts/fxc.sh" <<'EOF'
+#!/usr/bin/env bash
+# Each process is slow on Git Bash, so the work is done in one awk.
+# Process creation dominates the run time on Windows Git Bash.
+# Helpers set REPLY, as a $( ) would cost a process each on Git Bash.
+# Each git call is `$(exec git ... 2>/dev/null)`: one process.
+    # exec: a $( ) with a redirect otherwise costs a fork more.
+# A function in $( ) costs one more process each call.
+x="$(exec git rev-parse HEAD 2>/dev/null)" || :  # a here-string: one process fewer
+# Each alias costs about 0.2 s, so py is tried first.
+# Git Bash shows a junction to a volume path as a plain folder.
+# Two processes in all: one git cat-file --batch and one awk.
+echo "slow on Git Bash"
+EOF
+  run bash "$d/tests/script-conventions.sh" "$d"
+  expect_rc 1 "$w (restating comments)"
+  for n in 2 3 4 5 6 7 8; do
+    expect_out "scripts/fxc.sh:$n: a comment restates the process rules" "$w (restating comments)"
+  done
+  expect_out "script-conventions: FAIL — 7 finding(s) above" "$w (restating comments)"
+  for n in 9 10 11 12; do
+    expect_no_out "scripts/fxc.sh:$n: " "$w (a site-specific comment, or no comment)"
+  done
+}
+
 # An exported CDPATH that holds a folder with a scripts/ folder: `cd scripts/..`
 # would enter that folder and print its name. Run by a relative path, the
 # scripts that find the root from $0 stay in the repository.
@@ -6706,6 +6737,7 @@ ALL_CASES=(
   doctor_drift_cannot_run
   script_conventions
   script_conventions_more
+  script_conventions_comments
   cdpath_root_lookup
   story_worktree_remove_git_dir_entries
   install_update_byte_fallbacks

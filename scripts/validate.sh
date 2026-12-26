@@ -65,8 +65,6 @@ not_run_rc() { [ "$1" -eq 2 ] || [ "$1" -eq 126 ] || [ "$1" -eq 127 ]; }  # $1 =
 SKIPPED=""  # the `skip:` and `n/a:` lines the last hook printed, one per line
 HOOK_ERROR=""  # why the last hook failed or could not be started
 
-# Each process is slow on Git Bash: short text is cut with parameter expansion
-# and read loops below, not tr, sed or grep.
 passed() {  # $1 = rung; the final line, naming any skipped check
   local nl l
   if [ -z "$SKIPPED" ]; then

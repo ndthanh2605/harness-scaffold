@@ -104,8 +104,7 @@ read_git_mode() {
   esac
 }
 
-# Each process is slow on Git Bash, so a git call is made where its answer is
-# first needed, once: the caller's top folder in cmd_remove, origin in
+# A git call is made where its answer is first needed, once: the caller's top folder in cmd_remove, origin in
 # resolve_main.
 CALLER_PWD="$PWD"
 case "$0" in */*) CDPATH='' cd -- "${0%/*}/.." ;; *) cd .. ;; esac
@@ -189,7 +188,6 @@ main_ref() {
     return
   fi
   if [ "$HAS_ORIGIN" -eq 1 ]; then
-    # exec: a $( ) with a redirect otherwise costs a fork more.
     refs="$(exec git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null)" || true
     refs="$refs origin/main origin/master"
   fi
@@ -377,8 +375,8 @@ lookup_packet() {
   [ -z "$FP_ERR" ]
 }
 
-# The '## Status' value of story $1 on MAIN. Call it only in $( ): find_packet
-# sets globals, and a subshell of its own would cost a fork more. check_blockers
+# The '## Status' value of story $1 on MAIN. Call it only in $( ), which keeps
+# the globals find_packet sets from the caller. check_blockers
 # reads every blocker's status at once (blocker_statuses) and calls this only
 # when that read cannot be trusted.
 status_on_main() {
@@ -600,7 +598,7 @@ find_hidden() {
   done <<< "$listing"
 }
 
-# Whether ls -A "$1" would print anything, with no process: a folder with an
+# Whether ls -A "$1" would print anything: a folder with an
 # entry, or anything else that is there (a file, a link, a dangling link). A
 # pattern that matches nothing stays as written and is not there.
 ls_lists() {

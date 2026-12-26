@@ -163,6 +163,16 @@ points here with one comment line, `# Shell conventions: scripts/README.md.`
   bash builtin where one will do: `${p%/*}` for `dirname`, `${p##*/}` for
   `basename`, `case` or `[[ ]]` for a match. Read many files with one `awk` or
   `grep`, not one process per file or line.
+- A `$( )` forks a subshell. Bash runs a lone program in it without a second
+  fork only when the `$( )` holds no redirect, `|| …`, pipe or function call,
+  so write `$(exec git rev-parse HEAD 2>/dev/null)`: one process, where
+  `$(git rev-parse HEAD 2>/dev/null)` is two. Start the last command of a
+  script with `exec` too. A helper sets a variable (such as `REPLY`) instead of
+  printing for a `$( )`, and a loop's output reaches a program through a
+  here-string, not a pipe.
+- These two rules are stated here only. A comment at the site says what is
+  particular to it (why a fallback exists, which call is made once), not that
+  a process is slow or that a form saves a fork.
 - A script enters the repository root from its own path with
   `case "$0" in */*) CDPATH='' cd -- "${0%/*}/.." ;; *) cd .. ;; esac`: with
   `CDPATH` exported, a bare `cd scripts/..` may enter another folder and print
@@ -179,5 +189,6 @@ points here with one comment line, `# Shell conventions: scripts/README.md.`
 - An awk program uses only the common subset of gawk, mawk and BSD awk.
 
 This repository's quick rung checks the `dirname`/`basename` process rule, the
-root `cd` rule and the bash 3.2 rule (not the awk rule) with its repo-local
+root `cd` rule, the bash 3.2 rule and the common wordings of a comment that
+restates the process rules (not the awk rule) with its repo-local
 `tests/script-conventions.sh`, which is not installed downstream.

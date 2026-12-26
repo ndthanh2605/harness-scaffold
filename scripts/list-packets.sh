@@ -137,6 +137,5 @@ else
            docs/stories/epics/E[0-9]*-*/*/workpad.md; do
     if [ -f "$f" ] && [ ! -L "$f" ]; then lp_keep "$f" "$want"; fi
   done
-  # A here-string, not a pipe from the loop: one process fewer.
   if [ -n "$LP_LIST" ]; then LC_ALL=C sort <<< "${LP_LIST%$'\n'}"; fi
 fi

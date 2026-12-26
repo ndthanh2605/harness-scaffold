@@ -399,7 +399,7 @@ Tiny to normal (comments and one convention check).
 
 ### Status
 
-proposed
+accepted (human, 2026-12-26)
 
 ## Missing Harness Capability
 
