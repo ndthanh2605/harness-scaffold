@@ -144,3 +144,64 @@ repository's side.
   rules carry the "where `scripts/install-harness.sh` exists" condition again.
 - Finding 3 (no cold start recorded): the supervisor's own cold start, above,
   stands as that proof; not repeated.
+
+## Supervise re-check (2026-12-26)
+
+Independent `harness-supervise` re-check of the fix `d70badd`, in worktree
+`us-105-re` on `main` at `cbdb0fb`. The scripts are the truth.
+
+### Verified (L0–L2)
+
+- Declared Files: `d70badd` touches `docs/HARNESS.md`, `scripts/README.md` and
+  this workpad, all declared.
+- L1 bullet, check 1 (`docs/HARNESS.md:337`): "a workaround marker added
+  without a `DEVIATION:` note" matches `.harness/deviation-scan.example:242-270`.
+- L1 bullet, check 2 (`docs/HARNESS.md:337-339`): new source files against the
+  active story's Declared Files, read from committed, staged and untracked
+  additions since the base, matches `.harness/deviation-scan.example:218-238,272-294`.
+- L1 bullet, check 3 (`docs/HARNESS.md:340-343`): a story commit's file outside
+  that story's Declared Files, minus the exemptions of
+  `docs/HARNESS.md:295-300` (packet, workpad, bundle, `<ID>-artifacts/`,
+  `RECORD_FILES`) and `### D<n>` entries, matches `check()` at
+  `.harness/deviation-scan.example:441-456`. "That last check" now scopes the
+  commits-only sentence to check 3, as finding 1 asked.
+- Skips and exit 2 (no `in_progress` story, several, no packet, no base, the
+  commit check unable to run) are not restated in the bullet; it links
+  `.harness/README.md` → Optional: plan-deviation marker gate, which states the
+  active-story and base rules (`.harness/README.md:175-193`).
+- `scripts/README.md:71-79`: the decision-record and `US-<n>` citation rules
+  now carry "where `scripts/install-harness.sh` exists", matching
+  `scripts/harness-check.sh:478-690`, where both run inside that `if` (the
+  story-ID scan at :643-660 too).
+- Other removed sentences of `a6c34b9` keep their conditions in their new home:
+  the skip-line rule ("the rung keeps its exit code", `n/a:` "cannot apply on
+  this machine", `.harness/README.md:40-46`); the exit-code bullets
+  (missing tool "alone never makes the exit code non-zero", the partial-run
+  `2` "when the part that ran found nothing", the `make` mapping), moved verbatim
+  to `.harness/README.md` → Writing a hook: exit codes; open deviation "in any
+  wording ... but not in quoted text"; the symlinked rung hook; skill frontmatter
+  "the project's own included"; the evidence warn (now "outside `docs/`", which
+  `scripts/harness-check.sh:855` confirms); doctor exit codes
+  (`scripts/README.md:141-143`).
+- Rerun: `bash scripts/harness-check.sh` → `ok: harness-check passed — 106
+  story packet(s) validated, no violations.`
+
+### Needs your decision
+
+- Wrong (AC1, "no change to any rule's meaning"): `docs/HARNESS.md:342` says
+  the commit check "reads only commits whose subject names the story". The
+  pre-US-105 bullet also said "commits already on the remote's default branch
+  are left out"; `a6c34b9` dropped that and `d70badd` did not restore it.
+  The script also leaves out merges (`.harness/deviation-scan.example:303-315`;
+  stated in `.harness/README.md:160-164`). Scenario: in the push-to-main
+  workflow, once the story's commits are pushed, the commit check reads none
+  of them, but a reader of HARNESS.md takes every story-scoped commit to be
+  checked. Fix: end the sentence "..., and not merges or commits already on
+  the remote's default branch". Ledger `rule-condition-paraphrase`.
+- Missing or partial: none beyond the item above.
+- Not asked for: none.
+- L3: none.
+- Outside this story (pre-existing, `5c593a9`, not in the US-105 diff):
+  `.harness/README.md:165-166` says the scan "exits 2" when the commits cannot
+  be read, but `.harness/deviation-scan.example:501-504` exits 1 when another
+  check found something. No ledger row from this re-check.
