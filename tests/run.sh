@@ -4214,9 +4214,11 @@ case_optin_settings_documented() {
   local d out bt=$'\x60'; new_fixture d
   out="$(undocumented_optin_names "$d")"
   [ -z "$out" ] || case_fail "a shipped skill names a .harness/ file that .harness/README.md does not: $out"
-  printf '\nRead %s.harness/git-mdoe%s.\n' "$bt" "$bt" >> "$d/.claude/skills/harness-scout/SKILL.md"
+  printf '\nRead %s.harness/git-mdoe%s and %s.harness/git-mod%s.\n' "$bt" "$bt" "$bt" "$bt" >> "$d/.claude/skills/harness-scout/SKILL.md"
   out="$(undocumented_optin_names "$d")"
   case "$out" in *".harness/git-mdoe"*) ;; *) case_fail "a typo .harness/git-mdoe in a skill was not reported (got: $out)" ;; esac
+  # A prefix of a documented name (.harness/git-mode) is still a typo.
+  case "$out" in *".harness/git-mod"[!e]*|*".harness/git-mod") ;; *) case_fail "a typo .harness/git-mod (a prefix of a documented name) was not reported (got: $out)" ;; esac
 }
 
 case_doctor_cannot_run() {

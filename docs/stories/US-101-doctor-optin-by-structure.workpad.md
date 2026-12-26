@@ -198,10 +198,18 @@ only, in `tests/run.sh` (not shipped).
   .harness/auto-lane`. Fixed by naming `.harness/deviation-scan` in the
   plan-deviation section and adding an "Optional: auto lane
   (`.harness/auto-lane`)" section to `.harness/README.md`.
-- Declared Files gains `.harness/README.md` (D1 below in effect; ratified by
+- Declared Files gains `.harness/README.md` (D1 above in effect; ratified by
   the orchestrator's instruction, recorded here as the ratification).
 - Green, each in its own `TESTS_ONLY` run: `optin_settings_documented`,
   `doctor_optin_by_structure`, `doctor_clean_install`, `doctor_lists_problems`,
   `cdpath_root_lookup`, `harness_check_hook_exec_bit`,
   `install_survives_windows_commit`, `install_without_terminal`;
   `bash scripts/harness-check.sh` ok.
+
+### Re-check fix (2026-12-26, orchestrator)
+
+- Re-check finding 1 (prefix typo untested) fixed: `optin_settings_documented`
+  also adds `.harness/git-mod`, a prefix of the documented `.harness/git-mode`,
+  and expects it reported. Red by mutation: with the whole-name guard in
+  `named()` replaced by `return 1`, the case fails ("a typo .harness/git-mod
+  ... was not reported"); restored, it passes. The "D1 below" nit is fixed.
