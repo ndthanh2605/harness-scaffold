@@ -33,6 +33,14 @@ describes the default flow), and record what was pushed.
    if [ -e .harness/deviation-scan ]; then bash .harness/deviation-scan; fi
    ```
 
+   If the repository's own instructions (its `CLAUDE.md` or roadmap) name a
+   faster equivalent of the quick rung for this machine, such as the same rung
+   run inside WSL on Windows, that command may replace the first line. It must
+   run the same rung and fail closed: a rung that never started is not a pass.
+   The full `bash scripts/validate.sh quick` then still runs where those
+   instructions say (for example once per phase, and in CI). Without such an
+   instruction, run the block above as written.
+
 3. **Find the range.** Compare against the branch's upstream, or against the
    remote default branch when the branch has never been pushed:
 

@@ -32,8 +32,13 @@ another session at the human's request and landed after a supervise pass. The tw
 
 1. `git pull` (via `harness-git-pull` once a story is open), then
    `bash scripts/wsl-gate.sh` (quick in WSL, about 23 s; human decision
-   2026-12-26). It must be green before new work starts. The full Git Bash
-   `bash scripts/validate.sh quick` runs once when a phase closes.
+   2026-12-26). It must be green before new work starts. On this Windows
+   machine with WSL, `bash scripts/wsl-gate.sh` is also the push gate: it
+   replaces `bash scripts/validate.sh quick` in step 2 of `harness-git-push`
+   (the deviation scan still runs there). The full Git Bash
+   `bash scripts/validate.sh quick` runs once when a phase closes, before the
+   phase is ticked; Linux CI keeps running on every push. When WSL does not
+   start (`wsl-gate.sh` exits 2), the push gate falls back to the Git Bash run.
 2. Read this file, then the newest story workpad
    (`docs/stories/US-093-check-installer-scout-processes.workpad.md` at the time
    of writing)
@@ -758,11 +763,12 @@ Examples Break the Exit Contract", "Pin the Install Source".
   (US-068). `bash scripts/wsl-gate.sh [rung]` runs the rung in WSL on a copy of the
   checkout, with no leak and processes about 18 times faster: on 2026-12-25 the
   quick rung took 23 s and +394 System handles in WSL against 450 s and +37,497 in
-  Git Bash. Use it while iterating. Run the rung in Git Bash too when a change
-  touches Windows behaviour (CRLF, `cygpath`, NTFS paths, `.exe` aliases), and for
-  the final gate before landing as long as the WSL distro lacks shellcheck and
-  tree-sitter-language-pack: there the WSL run ends "passed with N skipped" and
-  does not lint. When WSL refuses to start (HCS 0x800705aa), the machine needs a
+  Git Bash. It is the push gate (Resume Checklist step 1). Run the rung in Git
+  Bash too when a change touches Windows behaviour (CRLF, `cygpath`, NTFS paths,
+  `.exe` aliases), and once when a phase closes. If the WSL distro lacks
+  shellcheck or tree-sitter-language-pack, the WSL run ends "passed with N
+  skipped" and does not lint; the phase-close Git Bash run and Linux CI cover
+  the lint. When WSL refuses to start (HCS 0x800705aa), the machine needs a
   reboot.
   Measure the leak only when no other suite runs: a running suite adds about 90
   handles per second to the counter.
