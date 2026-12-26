@@ -133,3 +133,15 @@ branch `us-106-supervise` from c82d664. Reviewer did not do the work.
   piped run from a subfolder of a harnessed repository).
 - Not asked for: none.
 - L3 touch: none.
+
+### Backfill fixes (2026-12-26, orchestrator)
+
+- Finding 2: the step's example commit now reads
+  `chore: install harness <commit>`, as the text above it says.
+- Finding 3: the supervisor's offline runs of the checkout and curl forms are
+  the proof the Evidence lacked; the matrix row now cites them.
+- Finding 4: matrix row Integration set to `yes`, with the install cases.
+- Finding 1 (a piped run inside a harnessed repository's subfolder treats
+  that repository as the source): pre-existing installer behaviour, outside
+  this story's no-behaviour-change scope; opened as its own story (decided by
+  the orchestrator).

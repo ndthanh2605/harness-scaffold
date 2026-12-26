@@ -72,7 +72,7 @@ On Windows, read "Line Endings and the Exec Bit" below before you commit a
 
 ```bash
 git add -A
-git commit -m "chore: install harness v0"
+git commit -m "chore: install harness <commit>"
 ```
 
 ### Step 2: Orient — read the three files
