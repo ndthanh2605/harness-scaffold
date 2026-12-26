@@ -113,6 +113,24 @@ Re-check of 496fd19 (fixes for the items above), same supervisor, worktree reset
 - Item 1 (subject-based attribution) kept by the orchestrator, now documented in `.harness/README.md`, `docs/HARNESS.md` and `harness-git-commit`; the lint does not enforce the story scope.
 - Cosmetic: a lower-case scope is named as written with its first letter raised (`E07-us-907`, `Us-1`) in FAIL lines.
 
+### Re-check 2 (2026-12-26)
+
+Final re-check of bea8ee6..5c593a9, worktree reset to 5c593a9.
+
+**Verified**
+
+- `TESTS_ONLY="<all 26 deviation_scan_* / deviations_* cases> story_id_shape_one" bash tests/run.sh`: 26 passed, 1 n/a. shellcheck 0.12.0 on the hook and `tests/run.sh`: clean. `tests/script-conventions.sh` ok; `scripts/harness-check.sh` passed.
+- Mutations killed: FAIL-line ID upper-casing, the left-out count (`ds_left=0`), the left-out clause of the summary, the `git log` failure branch (`|| :`), `exit 2` dropped, the `clean.` guard without `ds_ok`.
+- Survivors, acceptable: the awk's `|| ds_out=""` → `|| :` is an equivalent mutant (the count-shape test decides); the `\r` strip in the in_progress lookup survives on Git Bash only because MSYS awk drops `\r` itself (Linux CI proves it); the upper-cased `note:` ID is untested (the case's ghost is already `US-999`).
+- The whole-range-on-remote case prints `nothing checked — all 9 commit(s) ... left out`, then `clean.`, exit 0.
+
+**Needs your decision**
+
+- Exit 2 now wins over findings: with Check 1 and Check 2 failures and the Check 3 awk failing, the scan prints 2 violations and exits 2 (reproduced with the case's awk shim; same input with a working awk exits 1). `docs/HARNESS.md:514-515` gives 2 for a partial run only "when the part that ran found nothing", and `validate.sh` reports a hook's 2 as "could not run", hiding real findings. Exit 1 when `violations > 0` would match. `exit-contract-not-applied`
+- The hook header (`.harness/deviation-scan.example:37-38`) still lists exit 2 as "no packet, no diff base, a bad override", not the unreadable commit range.
+- `nothing checked` is a plain line, not `skip:`, so `validate.sh` still ends a plain `passed` (accepted by the orchestrator; visible only to a reader of the hook output).
+- Rename into a declared folder: accepted as a documented trade-off (orchestrator).
+
 ## Supervise fixes (2026-12-26)
 
 Fix commit on top of 163affe. Each item was decided by the orchestrator:
