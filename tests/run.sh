@@ -2732,10 +2732,49 @@ case_new_story_paths() {
       [ -f "$fx/docs/stories/$ref" ] || case_fail "${f#"$fx"/} names docs/stories/$ref, which new-story.sh did not create"
     done < <(grep -oE 'US-90[12][A-Za-z0-9/._-]*\.md' "$f" || true)
   done
-  n="$(grep -cF 'US-901-path-probe.workpad.md' "$fx/docs/stories/US-901-path-probe.md" || true)"
-  [ "$n" -ge 1 ] || case_fail "normal packet does not name its workpad; expected it in ## Workpad"
-  n="$(grep -cF 'US-902-path-probe/workpad.md' "$fx/docs/stories/US-902-path-probe/execplan.md" || true)"
-  [ "$n" -ge 1 ] || case_fail "high-risk execplan does not name its workpad; expected it in ## Workpad"
+}
+
+# --- US-104: templates carry no copied boilerplate -----------------------------
+
+# Stop Conditions is one line pointing at the Plan Deviation Protocol, the packet
+# has no workpad pointer section, the normal workpad does not mirror the packet's
+# AC and Validation, the pull skill records only a conflict-resolving sync, and
+# tiny work states `Lane: tiny` instead of loading intake. A fresh packet still
+# passes harness-check.
+case_templates_no_boilerplate() {
+  local fx t="$BASE/docs/templates" f
+  grep -qxF 'Extra stop conditions: none. (The usual ones are in `docs/HARNESS.md` →' "$t/story.md" \
+    || case_fail "story.md: '## Stop Conditions' is not the one 'Extra stop conditions: none.' line"
+  if grep -qF 'needs a file not in' "$t/story.md"; then
+    case_fail "story.md restates the Plan Deviation Protocol triggers"
+  fi
+  if grep -qF 'Additionally, stop and follow' "$t/high-risk-story/execplan.md"; then
+    case_fail "execplan.md restates the Plan Deviation Protocol triggers"
+  fi
+  for f in "$t/story.md" "$t/high-risk-story/execplan.md"; do
+    if grep -qx '## Workpad' "$f"; then case_fail "${f#"$BASE"/} still has a '## Workpad' pointer section"; fi
+  done
+  if grep -qxE '## (Acceptance Criteria|Validation)' "$t/story.workpad.md"; then
+    case_fail "story.workpad.md mirrors the packet's Acceptance Criteria or Validation"
+  fi
+  f="$BASE/.claude/skills/harness-git-pull/SKILL.md"
+  if grep -qE 'HEAD SHA|HEAD: <short-sha>|rev-parse --short HEAD' "$f"; then
+    case_fail "harness-git-pull still records the HEAD SHA after every sync"
+  fi
+  grep -qF 'only when it resolved a conflict' "$f" \
+    || case_fail "harness-git-pull does not limit the workpad record to a conflict-resolving sync"
+  grep -qxF 'For every non-trivial task:' "$BASE/CLAUDE.md" || case_fail "CLAUDE.md task loop does not say 'For every non-trivial task:'"
+  for f in "$BASE/CLAUDE.md" "$BASE/.claude/skills/harness-intake/SKILL.md"; do
+    grep -qF '`Lane: tiny`' "$f" || case_fail "${f#"$BASE"/} does not tell tiny work to state 'Lane: tiny'"
+    grep -qF '### Tiny' "$f" || case_fail "${f#"$BASE"/} does not point at the tiny lane definition"
+  done
+  new_fixture fx
+  run bash "$fx/scripts/new-story.sh" US-903 fresh-probe
+  expect_rc 0 "new-story.sh US-903 fresh-probe"
+  run bash "$fx/scripts/new-story.sh" US-904 fresh-probe --high-risk
+  expect_rc 0 "new-story.sh US-904 fresh-probe --high-risk"
+  run bash "$fx/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (fresh normal and high-risk packets from the templates)"
 }
 
 # --- US-027: every packet rule of harness-check, after the one-pass rewrite ----------
@@ -6959,6 +6998,7 @@ ALL_CASES=(
   commit_lint_usage
   skills_call_scripts
   new_story_paths
+  templates_no_boilerplate
   harness_check_packet_rules
   open_deviation_entries_fail
   open_deviation_text_passes

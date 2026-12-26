@@ -45,11 +45,16 @@ then become the living contract that agents should update as the system evolves.
 
 ## Task Loop
 
-For every task:
+For every non-trivial task:
 
 1. Invoke the `harness-intake` skill. It classifies the request, selects the
    execution lane, and locates or proposes the story packet. Do not proceed
    to step 2 until the skill produces a cleared Intake Report.
+   - Trivial means work that fits the tiny lane as `docs/FEATURE_INTAKE.md` →
+     `### Tiny` defines it (low-risk docs, copy, names, or narrow edits).
+     State one line, `Lane: tiny`, and follow that lane's requirements
+     instead of loading the skill. When in doubt, it is not trivial: invoke
+     the skill.
 2. Identify whether the input is a new spec, spec slice, change request, new
    initiative, maintenance request, or harness improvement.
 3. Locate the affected product docs and story files.

@@ -10,14 +10,6 @@
 - [ ] Step 1
   - [ ] 1.1 Sub-step
 
-## Acceptance Criteria
-
-- [ ] Criterion 1 (mirrors story AC, checked off as verified)
-
-## Validation
-
-- [ ] `<command>` — <what it proves>
-
 ## Deviations
 
 Every departure from the approved plan that crosses an `[INVARIANT]` (see

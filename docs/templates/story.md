@@ -90,28 +90,12 @@ Choose proof that fits the kind of change: `docs/EVIDENCE.md`.
 
 ## Stop Conditions
 
-Stop and follow the Plan Deviation Protocol (`docs/HARNESS.md`) — record in the
-workpad `## Deviations`, do not silently work around — when any of these occur:
-
-- A planned interface, signature, dependency, or data model does not work as
-  specified and must change.
-- The implementation needs a file not in `## Declared Files`.
-- An acceptance criterion's proof method has to change.
-- The only way to make something pass is a workaround, `TODO`/`FIXME`/`HACK`,
-  or a suppressed warning / type error.
-- An architecture constraint must be bent.
+Extra stop conditions: none. (The usual ones are in `docs/HARNESS.md` →
+`### Plan Deviation Protocol`.)
 
 ## Harness Delta
 
 Document any harness updates made or proposed because of this story.
-
-## Workpad
-
-Execution state lives in `docs/stories/US-XXX.workpad.md`.
-`scripts/new-story.sh` creates it from `docs/templates/story.workpad.md` with
-this packet; the agent fills it in at the `todo → in_progress` transition and
-updates it throughout execution. Do not
-embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 

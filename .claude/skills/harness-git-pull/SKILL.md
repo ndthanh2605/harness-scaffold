@@ -2,11 +2,10 @@
 name: harness-git-pull
 description: >
   Sync the current branch with its upstream (and, on a non-default branch,
-  with the remote default branch) before editing, and record the result in
-  the story workpad sibling. Use instead of a plain git pull in this project
-  — this skill includes conflict resolution guidance and writes the sync
-  result (including HEAD SHA) to the workpad Notes section as required by the
-  harness. Invoke before starting or continuing any implementation work.
+  with the remote default branch) before editing. Use instead of a plain git
+  pull in this project — this skill includes conflict resolution guidance and
+  records a sync in the story workpad Notes only when it resolved a conflict.
+  Invoke before starting or continuing any implementation work.
 ---
 
 # Harness Git Pull
@@ -15,7 +14,8 @@ description: >
 
 Bring the current branch up to date before starting or continuing work,
 whichever branch the case uses (a feature branch, `main`, or staging).
-Record the sync result in the story workpad sibling.
+Record a sync in the story workpad sibling only when it resolved a conflict;
+git already keeps the commit a clean sync lands on.
 
 ## Inputs
 
@@ -81,17 +81,13 @@ Record the sync result in the story workpad sibling.
    - Run `git add <resolved-file>` for each resolved file.
    - Run `git merge --continue` (or `git rebase --continue`).
 
-5. Get the resulting HEAD short SHA:
-
-   ```bash
-   git rev-parse --short HEAD
-   ```
-
-6. Record the result:
-   - **Normal / high-risk lane:** in the **workpad sibling** Notes section:
+5. Record the sync only when step 4 resolved a conflict. A clean sync
+   records nothing.
+   - **Normal / high-risk lane:** in the **workpad sibling** Notes section,
+     naming the files and how each was resolved:
 
      ```
-     YYYY-MM-DD: Synced <branch> with <upstream>[ and <default>]. Result: clean | conflicts-resolved. HEAD: <short-sha>
+     YYYY-MM-DD: Synced <branch> with <upstream>[ and <default>]; resolved conflicts in <files>: <how>
      ```
 
      Do not edit the story packet for sync notes — keep the packet a stable
@@ -101,8 +97,8 @@ Record the sync result in the story workpad sibling.
 ## Output
 
 The current branch is up to date with its upstream and, off the default
-branch, with the remote default branch. The sync result and HEAD SHA are
-recorded.
+branch, with the remote default branch. A sync that resolved a conflict is
+recorded; a clean one is not.
 
 ## Related Skills
 

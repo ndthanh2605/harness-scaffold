@@ -82,7 +82,8 @@ Before writing any code or spec, read in this order:
 1. `CLAUDE.md` — the agent entrypoint. This is what every agent reads first.
 2. `docs/HARNESS.md` — the operating model: what the harness does, how work flows, the
    execution state machine, and the growth rule.
-3. `docs/FEATURE_INTAKE.md` — the gate every task passes through before implementation.
+3. `docs/FEATURE_INTAKE.md` — the gate every non-trivial task passes
+   through before implementation.
 
 This takes 10 minutes. It prevents the next 10 hours of confusion.
 

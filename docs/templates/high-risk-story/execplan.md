@@ -7,12 +7,6 @@ todo
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
 
-## Workpad
-
-Execution state lives in `docs/stories/US-XXX/workpad.md`.
-`scripts/new-story.sh` creates it from `docs/templates/high-risk-story/workpad.md`
-with this bundle; the agent fills it in at the `todo → in_progress` transition.
-
 ## Blocked By
 
 <!-- Optional. Stories that must be `done` on the main branch before this one
@@ -85,9 +79,5 @@ Pause for human confirmation if:
 - Validation requirements need to be weakened.
 - Architecture direction changes.
 
-Additionally, stop and follow the Plan Deviation Protocol (`docs/HARNESS.md`) —
-record in the workpad `## Deviations`, do not silently work around — when a
-planned interface/dependency/data model must change, the work needs a file not in
-`## Declared Files`, an AC's proof method must change, or the only way to pass is
-a workaround / suppressed warning.
+The usual stop conditions are in `docs/HARNESS.md` → `### Plan Deviation Protocol`.
 

@@ -1,12 +1,13 @@
 ---
 name: harness-intake
 description: >
-  Run the harness feature intake workflow before starting any task in this project.
-  Classifies the input, selects the execution lane, locates or proposes the story
-  packet, and confirms the agent is cleared to proceed. Invoke at the start of
-  every non-trivial task — before reading code, before planning, before any
-  implementation. Triggers on any user request that involves creating, changing,
-  or fixing something in the project.
+  Run the harness feature intake workflow before starting any non-trivial task
+  in this project. Classifies the input, selects the execution lane, locates or
+  proposes the story packet, and confirms the agent is cleared to proceed. Invoke
+  at the start of every non-trivial task — before reading code, before planning,
+  before any implementation. Triggers on any user request that involves creating,
+  changing, or fixing something in the project; tiny-lane work states
+  `Lane: tiny` instead.
 ---
 
 # Harness Intake
@@ -14,6 +15,11 @@ description: >
 This skill is **rigid**. Follow every step in order. Do not skip steps because
 the task seems obvious. The intake process is the harness's primary defence
 against scope drift and misclassified risk.
+
+Trivial work does not load this skill: work that fits the tiny lane as
+`docs/FEATURE_INTAKE.md` → `### Tiny` defines it states one line, `Lane: tiny`,
+and follows that lane's requirements. When in doubt, it is not trivial: run
+every step below.
 
 ---
 
