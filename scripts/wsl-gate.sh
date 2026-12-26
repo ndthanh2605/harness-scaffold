@@ -14,8 +14,9 @@
 # change: staged, unstaged, deleted, and untracked files that are not ignored.
 # It lives on WSL's own file system and is deleted afterwards.
 #
-# This does not replace the Git Bash run: CRLF, cygpath and NTFS behaviour are
-# only proved on Windows.
+# Here it is the push gate (docs/ROADMAP.md, Resume Checklist step 1). The full
+# Git Bash run still happens once at phase close, and Linux CI on every push:
+# CRLF, cygpath and NTFS behaviour are only proved on Windows.
 #
 # Env:
 #   WSL_GATE_DISTRO=<name>  run in this distro (default: WSL's default distro)

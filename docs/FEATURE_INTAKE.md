@@ -93,13 +93,21 @@ Use when all of these hold at intake:
 - 0 risk flags and no hard gate.
 - The story is a normal-lane packet that already exists; high-risk work is never
   auto.
-- The work leaves `.harness/` and `CLAUDE.md` alone and touches no L3 category
-  (`docs/HARNESS.md` → `**Enforcement.**`).
+- The work touches no L3 category (`docs/HARNESS.md` → `**Enforcement.**`) and
+  none of the files that hold the lane's own checks: `.harness/`, `CLAUDE.md`,
+  `.claude/skills/`, any script a rung or gate runs (`scripts/validate.sh`,
+  `scripts/harness-check.sh`, the source of the deviation scan, and the like),
+  `docs/HARNESS.md`, `docs/FEATURE_INTAKE.md`, or CI config.
 - `.harness/deviation-scan` (L1) is enabled.
 
+This list is the one place that says when a story may be auto; other docs
+point here.
+
 Requirements: everything the normal lane asks, then the end-of-story checks in
-`docs/HARNESS.md` → `### State Machine`, **Auto lane**. If one fails, the story
-drops to the normal lane and stops at `human_review` for the human.
+`docs/HARNESS.md` → `### State Machine`, **Auto lane**. At `todo →
+in_progress` intake writes `Lane: auto` in the workpad Notes; the packet's
+`## Lane` stays `normal`. If a check fails, the story drops to the normal lane
+and stops at `human_review` for the human.
 
 ## Risk Checklist
 

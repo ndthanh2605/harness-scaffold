@@ -40,7 +40,9 @@ another session at the human's request and landed after a supervise pass. The tw
    replaces `bash scripts/validate.sh quick` in step 2 of `harness-git-push`
    (the deviation scan still runs there). The full Git Bash
    `bash scripts/validate.sh quick` runs once when a phase closes, before the
-   phase is ticked; Linux CI keeps running on every push. When WSL does not
+   phase is ticked; Linux CI keeps running on every push. Those two runs also
+   cover any check the WSL run skips (it prints `skipped` when the distro lacks
+   shellcheck). When WSL does not
    start (`wsl-gate.sh` exits 2), the push gate falls back to the Git Bash run.
 2. Read this file, then the newest story workpad
    (`docs/stories/US-097-narrow-autonomous-lane/workpad.md` at the time

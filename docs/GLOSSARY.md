@@ -42,7 +42,7 @@ it by a pull request that the host merges, for a protected main branch.
 
 ## Auto Lane
 
-A normal-lane story with 0 risk flags and no hard gate that the agent lands
-without a human approval, after a green quick rung, a clean independent
-supervise pass and a gardener diff sweep with nits only. Off unless
-`.harness/auto-lane` holds `on`, a file only a human writes.
+A normal-lane story that the agent lands without a human approval, when the
+end-of-story checks stand in for it. Off unless `.harness/auto-lane` holds
+`on`, a file only a human writes. Which stories qualify: `docs/FEATURE_INTAKE.md`
+→ Lanes, Auto.

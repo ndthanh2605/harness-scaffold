@@ -46,10 +46,12 @@ impossible to reintroduce, without growing the prose rulebook.
 
 Record the mode, range, and HEAD short SHA at the top of the report.
 An auto-lane story (`docs/HARNESS.md` → `### State Machine`, **Auto lane**)
-runs `diff <main branch>` over its own range before `merging`: the report goes
-in the story's workpad, any ledger rows go in the story's next commit, and
-`Last sweep` does not move. Mark each finding `nit` or not; one that is not a
-nit stops the story at `human_review`.
+runs `diff <main branch>` over its own range before `merging`, in a fresh
+subagent as `harness-supervise` does, never in the implementing agent's
+context. That subagent marks each finding `nit` or not; one that is not a nit
+stops the story at `human_review`. The report goes in the story's workpad, any
+ledger rows go in the story's last commit (workpad and ledger only), and
+`Last sweep` does not move.
 For `audit`, follow `references/audit.md` instead of Steps 2–7; it reuses
 Steps 3–5 for classification, counting, and placement.
 

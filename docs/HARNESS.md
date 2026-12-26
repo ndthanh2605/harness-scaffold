@@ -189,7 +189,7 @@ above:
 | Transition | PR mode |
 |---|---|
 | `todo` → `in_progress` | `story-worktree.sh start <ID> <slug>` creates the story branch from the main branch before the packet exists; `new-story.sh` writes the packet in the worktree, and it is committed on the story branch. The ID is the story's key in the team's tracker (`PROJ-123`), or one the human gives, never the next local number: the tracker keeps it unique, and the duplicate-ID check of `harness-check.sh` still fails a clash. `start` checks `## Blocked By` only for a packet already on the main branch. |
-| `in_progress` → `human_review` | `harness-supervise` runs on the story branch. Then one close-out commit, the last before review, sets the packet's status to `done`, completes Evidence, updates the test matrix row and closes any backlog or roadmap item the story finishes. `harness-git-push` pushes the story branch and opens the pull request, with the supervise report in its body. The pull request review is the human review. |
+| `in_progress` → `human_review` | First one close-out commit sets the packet's status to `done`, completes Evidence, updates the test matrix row and closes any backlog or roadmap item the story finishes. Then `harness-supervise` runs on the story branch, so its report covers that Evidence. Then `harness-git-push` pushes the story branch and opens the pull request, with the supervise report in its body. The pull request review is the human review. |
 | `human_review` → `rework` → `in_progress` | Changes requested on the pull request. Fixes are pushed to the same branch, which takes in a newer main branch by merge, never by rebase: it is shared once pushed. |
 | `human_review` → `merging` | The pull request is approved on the host. |
 | `merging` → `done` | The host merges the pull request; the agent never merges it. Then `story-worktree.sh remove` deletes the worktree and branch, also after a squash or rebase merge. |
@@ -204,28 +204,38 @@ request closed without a merge leaves nothing on the main branch.
 **Auto lane.** A repository opts in with the one-line file `.harness/auto-lane`
 holding `on`; no file, or anything else, is off, the table above unchanged.
 Only a human writes the file. For a story intake put in the auto lane
-(`docs/FEATURE_INTAKE.md` → Lanes, Auto), the agent itself moves `human_review →
-merging` when every check below holds, and records each with its proof in the
-workpad Notes in place of the human's approval:
+(`docs/FEATURE_INTAKE.md` → Lanes, Auto; intake wrote `Lane: auto` in the
+workpad Notes), the agent itself moves `human_review → merging` when every
+check below holds, and records each with its proof in the workpad Notes in
+place of the human's approval:
 
 1. The intake conditions still hold over the story's whole range: 0 risk flags,
-   no hard gate, nothing under `.harness/` or in `CLAUDE.md` changed.
-2. `.harness/deviation-scan` passes: Declared Files respected, no unmarked
-   workaround. The workpad records no deviation; ratifying one is a human's
-   call, so any deviation ends the auto lane.
+   no hard gate, no L3 category, and none of the files the Auto conditions in
+   `docs/FEATURE_INTAKE.md` exclude changed.
+2. `.harness/deviation-scan` passes without printing `skip` (a skip checked
+   nothing): no new source file outside Declared Files, no unmarked workaround
+   (`harness-supervise` checks the rest of Declared Files). The workpad records
+   no deviation; ratifying one is a human's call, so any deviation ends the
+   auto lane.
 3. `bash scripts/validate.sh quick` is green on the story's last commit.
-4. `harness-supervise` ran independently and its report is clean: "Needs your
-   decision" reads `none` and the report does not start `Not independent`.
-5. `harness-gardener diff <main branch>` over the story's range is recorded in
-   the workpad, and every finding in it is a nit (wording, layout or a name, no
-   effect on behaviour or proof). Nits are recorded, not fixed: a fix changes
-   the range after the supervise pass.
+4. `harness-supervise` ran independently and its report is clean: every item
+   under "Needs your decision" reads `none`, and the report does not start
+   `Not independent`.
+5. `harness-gardener diff <main branch>` over the story's range ran in a fresh
+   subagent, as supervise does, and its report is recorded in the workpad. That
+   subagent marks each finding a nit (wording, layout or a name, no effect on
+   behaviour or proof) or not, and every finding must be a nit. Nits are
+   recorded, not fixed: a fix changes the range after the supervise pass.
 
-Then ff mode lands the story as above (`harness-git-push`). PR mode makes the
-close-out commit with these records and opens the pull request with the
-supervise and gardener reports in its body; the host merges it when its own
-rules (required checks, and any review it still requires) pass. The agent never
-merges, approves or turns on auto-merge. When any check fails, the agent writes
+The records commit comes last: it holds only the workpad and any
+`docs/GARDEN_LEDGER.md` rows, and those two files need not be in Declared
+Files. Then ff mode lands the story as above (`harness-git-push`). PR mode runs
+the checks after its close-out commit (Git mode table above), makes the records
+commit, and opens the pull request with the supervise and gardener reports in
+its body; that is all the lane adds in PR mode. Branch protection alone never
+merges: a human does, or an auto-merge or merge queue a human set up, once the
+host's rules (required checks, and any review it still requires) pass. The
+agent never merges, approves or turns on auto-merge. When any check fails, the agent writes
 `Auto lane: dropped — <check>` in the workpad Notes and the story stops at
 `human_review` for the human, in the normal lane from then on.
 

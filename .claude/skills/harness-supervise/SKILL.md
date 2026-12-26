@@ -171,8 +171,9 @@ never marks a backlog item `implemented` — that remains the human's call,
 informed by this report. Its only file write is the Step 7 ledger rows.
 
 In the auto lane (`docs/HARNESS.md` → `### State Machine`, **Auto lane**) the
-implementing agent reads a clean report as one of its checks: "Needs your
-decision" reads `none` and the report does not start `Not independent`. Write
+implementing agent reads a clean report as one of its checks: every item under
+"Needs your decision" reads `none`, and the report does not start `Not
+independent`. Write
 the report the same way for every lane; never soften an item so that a story
 stays in the auto lane.
 

@@ -11,6 +11,9 @@ todo
 
 tiny | normal | high-risk
 
+<!-- An auto-lane story keeps normal here: intake writes `Lane: auto` in the
+     workpad Notes (docs/FEATURE_INTAKE.md → Lanes, Auto). -->
+
 ## Blocked By
 
 <!-- Optional. Stories that must be `done` on the main branch before this one

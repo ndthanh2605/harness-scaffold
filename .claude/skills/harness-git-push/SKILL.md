@@ -43,9 +43,11 @@ the two the repository uses.
    faster equivalent of the quick rung for this machine, such as the same rung
    run inside WSL on Windows, that command may replace the first line. It must
    run the same rung and fail closed: a rung that never started is not a pass.
-   The full `bash scripts/validate.sh quick` then still runs where those
-   instructions say (for example once per phase, and in CI). Without such an
-   instruction, run the block above as written.
+   It is equivalent only if it skips no check the quick rung runs here (a run
+   that prints `skipped` is not), or if those instructions name where the
+   skipped checks run. The instructions must also name where the full
+   `bash scripts/validate.sh quick` still runs (for example once per phase, and
+   in CI). Without all of that, run the block above as written.
 
 3. **Find the range.** Compare against the branch's upstream, or against the
    remote default branch when the branch has never been pushed:
@@ -82,7 +84,8 @@ the two the repository uses.
    ```
 
    On a `story/*` branch, push only after the human approved the story
-   (`merging`), and push to the default branch, not to the story branch:
+   (`merging`), or the auto-lane checks stood in for that approval
+   (`docs/HARNESS.md` → Auto lane), and push to the default branch, not to the story branch:
 
    ```bash
    DEFAULT="$(git symbolic-ref --short refs/remotes/origin/HEAD)"   # e.g. origin/main
@@ -112,16 +115,20 @@ pull request that the host merges (`docs/HARNESS.md` → `### State Machine`,
 **Git mode**). Run this at `in_progress → human_review`, once the story is
 ready for review:
 
-1. Run `harness-supervise` on the story branch and fix what it finds.
-
-2. **Close-out commit** (`harness-git-commit`), the last commit before review:
-   set the packet's `## Status` to `done`; complete `## Evidence` with the
-   validation results and the line
+1. **Close-out commit** (`harness-git-commit`), first: set the packet's
+   `## Status` to `done`; complete `## Evidence` with the validation results
+   and the line
    `Landed: by the merge of the pull request from story/<ID>-<slug>.`;
    update the story's `docs/TEST_MATRIX.md` row; close any backlog or roadmap
    item the story finishes. The merge carries them all to the main branch at
    once, so it never reads `done` before the story lands. Until the merge, the
    pull request's state is the story's state.
+
+2. Run `harness-supervise` on the story branch, after the close-out, so its
+   report covers the Evidence. Fix what it finds in new commits (update the
+   close-out's Evidence if the proof changed) and run it again. An auto-lane
+   story then runs its other checks and makes its records commit
+   (`docs/HARNESS.md` → Auto lane).
 
 3. Run steps 1 to 4 above: clean tree, gate, range, secret scan. Before the
    first push the range is against the remote default branch.
@@ -135,12 +142,16 @@ ready for review:
    Never add `--force`. If the push is rejected, someone else pushed to the
    branch: merge it (`git pull --no-rebase`), then return to step 3.
 
-5. Open the pull request, unless one is already open for the branch:
+5. Open the pull request, unless one is already OPEN for the branch (a closed
+   or merged one does not count: open a new one):
 
    ```bash
    DEFAULT="$(git symbolic-ref --short refs/remotes/origin/HEAD)"   # e.g. origin/main
-   gh pr view --json url --jq .url \
-     || gh pr create --base "${DEFAULT#origin/}" --title "<type>(<ID>): <summary>" --body-file <file>
+   if [ "$(gh pr view --json state --jq .state 2>/dev/null)" = OPEN ]; then
+     gh pr view --json url --jq .url
+   else
+     gh pr create --base "${DEFAULT#origin/}" --title "<type>(<ID>): <summary>" --body-file <file>
+   fi
    ```
 
    The body holds the story ID and packet path, your summary of the change,
@@ -151,9 +162,10 @@ ready for review:
    request is the record of the push, so nothing more is committed for it.
 
 6. **Rework** (changes requested on the pull request): commit the fixes on the
-   same branch, keep the close-out of step 2 (update Evidence if the proof
+   same branch, keep the close-out of step 1 (update Evidence if the proof
    changed), run steps 3 and 4 again, and answer on the pull request. To take
-   in a newer main branch, merge it (`git merge "$DEFAULT"`); never rebase a
+   in a newer main branch, fetch and merge it (`git fetch origin`, then
+   `git merge "$DEFAULT"`, with `DEFAULT` set as in step 5); never rebase a
    pushed story branch, which would need a force push. This replaces the
    rebase that `harness-git-pull` step 3 does on a story branch.
 

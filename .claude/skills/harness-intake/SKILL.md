@@ -75,7 +75,9 @@ change does narrow it, to the normal lane: see "What narrows the scope" in
 **Auto** applies only when `.harness/auto-lane` holds `on`, the count is 0, no
 hard gate applies, the story is an existing normal-lane packet, and the
 conditions under "Auto" in `docs/FEATURE_INTAKE.md` → Lanes hold. Otherwise
-choose as above; never pick auto because the work looks easy.
+choose as above; never pick auto because the work looks easy. The packet's
+`## Lane` stays `normal`; at `todo → in_progress` write `Lane: auto` in the
+workpad Notes, so the lane outlives this session.
 
 ---
 
@@ -92,40 +94,17 @@ Search `docs/stories/` for an existing story that covers this request.
 - **Already done:** if the code or a `done` story already does what is asked,
   create nothing: show the facts and ask what, if anything, should change.
 
-In PR mode (`.harness/git-mode` holds `pr`), a new packet's ID is the story's
-key in the team's tracker (`PROJ-123`), or the one the human gives; never
-propose the next local number. When the request names no key, the ID is an
-open decision for the round below.
-
-Before you propose a new packet or fill in a draft one, settle its open decisions:
-
-1. List the decisions the packet needs that the request and the docs leave open:
-   scope, behavior, proof, the files it may touch.
-2. Look up facts (what a file says, what the code does, what past stories did)
-   yourself. Do not ask the human for them.
-3. Ask the human the open decisions whose prerequisites are settled, all in one
-   numbered round, each with your recommended answer and a one-line reason.
-4. Apply the answers and repeat for the decisions they unblock until none is open.
-
-Skip the round when nothing is open. The questions add no lane, gate or risk
-rule; if an answer changes the scope, run Step 3 again on the new scope.
+Before you propose a new packet or fill in a draft one, settle its open
+decisions with the round in `references/open-decisions.md` (it also says how
+PR mode picks a new packet's ID). Skip it when nothing is open.
 
 ---
 
 ## Step 5 — Check scope against the no-speculative-scaffolding rule
 
-Confirm the request does not violate this rule:
-
-> Do not add new application source folders, platform shells, package
-> scripts, CI, test runner config, or infrastructure speculatively. Add them
-> only when the current story explicitly calls for them — regardless of how
-> much application code already exists elsewhere in the repository.
-
-This is about not adding *unrequested* structure, not about assuming the
-repository is empty. A repository with substantial existing implementation
-still follows this rule for anything new.
-
-If the request would violate this, surface it explicitly before proceeding.
+Confirm the request adds no structure the story does not call for: the
+no-speculative-scaffolding rule in `CLAUDE.md`, which holds however much
+code the repository already has. If it would, say so before proceeding.
 
 ---
 
@@ -188,18 +167,9 @@ pstack-routing.md` maps a small, named set of harness-workflow moments to
 specific `pstack` skills — soft and optional throughout; every harness
 behavior works correctly without it.
 
-At the `in_progress → human_review` transition, invoke `harness-supervise`
-(a fresh, no-shared-context invocation) before presenting the work to the
-human (no PR is required — the agent presents commits/diff/summary in chat;
-see `docs/HARNESS.md` → `### State Machine`) — it mechanizes the L2
-enforcement tier (see
-`principle-enforcement-tiers`) by independently re-verifying Declared Files,
-Deviations, Validation, and Evidence, and reports what still needs a human
-decision rather than approving on your behalf. In PR mode the review is the
-pull request: `harness-git-push` (PR Mode) puts the supervise report in its
-body. In the auto lane the agent moves on to `merging` itself only after the
-checks under **Auto lane** in `docs/HARNESS.md` → `### State Machine`; any
-failed check stops the story at `human_review` as usual.
+At `in_progress → human_review`, invoke `harness-supervise` (fresh context)
+before presenting the work; that gate, its PR-mode order and the auto-lane
+checks are in `docs/HARNESS.md` → `### State Machine`.
 
 ---
 

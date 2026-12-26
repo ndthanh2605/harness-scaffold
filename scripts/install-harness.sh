@@ -1307,6 +1307,7 @@ while IFS= read -r line; do
 done <<'EOF'
 .claude/skills/harness-intake/SKILL.md
 .claude/skills/harness-intake/references/pstack-routing.md
+.claude/skills/harness-intake/references/open-decisions.md
 .claude/skills/harness-git-commit/SKILL.md
 .claude/skills/harness-git-push/SKILL.md
 .claude/skills/harness-git-pull/SKILL.md

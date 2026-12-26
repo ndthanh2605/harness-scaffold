@@ -426,9 +426,10 @@ Then, per story (`docs/HARNESS.md` → `### State Machine`, **Git mode**):
 - `story-worktree.sh start <ID> <slug>` makes the story branch before the
   packet exists; the agent writes the packet in that worktree and commits it on
   the story branch.
-- When the story is ready for review, the agent runs `harness-supervise`, makes
-  one close-out commit (status `done`, Evidence, test matrix, any backlog or
-  roadmap close-out), pushes the story branch and opens the pull request with
+- When the story is ready for review, the agent first makes one close-out
+  commit (status `done`, Evidence, test matrix, any backlog or roadmap
+  close-out), then runs `harness-supervise` so its report covers that
+  Evidence, then pushes the story branch and opens the pull request with
   `gh pr create`, the supervise report in its body. Without `gh` it gives you
   the branch and the body to open the pull request yourself.
 - The pull request review is the human review. Requested changes are pushed to
@@ -458,15 +459,17 @@ Machine`, **Auto lane**). It is off until you turn it on, and only you should:
    git add .harness/auto-lane
    ```
 
-A story stays in the lane only while it has 0 risk flags and no hard gate,
-leaves `.harness/` and `CLAUDE.md` alone, records no deviation, passes the
-quick rung and the deviation scan, gets a clean independent `harness-supervise`
-report, and gets a `harness-gardener diff` sweep over its range with nothing
-but nits. The workpad records each of these. Anything else stops the story at
-`human_review` as before. In PR mode the agent still only opens the pull
-request; whether the host merges it without a review is your branch protection
-setting. Delete the file, or write anything other than `on`, to turn the lane
-off.
+Which stories may enter the lane is listed once, under Auto in
+`docs/FEATURE_INTAKE.md` → Lanes; the checks that keep a story in it are listed
+under **Auto lane** in `docs/HARNESS.md` → `### State Machine`. The workpad
+records each check, and any failed check stops the story at `human_review` as
+before.
+
+In PR mode the lane only adds the supervise and gardener reports to the pull
+request body; the agent still only opens the pull request. Branch protection
+never merges anything by itself: you do, or an auto-merge or merge queue that
+you turn on. The agent may not turn on auto-merge. Delete the file, or write
+anything other than `on`, to turn the lane off.
 
 ---
 
