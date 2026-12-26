@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -164,3 +164,5 @@ embed execution state in this packet — keep the packet a stable contract.
   100 story packet(s) validated, no violations".
 - Not run here: the full `scripts/validate.sh quick` (the orchestrator's final
   pass).
+- Independent `harness-supervise`: not clean on d4d17cf (the evidence check's unanchored epic match read the `E1` inside `CODE1-5` as an epic); fixed in 5a335a6 (case `story_id_tracker_keys_epic_row`); re-check clean. Widening the shape was decided by the human (2026-12-26); `human_review → merging` approved by the orchestrator after the clean pass, under the user's go-ahead.
+- Orchestrator final pass: Git Bash `validate.sh quick` on 5c593a9: 199 passed, 5 n/a, shellcheck clean; `bash scripts/wsl-gate.sh quick` on 5d2a98f: 192 passed, 12 n/a; pushed bf52742..5d2a98f; Linux CI run 51922853916: 202 passed, 2 n/a.

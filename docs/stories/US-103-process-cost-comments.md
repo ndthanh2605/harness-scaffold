@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -139,3 +139,5 @@ embed execution state in this packet — keep the packet a stable contract.
   each with red-before; see the workpad `## Supervise fixes (2026-12-26)`.
 - Not run: the full `validate.sh quick` (the orchestrator's final pass), so the
   full-run message trace for the new `viol` message is unproved here.
+- Independent `harness-supervise`: not clean on b58f315 (two restating comments left; the rule matched `${#`); fixed in 345468d; re-check clean. `human_review → merging` approved by the orchestrator under the user's go-ahead.
+- Orchestrator final pass: Git Bash `validate.sh quick` on 5c593a9: 199 passed, 5 n/a, shellcheck clean; `bash scripts/wsl-gate.sh quick` on 5d2a98f: 192 passed, 12 n/a; pushed bf52742..5d2a98f; Linux CI run 51922853916: 202 passed, 2 n/a.

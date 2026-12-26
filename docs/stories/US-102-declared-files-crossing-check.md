@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -202,3 +202,5 @@ Optional: when text cannot carry the proof (a visual or device check), keep the
 files in a `US-102-artifacts/` folder next to this story and link them by
 relative path. For a repo with a UI, copy `docs/templates/feature-map.md` to
 `docs/product/features/` to record how to drive each feature.
+- Independent `harness-supervise`: not clean three times (9ab4caf: renames, artifacts, fail-open, upstream commits, lower-case epics; 496fd19: silent pass when every commit is on the remote, exit 1 for could-not-run; 5c593a9: exit 2 hid real findings); fixed in 496fd19, bea8ee6 (Linux CRLF step), 5c593a9 and 5d2a98f (orchestrator, red before: "expected exit 1, got 2"). Subject-based attribution and rename-as-new-path were decided by the orchestrator. `human_review → merging` approved by the orchestrator under the user's go-ahead.
+- Orchestrator final pass: Git Bash `validate.sh quick` on 5c593a9: 199 passed, 5 n/a, shellcheck clean; `bash scripts/wsl-gate.sh quick` on 5d2a98f: 192 passed, 12 n/a; pushed bf52742..5d2a98f; Linux CI run 51922853916: 202 passed, 2 n/a.

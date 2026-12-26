@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -149,8 +149,9 @@ embed execution state in this packet — keep the packet a stable contract.
   `packet_listers_agree`, `script_conventions`, `script_conventions_more`
   (`doctor_in_terminal`: not applicable on this machine).
 - `bash scripts/harness-check.sh` → `ok: harness-check passed`.
-- `scripts/validate.sh quick` not run here: the orchestrator runs it once.
 - Supervise fixes: `doctor_optin_by_structure` red by mutation (subfolder
   branch removed) and green after; `optin_settings_documented` red before the
   `.harness/README.md` fix (`.harness/deviation-scan`, `.harness/auto-lane`
   undocumented) and green after; details in the workpad.
+- Independent `harness-supervise`: not clean on ca42f1b (subfolder branch untested; the shape rule hid `.harness/` name typos); fixed in 24c9b6a (case `optin_settings_documented`, harness repository only) and e062e42 (prefix typo); re-check clean after e062e42. `human_review → merging` approved by the orchestrator under the user's go-ahead.
+- Orchestrator final pass: Git Bash `validate.sh quick` on 5c593a9: 199 passed, 5 n/a, shellcheck clean; `bash scripts/wsl-gate.sh quick` on 5d2a98f: 192 passed, 12 n/a; pushed bf52742..5d2a98f; Linux CI run 51922853916: 202 passed, 2 n/a.

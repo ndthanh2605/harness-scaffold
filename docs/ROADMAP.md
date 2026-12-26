@@ -10,7 +10,10 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-26, Phase 21 complete: US-094 to US-097 landed in parallel
+Last updated: 2026-12-26, the four backfill proposals done (US-100 to US-103,
+human-approved; tracker-key shape widened by the human's decision): built by
+parallel agents, each through an independent supervise pass until clean; Git
+Bash quick 199 passed, Linux CI run 51922853916 green. Before that, Phase 21 complete: US-094 to US-097 landed in parallel
 by an orchestrator in speed mode (Git Bash quick on the combined tree, fixes in
 a984fcc, Linux CI run 51895626266 green; per-story independent review and
 red-before proofs skipped). The backfill the same day (independent supervise
@@ -58,18 +61,16 @@ another session at the human's request and landed after a supervise pass. The tw
    story's range and update `docs/GARDEN_LEDGER.md`.
 5. Update this file: tick the item, move `Last updated`.
 
-## Next up (set 2026-12-26, after Phase 21)
+## Next up (set 2026-12-26, after US-100 to US-103)
 
-Phase 21 and its backfill (US-098, US-099) are complete. The Phase 5
-precondition was rechecked in the backfill (gardener sweep 4093cca..6ec8146,
-US-097 workpad): not met on 2026-12-26, because a final-pass fix crossed
-Declared Files without a deviation (now ratified) and two ledger rows reached
-promotion. Before a repository opts in to the auto lane (`.harness/auto-lane`),
-the next stories should run clean through supervise and a sweep. Next: the
-human's decision on "Tracker Keys With Digits or Underscores Are Refused" (L3),
-then pilot one team repository read-only (`harness-doctor`, `harness-gardener
-audit`), as Phase 21 says. Four backlog items from the backfill wait as
-`proposed`.
+Phase 21, its backfill (US-098, US-099) and the four backfill proposals
+(US-100 to US-103) are complete. The Phase 5 precondition stays not met on
+2026-12-26 (see the US-097 workpad); every story of this round needed at least
+one fix after its first supervise pass. Next: pilot one team repository
+read-only (`harness-doctor`, `harness-gardener audit`), as Phase 21 says, and a
+gardener sweep over bf52742..HEAD. This repository has no
+`.harness/deviation-scan` yet, so the new Declared Files check (Check 3) does
+not gate its own pushes until the hook is copied from the `.example`.
 
 Waiting for the human to accept before they get a story: the three 2026-12-26
 proposals listed at the end of Phase 21. "Detect Justification Comments" stays
@@ -705,6 +706,18 @@ became its own story, US-095, so PR mode is US-096 and the autonomous lane US-09
 - [x] **US-099 Auto-lane, PR-mode and push-gate text fixes** (normal, from the
   backfill). One list of auto entry conditions, gardener in a fresh subagent,
   close-out before supervise in PR mode, harness-intake back under budget.
+- [x] **US-100 Story-ID shape takes tracker keys** (normal; widening decided by
+  the human 2026-12-26). `[A-Za-z][A-Za-z0-9_]*-[0-9]+` in `lp_id_shape` and
+  every checked copy; a matrix row's epic matches only as a whole token.
+- [x] **US-101 harness-doctor opt-in paths by shape** (normal). An extensionless
+  `.harness/<name>` is opt-in; typos are caught in this repository by
+  `optin_settings_documented` against `.harness/README.md`.
+- [x] **US-102 Story commits outside Declared Files fail the deviation-scan**
+  (normal). Check 3 of `.harness/deviation-scan.example`; commits are found by
+  the story ID in the subject; renames count as their new path.
+- [x] **US-103 Process-cost comments pruned** (normal). The `$(exec git ...)`
+  idiom is stated once in `scripts/README.md`; `tests/script-conventions.sh`
+  flags comments that restate it.
 
 Proposed in the same review, waiting for the human to accept: "Story Templates
 Copy Boilerplate Into Every Packet", "Docs Restate Script Behaviour, and the Rung
