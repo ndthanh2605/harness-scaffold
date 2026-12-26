@@ -167,7 +167,8 @@ done
 # A path in backticks that starts at a top folder of the install, or a
 # `references/...` path of the skill's own folder. Placeholders (<ID>, *, ...)
 # are not paths. Files the project opts into are not required: a rung hook
-# (copied from its .example) and the scout hook.
+# (copied from its .example), the scout hook, and the one-line settings a human
+# writes (.harness/git-mode, .harness/auto-lane).
 skill_files=()
 for f in .claude/skills/*/SKILL.md .claude/skills/*/references/*.md; do
   [ -f "$f" ] && skill_files+=("$f")
@@ -184,7 +185,7 @@ if [ "${#skill_files[@]}" -gt 0 ]; then
     # A folder (trailing /) is the project's to create, e.g. docs/stories/epics/;
     # the installer restores files only.
     case "$target" in */) continue ;; esac
-    case "$target" in scripts/scout-hook.sh|scripts/scout-enrich.py) continue ;; esac
+    case "$target" in scripts/scout-hook.sh|scripts/scout-enrich.py|.harness/git-mode|.harness/auto-lane) continue ;; esac
     problem "$f names '$path', which does not exist — restore it (install-harness.sh --update brings back a managed file), or fix the skill"
   done < <(awk '
     { sub(/\r$/, ""); line = $0

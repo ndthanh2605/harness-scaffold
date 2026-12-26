@@ -3546,7 +3546,7 @@ entries: 1, open: 1, unknown: 0" "--story E07-US-007"
   # The epic is an uppercase E only, the shape of every epic folder.
   dv "$d" --story e08-US-007
   expect_rc 2 "--story e08-US-007 (lowercase epic)"
-  [[ "$ERR" == *"must look like US-007 or E07-US-007"* ]] || case_fail "--story e08-US-007: expected the ID-shape message, got: $ERR"
+  expect_out "must look like US-007 or E07-US-007" "--story e08-US-007 (the ID-shape message)"
   dv "$d" --story E09-US-007
   expect_out "no entry matches" "--story E09-US-007"
   n="$(grep -c '^US-007 ' <<< "$OUT" || true)"
