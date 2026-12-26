@@ -131,6 +131,29 @@ Independent pass (harness-supervise, fresh agent) on d4d17cf, base 24c9b6a.
 - L3: the shape widening itself was the human's decision (2026-12-26); nothing
   else touches an L3 category.
 
+### Re-check (2026-12-26)
+
+Fix 5a335a6 (whole-token epic rule, `scripts/harness-check.sh` evidence awk),
+re-checked independently.
+
+- Probes of the new filter (awk, story US-901 in epic E07): `E07 US-901`,
+  `E07-US-901`, `(E07) US-901`, `E07/US-901`, `US-901` and
+  `US-901 (E12-34)` find the row; `E12 US-901`, `E12-US-901`, `(E12) US-901`,
+  `E12/US-901`, `E12:US-901` skip it. Keys in epic E07: `CODE1-5`, `E2E-3`,
+  `E12-34`, `E1-2`, `E5_A-1` find their row bare or as `E07-<key>`, and skip
+  `E12-<key>`. A top-level `E12-34` finds `E12-34 (key)`. `E7` and `E070` for
+  E07 skip, as before the fix.
+- `story_id_tracker_keys_epic_row` proves it: with `harness-check.sh` of
+  9ab4caf it fails at "CODE1-5's row renewed"; with 5a335a6 it passes, and
+  `E02-US-6` still leaves US-6 warned.
+- Rerun: `TESTS_ONLY="<every evidence_*, status_gate_*, story_id_* case>" bash
+  tests/run.sh`: all 21 case(s) passed. `shellcheck scripts/harness-check.sh
+  tests/run.sh`: clean.
+- Note, not a defect: since this story's `_` boundary, a row spelled
+  `E07_US-901` no longer names US-901 (the `_` joins it to the token); no
+  matrix uses that spelling.
+- Result: clean; `epic-token-inside-key` fixed.
+
 ## Supervise fixes (2026-12-26)
 
 - `epic-token-inside-key` (LOW): the evidence check's epic filter matched an
