@@ -86,9 +86,12 @@ Not a rung: a one-line setting that says how a story lands on the main branch.
 | no file, or `ff` | Push to the main branch: the packet first, then the story branch as a fast-forward. The default. |
 | `pr` | The host protects the main branch: the packet travels on the story branch, and the story lands by a pull request that the host merges. Story IDs come from the team's tracker (`PROJ-123`). |
 
-Blanks and line endings around the word are ignored. Any other content makes
+Blanks and line endings around the word are ignored, and so is a UTF-8 BOM
+before it; a blank inside it is not. Any other content makes
 `scripts/new-story.sh` and `scripts/story-worktree.sh` refuse, naming the two
-values, so a typo never falls back to the other flow. To use PR mode:
+values, so a typo never falls back to the other flow. A file saved as UTF-16
+(PowerShell 5.1's default for `>` and `Out-File`) is refused by name: save it
+as UTF-8 or ASCII. To use PR mode:
 
 ```bash
 printf 'pr\n' > .harness/git-mode

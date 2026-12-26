@@ -112,7 +112,8 @@ case "$0" in */*) CDPATH='' cd -- "${0%/*}/.." ;; *) cd .. ;; esac
 
 # The workpads, by the rule every harness script shares, in byte order: the
 # root first, then each epic. --ids adds each one's story ID and epic, which
-# the awk reads from DV_IDS instead of parsing the path.
+# the awk reads from its stdin instead of parsing the path: not from an
+# environment variable, which Linux caps at 128 KiB (E2BIG, ~1,600 workpads).
 listed="$(bash scripts/list-packets.sh --workpads --ids)" || {
   printf 'deviations.sh: could not list the workpads with scripts/list-packets.sh — restore it from the harness (install-harness.sh --update)\n' >&2
   exit 2
@@ -127,7 +128,7 @@ if [ "${#files[@]}" -eq 0 ]; then
 fi
 
 # The last command: exec saves the fork, and the exit code of awk is the script's.
-export DV_STATUS="$status" DV_STORY="$story" DV_INV="$inv" DV_WANTEPIC="$wantepic" DV_IDS="$listed"
+export DV_STATUS="$status" DV_STORY="$story" DV_INV="$inv" DV_WANTEPIC="$wantepic"
 exec awk '
 # The visible part of a line: everything outside <!-- ... --> (the comment
 # state is kept in inc across lines). A <!-- after an odd number of backticks
@@ -236,9 +237,9 @@ BEGIN {
   fstory = tolower(ENVIRON["DV_STORY"])
   finv = tolower(ENVIRON["DV_INV"])
   wantepic = (ENVIRON["DV_WANTEPIC"] == 1)
-  dv_n = split(ENVIRON["DV_IDS"], dv_rows, "\n")
-  for (dv_i = 1; dv_i <= dv_n; dv_i++) {
-    split(dv_rows[dv_i], dv_c, "\t"); lid[dv_c[1]] = dv_c[2]; lep[dv_c[1]] = dv_c[3]
+  # The workpad list comes on stdin; the workpads themselves are the arguments.
+  while ((getline dv_row < "/dev/stdin") > 0) {
+    split(dv_row, dv_c, "\t"); lid[dv_c[1]] = dv_c[2]; lep[dv_c[1]] = dv_c[3]
   }
 }
 FNR == 1 {
@@ -316,4 +317,4 @@ END {
     printf "\n"
   }
 }
-' "${files[@]}"
+' "${files[@]}" <<< "$listed"

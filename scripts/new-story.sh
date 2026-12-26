@@ -25,15 +25,22 @@ case "$0" in */*) CDPATH='' cd -- "${0%/*}/.." ;; *) cd .. ;; esac
 log()  { printf '%s\n' "$*"; }
 fail() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 
-# The git mode, into GIT_MODE: .harness/git-mode holds ff or pr (blanks and line
-# ends aside); no file is ff. Anything else is refused. story-worktree.sh reads
-# the file by the same rule.
+# The git mode of the repository in folder $1, into GIT_MODE: .harness/git-mode
+# holds ff or pr, with only blanks and line ends around it (and a UTF-8 BOM
+# before it); no file is ff. Anything else is refused, UTF-16 by name.
+# story-worktree.sh carries the same function, letter for letter
+# (tests/run.sh git_mode_reader_one).
 read_git_mode() {
-  local f=".harness/git-mode" raw=""
+  local f="$1/.harness/git-mode" raw="" ws=$' \t\r\n' cut
   GIT_MODE=ff
   [ -e "$f" ] || return 0
-  { IFS= read -r -d '' raw < "$f"; } 2>/dev/null || true
-  raw="${raw//[$' \t\r\n']/}"
+  # read stops at a NUL and then succeeds; at the end of the file it fails.
+  if { IFS= read -r -d '' raw < "$f"; } 2>/dev/null; then
+    fail ".harness/git-mode holds NUL bytes, so it is UTF-16 (as PowerShell 5.1 writes by default) — save it as UTF-8 or ASCII, with ff or pr in it: printf 'pr\\n' > .harness/git-mode"
+  fi
+  raw="${raw#$'\xef\xbb\xbf'}"
+  cut="${raw%%[!"$ws"]*}"; raw="${raw#"$cut"}"
+  cut="${raw##*[!"$ws"]}"; raw="${raw%"$cut"}"
   case "$raw" in
     ff|pr) GIT_MODE="$raw" ;;
     *) fail ".harness/git-mode holds '$raw' — write ff (stories land on the main branch by push) or pr (each story lands by a pull request) in it, or delete it for ff." ;;
@@ -54,7 +61,7 @@ done
 # The story-ID shape: lp_id_shape of scripts/list-packets.sh, letter for letter.
 grep -qE '^[A-Za-z]+-[0-9]+$' <<< "$ID"   || fail "ID '$ID' should look like US-001"
 grep -qE '^[a-z0-9-]+$'       <<< "$SLUG" || fail "slug '$SLUG' should be kebab-case (a-z, 0-9, -)"
-read_git_mode
+read_git_mode .
 
 # One packet per ID. The packet this run would write (same slug, same lane) is
 # left to the overwrite refusal below.

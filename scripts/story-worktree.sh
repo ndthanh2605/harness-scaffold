@@ -29,9 +29,15 @@
 # packet is written and committed on the story branch, so `start` takes the
 # branch name from a packet on the main branch if there is one, else from the
 # story's branch, else from <slug>; with no packet there it checks no
-# "## Blocked By". `remove` also takes a branch the host merged by squash or
-# rebase: its commits are not on the main branch, but merging it there would
-# change nothing (git 2.38 or later). Any other value in the file is refused.
+# "## Blocked By". The story's branch may be only on origin (pushed from
+# another clone): `start` then makes the local branch tracking it. `remove`
+# also takes a branch the host merged by squash or rebase, though its commits
+# are not on the main branch: when each of its commits has a patch-equal one
+# there (git cherry), when gh says a pull request with the branch tip as its
+# head is merged, or when a commit on the main branch since the fork point
+# already holds its changes (git 2.38 or later, and no merge driver set for a
+# changed path). When none of these holds it refuses. Any other value in the
+# file is refused.
 #
 # git worktree remove follows NTFS junctions, so `remove` unlinks the links git
 # does not track first. It refuses another worktree inside this one, and a
@@ -54,12 +60,13 @@ log()  { printf '%s\n' "$*"; }
 fail() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 usage() {
   printf 'usage: story-worktree.sh start|path|remove <ID>   (US-007, E07-US-007 or top-US-007)\n' >&2
+  printf '       story-worktree.sh start <ID> <slug>   (PR mode: names the branch before the packet exists)\n' >&2
   exit 2
 }
 
 # A slug is read only by `start` in PR mode; the mode is read below.
-SLUG=""
-if [ "$#" -eq 3 ] && [ "$1" = start ]; then SLUG="$3"; set -- "$1" "$2"; fi
+SLUG="" HAS_SLUG=0
+if [ "$#" -eq 3 ] && [ "$1" = start ]; then SLUG="$3" HAS_SLUG=1; set -- "$1" "$2"; fi
 [ "$#" -eq 2 ] || usage
 CMD="$1" WANT="$2"
 case "$CMD" in start|path|remove) ;; *) usage ;; esac
@@ -77,15 +84,21 @@ parse_id() {
 }
 
 # The git mode of the repository in folder $1, into GIT_MODE: .harness/git-mode
-# holds ff or pr (blanks and line ends aside); no file is ff. Anything else is
-# refused, so a typo never falls back to the other flow. new-story.sh reads
-# the file by the same rule.
+# holds ff or pr, with only blanks and line ends around it (and a UTF-8 BOM
+# before it); no file is ff. Anything else is refused, UTF-16 by name, so a
+# typo never falls back to the other flow. new-story.sh carries the same
+# function, letter for letter (tests/run.sh git_mode_reader_one).
 read_git_mode() {
-  local f="$1/.harness/git-mode" raw=""
+  local f="$1/.harness/git-mode" raw="" ws=$' \t\r\n' cut
   GIT_MODE=ff
   [ -e "$f" ] || return 0
-  { IFS= read -r -d '' raw < "$f"; } 2>/dev/null || true
-  raw="${raw//[$' \t\r\n']/}"
+  # read stops at a NUL and then succeeds; at the end of the file it fails.
+  if { IFS= read -r -d '' raw < "$f"; } 2>/dev/null; then
+    fail ".harness/git-mode holds NUL bytes, so it is UTF-16 (as PowerShell 5.1 writes by default) — save it as UTF-8 or ASCII, with ff or pr in it: printf 'pr\\n' > .harness/git-mode"
+  fi
+  raw="${raw#$'\xef\xbb\xbf'}"
+  cut="${raw%%[!"$ws"]*}"; raw="${raw#"$cut"}"
+  cut="${raw##*[!"$ws"]}"; raw="${raw%"$cut"}"
   case "$raw" in
     ff|pr) GIT_MODE="$raw" ;;
     *) fail ".harness/git-mode holds '$raw' — write ff (stories land on the main branch by push) or pr (each story lands by a pull request) in it, or delete it for ff." ;;
@@ -98,8 +111,8 @@ read_git_mode() {
 CALLER_PWD="$PWD"
 case "$0" in */*) CDPATH='' cd -- "${0%/*}/.." ;; *) cd .. ;; esac
 read_git_mode "$PWD"
-if [ -n "$SLUG" ]; then
-  [ "$GIT_MODE" = pr ] || usage
+if [ "$HAS_SLUG" -eq 1 ]; then
+  if [ "$GIT_MODE" != pr ] || [ -z "$SLUG" ]; then usage; fi
   [[ "$SLUG" =~ ^[a-z0-9-]+$ ]] || fail "slug '$SLUG' should be kebab-case (a-z, 0-9, -)"
 fi
 parse_id "$WANT" || fail "ID '$WANT' should look like US-007, E07-US-007 or top-US-007"
@@ -186,10 +199,13 @@ main_ref() {
   done
 }
 
-# Refresh the remote refs and set MAIN.
+# Refresh the remote refs and set MAIN. PR mode prunes: find_branch reads the
+# story branches on origin, and one the host deleted is not the story's.
 resolve_main() {
+  local prune=""
   if git remote get-url origin >/dev/null 2>&1; then HAS_ORIGIN=1; fi
-  if [ "$HAS_ORIGIN" -eq 1 ] && ! git fetch -q origin; then
+  if [ "$GIT_MODE" = pr ]; then prune=--prune; fi
+  if [ "$HAS_ORIGIN" -eq 1 ] && ! git fetch -q $prune origin; then
     log "warn: git fetch failed; using the last fetched state of origin."
   fi
   main_ref
@@ -265,18 +281,41 @@ names_story() {
 
 # The story's local branch, into BRANCH (empty if none), from the id alone,
 # and its commit into BRANCH_TIP: the commit cmd_remove checks and deletes at.
-# STORY_REFS keeps the full names, for cmd_start's check of the branch.
+# STORY_REFS keeps the full names, for cmd_start's check of the branch. In PR
+# mode, once resolve_main has fetched, a story branch only on origin counts
+# too: BRANCH is then its local name and BRANCH_REMOTE is 1. BRANCH_SHOWN is
+# the name for messages (origin/story/... for such a branch).
 find_branch() {
-  local b found="" tip="" n=0 refs
-  refs="$(git for-each-ref --format='%(refname) %(objectname) %(refname:short)' refs/heads/story/)" || true
+  local b found="" tip="" n=0 refs remote=0 pats=refs/heads/story/ name
+  if [ "$GIT_MODE" = pr ] && [ "$HAS_ORIGIN" -eq 1 ]; then pats="$pats refs/remotes/origin/story/"; fi
+  # shellcheck disable=SC2086 # $pats: one or two ref prefixes, no blanks inside
+  refs="$(git for-each-ref --format='%(refname) %(objectname)' $pats)" || true
   STORY_REFS=$'\n'
+  # for-each-ref sorts by name: each local branch comes before origin's.
   while IFS= read -r b; do
     [ -n "$b" ] || continue
-    STORY_REFS="$STORY_REFS${b%% *}"$'\n' b="${b#* }"
-    if names_story "${b#* story/}"; then found="${found:+$found }${b#* }" tip="${b%% *}"; n=$((n + 1)); fi
+    case "$b" in
+      refs/heads/*) name="${b%% *}" name="${name#refs/heads/}" STORY_REFS="$STORY_REFS${b%% *}"$'\n' ;;
+      *) name="${b%% *}" name="${name#refs/remotes/origin/}"
+         case "$STORY_REFS" in *$'\n'"refs/heads/$name"$'\n'*) continue ;; esac ;;
+    esac
+    if names_story "${name#story/}"; then
+      case "$b" in refs/heads/*) found="${found:+$found }$name" remote=0 ;; *) found="${found:+$found }origin/$name" remote=1 ;; esac
+      tip="${b#* }"; n=$((n + 1))
+    fi
   done <<< "$refs"
   [ "$n" -le 1 ] || fail "several branches carry $WANT: $found — name the epic (E07-$ID) or top-$ID (the story outside an epic), or delete the stale branch."
-  BRANCH="$found" BRANCH_TIP="$tip"
+  BRANCH="${found#origin/}" BRANCH_TIP="$tip" BRANCH_REMOTE="$remote" BRANCH_SHOWN="$found"
+}
+
+# How to rename story branch BRANCH to story/$1, into RENAME: a branch only on
+# origin is renamed on the host (an open pull request follows the rename there).
+rename_hint() {
+  if [ "$BRANCH_REMOTE" -eq 1 ]; then
+    RENAME="rename $BRANCH on the host, then run: git fetch --prune origin"
+  else
+    RENAME="git branch -m $BRANCH story/$1"
+  fi
 }
 
 # The packets on MAIN, into LISTED, read once per run: check_blockers asks again
@@ -486,8 +525,9 @@ start_pr_name() {
   NAME_EPIC="$EPIC"
   if [ -n "$SLUG" ]; then
     NAME="${EPIC:+$EPIC-}$ID-$SLUG"
+    rename_hint "$NAME"
     [ -z "$BRANCH" ] || [ "$BRANCH" = "story/$NAME" ] \
-      || fail "$WANT already has the branch $BRANCH — run start $WANT without a slug, or rename it: git branch -m $BRANCH story/$NAME"
+      || fail "$WANT already has the branch $BRANCH_SHOWN — run start $WANT without a slug, or rename it: $RENAME"
   elif [ -n "$BRANCH" ]; then
     NAME="${BRANCH#story/}"
   else
@@ -508,8 +548,9 @@ cmd_start() {
   fi
   EPIC="$NAME_EPIC"
   find_branch
+  rename_hint "$NAME"
   [ -z "$BRANCH" ] || [ "$BRANCH" = "story/$NAME" ] \
-    || fail "the packet is now $NAME but the story already has a branch — run: git branch -m $BRANCH story/$NAME"
+    || fail "the packet is now $NAME but the story already has a branch — $RENAME"
   BRANCH="story/$NAME"
   find_worktree "$BRANCH"
   [ "$WT" != "$MAIN_TREE" ] || fail "$BRANCH is checked out in the main working tree — switch that tree to another branch first."
@@ -520,12 +561,16 @@ cmd_start() {
     [ ! -e "$path" ] || fail "$path already exists and is not the worktree of $BRANCH — move it away, or set STORY_WORKTREE_DIR."
     [ -d "$root" ] || mkdir -p "$root"
     # --no-track: with the main branch as upstream, a plain pull or push on the
-    # story branch would act on the main branch. find_branch listed the branch.
+    # story branch would act on the main branch. A branch only on origin (PR
+    # mode) tracks its own copy there. find_branch listed the branch.
     if [[ "$STORY_REFS" = *$'\n'"refs/heads/$BRANCH"$'\n'* ]]; then
-      git worktree add -q "$path" "$BRANCH" || fail "git worktree add failed for $BRANCH at $path."
+      set -- "$path" "$BRANCH"
+    elif [ "$BRANCH_REMOTE" -eq 1 ]; then
+      set -- --track -b "$BRANCH" "$path" "origin/$BRANCH"
     else
-      git worktree add -q --no-track -b "$BRANCH" "$path" "$MAIN" || fail "git worktree add failed for $BRANCH at $path."
+      set -- --no-track -b "$BRANCH" "$path" "$MAIN"
     fi
+    git worktree add -q "$@" || fail "git worktree add failed for $BRANCH at $path."
     WT_LIST="$(git worktree list --porcelain)"
     find_worktree "$BRANCH"
   fi
@@ -770,13 +815,62 @@ delete_branch() {
 }
 
 # PR mode: whether the host merged branch tip $1 by squash or rebase, so that
-# its commits are not on MAIN but its changes are: merging it into MAIN would
-# change nothing. A git older than 2.38 (no merge-tree --write-tree), or a
-# conflict, answers no, so remove refuses when it cannot tell.
+# its commits are not on MAIN but its changes are. Yes when any of these holds:
+#  1. each commit of the branch has a patch-equal commit on MAIN (a rebase
+#     merge, or a squash of one commit); a merge commit on the branch never has;
+#  2. gh is installed and logged in, and a merged pull request has the tip as
+#     its head (the host's own answer);
+#  3. git 2.38 or later: a commit C on MAIN since the fork point already holds
+#     the changes, so merging the tip into C gives C's tree. C is MAIN, then
+#     each commit that changed every path the branch changed, newest first: the
+#     squash commit itself still counts once MAIN has changed the same lines
+#     since. A merge driver (merge=union, or merge=ours with its driver) can
+#     drop the branch's side of that merge, so a changed path whose merge
+#     attribute is a driver name answers no; merge.default is ignored.
+# Anything else, a git that fails included, answers no: remove refuses when it
+# cannot tell.
 pr_merged() {
-  local out
-  out="$(exec git merge-tree --write-tree "$MAIN" "$1" 2>/dev/null)" || return 1
-  [ "${out%%$'\n'*}" = "$(exec git rev-parse "$MAIN^{tree}")" ]
+  local tip="$1" out paths mb line c t n=0 hits=0 cands="" nl=$'\n'
+  out="$(exec git log --cherry-mark --right-only --format=%m "$MAIN...$tip")" || return 1
+  [ -n "$out" ] || return 1
+  case "$nl$out" in *"$nl"[!=]*) ;; *) return 0 ;; esac
+  if command -v gh >/dev/null 2>&1; then
+    out="$(exec gh pr list --head "$BRANCH" --state merged --json headRefOid --jq '.[].headRefOid' 2>/dev/null)" || out=""
+    out="${out//$'\r'/}"
+    case "$nl$out$nl" in *"$nl$tip$nl"*) return 0 ;; esac
+  fi
+  mb="$(exec git merge-base "$MAIN" "$tip")" || return 1
+  paths="$(exec git -c core.quotePath=false diff --no-renames --name-only "$mb" "$tip")" || return 1
+  [ -n "$paths" ] || return 0   # the branch changes no file
+  # A path git quotes (a newline, a quote or a backslash in it) is not looked up.
+  case "$nl$paths" in *"$nl\""*) return 1 ;; esac
+  out="$(exec git -c core.quotePath=false check-attr --stdin merge <<< "$paths")" || return 1
+  while IFS= read -r line; do
+    case "${line##*: merge: }" in unspecified|set|unset) ;; *) return 1 ;; esac
+    n=$((n + 1))
+  done <<< "$out"
+  out="$(exec git -c core.quotePath=false --literal-pathspecs log --no-merges --no-renames \
+    '--format=%x01%H %T' --name-only --stdin "$mb..$MAIN" <<< "--$nl$paths")" || return 1
+  c=""
+  while IFS= read -r line; do
+    case "$line" in
+      $'\001'*) if [ -n "$c" ] && [ "$hits" -eq "$n" ]; then cands="$cands$c$nl"; fi
+                c="${line#?}" hits=0 ;;
+      ?*) hits=$((hits + 1)) ;;
+    esac
+  done <<< "$out"
+  if [ -n "$c" ] && [ "$hits" -eq "$n" ]; then cands="$cands$c$nl"; fi
+  t="$(exec git rev-parse "$MAIN^{tree}")" || return 1
+  cands="$MAIN $t$nl$cands"
+  while read -r c t; do
+    [ -n "$c" ] || continue
+    if out="$(exec git -c merge.default= -c merge.renormalize=false merge-tree --write-tree "$c" "$tip" 2>/dev/null)"; then
+      [ "${out%%"$nl"*}" != "$t" ] || return 0
+    elif [ "$?" -ne 1 ]; then
+      return 1   # no merge-tree --write-tree (git older than 2.38), or an error
+    fi
+  done <<< "$cands"
+  return 1
 }
 
 cmd_remove() {
@@ -837,7 +931,7 @@ cmd_remove() {
     [ "$GIT_MODE" = pr ] \
       || fail "$BRANCH has commits that are not on $MAIN — land them first (harness-git-push), or delete the branch yourself to abandon them."
     pr_merged "$tip" \
-      || fail "$BRANCH has changes that are not on $MAIN — wait until the host merges the story's pull request, then run this again; to abandon them, delete the branch yourself."
+      || fail "$BRANCH: cannot tell that its changes are on $MAIN — either its pull request is not merged yet (wait until the host merges it, then run this again), or $MAIN changed the same lines since the merge (confirm on the host that the pull request is merged, then delete the worktree and the branch by hand: git worktree remove, then git branch -D $BRANCH). To abandon the changes, delete the branch yourself."
   fi
   if [ -n "$WT" ]; then
     # What git worktree remove refuses, refused here before anything is unlinked.

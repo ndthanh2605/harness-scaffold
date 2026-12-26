@@ -711,7 +711,7 @@ case_story_worktree_pr_mode() {
   gcommit "$w" work
   wt "$d" remove PROJ-1
   expect_rc 1 "remove PROJ-1 (pr: not merged)"
-  expect_out "story/PROJ-1-login has changes that are not on origin/main — wait until the host merges the story's pull request" "remove PROJ-1 (pr: not merged)"
+  expect_out "story/PROJ-1-login: cannot tell that its changes are on origin/main — either its pull request is not merged yet" "remove PROJ-1 (pr: not merged)"
   [ -f "$w/new.txt" ] || case_fail "remove PROJ-1 (pr: not merged): the worktree is gone"
   git -C "$d" merge-tree --write-tree HEAD HEAD >/dev/null 2>&1 \
     || not_applicable "git merge-tree --write-tree needs git 2.38 or later"
@@ -725,6 +725,228 @@ case_story_worktree_pr_mode() {
   if git -C "$d" rev-parse --verify -q story/PROJ-1-login >/dev/null; then
     case_fail "remove PROJ-1 (pr: squash-merged): the branch is still there"
   fi
+}
+
+# --- US-098: PR-mode and deviations.sh defects from the Phase 21 backfill --------
+
+# Only blanks and line ends around the word are ignored: a blank inside it
+# fails closed. A UTF-8 BOM (PowerShell 5.1's Out-File -Encoding utf8) is
+# dropped; UTF-16 (its default) is refused, naming the encoding, in both scripts.
+case_git_mode_blanks_and_encoding() {
+  local d v
+  new_fixture d
+  mkdir -p "$d/.harness"
+  for v in 'p\nr' 'f f' 'p\tr'; do
+    printf '%b\n' "$v" > "$d/.harness/git-mode"
+    run bash "$d/scripts/new-story.sh" US-962 alpha
+    expect_rc 1 "new-story.sh (git-mode '$v')"
+    expect_out "write ff (stories land on the main branch by push) or pr" "new-story.sh (git-mode '$v')"
+  done
+  printf ' \t pr \r\n\n' > "$d/.harness/git-mode"
+  run bash "$d/scripts/new-story.sh" PROJ-962 alpha
+  expect_rc 0 "new-story.sh (git-mode ' pr ' with blanks around)"
+  expect_out "PR mode: commit it on the story branch" "new-story.sh (git-mode ' pr ')"
+  printf '\357\273\277pr\r\n' > "$d/.harness/git-mode"
+  run bash "$d/scripts/new-story.sh" PROJ-963 alpha
+  expect_rc 0 "new-story.sh (git-mode pr after a UTF-8 BOM)"
+  expect_out "PR mode: commit it on the story branch" "new-story.sh (git-mode pr after a UTF-8 BOM)"
+  printf '\377\376p\000r\000\r\000\n\000' > "$d/.harness/git-mode"
+  run bash "$d/scripts/new-story.sh" PROJ-964 alpha
+  expect_rc 1 "new-story.sh (git-mode in UTF-16LE)"
+  expect_out ".harness/git-mode holds NUL bytes, so it is UTF-16" "new-story.sh (git-mode in UTF-16LE)"
+  expect_out "save it as UTF-8 or ASCII" "new-story.sh (git-mode in UTF-16LE)"
+  [ ! -e "$d/docs/stories/PROJ-964-alpha.md" ] || case_fail "new-story.sh (git-mode in UTF-16LE) wrote the packet"
+  d="$(mk_wt_repo)"
+  mkdir -p "$d/.harness"
+  printf 'p\000r\000' > "$d/.harness/git-mode"
+  wt "$d" start US-101
+  expect_rc 1 "start US-101 (git-mode in UTF-16LE, no BOM)"
+  expect_out ".harness/git-mode holds NUL bytes, so it is UTF-16" "start US-101 (git-mode in UTF-16LE)"
+  printf 'f f\n' > "$d/.harness/git-mode"
+  wt "$d" start US-101
+  expect_rc 1 "start US-101 (git-mode 'f f')"
+  expect_out ".harness/git-mode holds 'f f' — write ff" "start US-101 (git-mode 'f f')"
+  printf '\357\273\277ff\n' > "$d/.harness/git-mode"
+  wt "$d" start US-101
+  expect_rc 0 "start US-101 (git-mode ff after a UTF-8 BOM)"
+  expect_out "branch: story/US-101-alpha" "start US-101 (git-mode ff after a UTF-8 BOM)"
+}
+
+# new-story.sh and story-worktree.sh each carry read_git_mode, so each runs on
+# its own; the two bodies must stay the same letter for letter.
+case_git_mode_reader_one() {
+  local a b
+  a="$(sed -n '/^read_git_mode() {$/,/^}$/p' "$BASE/scripts/new-story.sh")"
+  b="$(sed -n '/^read_git_mode() {$/,/^}$/p' "$BASE/scripts/story-worktree.sh")"
+  [ -n "$a" ] && [ -n "$b" ] \
+    || case_fail "no read_git_mode() { ... } in scripts/new-story.sh or scripts/story-worktree.sh; this case no longer finds the copies"
+  [ "$a" = "$b" ] \
+    || case_fail "read_git_mode differs between scripts/new-story.sh and scripts/story-worktree.sh — make the two copies the same"
+}
+
+# An empty third argument is a usage error, as before PR mode, in both modes;
+# the usage line names the slug form.
+case_story_worktree_empty_slug() {
+  local d; d="$(mk_wt_repo)"
+  wt "$d" start US-101 ""
+  expect_rc 2 "start US-101 '' (ff)"
+  expect_out "usage: story-worktree.sh start|path|remove <ID>" "start US-101 '' (ff)"
+  expect_out "story-worktree.sh start <ID> <slug>" "start US-101 '' (ff: the slug form)"
+  mkdir -p "$d/.harness"; printf 'pr\n' > "$d/.harness/git-mode"
+  wt "$d" start PROJ-1 ""
+  expect_rc 2 "start PROJ-1 '' (pr)"
+  [ "$(wt_count "$d")" -eq 1 ] || case_fail "start with an empty slug made a worktree"
+}
+
+# PR mode: a story branch that is only on origin (pushed from another clone) is
+# the story's branch: start checks it out tracking origin, with or without its
+# slug, and refuses a slug that names another branch.
+case_story_worktree_pr_remote_branch() {
+  local d c up; d="$(mk_wt_repo)"
+  mkdir -p "$d/.harness"; printf 'pr\n' > "$d/.harness/git-mode"
+  c="$(git -C "$d" -c user.name=tests -c user.email=tests@example.invalid commit-tree -p origin/main -m other-clone 'origin/main^{tree}')"
+  git -C "$d" push -q origin "$c:refs/heads/story/PROJ-7-login" "$c:refs/heads/story/PROJ-8-signup"
+  wt "$d" start PROJ-7
+  expect_rc 0 "start PROJ-7 (pr: branch only on origin)"
+  expect_out "branch: story/PROJ-7-login" "start PROJ-7 (pr: branch only on origin)"
+  [ "$(git -C "$d" rev-parse -q --verify story/PROJ-7-login)" = "$c" ] \
+    || case_fail "start PROJ-7 (pr: branch only on origin): the local branch is not at origin's commit"
+  up="$(git -C "$d" rev-parse --abbrev-ref 'story/PROJ-7-login@{upstream}' 2>/dev/null)" || true
+  [ "$up" = origin/story/PROJ-7-login ] \
+    || case_fail "start PROJ-7 (pr: branch only on origin): upstream is '$up', not origin/story/PROJ-7-login"
+  wt "$d" start PROJ-8 other
+  expect_rc 1 "start PROJ-8 other (pr: origin has story/PROJ-8-signup)"
+  expect_out "PROJ-8 already has the branch origin/story/PROJ-8-signup" "start PROJ-8 other (pr)"
+  wt "$d" start PROJ-8 signup
+  expect_rc 0 "start PROJ-8 signup (pr: branch only on origin)"
+  expect_out "branch: story/PROJ-8-signup" "start PROJ-8 signup (pr)"
+  up="$(git -C "$d" rev-parse --abbrev-ref 'story/PROJ-8-signup@{upstream}' 2>/dev/null)" || true
+  [ "$up" = origin/story/PROJ-8-signup ] \
+    || case_fail "start PROJ-8 signup (pr): upstream is '$up', not origin/story/PROJ-8-signup"
+  [ "$(wt_count "$d")" -eq 3 ] || case_fail "start (pr: branches only on origin): expected 3 worktrees, got $(wt_count "$d")"
+}
+
+# pr_fixture <repo> <slug>: PR mode, a clone of origin at <repo>.c whose main
+# holds notes.txt (1 2 3 4, one per line), and story PROJ-2's worktree on
+# branch story/PROJ-2-<slug> started from that main. Prints the worktree path.
+pr_fixture() {
+  local d="$1" c="$1.c"
+  mkdir -p "$d/.harness"; printf 'pr\n' > "$d/.harness/git-mode"
+  git clone -q -b main "$d.origin" "$c"
+  printf '1\n2\n3\n4\n' > "$c/notes.txt"
+  git -C "$c" add notes.txt
+  gcommit "$c" notes
+  git -C "$c" push -q origin HEAD:main
+  wt "$d" start PROJ-2 "$2"
+  [ "$RC" -eq 0 ] || case_fail "start PROJ-2 $2 (pr): $OUT"
+  printf '%s\n' "$d.wt/PROJ-2-$2"
+}
+# pr_main_commit <repo> <message> <notes.txt content>: a commit on origin's main.
+pr_main_commit() {
+  git -C "$1.c" pull -q --ff-only origin main
+  printf '%b' "$3" > "$1.c/notes.txt"
+  git -C "$1.c" add notes.txt
+  gcommit "$1.c" "$2"
+  git -C "$1.c" push -q origin HEAD:main
+}
+# pr_squash <repo> <branch> [tree]: the host squashes <branch> onto origin's
+# main (tree: the branch's, or the one given).
+pr_squash() {
+  local sq
+  git -C "$1" fetch -q origin
+  sq="$(git -C "$1" -c user.name=tests -c user.email=tests@example.invalid commit-tree -p origin/main -m squash "${3:-$2^{tree\}}")"
+  git -C "$1" push -q origin "$sq:refs/heads/main"
+}
+
+# PR mode: once the host squashed the branch, later changes to main next to the
+# story's lines (the next close-out's matrix row) do not make remove refuse it.
+case_story_worktree_pr_merged_main_moved() {
+  local d w; d="$(mk_wt_repo)"
+  git -C "$d" merge-tree --write-tree HEAD HEAD >/dev/null 2>&1 \
+    || not_applicable "git merge-tree --write-tree needs git 2.38 or later"
+  w="$(pr_fixture "$d" edit)"
+  printf '1\n2b\n3\n4\n' > "$w/notes.txt"; git -C "$w" add notes.txt; gcommit "$w" one
+  printf 'x\n' > "$w/new.txt"; git -C "$w" add new.txt; gcommit "$w" two
+  pr_squash "$d" story/PROJ-2-edit
+  pr_main_commit "$d" next '1\n2b\n3c\n4\n'
+  wt "$d" remove PROJ-2
+  expect_rc 0 "remove PROJ-2 (pr: squash-merged, then main changed the next line)"
+  expect_out "removed:" "remove PROJ-2 (pr: squash-merged, main moved)"
+  if git -C "$d" rev-parse --verify -q story/PROJ-2-edit >/dev/null; then
+    case_fail "remove PROJ-2 (pr: squash-merged, main moved): the branch is still there"
+  fi
+}
+
+# PR mode: a merge driver in .gitattributes (union here; a merge=ours with its
+# driver alike) must not make an unmerged branch read as merged: remove refuses
+# when a changed path has one, and the refusal names both possibilities.
+case_story_worktree_pr_merge_driver() {
+  local d w; d="$(mk_wt_repo)"
+  git -C "$d" merge-tree --write-tree HEAD HEAD >/dev/null 2>&1 \
+    || not_applicable "git merge-tree --write-tree needs git 2.38 or later"
+  w="$(pr_fixture "$d" drop)"
+  printf '1\n3\n4\n' > "$w/notes.txt"; git -C "$w" add notes.txt; gcommit "$w" drop-2
+  pr_main_commit "$d" other '1\n2m\n3\n4\n'
+  printf 'notes.txt merge=union\n' > "$d/.gitattributes"
+  wt "$d" remove PROJ-2
+  expect_rc 1 "remove PROJ-2 (pr: not merged, notes.txt merge=union)"
+  expect_out "cannot tell that its changes are on origin/main — either its pull request is not merged yet" "remove PROJ-2 (pr: merge=union)"
+  expect_out "or origin/main changed the same lines since the merge" "remove PROJ-2 (pr: merge=union)"
+  git -C "$d" rev-parse --verify -q story/PROJ-2-drop >/dev/null \
+    || case_fail "remove PROJ-2 (pr: merge=union): the unmerged branch was deleted"
+  [ -f "$w/notes.txt" ] || case_fail "remove PROJ-2 (pr: merge=union): the worktree is gone"
+}
+
+# PR mode with gh: the host's answer settles a squash that git cannot match
+# (here the host changed the story's line while merging): a merged pull request
+# whose head is the branch tip is merged; one with another head is not.
+case_story_worktree_pr_gh_merged() {
+  local d w bin tip; d="$(mk_wt_repo)"; bin="$d.bin"
+  w="$(pr_fixture "$d" host)"
+  printf '1\n2b\n3\n4\n' > "$w/notes.txt"; git -C "$w" add notes.txt; gcommit "$w" one
+  printf 'x\n' > "$w/new.txt"; git -C "$w" add new.txt; gcommit "$w" two
+  tip="$(git -C "$d" rev-parse story/PROJ-2-host)"
+  pr_main_commit "$d" squash-edited '1\n2B\n3\n4\nx\n'
+  mkdir -p "$bin"
+  printf '#!/bin/sh\ncat "%s"\n' "$bin/answer" > "$bin/gh"; chmod +x "$bin/gh"
+  printf '%s\n' 0123456789012345678901234567890123456789 > "$bin/answer"
+  PATH="$bin:$PATH" wt "$d" remove PROJ-2
+  expect_rc 1 "remove PROJ-2 (pr: gh knows a merged pull request with another head)"
+  expect_out "cannot tell that its changes are on origin/main" "remove PROJ-2 (pr: gh, another head)"
+  printf '%s\n' "$tip" > "$bin/answer"
+  PATH="$bin:$PATH" wt "$d" remove PROJ-2
+  expect_rc 0 "remove PROJ-2 (pr: gh says the pull request with this head is merged)"
+  expect_out "removed:" "remove PROJ-2 (pr: gh, merged)"
+}
+
+# ff mode never takes a squash: the branch's commits must be on the main branch.
+case_story_worktree_ff_refuses_squash() {
+  local d w; d="$(mk_wt_repo)"; w="$d.wt/US-101-alpha"
+  wt "$d" start US-101
+  expect_rc 0 "start US-101 (ff)"
+  printf 'x\n' > "$w/new.txt"; git -C "$w" add new.txt; gcommit "$w" work
+  pr_squash "$d" story/US-101-alpha
+  wt "$d" remove US-101
+  expect_rc 1 "remove US-101 (ff: squash-merged)"
+  expect_out "story/US-101-alpha has commits that are not on origin/main" "remove US-101 (ff: squash-merged)"
+  git -C "$d" rev-parse --verify -q story/US-101-alpha >/dev/null \
+    || case_fail "remove US-101 (ff: squash-merged): the branch was deleted"
+}
+
+# Linux caps one environment string at 128 KiB (E2BIG), so the workpad list does
+# not travel in an environment variable: 1,500 workpads with long names list.
+case_deviations_many_workpads() {
+  local d i s
+  [ "$(uname -s)" = Linux ] || not_applicable "the 128 KiB cap on one environment string is Linux's"
+  new_fixture d
+  s="$(printf '%080d' 0 | tr 0 x)"
+  for ((i = 1000; i < 2500; i++)); do
+    printf '# W\n\n## Deviations\n\nNone.\n' > "$d/docs/stories/US-$i-$s.workpad.md"
+  done
+  printf '# W\n\n## Deviations\n\n### D1 — late (status: open)\n\n- Crosses invariant: x\n' > "$d/docs/stories/US-2600-$s.workpad.md"
+  run bash "$d/scripts/deviations.sh"
+  expect_rc 0 "deviations.sh (1,501 workpads)"
+  expect_out "US-2600 D1 open | late | invariant: x" "deviations.sh (1,501 workpads)"
 }
 
 # US-019 (ledger status-gate-prose): a done packet still read "Pending".
@@ -6438,6 +6660,15 @@ ALL_CASES=(
   git_mode_unknown_fails_closed
   new_story_pr_mode
   story_worktree_pr_mode
+  git_mode_blanks_and_encoding
+  git_mode_reader_one
+  story_worktree_empty_slug
+  story_worktree_pr_remote_branch
+  story_worktree_pr_merged_main_moved
+  story_worktree_pr_merge_driver
+  story_worktree_pr_gh_merged
+  story_worktree_ff_refuses_squash
+  deviations_many_workpads
   install_precopy_tar_fails
   install_update_hash_object_fails
   harness_check_linked_epics
