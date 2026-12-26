@@ -97,7 +97,9 @@ Normal (opt-in L1 hook, no change to L0).
 
 ### Status
 
-proposed
+proposed. Kept open by the human in the 2026-12-26 over-harness review: do not
+close it. It stays parked until the ledger shows `justification-comment` at count
+3 or more.
 
 ## Missing Harness Capability
 
@@ -142,7 +144,7 @@ Normal (test suite only for step 1; step 2 needs the human if any case goes).
 
 ### Status
 
-accepted (2026-12-25 review), partly done: US-085 (Phase 17) cut the Git Bash quick rung from 450 s to 394 s with test-side templates and no proof dropped. The human kept 2m00s (2026-12-25). Phase 19 (US-087..US-090) cut process creations in the shipped scripts and the suite driver: 394 s to 269 s on Git Bash, no proof dropped. Phase 20 (US-091..US-093) took it to 226 s (2026-12-26, about 3.04M System handles leaked at the time, no reboot). Still over 2m00s. Left by Phase 20: `mk_git_shim` sends every git call through /bin/sh; a `mk_installed_repo VAR` form, a REPLY form of `file_url` and fewer git processes in `ev_commit` (US-093 workpad); harness-check evidence costs about 9 processes per story in review (merging them changes edge behaviour, US-093 workpad); a CLAUDE.md the installer creates gets mode 0600 minus umask, kept from the old mktemp copy (US-087 workpad).
+accepted (2026-12-25 review), partly done: US-085 (Phase 17) cut the Git Bash quick rung from 450 s to 394 s with test-side templates and no proof dropped. The human kept 2m00s (2026-12-25). Phase 19 (US-087..US-090) cut process creations in the shipped scripts and the suite driver: 394 s to 269 s on Git Bash, no proof dropped. Phase 20 (US-091..US-093) took it to 226 s (2026-12-26, about 3.04M System handles leaked at the time, no reboot). Still over 2m00s. Left by Phase 20: `mk_git_shim` sends every git call through /bin/sh; a `mk_installed_repo VAR` form, a REPLY form of `file_url` and fewer git processes in `ev_commit` (US-093 workpad); harness-check evidence costs about 9 processes per story in review (merging them changes edge behaviour, US-093 workpad); a CLAUDE.md the installer creates gets mode 0600 minus umask, kept from the old mktemp copy (US-087 workpad). Superseded 2026-12-26 (human decision, L3): the 2m00s Git Bash target is dropped in favour of "Push Gate Runs in WSL" below; no more Git Bash speed stories. The leftovers above stay as notes, not as work.
 
 ## Missing Harness Capability
 
@@ -278,6 +280,267 @@ Tiny (repo-local checker; nothing ships).
 ### Status
 
 proposed
+
+## Missing Harness Capability
+
+### Title
+
+Push Gate Runs in WSL
+
+### Discovered While
+
+2026-12-26 over-harness review of the workflow, docs and backlog.
+
+### Current Pain
+
+The 2m00s target for `bash tests/run.sh` on Windows Git Bash took four phases
+(10, 17, 19, 20; about 13 stories) and still stands at 226 s. The cost is Windows
+process creation, and only people who develop this repository pay it: consumers
+run `scripts/harness-check.sh` (1.4 s over 173 packets on Git Bash) plus their own
+hook, not this suite. The human's team consumers run Linux.
+
+### Evidence
+
+`scripts/wsl-gate.sh` runs the same quick rung in WSL Debian in 22–23 s (US-068
+workpad, real runs). Git Bash: 226 s after US-093 (Phase 20). Git Bash coverage
+still matters for Windows-only defects (ledger `platform-masked-defect`,
+promoted-L0), so it moves to phase close instead of going away.
+
+### Suggested Improvement
+
+Diff against `.claude/skills/harness-git-push/SKILL.md` (this repository's gate
+step) and `docs/ROADMAP.md` (Resume Checklist): on a Windows machine with WSL, the
+push gate is `bash scripts/wsl-gate.sh`; a full Git Bash `validate.sh quick` runs
+once when a phase closes, and Linux CI stays. Nothing shipped changes for
+consumers: `validate.sh` keeps its contract.
+
+### Risk
+
+L3, approved by the human 2026-12-26 (it replaces the 2026-12-25 decision to keep
+2m00s on Git Bash). Normal lane once narrowed to this repository's own gate.
+
+### Status
+
+accepted (human, 2026-12-26)
+
+## Missing Harness Capability
+
+### Title
+
+PR Mode for a Protected Main Branch
+
+### Discovered While
+
+2026-12-26 over-harness review, while weighing use on the human's private team
+repositories.
+
+### Current Pain
+
+The workflow writes to the main branch twice per story: the packet is "committed
+and pushed on the main branch first" (`docs/HARNESS.md` → `### State Machine`,
+`harness-git-worktree`), and the story lands as a fast-forward push to
+`origin/main` (`harness-git-push`: "No PR is created or required"). A repository
+with branch protection (required reviews, required checks) refuses both pushes.
+Pushing the packet to main first is also what keeps two people from taking the
+same next story ID; with branches and PRs, `new-story.sh` can hand two people the
+same `US-<n>`, and the `duplicate-story-id` check only fails after both merge.
+
+### Evidence
+
+No shipped file mentions a protected branch or a PR path (grep of the git skills,
+`docs/HARNESS.md`, `docs/ADOPTION.md`, `scripts/story-worktree.sh`, 2026-12-26).
+`harness-git-land`, the old PR-based skill, is deprecated and not in the install
+manifest. The story-ID shape `[A-Za-z]+-[0-9]+` already accepts tracker keys such
+as `PROJ-123`.
+
+### Suggested Improvement
+
+Diff against `docs/HARNESS.md` (State Machine), the `harness-git-worktree`,
+`harness-git-push` and `harness-intake` skills, `scripts/new-story.sh` and
+`scripts/story-worktree.sh`: a per-repository mode (fast-forward, today's
+default, or PR). In PR mode the packet travels on the story branch,
+`human_review` is the PR review, the `harness-supervise` report goes into the PR
+body, and `merging → done` is the merge by the host. Story IDs come from the
+team's tracker key (or a given ID) instead of the next local number. Start from
+the deprecated `harness-git-land` instead of writing anew. Do the structure part
+of "Story-ID Shape Is Defined in Six Places" first or in the same story, since
+both touch how IDs are read.
+
+### Risk
+
+L3 (changes the feature workflow), approved by the human 2026-12-26. High-risk
+lane at intake: it changes the shipped git workflow for every consumer.
+
+### Status
+
+accepted (human, 2026-12-26)
+
+## Missing Harness Capability
+
+### Title
+
+Narrow Autonomous Lane
+
+### Discovered While
+
+2026-12-26 over-harness review; this is ROADMAP item 6c ("one narrow autonomous
+lane"), parked until now.
+
+### Current Pain
+
+Every story stops at `human_review` for a human approval in chat, so agents and
+bots cannot finish even a zero-risk change unattended. Orchestrator runs already
+approve `human_review → merging` after a clean independent `harness-supervise`
+pass, but only under a per-session go-ahead, not as a rule the harness states.
+
+### Evidence
+
+6c's entry conditions: the consumer driver cold start passed in 6a; the Phase 5
+inner-loop precondition held on 2026-12-14 and needs a recheck over the last five
+done stories before work starts. Orchestrated Phases 7 and 9–15 approved after a
+clean supervise pass; the later backfill found two real defects, so a clean
+supervise pass alone was not enough there (orchestrator notes, 2026-12-25).
+
+### Suggested Improvement
+
+Diff against `docs/FEATURE_INTAKE.md` (Lanes) and `docs/HARNESS.md` (State
+Machine): an `auto` lane for work with 0 risk flags and no hard gate, the L1
+`deviation-scan` enabled (Declared Files respected, no unmarked workaround),
+`validate.sh quick` green and a clean independent `harness-supervise` pass. Then
+the agent moves `human_review → merging` itself (PR mode: opens the PR and lets
+the host merge it when required checks pass). Anything else stops at
+`human_review`. No new skill. Decide in the packet what replaces the backfill
+that caught the two defects (for example a gardener sweep over each auto range).
+
+### Risk
+
+L3 (relaxes human review for a lane), approved by the human 2026-12-26.
+High-risk lane at intake. Blocked by "PR Mode for a Protected Main Branch" for
+PR-mode repositories.
+
+### Status
+
+accepted (human, 2026-12-26)
+
+## Missing Harness Capability
+
+### Title
+
+Story Templates Copy Boilerplate Into Every Packet
+
+### Discovered While
+
+2026-12-26 over-harness review.
+
+### Current Pain
+
+Each normal story costs about 140 packet lines and 100 workpad lines (US-079 to
+US-093). Much of it is template text copied verbatim, which every agent reads
+again per story, and the workpad mirrors sections the packet already holds.
+
+### Evidence
+
+Over the US-06x to US-09x packets: 247 of 258 `## Stop Conditions` lines and 100
+of 133 `## Workpad` lines repeat in three or more packets (the Plan Deviation
+Protocol and the workpad pointer, restated). The workpad template repeats
+`## Acceptance Criteria` and `## Validation` from the packet. `harness-git-pull`
+records the HEAD SHA in the workpad after every sync, which git already keeps.
+`harness-check.sh` requires only `## Status` and `## Acceptance Criteria`, so
+none of this is a gate.
+
+### Suggested Improvement
+
+Diff against `docs/templates/story.md`, `docs/templates/story.workpad.md` and
+`harness-git-pull`: `## Stop Conditions` becomes one line ("Extra stop
+conditions: none") linking the Plan Deviation Protocol; drop the `## Workpad`
+pointer section; drop the workpad's AC and Validation mirrors; record a sync only
+when a conflict was resolved. Align `CLAUDE.md` ("every task") with the intake
+skill ("every non-trivial task"), so tiny work states one `Lane: tiny` line
+instead of loading the whole skill.
+
+### Risk
+
+Normal (templates and skills; no gate changes).
+
+### Status
+
+proposed (recommended in the 2026-12-26 review)
+
+## Missing Harness Capability
+
+### Title
+
+Docs Restate Script Behaviour, and the Rung Examples Break the Exit Contract
+
+### Discovered While
+
+2026-12-26 over-harness review; ledger rows `tool-features-restated` (3) and
+`exit-contract-not-applied` (7).
+
+### Current Pain
+
+`docs/HARNESS.md`, read at the start of every task, lists every L0 check (about
+40 lines) and the exit-code details (GNU `make` mapping, `make -n`) that
+`scripts/README.md` and `.harness/README.md` also hold; the copies already
+disagree. The unedited `.harness/<rung>.example` files exit 1 on "not
+configured", where the contract says 2.
+
+### Evidence
+
+Ledger rows above: `docs/HARNESS.md:403` omits exit 2 for the doctor;
+`.harness/{quick,integration,e2e,platform,release}.example` and seven states of
+`.harness/deviation-scan.example` exit 1 when nothing was checked.
+
+### Suggested Improvement
+
+Diff against `docs/HARNESS.md`: keep each rule and link to `scripts/README.md`
+(checks, doctor) and `.harness/README.md` (exit codes for hook authors) for the
+detail. Diff against the `.harness/*.example` files: exit 2 on "not configured"
+and on could-not-run states. No new rule or check.
+
+### Risk
+
+Normal (shipped docs and hook examples).
+
+### Status
+
+proposed (recommended in the 2026-12-26 review)
+
+## Missing Harness Capability
+
+### Title
+
+Pin the Install Source
+
+### Discovered While
+
+2026-12-26 over-harness review, for private team repositories.
+
+### Current Pain
+
+`docs/ADOPTION.md` and the installer's help install with `curl … /main/… | bash`:
+an unpinned branch of a public repository. A team repository needs a fixed
+version, or an internal mirror.
+
+### Evidence
+
+`scripts/install-harness.sh` reads `HARNESS_SOURCE_BASE_URL` (default: the
+`main` branch), and `--source` installs from a local checkout, so pinning needs
+no code.
+
+### Suggested Improvement
+
+Diff against `docs/ADOPTION.md`: show a pinned form (a tag or commit in
+`HARNESS_SOURCE_BASE_URL`, or `--source` from a vendored checkout) first, and the
+`main` form as the moving option.
+
+### Risk
+
+Tiny (docs only).
+
+### Status
+
+proposed (recommended in the 2026-12-26 review)
 
 ## Archived
 

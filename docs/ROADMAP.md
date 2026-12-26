@@ -10,7 +10,8 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-25, after US-074 to US-080 (Phases 14 and 15) and the review of
+Last updated: 2026-12-26, after the over-harness review: Phase 21 added (three
+L3 items approved by the human). Before that, 2026-12-25, after US-074 to US-080 (Phases 14 and 15) and the review of
 the backfill items (Phases 16 and 17). Phases 9 to 13 are complete (US-068 landed
 later that day, taken over at the human's request). Phase 16 is complete.
 Phase 7 is complete.
@@ -324,7 +325,9 @@ repo. The items below have no backlog entry yet; intake files one, with its
 
 **6c. Outer feedback loop** (parked)
 
-- [ ] **Triage-to-evidence loop, or one narrow autonomous lane.** Do not start
+- [ ] **Triage-to-evidence loop, or one narrow autonomous lane.** The narrow
+  autonomous lane was approved by the human on 2026-12-26 (L3) and moved to
+  Phase 21; the triage loop stays parked here. Do not start
   until a consumer driver passes a cold start and the Phase 5 precondition
   still holds. This is the one item that may justify its own skill, since its
   input and cadence differ from the gardener's. Relaxing human review for a
@@ -639,9 +642,33 @@ cuts what is left, no proof dropped. Disjoint files, run in parallel.
   `scripts/validate.sh`, the scout hook scripts, and only the scout and install
   cases' bodies in `tests/run.sh`.
 
+### Phase 21 — Team repositories and unattended work (added 2026-12-26)
+
+From the 2026-12-26 over-harness review. The human approved the three L3 items
+below. The harness will run on private team repositories (Linux, likely a
+protected main and PR review), which the pet projects on this machine do not
+cover, so pilot one such repository read-only (`harness-doctor`, `harness-gardener
+audit`) before more polish. Keep that repository's names, paths and code out of
+this repository.
+
+- [ ] **Push gate runs in WSL** (normal, this repository only). Backlog: "Push
+  Gate Runs in WSL". Ends the Git Bash speed work; full Git Bash quick at phase
+  close. Do first: it cuts the cost of every later story.
+- [ ] **PR mode for a protected main branch** (high-risk). Backlog: "PR Mode for a
+  Protected Main Branch", with tracker-key story IDs. Take the structure part of
+  "Story-ID Shape Is Defined in Six Places" (and "ev_declared Guesses a Normal
+  Packet From the File Name", which it removes) first or in the same story.
+- [ ] **Narrow autonomous lane** (high-risk). Backlog: "Narrow Autonomous Lane".
+  Blocked By the PR mode story; recheck the Phase 5 precondition first.
+
+Proposed in the same review, waiting for the human to accept: "Story Templates
+Copy Boilerplate Into Every Packet", "Docs Restate Script Behaviour, and the Rung
+Examples Break the Exit Contract", "Pin the Install Source".
+
 ### Parked or waiting for a decision
 
 - **Justification-comment detection**: stays parked in Phase 4 (ledger count 0).
+  The human kept it open on 2026-12-26: do not close it.
 - **Blocked By parser known gaps**: closed 2026-12-25 (human decision). The gaps
   are accepted and named in the `## Blocked By` note of `docs/templates/story.md`.
   Reopen if a packet hits one.
@@ -729,6 +756,10 @@ cuts what is left, no proof dropped. Disjoint files, run in parallel.
 | ~~Accept the Blocked By parser gaps instead of a CommonMark fence rule~~ — decided 2026-12-25: yes | 2026-12-25 backlog review | any time |
 | ~~Delete the Task Loop step 6 workpad and validation questions~~ — decided 2026-12-25: yes, deleted after the US-067 replays | US-037, US-038 | after US-067 |
 | ~~Quick gate target: keep 2m00s, change it, or run the push gate in WSL (US-085 reached 394 s on Git Bash; test-side cuts cannot close the gap without dropping proofs)~~ — decided 2026-12-25 by the human: keep 2m00s on Git Bash, and cut process starts in both the suite and the shipped scripts (no proof dropped) | US-085 | before more quick-gate speed work |
+| ~~Push gate: keep 2m00s on Git Bash or run it in WSL~~ — decided 2026-12-26 by the human: WSL push gate, Git Bash quick at phase close (replaces the 2026-12-25 decision) | 2026-12-26 review | Phase 21 |
+| ~~PR mode with tracker-key story IDs for protected main branches~~ — decided 2026-12-26 by the human: yes | 2026-12-26 review | Phase 21 |
+| ~~Narrow autonomous lane (6c)~~ — decided 2026-12-26 by the human: yes | 2026-12-26 review | Phase 21 |
+| ~~Close "Detect Justification Comments in `deviation-scan`"~~ — decided 2026-12-26 by the human: no, keep it parked | 2026-12-26 review | — |
 
 ## Done
 
