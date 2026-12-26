@@ -68,7 +68,8 @@ toolchain — that keeps the scaffold general.
     is in the manifest unless the skill is local-only, and every entry exists),
     a tracked file under `scripts/` that is neither shipped nor local-only, and
     a `docs/ADOPTION.md` seeds block that differs from the manifest's seeds;
-  - in a shipped file (a manifest source, or the managed block of `CLAUDE.md`):
+  - where `scripts/install-harness.sh` exists, in a shipped file (a manifest
+    source, or the managed block of `CLAUDE.md`):
     a citation of a numbered decision record (`docs/decisions/<NNNN>-*`,
     `Decision <NNNN>`, `ADR-<NNNN>`), because the installer ships none (cite
     the `docs/HARNESS.md` section that states the rule instead); on the same

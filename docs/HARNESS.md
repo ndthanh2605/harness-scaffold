@@ -334,11 +334,13 @@ what it always caught, with human review remaining the backstop at the
   Each check and its fix: `scripts/README.md` → `harness-check.sh`.
 - **L1 — source markers (opt-in, project-level).** `.harness/deviation-scan`
   (shipped as `.harness/deviation-scan.example`) is a language-agnostic gate
-  that fails on a workaround marker added without a `DEVIATION:` note and on a
-  file the story changes outside its `## Declared Files` (the exemptions above,
-  or a `### D<n>` entry of its workpad `## Deviations`, aside). It reads only
-  commits whose subject names the story, so a commit made for a story takes the
-  story ID as its scope. A project enables it by copying the example and wiring
+  that fails on a workaround marker added without a `DEVIATION:` note, on a new
+  source file missing from the active story's `## Declared Files` (it reads
+  the whole diff since the base, staged and working-tree files included), and
+  on a file a story's commit changes outside that story's Declared Files (the
+  exemptions above, or a `### D<n>` entry of its workpad `## Deviations`,
+  aside). That last check reads only commits whose subject names the story, so
+  a commit made for a story takes the story ID as its scope. A project enables it by copying the example and wiring
   it into its `.harness/quick` hook. What it checks, and how it picks the story
   and the diff base: `.harness/README.md` → Optional: plan-deviation marker gate.
 - **L2 — evidence + independent rerun.** A claimed improvement, a

@@ -133,3 +133,14 @@ repository's side.
 - Missing or partial: none beyond the AC1 item above.
 - Not asked for: none.
 - L3: none (docs restructure; no validation requirement removed).
+
+### Backfill fixes (2026-12-26, orchestrator)
+
+- Finding 1: the L1 bullet in `docs/HARNESS.md` names the new-source-file
+  check again (whole diff since the base, staged and working-tree files
+  included) and limits "reads only commits whose subject names the story" to
+  the Declared Files commit check.
+- Finding 2: in `scripts/README.md` the decision-record and story-ID citation
+  rules carry the "where `scripts/install-harness.sh` exists" condition again.
+- Finding 3 (no cold start recorded): the supervisor's own cold start, above,
+  stands as that proof; not repeated.
