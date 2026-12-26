@@ -35,7 +35,8 @@
 #   DEVIATION_BASE=<git ref>    force the diff base (default: see above)
 #
 # Exit codes (docs/HARNESS.md, Exit codes): 0 clean or skipped, 1 findings,
-# 2 nothing could be scanned (no packet, no diff base, a bad override).
+# 2 nothing could be scanned (no packet, no diff base, a bad override), or
+# the commit check could not read the story commits and nothing else failed.
 #
 set -euo pipefail
 # Never exit silently: report the line of any command that trips set -e.
@@ -497,6 +498,7 @@ if [ "$violations" -eq 0 ] && [ "$ds_ok" -eq 1 ]; then note "deviation-scan: cle
 if [ "$violations" -gt 0 ]; then
   note "deviation-scan: $violations violation(s) — log + ratify in the workpad ## Deviations, or annotate the line with DEVIATION:."
 fi
-# Exit codes: 2 when the commit check could not run, else 1 for findings.
-if [ "$ds_ok" -eq 0 ]; then exit 2; fi
+# Exit codes: 1 for findings, even when the commit check could not run;
+# 2 only when it could not run and nothing else was found.
+if [ "$violations" -eq 0 ] && [ "$ds_ok" -eq 0 ]; then exit 2; fi
 exit 1

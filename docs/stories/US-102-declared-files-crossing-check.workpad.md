@@ -180,3 +180,15 @@ Red before, each case line checked by undoing its fix in a copy of the fixed hoo
 
 
 Verification: one Git Bash TESTS_ONLY run of all 26 `deviation_scan_*` / `deviations_*` cases plus `story_id_shape_one` gave 26 passed, 1 n/a. shellcheck 0.12.0 is clean. `tests/script-conventions.sh` passes. `scripts/harness-check.sh` passed. `bash scripts/wsl-gate.sh quick` gave 192 passed, 12 n/a, and validate:quick passed.
+
+## Re-check 2 fixes (2026-12-26, orchestrator)
+
+- Finding 1 (exit 2 hid real findings): the hook now exits 2 only when the
+  commit check could not run and nothing else was found; findings from
+  Checks 1 and 2 still exit 1. New case lines at the end of
+  `deviation_scan_declared_files` (a HACK marker in an undeclared new source
+  file, with the commit check failing through the awk shim): red before the
+  fix ("expected exit 1, got 2"), green after.
+- Nit: the hook header's exit 2 line names an unreadable commit range.
+- Rerun: all 26 `deviation_scan_*` / `deviations_*` cases (25 passed, 1 n/a);
+  shellcheck clean on the hook.

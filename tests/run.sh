@@ -6831,6 +6831,13 @@ case_deviation_scan_declared_files() {
   expect_rc 2 "deviation-scan (DEVIATION_BASE=deadbeef)"
   expect_out "FAIL — could not check the story commits of deadbeef..HEAD" "deviation-scan (DEVIATION_BASE=deadbeef)"
   expect_no_out "deviation-scan: clean." "deviation-scan (DEVIATION_BASE=deadbeef)"
+  # Findings from the other checks still exit 1 when the commit check fails.
+  mkdir -p "$d/src"; printf '// HACK: later\n' > "$d/src/undeclared.ts"
+  git -C "$d" add -A
+  gcommit "$d" "chore: undeclared source"
+  run env PATH="$d/shim:$PATH" bash "$d/.harness/deviation-scan"
+  expect_rc 1 "deviation-scan (findings, and the commit check fails to run)"
+  expect_out "FAIL — could not check the story commits" "deviation-scan (findings, and the commit check fails to run)"
 }
 
 # The evidence check skips a row that names another epic (E02-US-5). An epic is
