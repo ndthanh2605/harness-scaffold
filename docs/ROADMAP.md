@@ -31,15 +31,39 @@ another session at the human's request and landed after a supervise pass. The tw
 ## Resume Checklist (start of every session)
 
 1. `git pull` (via `harness-git-pull` once a story is open), then
-   `bash scripts/validate.sh quick`. It must be green before new work starts.
+   `bash scripts/wsl-gate.sh` (quick in WSL, about 23 s; human decision
+   2026-12-26). It must be green before new work starts. The full Git Bash
+   `bash scripts/validate.sh quick` runs once when a phase closes.
 2. Read this file, then the newest story workpad
-   (`docs/stories/US-072-install-doctor.workpad.md` at the time
+   (`docs/stories/US-093-check-installer-scout-processes.workpad.md` at the time
    of writing)
    for open decisions.
-3. Pick the first unticked item below. Run `harness-intake` on it.
+3. Pick the next item from **Next up** below (not the first unticked line in the
+   file: Phase 4 and 6c hold parked items). Run `harness-intake` on it.
 4. When the story is done, run `harness-gardener diff <previous tip>` on the
    story's range and update `docs/GARDEN_LEDGER.md`.
 5. Update this file: tick the item, move `Last updated`.
+
+## Next up (set 2026-12-26)
+
+Phase 21, in this order. The human approved all three L3 items on 2026-12-26, so
+intake does not ask for that approval again; it still settles each packet's open
+decisions with the human.
+
+1. **US-094 Push gate runs in WSL** (normal). Backlog: "Push Gate Runs in WSL".
+   Change this repository's push gate in `harness-git-push` and the checklist
+   above; nothing shipped changes for consumers.
+2. **US-095 PR mode for a protected main branch** (high-risk bundle). Backlog:
+   "PR Mode for a Protected Main Branch". Settle at intake: how a repository
+   selects the mode, the tracker-key ID format, and whether the structure part of
+   "Story-ID Shape Is Defined in Six Places" is its own story first.
+3. **US-096 Narrow autonomous lane** (high-risk bundle). Backlog: "Narrow
+   Autonomous Lane". Blocked By US-095. Recheck the Phase 5 precondition over
+   the last five done stories first.
+
+Waiting for the human to accept before they get a story: the three 2026-12-26
+proposals listed at the end of Phase 21. "Detect Justification Comments" stays
+parked (kept open by the human).
 
 ## Phase 1 — Repair the inner loop (do first)
 
