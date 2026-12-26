@@ -6789,6 +6789,39 @@ case_deviation_scan_declared_files() {
   expect_out "note: deviation-scan: US-999 (named by" "deviation-scan (crossings named by a deviation, CRLF)"
 }
 
+# The evidence check skips a row that names another epic (E02-US-5). An epic is
+# a whole token before "-<letter>": the E1 inside CODE1-5, the E2 of E2E-3 and
+# the E12 of the key E12-34 are not epics, so the story's renewed row counts.
+case_story_id_tracker_keys_epic_row() {
+  local d s t; new_repo d; s="$d/docs/stories/epics/E07-x"
+  mkdir -p "$d/scripts" "$s" "$d/src"
+  cp "$BASE/scripts/harness-check.sh" "$BASE/scripts/validate.sh" "$BASE/scripts/list-packets.sh" "$d/scripts/"
+  printf '## Matrix\n\n| Story | Contract |\n| --- | --- |\n' > "$d/docs/TEST_MATRIX.md"
+  for t in CODE1-5 E2E-3 US-5 US-6; do
+    printf 'a = 1\n' > "$d/src/$t.py"
+    ev_packet "$s/$t-crash.md" in_progress "src/$t.py"
+    printf 'start\n' > "$s/$t-crash.workpad.md"
+    printf '| %s (crash) | old |\n' "$t" >> "$d/docs/TEST_MATRIX.md"
+  done
+  printf '| E02-US-6 (other epic) | old |\n' >> "$d/docs/TEST_MATRIX.md"
+  sed -i 's/^| US-5 (crash) | old |$/| US-5 (crash), after E12-34 | old |/' "$d/docs/TEST_MATRIX.md"
+  ev_commit "$d" work
+  for t in CODE1-5 E2E-3 US-5 US-6; do ev_packet "$s/$t-crash.md" human_review "src/$t.py"; done
+  ev_commit "$d" present
+  for t in CODE1-5 E2E-3 US-5 US-6; do
+    printf 'a = 2\n' > "$d/src/$t.py"
+    printf 'again\n' >> "$s/$t-crash.workpad.md"
+  done
+  sed -i -e 's/^| \(CODE1-5\|E2E-3\) (crash) | old |$/| \1 (crash) | new |/' \
+    -e 's/^| US-5 (crash), after E12-34 | old |$/| US-5 (crash), after E12-34 | new |/' \
+    -e 's/^| E02-US-6 (other epic) | old |$/| E02-US-6 (other epic) | new |/' "$d/docs/TEST_MATRIX.md"
+  run bash "$d/scripts/harness-check.sh"
+  for t in CODE1-5 E2E-3 US-5; do
+    expect_no_out "warn: evidence: docs/stories/epics/E07-x/$t-crash.md" "harness-check ($t's row renewed)"
+  done
+  expect_out "warn: evidence: docs/stories/epics/E07-x/US-6-crash.md: in human_review, but src/US-6.py changed after its docs/TEST_MATRIX.md row" "harness-check (only E02-US-6's row renewed)"
+}
+
 ALL_CASES=(
   scout_hook_wrapper scout_install_merge scout_install_refusals scout_install_modes
   scout_registered_command scout_install_status scout_python_isolated
@@ -6975,6 +7008,7 @@ ALL_CASES=(
   story_id_tracker_keys_worktree
   story_id_tracker_keys_matrix_row
   deviation_scan_declared_files
+  story_id_tracker_keys_epic_row
 )
 
 if [ -n "${TESTS_ONLY:-}" ]; then

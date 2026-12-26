@@ -933,7 +933,10 @@ for f in "${!pk_status[@]}"; do
     rows && /^[-+]\|/ && row == "" {
       split($0, cell, "|")
       if (cell[2] !~ ("(^|[^A-Za-z0-9_])" id "([^0-9]|$)")) next
-      if (epic != "" && cell[2] ~ epic_re && cell[2] !~ (epic "([^0-9]|$)")) next
+      # An epic is a whole token (E07 US-001, E07-US-001): not the E1 of
+      # CODE1-5, the E2 of E2E-3, nor the E12 of the key E12-34.
+      tok = "($|[^-A-Za-z0-9_]|-[A-Za-z])"
+      if (epic != "" && cell[2] ~ ("(^|[^A-Za-z0-9_])" epic_re tok) && cell[2] !~ ("(^|[^A-Za-z0-9_])" epic tok)) next
       row = now
     }
     END {

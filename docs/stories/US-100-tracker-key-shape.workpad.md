@@ -75,9 +75,9 @@ None.
 - Decision (decided by the agent): skills (`harness-git-worktree`,
   `harness-intake/references/open-decisions.md`) only give `PROJ-123` as an
   example and state no shape, so they are unchanged.
-- Known limit, not changed: in the evidence check an epic story's row is skipped
-  when the cell holds another `E<digits>` token; a top-level key such as
-  `E12-34` in an epic story's row cell is such a token. Edge case only.
+- Known limit (resolved in the supervise fix below): in the evidence check an
+  epic story's row was skipped when the cell held another `E<digits>` token,
+  such as the key `E12-34`.
 - Backlog item Status set to `accepted (human, 2026-12-26: widen)`; the close-out
   to `implemented` is the orchestrator's.
 
@@ -130,3 +130,25 @@ Independent pass (harness-supervise, fresh agent) on d4d17cf, base 24c9b6a.
 - Missing or partial: the item above. Wrong: none. Not asked for: none.
 - L3: the shape widening itself was the human's decision (2026-12-26); nothing
   else touches an L3 category.
+
+## Supervise fixes (2026-12-26)
+
+- `epic-token-inside-key` (LOW): the evidence check's epic filter matched an
+  unanchored `E[0-9]+` in the matrix cell, so an epic story keyed `CODE1-5` or
+  `E2E-3` (or a row naming the key `E12-34`) had its fresh row skipped and got
+  a false "changed after its docs/TEST_MATRIX.md row" warning. Fix in
+  `scripts/harness-check.sh` (evidence check only): an epic is a whole token,
+  with no letter, digit or `_` before it and, after it, the end, a character
+  other than a letter, digit, `_` or `-`, or `-` and a letter (`E07 US-001`,
+  `E07-US-001`). The workpad's Known limit is covered by the same fix.
+- New case `story_id_tracker_keys_epic_row` (epic E07 stories CODE1-5, E2E-3,
+  US-5 with a row naming E12-34, and US-6 whose only renewed row is
+  `E02-US-6`). Red before: with the old line, each of CODE1-5, E2E-3 and US-5
+  got the false warning (each checked on its own); green after, and US-6 still
+  warns.
+- First attempt required `-<letter>` after the epic and broke
+  `evidence_stale_bundle_and_quick`, whose rows name the epic as `E07 US-901`;
+  the token rule above keeps that form.
+- `TESTS_ONLY="<every evidence_*, status_gate_* and story_id_* case>" bash
+  tests/run.sh`: all 21 case(s) passed (Git Bash). `shellcheck
+  scripts/harness-check.sh tests/run.sh`: clean.
