@@ -1703,6 +1703,15 @@ EOF
   expect_rc 1 "install-harness.sh --directory 'C:/nope' with a failing cygpath"
   expect_out "cygpath could not convert" "install-harness.sh with a failing cygpath"
   [ ! -e "$t/scripts" ] || case_fail "a failing cygpath installed into the current directory"
+  # A backslash script path that cygpath cannot convert also stops the run.
+  # On Windows "a\i.sh" is a/i.sh; elsewhere the backslash is in the name.
+  new_repo t
+  cd "$t"
+  if is_windows; then mkdir a && cp "$d/scripts/install-harness.sh" a/i.sh
+  else cp "$d/scripts/install-harness.sh" 'a\i.sh'; fi
+  run env PATH="$s:$PATH" CYGPATH_LOG="$s/log" CYGPATH_RC=1 bash 'a\i.sh' --yes
+  expect_rc 1 "a backslash script path with a failing cygpath"
+  expect_out "cygpath could not convert the script path" "a backslash script path with a failing cygpath"
 }
 
 # 1f76407: override moved a consumer's own docs/ and CLAUDE.md content away.
