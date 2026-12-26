@@ -13,7 +13,11 @@ tick it here, set its backlog `### Status`, and move the item to
 Last updated: 2026-12-26, Phase 21 complete: US-094 to US-097 landed in parallel
 by an orchestrator in speed mode (Git Bash quick on the combined tree, fixes in
 a984fcc, Linux CI run 51895626266 green; per-story independent review and
-red-before proofs skipped). Earlier that day, after the over-harness review:
+red-before proofs skipped). The backfill the same day (independent supervise
+over US-094 to US-097, red-before, gardener sweep 4093cca..6ec8146) found real
+defects, fixed in US-098 (PR-mode scripts) and US-099 (auto-lane, PR-mode and
+push-gate text), each after its own supervise pass; pushed to b8b7bb4, Linux CI
+run 51903498502 green. Earlier that day, after the over-harness review:
 Phase 21 added (three L3 items approved by the human). Before that, 2026-12-25, after US-074 to US-080 (Phases 14 and 15) and the review of
 the backfill items (Phases 16 and 17). Phases 9 to 13 are complete (US-068 landed
 later that day, taken over at the human's request). Phase 16 is complete.
@@ -56,11 +60,16 @@ another session at the human's request and landed after a supervise pass. The tw
 
 ## Next up (set 2026-12-26, after Phase 21)
 
-Phase 21 is complete. Before a repository opts in to the auto lane
-(`.harness/auto-lane`), settle the Phase 5 precondition that US-097 could not
-confirm: run `harness-supervise` over US-089..US-093 or a gardener sweep from
-`4093cca` (US-097 workpad). Then pilot one team repository read-only
-(`harness-doctor`, `harness-gardener audit`), as Phase 21 says.
+Phase 21 and its backfill (US-098, US-099) are complete. The Phase 5
+precondition was rechecked in the backfill (gardener sweep 4093cca..6ec8146,
+US-097 workpad): not met on 2026-12-26, because a final-pass fix crossed
+Declared Files without a deviation (now ratified) and two ledger rows reached
+promotion. Before a repository opts in to the auto lane (`.harness/auto-lane`),
+the next stories should run clean through supervise and a sweep. Next: the
+human's decision on "Tracker Keys With Digits or Underscores Are Refused" (L3),
+then pilot one team repository read-only (`harness-doctor`, `harness-gardener
+audit`), as Phase 21 says. Four backlog items from the backfill wait as
+`proposed`.
 
 Waiting for the human to accept before they get a story: the three 2026-12-26
 proposals listed at the end of Phase 21. "Detect Justification Comments" stays
@@ -690,6 +699,12 @@ became its own story, US-095, so PR mode is US-096 and the autonomous lane US-09
 - [x] **US-097 Narrow autonomous lane** (high-risk). Backlog: "Narrow Autonomous Lane".
   Opt-in with `.harness/auto-lane`; the Phase 5 precondition recheck could not
   confirm US-089..US-093 (see Next up).
+- [x] **US-098 PR-mode script fixes** (normal, from the backfill). Remote-only
+  story branches, a squash check decided from git alone, git-mode parsing,
+  `deviations.sh` id list on stdin.
+- [x] **US-099 Auto-lane, PR-mode and push-gate text fixes** (normal, from the
+  backfill). One list of auto entry conditions, gardener in a fresh subagent,
+  close-out before supervise in PR mode, harness-intake back under budget.
 
 Proposed in the same review, waiting for the human to accept: "Story Templates
 Copy Boilerplate Into Every Packet", "Docs Restate Script Behaviour, and the Rung

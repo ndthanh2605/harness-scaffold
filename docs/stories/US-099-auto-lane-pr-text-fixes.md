@@ -2,7 +2,7 @@
 
 ## Status
 
-human_review
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -150,4 +150,5 @@ embed execution state in this packet — keep the packet a stable contract.
   bash tests/run.sh`: all 10 case(s) passed (24 s, Git Bash).
 - Shipped-text scan: no added line in the shipped files cites a US-number,
   ledger id or ROADMAP; all touched files are LF.
-- Full quick rung not run here (orchestrator runs one final pass).
+- Independent `harness-supervise` on 0443bf5: not clean (a closed pull request was reopened); fixed in 77a210e, with the two L3 items decided by the orchestrator (workpad `## Supervise`); the supervisor's cold start in a throwaway clone found the main steps right. `human_review → merging` approved by the orchestrator under the user's go-ahead. Push: 6ec8146..b8b7bb4.
+- Orchestrator final pass: Git Bash `validate.sh quick` on 1f586a6 (US-098 first commit, US-099 and the records): 190 passed, 5 n/a; `bash scripts/wsl-gate.sh` on b8b7bb4: 184 passed, 12 n/a; pushed 6ec8146..b8b7bb4; Linux CI run 51903498502: 194 passed, 2 n/a.

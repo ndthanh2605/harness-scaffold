@@ -2,7 +2,7 @@
 
 ## Status
 
-human_review
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -176,3 +176,5 @@ Targeted runs only (details in the workpad `## Validation`):
   `git_mode_blanks_and_encoding` (new NUL wording). All 49
   `story_worktree_*`, `new_story_*`, `git_mode_*` cases: 47 ok, 2 n/a;
   `trace_check_fails` ok; the supervisor's YAML repro now refuses (exit 1).
+- Independent `harness-supervise`: not clean on 1f586a6 (patch-id ignored whitespace, so remove deleted an unmerged branch; gh had no base filter); fixed in b8b7bb4; re-check by the same supervisor clean (attack scripts t1-t4 and the YAML repro refuse; squash, rename and revert-after-squash cases accepted). `human_review → merging` approved by the orchestrator after that clean pass, under the user's go-ahead.
+- Orchestrator final pass: Git Bash `validate.sh quick` on 1f586a6 (US-098 first commit, US-099 and the records): 190 passed, 5 n/a; `bash scripts/wsl-gate.sh` on b8b7bb4: 184 passed, 12 n/a; pushed 6ec8146..b8b7bb4; Linux CI run 51903498502: 194 passed, 2 n/a.
