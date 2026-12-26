@@ -311,6 +311,126 @@ Tiny (docs only).
 
 proposed (recommended in the 2026-12-26 review)
 
+## Missing Harness Capability
+
+### Title
+
+Commits Outside Declared Files Pass Without a Deviation
+
+### Discovered While
+
+Phase 21 backfill (independent supervise passes over US-094 to US-097 and a gardener sweep 4093cca..6ec8146), 2026-12-26.
+
+### Current Pain
+
+A commit that names a story in its subject can change files outside that story's Declared Files while the workpad reads `Deviations: None.`; only a later supervise pass notices.
+
+### Evidence
+
+Ledger row `correction-logged-as-note-not-deviation` reached count 4 (`proposed`): a984fcc changed `scripts/harness-doctor.sh` for US-096 and US-097 with no deviation (recorded and ratified afterwards in the backfill).
+
+### Suggested Improvement
+
+L1: a harness-check rule (or deviation-scan step) that compares the files of commits whose subject names a story ID with that story's Declared Files, exempting the workpad, the ledger and the close-out files, and fails unless a deviation entry names the crossing.
+
+### Risk
+
+Normal (shipped gate; new failure only for undeclared crossings).
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+Tracker Keys With Digits or Underscores Are Refused
+
+### Discovered While
+
+Phase 21 backfill (independent supervise passes over US-094 to US-097 and a gardener sweep 4093cca..6ec8146), 2026-12-26.
+
+### Current Pain
+
+PR mode says the story ID is the team's tracker key, but the one ID shape `[A-Za-z]+-[0-9]+` refuses common keys such as Jira `R2D2-45` or `MY_PROJ-1`.
+
+### Evidence
+
+US-096 backfill review; `lp_id_shape` in `scripts/list-packets.sh` (US-095).
+
+### Suggested Improvement
+
+Either widen the shape (for example `[A-Za-z][A-Za-z0-9_]*-[0-9]+`) in `lp_id_shape` and every checked copy, or state the limit in the PR-mode docs. Widening changes which packets count as stories.
+
+### Risk
+
+L3 (changes the story-ID invariant): needs the human's decision.
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+Process-Cost Comments Restate the Scripts README Rule
+
+### Discovered While
+
+Phase 21 backfill (independent supervise passes over US-094 to US-097 and a gardener sweep 4093cca..6ec8146), 2026-12-26.
+
+### Current Pain
+
+About 20 per-site comments in shipped scripts restate the Git Bash process-cost rule that `scripts/README.md` already holds, and the `$(exec git ... 2>/dev/null)` idiom (50+ uses) has no stated rule.
+
+### Evidence
+
+Ledger row `process-cost-rule-in-comments` count 14 after the 4093cca..6ec8146 sweep; its L1 check catches `$(dirname` only.
+
+### Suggested Improvement
+
+Prune the per-site comments, add the idiom to `scripts/README.md`, optionally extend `tests/script-conventions.sh` to flag comments that restate the rule.
+
+### Risk
+
+Tiny to normal (comments and one convention check).
+
+### Status
+
+proposed
+
+## Missing Harness Capability
+
+### Title
+
+harness-doctor Opt-In Paths Are a Hand-Kept List
+
+### Discovered While
+
+Phase 21 backfill (independent supervise passes over US-094 to US-097 and a gardener sweep 4093cca..6ec8146), 2026-12-26.
+
+### Current Pain
+
+`scripts/harness-doctor.sh` skips opt-in paths a skill names from a hand-kept `case` list; each new opt-in file breaks every install until someone adds it.
+
+### Evidence
+
+Ledger row `doctor-optin-skip-hand-kept`: US-096 and US-097 missed it, 4 of 186 cases failed in the Phase 21 final pass (fixed in a984fcc).
+
+### Suggested Improvement
+
+Structure: skip any `.harness/<name>` that has no `.example` and no manifest entry, instead of listing names.
+
+### Risk
+
+Normal (shipped doctor; warning surface only).
+
+### Status
+
+proposed
+
 ## Archived
 
 Closed items (implemented, done, rejected) are kept verbatim, in their

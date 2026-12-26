@@ -116,3 +116,7 @@ None.
 - 2026-12-26: implemented in speed mode on branch `US-095-story-id-one-shape`;
   no test or validation run here (deferred to the orchestrator's final pass).
   Backlog status, archive and `docs/ROADMAP.md` are left to the orchestrator.
+
+## Backfill review (2026-12-26)
+
+Independent supervise (fresh subagent, read-only): Declared Files match c878dcf; AC1-AC5 met. Red-before at 934d6d5 with the current suite: `packet_lister_ids`, `story_id_shape_one` (with the new lister copied in it caught deviations.sh:82, :240 and harness-check.sh:931), `evidence_stale_bundle_document_id_name` and `deviations_filter_story` all failed; all four pass on 6ec8146. Defects: `DV_IDS` env var hits E2BIG past about 128 KiB (fixed in US-098); the L1 grep has blind spots (ledger `l1-shape-grep-blind-spots`); a new harness-check with an old list-packets.sh exits 2 on a partial update (note only). The `deviations_filter_story` fix landed under the US-096/097 label in a984fcc.

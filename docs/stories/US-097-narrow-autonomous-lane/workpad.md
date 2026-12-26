@@ -33,7 +33,12 @@ deferred to one final orchestrator pass.
 
 ## Deviations
 
-None.
+### D1 — final-pass fix outside Declared Files  (status: ratified)
+- Planned: the story changes only its Declared Files.
+- Actual / proposed: the Phase 21 final pass fix a984fcc changed `scripts/harness-doctor.sh` (and `tests/run.sh`, a case of US-095) to make `scripts/harness-doctor.sh` skip the opt-in file this story's skills name.
+- Crosses invariant: Declared Files.
+- Why: harness-doctor reported the opt-in file as a missing managed file on every install; 4 of 186 quick cases failed.
+- Resolution: ratified by the orchestrator on 2026-12-26 under the user's go-ahead to settle decisions, recorded in the Phase 21 backfill (it was disclosed only in Evidence before).
 
 <!-- Template for each entry — copy below "None." (and remove "None.") when one occurs:
 ### D1 — <short title>  (status: open | ratified)
@@ -109,3 +114,7 @@ None.
   `harness-git-push` → PR Mode step 6.
 - `scripts/harness-check.sh` has no lane allowlist (the lane is not a packet
   field), so no script or case changed.
+
+## Backfill review (2026-12-26)
+
+Independent supervise (fresh subagent, read-only): Declared Files match 7f10182; a984fcc touched files outside them (now D1, ratified). AC1-AC6 met in text. Defects fixed in US-099: harness-git-push still required a human approval before an ff push; the self-protection list missed the gate scripts, skills and CI; the gardener check could be self-graded; deviation-scan `skip` read as a pass; the lane was not persisted in the workpad; the records commit order was unstated; ADOPTION's PR-mode merge wording; glossary restated the lane. Phase 5 precondition (gardener sweep 4093cca..6ec8146 over US-093..US-097): no reverted commit holds; no undeclared file fails (a984fcc, now ratified) and no supervise pass was recorded before this backfill; the sweep moves two existing rows to `proposed`. Verdict: not met on 2026-12-26; this repository is not opted in.

@@ -35,7 +35,12 @@ deferred to one final orchestrator pass.
 
 ## Deviations
 
-None.
+### D1 — final-pass fix outside Declared Files  (status: ratified)
+- Planned: the story changes only its Declared Files.
+- Actual / proposed: the Phase 21 final pass fix a984fcc changed `scripts/harness-doctor.sh` to make `scripts/harness-doctor.sh` skip the opt-in file this story's skills name.
+- Crosses invariant: Declared Files.
+- Why: harness-doctor reported the opt-in file as a missing managed file on every install; 4 of 186 quick cases failed.
+- Resolution: ratified by the orchestrator on 2026-12-26 under the user's go-ahead to settle decisions, recorded in the Phase 21 backfill (it was disclosed only in Evidence before).
 
 <!-- Template for each entry — copy below "None." (and remove "None.") when one occurs:
 ### D1 — <short title>  (status: open | ratified)
@@ -101,3 +106,7 @@ None.
   repository should end at the PR (never merge), with its close-out commit as
   above.
 - `harness-check.sh` and `list-packets.sh` not touched.
+
+## Backfill review (2026-12-26)
+
+Independent supervise (fresh subagent, read-only): AC1-AC5 met; a984fcc touched `scripts/harness-doctor.sh` outside Declared Files (now D1, ratified). Red-before at c878dcf: `git_mode_unknown_fails_closed`, `new_story_pr_mode`, `story_worktree_pr_mode` failed; `git_mode_absent_is_ff` passed (a regression guard, expected). Current main: 38 passed, 2 n/a over the new and all `new_story_*`/`story_worktree_*` cases. Defects fixed in US-098: a story branch only on origin was ignored (D1); squash detection broke once main moved on and honoured merge drivers (D2, D4); BOM/UTF-16 git-mode files; whitespace inside the word accepted; an empty third argument no longer a usage error. Fixed in US-099: supervise ran before the close-out Evidence (D3); `gh pr view` reused a closed PR (D6); rework merged a stale main. Open for the human (L3): the ID shape refuses tracker keys with digits or underscores in the project key (`R2D2-45`, `MY_PROJ-1`).

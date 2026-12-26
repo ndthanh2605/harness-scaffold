@@ -61,3 +61,7 @@ None.
 
 - 2026-12-26: implemented in one commit on `US-094-push-gate-runs-in-wsl`; roadmap
   items, backlog status and archive moves left to the orchestrator.
+
+## Backfill review (2026-12-26)
+
+Independent supervise (fresh subagent, read-only): Declared Files match 197e427; AC1-AC4 met. Defects: the shipped faster-gate paragraph counted a run that passed with skipped checks as equivalent, and let the full rung run nowhere when the instruction named no place for it; `scripts/wsl-gate.sh` comment stale. Fixed in US-099.
