@@ -205,3 +205,11 @@ Independent `harness-supervise` re-check of the fix `d70badd`, in worktree
   `.harness/README.md:165-166` says the scan "exits 2" when the commits cannot
   be read, but `.harness/deviation-scan.example:501-504` exits 1 when another
   check found something. No ledger row from this re-check.
+
+### Re-check fixes (2026-12-26, orchestrator)
+
+- The L1 bullet's commit-check sentence again says merges and commits already
+  on the remote's default branch are not read.
+- Outside this story, fixed alongside: `.harness/README.md` now says a scan
+  whose commit check cannot run exits 1, not 2, when another check found
+  something (as the hook does).

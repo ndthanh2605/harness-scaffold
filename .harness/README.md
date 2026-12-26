@@ -163,7 +163,8 @@ commits already on the remote's default branch (`origin/HEAD`, else
 ID the commit scope. Its summary line counts the commits left out, and says
 `nothing checked` when the whole range is already on the remote. A named story
 with no packet gets a `note:` line; if the commits cannot be read the scan
-prints a `FAIL` line and exits 2 (could not run). Copy it to `.harness/deviation-scan`
+prints a `FAIL` line and exits 2 (could not run), or 1 when another check
+found something. Copy it to `.harness/deviation-scan`
 (executable, like a rung hook), configure its source globs at the top of the
 file, then call it from your `quick` hook if you want it.
 

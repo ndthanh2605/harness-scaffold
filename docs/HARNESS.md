@@ -339,9 +339,10 @@ what it always caught, with human review remaining the backstop at the
   the whole diff since the base, staged and working-tree files included), and
   on a file a story's commit changes outside that story's Declared Files (the
   exemptions above, or a `### D<n>` entry of its workpad `## Deviations`,
-  aside). That last check reads only commits whose subject names the story, so
-  a commit made for a story takes the story ID as its scope. A project enables it by copying the example and wiring
-  it into its `.harness/quick` hook. What it checks, and how it picks the story
+  aside). That last check reads only commits whose subject names the story,
+  and not merges or commits already on the remote's default branch, so a
+  commit made for a story takes the story ID as its scope. A project enables
+  it by copying the example and wiring it into its `.harness/quick` hook. What it checks, and how it picks the story
   and the diff base: `.harness/README.md` → Optional: plan-deviation marker gate.
 - **L2 — evidence + independent rerun.** A claimed improvement, a
   `HARNESS_BACKLOG.md` item closing, or a story reaching
