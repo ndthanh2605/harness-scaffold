@@ -49,14 +49,48 @@ toolchain — that keeps the scaffold general.
   either one failing fails the rung. An unconfigured rung **fails** (exits
   non-zero) — it is never falsely green, so this is the opposite of a fake
   validation command.
-- **`harness-check.sh`** — harness self-check (doc-lint). Validates the harness's
-  own artifacts (story sections, workpad siblings, `## Declared Files` fences, no
-  unratified deviations or "Pending" Evidence on done stories, no backlog
-  `implemented` or ROADMAP `[x]` naming a story that is not done,
-  decision-record references, the test matrix), the frontmatter of each
-  `.claude/skills/*/SKILL.md` (a missing block or `description` fails, a
-  missing or other `name` warns), and that each rung hook git tracks has its
-  exec bit. Needs no product code; it is the always-on base of `validate:quick`.
+- **`harness-check.sh`** — harness self-check (doc-lint), the L0 level of
+  `docs/HARNESS.md` → Plan Deviation Protocol. Needs no product code; it is the
+  always-on base of `validate:quick`. Each failure line states its fix. It fails on:
+  - a story packet without `## Status` or a valid status value, a normal packet
+    without `## Acceptance Criteria`, an `in_progress` story without its
+    workpad, a `## Declared Files` fence that is not closed, or two packets
+    with one story ID (within the top level or within one epic);
+  - a `done` story whose workpad still has an unratified (`open`) deviation, in
+    any wording (`(status: open, waiting for X)` too) but not in quoted text,
+    and `Pending` Evidence on a `done`, `human_review` or `merging` story;
+  - a backlog (or archive) item marked `implemented`, or a ROADMAP item ticked
+    `[x]`, that names a story that is not done;
+  - a decision record that `docs/HARNESS.md` names and that does not exist;
+  - where `scripts/install-harness.sh` exists: a manifest that disagrees with
+    the shipped skills in either direction (every file under a
+    `.claude/skills/<name>/` directory, `SKILL.md` and its `references/` alike,
+    is in the manifest unless the skill is local-only, and every entry exists),
+    a tracked file under `scripts/` that is neither shipped nor local-only, and
+    a `docs/ADOPTION.md` seeds block that differs from the manifest's seeds;
+  - in a shipped file (a manifest source, or the managed block of `CLAUDE.md`):
+    a citation of a numbered decision record (`docs/decisions/<NNNN>-*`,
+    `Decision <NNNN>`, `ADR-<NNNN>`), because the installer ships none (cite
+    the `docs/HARNESS.md` section that states the rule instead); on the same
+    files and the scout hook's, a story ID of the harness repository
+    (`US-<n>`), which means nothing in a consumer repo (the example IDs
+    `US-001` and `US-007` pass);
+  - a `docs/TEST_MATRIX.md` without its `## Matrix` heading or header row;
+  - a `.claude/skills/<name>/SKILL.md`, the project's own included, with no
+    closed frontmatter block or no `description` (a missing `name`, or one
+    other than `<name>`, only warns; the frontmatter is not parsed as YAML);
+  - a rung hook (`.harness/quick`, `integration`, `e2e`, `platform`,
+    `release`) that git tracks without the exec bit, which `validate.sh` could
+    not run in a Linux checkout; a symlink is judged by the file it points to.
+
+  It only warns (`warn:`, exit code unchanged) on a file over its line budget
+  (a `SKILL.md` over 200 lines, the managed block of `CLAUDE.md` over 150,
+  `docs/HARNESS_BACKLOG.md` over 800; `HARNESS_BUDGET_SKILL`,
+  `HARNESS_BUDGET_CLAUDE_MD`, `HARNESS_BUDGET_BACKLOG` override), and on
+  evidence (`warn: evidence:`, repeated at the end of `quick`) when a declared
+  file outside `docs/` of a `human_review` story changed after its workpad or
+  its `TEST_MATRIX.md` row: renew them and tell the human, or go to `rework`.
+  Exit 0 clean, 1 on a finding, 2 when it could not run.
 - **`new-story.sh <US-ID> <slug> [--high-risk]`** — scaffolds a story packet (and
   workpad) from `docs/templates/`. In PR mode (`.harness/git-mode` holds `pr`)
   the ID is a tracker key and the packet is committed on the story branch. An

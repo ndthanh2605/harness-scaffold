@@ -8,10 +8,10 @@ Rust, Go, …) without editing harness scripts.
 ## How it works
 
 `scripts/validate.sh <rung>` runs `.harness/<rung>` if it exists and is
-executable; the hook's exit code is the rung's result. What each code means, why a
-missing tool prints `skip:` instead of failing, and how to map a wrapped tool's own
-exit 2 for a finding (GNU make's failed recipe) to 1 are stated once in `docs/HARNESS.md` →
-Validation Ladder, **Exit codes**. Rungs:
+executable; the hook's exit code is the rung's result. The contract (`0`
+passed, `1` found problems, `2` could not run) is stated in `docs/HARNESS.md` →
+Validation Ladder, **Exit codes**; how a hook applies it is under
+[Writing a hook: exit codes](#writing-a-hook-exit-codes) below. Rungs:
 
 | Rung | Meaning |
 | --- | --- |
@@ -37,8 +37,8 @@ example `echo "skip: no browser UI"`. `validate.sh` shows the reason, and the
 about again once the reason may no longer hold. A bare `skip` still works but prints
 a `warn:` line asking for the reason.
 
-To skip one check inside a rung (a lint tool that is not installed; see **Exit
-codes** in `docs/HARNESS.md`), print a line
+To skip one check inside a rung (a lint tool that is not installed; see
+[Writing a hook: exit codes](#writing-a-hook-exit-codes)), print a line
 that starts with `skip:` (or `n/a:` when the check cannot apply on this machine) and
 the reason, then go on with the other checks. The rung
 keeps its exit code, but a passing rung then ends with
@@ -76,6 +76,34 @@ re-install never overwrites a hook you have created.
   0. Keep the `trap ... ERR` line the examples carry after `set -euo pipefail`:
   it reports the line number of any command that trips `set -e` (a failing
   `[ test ] && cmd` ending a loop, a pipe into `head`, a failing `find`).
+
+## Writing a hook: exit codes
+
+`0` passed, `1` ran and found problems, `2` could not run, so nothing was
+checked (the contract: `docs/HARNESS.md` → Validation Ladder, **Exit codes**).
+
+- **A missing tool is a skip, not a failure.** When a tool a check needs is not
+  installed, print `skip: <reason>` (say which tool and how to get it) and go on
+  with the other checks; the missing tool alone never makes the exit code
+  non-zero. The skip rules above apply: a passing rung ends `passed with N skipped
+  check(s)`, and a hook whose only output is the `skip:` line opts the rung out.
+- **Exit `2` is for anything else that stops the run:** bad usage, a repository it
+  cannot enter, a rung with no hook or a hook that is not executable, an unedited
+  `.harness/*.example` ("not configured"), or a scan with nothing to scan (no packet
+  for the branch, no diff base). A check that ran only in part, as when `grep`
+  cannot read a file it scans, exits `2` too when the part that ran found nothing.
+- **Map a wrapped tool's own `2` to `1`.** `validate.sh` reports a hook's `2`, `126`
+  or `127` as "could not run" and exits `2`, and any other non-zero code as a
+  finding. Only a tool that uses `2` for a finding needs this: GNU `make` exits `2`
+  when a recipe fails, so a hook that ends on it maps the `2` itself:
+  `make check || { rc=$?; [ "$rc" -ne 2 ] || rc=1; exit "$rc"; }`. `make` also
+  exits `2` on its own setup errors (no makefile, "No rule to make target"),
+  which that mapping would report as a finding, so check the target first:
+  `make -n check >/dev/null || exit 2` before the line above (stderr stays, so
+  the report shows why). GNU `make -n` still runs `+` recipe lines and `$(MAKE)`
+  calls, so in a recursive Makefile the check is not free of side effects. `diff` and
+  `grep` already exit `1` on a difference or no match and `2` on trouble (a
+  missing file), so leave their `2` as "could not run".
 
 ## Optional: git mode (`.harness/git-mode`)
 

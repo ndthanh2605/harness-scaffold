@@ -295,9 +295,9 @@ crosses an `[INVARIANT]`:
 - creating, modifying, renaming (to) or deleting a file or module not in the
   plan's `## Declared Files` list, also in a commit made for the story later on
   (the story's own packet, workpad, bundle and `<ID>-artifacts/` folder, and
-  the records and close-out files `docs/TEST_MATRIX.md`,
-  `docs/HARNESS_BACKLOG.md`, `docs/HARNESS_BACKLOG_ARCHIVE.md`,
-  `docs/ROADMAP.md` and `docs/GARDEN_LEDGER.md`, are exempt);
+  the record and close-out
+  files listed in `RECORD_FILES` at the top of `.harness/deviation-scan.example`,
+  are exempt);
 - changing an acceptance criterion's proof method;
 - bending an architecture constraint;
 - introducing a workaround, `TODO`/`FIXME`/`HACK`, or a suppressed
@@ -326,47 +326,21 @@ catches the same failure, not fewer gates: every level below still catches
 what it always caught, with human review remaining the backstop at the
 `in_progress → human_review` gate.
 
-- **L0 — structural/mechanical (always on).** `scripts/harness-check.sh` —
-  the base of `validate:quick` — fails when a `done` story still carries an
-  unratified (`open`) deviation in its workpad, in any wording
-  (`(status: open, waiting for X)` too) but not in quoted text, checks that `## Declared
-  Files` fences parse, and checks that the install manifest
-  (`scripts/install-harness.sh`) and this repo's shipped skills agree in
-  both directions: every file under a `.claude/skills/<name>/` directory
-  (`SKILL.md` and its `references/` files alike) is in the manifest unless
-  the skill is local-only, and every manifest entry exists. Where the installer exists, it also fails when a
-  shipped file (a manifest source, or the managed block of `CLAUDE.md`)
-  cites a numbered decision record (`docs/decisions/<NNNN>-*`, `Decision
-  <NNNN>`, `ADR-<NNNN>`), because the installer ships none; cite the section
-  of this file that states the rule instead. On the same files, and the scout
-  hook's, it fails on a story ID of the harness repository (`US-<n>`), which
-  means nothing in a consumer repo; the example IDs `US-001` and `US-007` pass.
-  It also fails when git tracks a
-  rung hook (`.harness/quick`, `integration`, `e2e`, `platform`, `release`)
-  without the exec bit, which `validate.sh` could not run in a Linux checkout;
-  a hook that is a symlink is judged by the file it points to. It fails when a
-  `.claude/skills/<name>/SKILL.md`, the project's own included, has no closed
-  frontmatter block or no `description`, and warns (`warn:`) when its `name` is
-  missing or other than `<name>`, which Claude Code accepts; the frontmatter is
-  not parsed as YAML.
-  About evidence it only warns (`warn: evidence:`, repeated at the end of
-  `quick`), when a declared file of a `human_review` story changed after its workpad or its
-  `TEST_MATRIX.md` row: renew them and tell the human, or go to `rework`.
-  This needs no product code, so it runs even in a harness-only repo.
+- **L0 — structural/mechanical (always on).** `scripts/harness-check.sh`, the
+  base of `validate:quick`, fails on a defect in the harness's own files, such
+  as an unratified (`open`) deviation on a `done` story, and only warns
+  (`warn:`) on some, such as evidence older than the code of a `human_review`
+  story. It needs no product code, so it runs even in a harness-only repo.
+  Each check and its fix: `scripts/README.md` → `harness-check.sh`.
 - **L1 — source markers (opt-in, project-level).** `.harness/deviation-scan`
   (shipped as `.harness/deviation-scan.example`) is a language-agnostic gate
-  that fails on workaround markers added without a `DEVIATION:` note, on
-  new source files missing from the active story's `## Declared Files`, and on
-  any file changed by a commit of its range whose subject names a story
-  (`type(ID): ...`, `type(ID,ID2): ...`) when that file is neither declared
-  by one of those stories, nor exempt as above, nor named by a `### D<n>`
-  entry of the story's workpad `## Deviations` (a rename counts as its new
-  path only, so a move into a declared folder passes; a delete counts as the
-  deleted path; commits already on the remote's default branch are left out,
-  and counted on the summary line). It sees only commits whose subject names the story,
-  so a commit made for a story takes the story ID as its scope. A
-  project enables it by copying the example and wiring it into its
-  `.harness/quick` hook.
+  that fails on a workaround marker added without a `DEVIATION:` note and on a
+  file the story changes outside its `## Declared Files` (the exemptions above,
+  or a `### D<n>` entry of its workpad `## Deviations`, aside). It reads only
+  commits whose subject names the story, so a commit made for a story takes the
+  story ID as its scope. A project enables it by copying the example and wiring
+  it into its `.harness/quick` hook. What it checks, and how it picks the story
+  and the diff base: `.harness/README.md` → Optional: plan-deviation marker gate.
 - **L2 — evidence + independent rerun.** A claimed improvement, a
   `HARNESS_BACKLOG.md` item closing, or a story reaching
   `in_progress → human_review` requires a recorded `Evidence` field (what
@@ -473,15 +447,11 @@ platform     .harness/platform — shell / desktop / mobile / deployment smoke
 release      .harness/release — full suite, log checks, performance smoke
 ```
 
-`scripts/harness-check.sh` validates the harness's **own** artifacts (story
-sections, workpad siblings, `## Declared Files` fences, no unratified deviations or
-"Pending" Evidence on done stories, no backlog `implemented` or ROADMAP `[x]` naming
-a story that is not done, decision-record references, the test matrix, skill frontmatter,
-the exec bit of tracked rung hooks) and needs no product code — so `validate:quick` is meaningful and green even in a harness-only repo.
-`scripts/harness-doctor.sh` is not a rung: run it on demand to ask whether the
-install itself is healthy (hooks that cannot run, a rung a story expects with no
-hook, orphan workpads, skills naming missing files, and with `--source` managed
-files that drifted from the harness). It only reads; exit 1 means it found a problem.
+`scripts/harness-check.sh` validates the harness's **own** artifacts and needs no
+product code, so `validate:quick` is meaningful and green even in a harness-only
+repo. `scripts/harness-doctor.sh` is not a rung: it only reads, and is run on
+demand to ask whether the install itself is healthy. What each one checks:
+`scripts/README.md`.
 
 **Honest by construction.** A rung with no configured hook **fails** (the runner
 exits non-zero); it is never falsely green. Agents must not claim a rung passes
@@ -491,41 +461,17 @@ making its hook print `skip: <reason>` as its only output **and** exit `0`;
 so a human can see when the reason no longer holds (a rung skipped for "no tests yet"
 after tests exist). A bare `skip` still opts out but prints a `warn:` line asking
 for the reason. Printing `skip` while still exiting non-zero is a failure, not an
-opt-out. A hook that
-skips one check prints a line starting with `skip:` (or `n/a:`, for a check that cannot
-apply on this machine); the rung keeps its exit code,
-but a passing rung then ends `passed with N skipped check(s)` and names each one.
-Agents must not report such a rung as fully passed.
+opt-out. A hook that skips one check prints a line starting with `skip:` (or
+`n/a:`); a passing rung then ends `passed with N skipped check(s)`, and agents
+must not report such a rung as fully passed.
 
 **Exit codes.** `validate.sh`, `harness-check.sh`, `harness-doctor.sh`,
 `secret-scan.sh`, `commit-lint.sh`, every rung hook and `.harness/deviation-scan`
 share one contract: `0` passed, `1` ran and found problems, `2` could not run, so
 nothing was checked. `deviations.sh` only lists, so it exits `0` or `2`, never `1`.
-This is the one statement of the rule; other files link here.
-
-- **A missing tool is a skip, not a failure.** When a tool a check needs is not
-  installed, print `skip: <reason>` (say which tool and how to get it) and go on
-  with the other checks; the missing tool alone never makes the exit code
-  non-zero. The skip rules above apply: a passing rung ends `passed with N skipped
-  check(s)`, and a hook whose only output is the `skip:` line opts the rung out.
-- **Exit `2` is for anything else that stops the run:** bad usage, a repository it
-  cannot enter, a rung with no hook or a hook that is not executable, an unedited
-  `.harness/*.example` ("not configured"), or a scan with nothing to scan (no packet
-  for the branch, no diff base). A check that ran only in part, as when `grep`
-  cannot read a file it scans, exits `2` too when the part that ran found nothing.
-- **Map a wrapped tool's own `2` to `1`.** `validate.sh` reports a hook's `2`, `126`
-  or `127` as "could not run" and exits `2`, and any other non-zero code as a
-  finding. Only a tool that uses `2` for a finding needs this: GNU `make` exits `2`
-  when a recipe fails, so a hook that ends on it maps the `2` itself:
-  `make check || { rc=$?; [ "$rc" -ne 2 ] || rc=1; exit "$rc"; }`. `make` also
-  exits `2` on its own setup errors (no makefile, "No rule to make target"),
-  which that mapping would report as a finding, so check the target first:
-  `make -n check >/dev/null || exit 2` before the line above (stderr stays, so
-  the report shows why). GNU `make -n` still runs `+` recipe lines and `$(MAKE)`
-  calls, so in a recursive Makefile the check is not free of side effects. `diff` and
-  `grep` already exit `1` on a difference or no match and `2` on trouble (a
-  missing file), so leave their `2` as "could not run".
-
-When one part of `quick` found problems and another could not run, the rung exits
-`1`. A caller that tests only for non-zero is unaffected; one that tells the two
-apart fixes the setup on `2` and the change on `1`, and never reports either as a pass.
+A missing tool is a skip, not a failure. When one part of `quick` found problems
+and another could not run, the rung exits `1`. A caller that tells the two apart
+fixes the setup on `2` and the change on `1`, and never reports either as a pass.
+This is the one statement of the rule; other files link here. How a hook author
+applies it (what counts as "could not run", mapping a wrapped tool's own `2`
+such as GNU `make`'s): `.harness/README.md` → Writing a hook: exit codes.
