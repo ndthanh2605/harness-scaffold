@@ -66,3 +66,24 @@ None.
 
 - The task names the branch `US-099-auto-lane-pr-text-fixes`, not the
   `story/<ID>-<slug>` shape the state machine names; used as given.
+
+## Supervise (2026-12-26)
+
+Independent `harness-supervise` (fresh subagent) on 0443bf5: not clean. Declared
+Files match (16 of 16); harness-check passed with no warn; doctor, install and
+seed cases passed. It ran the missing cold start itself in a throwaway clone:
+the fresh agent got the entry list, lane record, PR-mode order, who merges and
+fetch-then-merge right. Findings and the orchestrator's answers (under the
+user's go-ahead to settle decisions):
+- Defect: PR Mode step 5 opened a new pull request after one the human closed,
+  against step 7. Fixed in the follow-up commit: a CLOSED pull request stops and
+  asks the human.
+- L3, widened auto entry conditions: kept, decided by the orchestrator. It only
+  narrows the lane the human approved on 2026-12-26.
+- L3, the records commit's Declared Files exemption: kept, decided by the
+  orchestrator (without it any ledger row ends the lane); now also named in the
+  Plan Deviation Protocol list in docs/HARNESS.md.
+- Nits fixed: check 3 names the commit before the records commit; supervise
+  Inputs mention the PR-mode `done` packet. Nits left: wsl-gate.sh header
+  wording, the scaffolding pointer dropping "platform shells", the US-096
+  matrix row's history wording.

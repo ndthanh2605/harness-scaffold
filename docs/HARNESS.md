@@ -217,7 +217,8 @@ place of the human's approval:
    (`harness-supervise` checks the rest of Declared Files). The workpad records
    no deviation; ratifying one is a human's call, so any deviation ends the
    auto lane.
-3. `bash scripts/validate.sh quick` is green on the story's last commit.
+3. `bash scripts/validate.sh quick` is green on the story's last commit before
+   the records commit.
 4. `harness-supervise` ran independently and its report is clean: every item
    under "Needs your decision" reads `none`, and the report does not start
    `Not independent`.
@@ -290,7 +291,9 @@ crosses an `[INVARIANT]`:
 
 - changing a declared interface, signature, or data model;
 - swapping or adding a dependency;
-- adding a file or module not in the plan's `## Declared Files` list;
+- adding a file or module not in the plan's `## Declared Files` list (the
+  story's own workpad, and `docs/GARDEN_LEDGER.md` in an auto-lane records
+  commit, are exempt);
 - changing an acceptance criterion's proof method;
 - bending an architecture constraint;
 - introducing a workaround, `TODO`/`FIXME`/`HACK`, or a suppressed

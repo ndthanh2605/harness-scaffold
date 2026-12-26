@@ -142,16 +142,19 @@ ready for review:
    Never add `--force`. If the push is rejected, someone else pushed to the
    branch: merge it (`git pull --no-rebase`), then return to step 3.
 
-5. Open the pull request, unless one is already OPEN for the branch (a closed
-   or merged one does not count: open a new one):
+5. Open the pull request, unless one is already OPEN for the branch. If the
+   branch's last pull request was closed without a merge, stop and ask the
+   human (step 7): a closed pull request may be their rejection, so open a new
+   one only when they ask for it:
 
    ```bash
    DEFAULT="$(git symbolic-ref --short refs/remotes/origin/HEAD)"   # e.g. origin/main
-   if [ "$(gh pr view --json state --jq .state 2>/dev/null)" = OPEN ]; then
-     gh pr view --json url --jq .url
-   else
-     gh pr create --base "${DEFAULT#origin/}" --title "<type>(<ID>): <summary>" --body-file <file>
-   fi
+   STATE="$(gh pr view --json state --jq .state 2>/dev/null || true)"
+   case "$STATE" in
+     OPEN) gh pr view --json url --jq .url ;;
+     CLOSED) echo "the last pull request was closed without a merge: ask the human" ;;
+     *) gh pr create --base "${DEFAULT#origin/}" --title "<type>(<ID>): <summary>" --body-file <file> ;;
+   esac
    ```
 
    The body holds the story ID and packet path, your summary of the change,
