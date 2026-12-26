@@ -90,3 +90,65 @@ None.
 - Out of scope, seen: scripts/wsl-gate.sh:10 cites "(US-068)"; it is repo-local
   (not in the installer manifest), so it may; tests/run.sh (repo-local)
   keeps many process-cost comments, untouched (append-only for this story).
+
+## Supervise (2026-12-26)
+
+Independent supervise pass (fresh agent, no shared context with the
+implementer) on b58f315, range ca42f1b..b58f315, worktree
+`F:/Projects/harness-scaffold.worktrees/us-103-sup`.
+
+### Verified (L0–L2)
+
+- Declared Files: `git diff --name-only ca42f1b b58f315` lists 16 files, all
+  16 declared; none undeclared.
+- Deviations: `None.`; no open entry.
+- Code untouched: `git diff -U0 ca42f1b b58f315 -- scripts/*.sh .harness`
+  has no added or removed line that is not a comment (empty after filtering
+  `^[-+][[:space:]]*#`). The shipped-file diff adds no US number or ledger id.
+- Ships: `tests/script-conventions.sh` and `.harness/quick` are not in the
+  installer manifest (`scripts/install-harness.sh` lists `.harness/*.example`
+  only, no `tests/`); the check runs only in this repository's quick rung, so
+  a consumer tree never sees its false positives.
+- Rerun: `bash tests/script-conventions.sh` exit 0 (`... in 18 files, ... in
+  the 10 that claim bash 3.2`); `TESTS_ONLY=script_conventions`,
+  `script_conventions_more`, `script_conventions_comments` `bash tests/run.sh`
+  each `all 1 case(s) passed`; `bash scripts/harness-check.sh` passed (101
+  packets, no violations); shellcheck 0.12.0 on `scripts/*.sh
+  .harness/*.example .harness/quick tests/run.sh tests/script-conventions.sh`
+  clean.
+- Red-before: the new check on `git archive bf52742 scripts .harness` reports
+  exactly the 10 findings the Evidence names, exit 1 (the same 10 on ca42f1b).
+- Pruning: each removed clause read against its site; the site facts kept
+  (can_prompt's /dev/tty, read_text's NUL fallback, HISTORY unsorted because a
+  blob is looked up, status_on_main's globals, scout-hook's JSON white space).
+  Nothing a maintainer needs at the site was lost; the "git written out, not in
+  a function" rationale is now the README's "function call" clause.
+- AC1 met (README bullet next to the process rule, "stated here only"). AC3
+  met for the wordings listed (case lines 2-8 flagged, 9-12 not).
+
+### Needs your decision
+
+- Missing or partial: AC2 "each per-site comment ... whose only content is the
+  process rule or the idiom is deleted". `scripts/story-worktree.sh:453` "Two
+  processes, not three: a pipe in $( ) costs a fork of its own" and
+  `scripts/harness-check.sh:404` "(no subprocess)" remain; the workpad ticks
+  AC2 and keeps the follow-up ("prune them once US-100 lands") only in Notes,
+  with no backlog item or story. The new check does not match "costs a fork of
+  its own", so nothing will flag it later. Disclosed; the 453 site is blocked by
+  the 5-line collision invariant. Ledger: class of `replay-followups-not-filed`
+  (row not edited: this pass appends rows only).
+- Wrong: `tests/script-conventions.sh` `COSTRULE_RE` starts `#.*`, so it
+  matches a `#` anywhere, not a comment: a probe
+  `echo "${#files[@]} files; each costs one more process on Windows"` and a
+  here-document line `# Why the scan is slow on Git Bash` are each reported as
+  "a comment restates the process rules" (exit 1). AC3 says the check fails
+  "on a comment". Low: repo-local, no such line in the tree today.
+  Ledger: `comment-rule-matches-non-comment`.
+- Command-line tool or script: missing a Linux run of the new check and case
+  (disclosed: the orchestrator's final quick and Linux CI).
+- Not asked for: none. (Nit, not a finding: `scripts/scout-hook.sh:30` and
+  `scripts/story-worktree.sh:107` were trimmed without reflowing, 121 and 113
+  columns.)
+- Cold start: not required; the README change is a comment convention that the
+  quick-rung check enforces, not a driver, setup script or feature map.
+- L3: none (adds a check; weakens no validation).
