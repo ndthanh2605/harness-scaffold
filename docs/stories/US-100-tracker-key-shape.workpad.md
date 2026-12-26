@@ -85,3 +85,48 @@ None.
 
 - The branch is `us-100-tracker-key-shape`, not the `story/<ID>-<slug>` shape the
   state machine names; used as given by the orchestrator.
+
+## Supervise (2026-12-26)
+
+Independent pass (harness-supervise, fresh agent) on d4d17cf, base 24c9b6a.
+
+**Verified (L0–L2):**
+
+- Declared Files: `git diff --name-only 24c9b6a..d4d17cf` lists 15 files, all
+  in `## Declared Files`.
+- Deviations: none recorded; nothing open.
+- Rerun: `TESTS_ONLY="<90 cases: every story_worktree_*, deviation_scan_*,
+  deviations_*, new_story_*, git_mode_*, script_conventions* case, the named
+  ones and the three new cases>" bash tests/run.sh`: 87 passed, 3 not
+  applicable, exit 0. `bash scripts/harness-check.sh`: "102 story packet(s)
+  validated, no violations". `shellcheck` on the six scripts and
+  `tests/run.sh`: clean.
+- No packet change on this repo: `list-packets.sh --all --ids` of 24c9b6a and
+  of d4d17cf print the same list.
+- Red before, by reading: the old `^[A-Za-z]+-[0-9]+$` refuses `R2D2-45`, and
+  the old `[^A-Za-z0-9]` boundary reads `MY_PROJ-1`'s row as `PROJ-1`'s.
+- Probes (bash, outside the suite): `## Blocked By` reads `- E12-34` as
+  `E12-34`, `- E07-R2D2-45-epic: x` as epic E07 and `R2D2-45`, `- E1_X-2` as
+  `E1_X-2`; the `story-worktree.sh` argument regex splits `E07-E1-2` into E07
+  and `E1-2` and keeps `E12-34`, `E1_X-2` whole; the deviation-scan branch parse
+  reads `story/E12-34-key` and `story/E1_X-2-y` with no epic,
+  `story/E07-E1_X-2-y` as E07. `US-1-2fa-login.md` is `US-1` (an ID holds one
+  dash). Matrix rows `(US-1)` and `US-1,` still match.
+- AC1, AC2, AC3, AC5 met (shipped text cites examples only, no US-number,
+  ledger id or ROADMAP).
+
+**Needs your decision:**
+
+- AC4/AC2 partial — evidence check, `scripts/harness-check.sh:936`: the epic
+  filter tests the row cell against the unanchored `E[0-9]+`, which now also
+  matches inside a widened key. An epic story whose own key holds `E<digit>`
+  (`CODE1-5`, `E2E-3`, `PHASE2-1`) has its own row skipped when the row does
+  not name the epic, so `harness-check` warns that `src/a.py changed after its
+  docs/TEST_MATRIX.md row` although the row was renewed. Probe: E07 story
+  `CODE1-5` and `E2E-3` warn, the same fixture as `US-5` does not. The
+  workpad's "Known limit" names only a foreign `E12-34` token in the cell, not
+  the story's own key. Warn only (exit 0), a false alarm, no missed warning.
+  Ledger `epic-token-inside-key`.
+- Missing or partial: the item above. Wrong: none. Not asked for: none.
+- L3: the shape widening itself was the human's decision (2026-12-26); nothing
+  else touches an L3 category.
