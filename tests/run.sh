@@ -6717,6 +6717,78 @@ case_story_id_tracker_keys_matrix_row() {
   expect_out "warn: evidence: docs/stories/PROJ-1-crash.md: in human_review, but src/a.py changed after its docs/TEST_MATRIX.md row" "harness-check (only MY_PROJ-1's row renewed)"
 }
 
+# US-102 (ledger correction-logged-as-note-not-deviation): a commit naming a
+# story changed a file outside its Declared Files with no deviation, and only a
+# later supervise pass noticed. Paths outside src/ keep the scan's other checks
+# quiet, so only the Declared Files check speaks.
+case_deviation_scan_declared_files() {
+  local d s w wp c w1 w2
+  d="$(mk_scan_repo)"; s="$d/docs/stories"; wp="$s/US-901-demo.workpad.md"
+  mkdir -p "$d/tools" "$d/docs"
+  mk_scan_packet "$s/US-901-demo.md" in_progress scripts/a.sh tools/
+  mk_scan_packet "$s/US-902-other.md" "done" scripts/b.sh
+  git -C "$d" add -A
+  gcommit "$d" story
+  printf '# W\n\nHEAD: %s\n\n## Deviations\n\nNone.\n' "$(git -C "$d" rev-parse --short HEAD)" > "$wp"
+  git -C "$d" add -A
+  gcommit "$d" "docs(US-901): start"
+  # Declared, under a declared folder, the story's own files, the records files.
+  for c in scripts/a.sh tools/x.sh docs/TEST_MATRIX.md docs/GARDEN_LEDGER.md docs/HARNESS_BACKLOG.md docs/stories/US-901-demo.md; do
+    printf 'x\n' >> "$d/$c"
+  done
+  printf 'more\n' >> "$wp"
+  git -C "$d" add -A
+  gcommit "$d" "feat(US-901): declared work"
+  # No story ID (a scope that is not one): skipped.
+  printf 'x\n' > "$d/scripts/free.sh"
+  git -C "$d" add -A
+  gcommit "$d" "chore(scripts): tidy"
+  # A merge whose subject names the story: not read; its side commit names none.
+  git -C "$d" checkout -q -b side
+  printf 'x\n' > "$d/scripts/m.sh"
+  git -C "$d" add -A
+  gcommit "$d" "chore: side"
+  git -C "$d" checkout -q main
+  git -C "$d" -c user.name=tests -c user.email=tests@example.invalid merge -q --no-ff -m "feat(US-901): merge side" side
+  # Two stories: declared in either passes; in neither fails.
+  printf 'x\n' > "$d/scripts/b.sh"; printf 'x\n' > "$d/scripts/d.sh"
+  git -C "$d" add -A
+  gcommit "$d" "fix(US-901, US-902): shared"
+  printf 'x\n' > "$d/scripts/c.sh"
+  git -C "$d" add -A
+  gcommit "$d" "feat(US-901)!: crossing"
+  printf 'x\n' > "$d/scripts/g.sh"
+  git -C "$d" add -A
+  gcommit "$d" "feat(US-999): ghost"
+  w="deviation-scan (story commits outside Declared Files)"
+  run bash "$d/.harness/deviation-scan"
+  expect_rc 1 "$w"
+  expect_out "changed scripts/c.sh, which is not in the Declared Files of US-901" "$w"
+  expect_out "changed scripts/d.sh, which is not in the Declared Files of US-901 or US-902" "$w"
+  expect_out "note: deviation-scan: US-999 (named by" "$w"
+  expect_out "5 commit(s) naming a story checked, 2 without a story ID skipped" "$w"
+  for c in scripts/a.sh tools/x.sh docs/TEST_MATRIX.md docs/GARDEN_LEDGER.md docs/HARNESS_BACKLOG.md \
+           docs/stories/US-901-demo.md docs/stories/US-901-demo.workpad.md scripts/b.sh scripts/free.sh scripts/m.sh scripts/g.sh; do
+    expect_no_out "changed $c," "$w"
+  done
+  # An entry only in an HTML comment, or naming a longer path, does not count.
+  w1="### D1 — c  (status: open)
+- Actual: added scripts/c.sh.bak"
+  w2="### D2 — shared  (status: ratified)
+- Actual: scripts/d.sh and \`scripts/c.sh\` added for both stories"
+  printf '\n<!--\n### D9 — x  (status: open)\n- scripts/c.sh scripts/d.sh\n-->\n%s\n' "$w1" >> "$wp"
+  run bash "$d/.harness/deviation-scan"
+  expect_rc 1 "deviation-scan (deviation only in a comment, or a longer path)"
+  expect_out "changed scripts/c.sh, which" "deviation-scan (deviation only in a comment, or a longer path)"
+  # Named by an entry: passes, with CRLF packet and workpad too.
+  printf '%s\n' "$w2" >> "$wp"
+  to_crlf "$wp"; to_crlf "$s/US-901-demo.md"; to_crlf "$s/US-902-other.md"
+  run bash "$d/.harness/deviation-scan"
+  expect_rc 0 "deviation-scan (crossings named by a deviation, CRLF)"
+  expect_out "deviation-scan: clean." "deviation-scan (crossings named by a deviation, CRLF)"
+  expect_out "note: deviation-scan: US-999 (named by" "deviation-scan (crossings named by a deviation, CRLF)"
+}
+
 ALL_CASES=(
   scout_hook_wrapper scout_install_merge scout_install_refusals scout_install_modes
   scout_registered_command scout_install_status scout_python_isolated
@@ -6902,6 +6974,7 @@ ALL_CASES=(
   story_id_tracker_keys
   story_id_tracker_keys_worktree
   story_id_tracker_keys_matrix_row
+  deviation_scan_declared_files
 )
 
 if [ -n "${TESTS_ONLY:-}" ]; then

@@ -6,7 +6,10 @@
 # branch. It fails when implementation has silently drifted from the plan:
 #   1. workaround markers on ADDED lines of source files (no DEVIATION: note);
 #      every line of an untracked source file counts as added;
-#   2. NEW source files not listed in the active story's `## Declared Files`.
+#   2. NEW source files not listed in the active story's `## Declared Files`;
+#   3. files changed by a commit of the range whose subject names a story,
+#      `type(ID): ...`, that the story neither declares nor names in a
+#      workpad deviation (any path, not only SOURCE_RE; see Check 3 below).
 # (The structural check — no unratified deviation on a done story — is handled by
 #  scripts/harness-check.sh, so it is not repeated here.)
 #
@@ -43,6 +46,13 @@ SOURCE_RE='^(src|lib|app)/'                    # e.g. '^(frontend|backend)/'
 EXT_RE='\.(ts|tsx|js|jsx|py|rs|go|java|rb)$'
 EXCLUDE_RE='(node_modules|\.venv|/target/|/dist/|/build/|__pycache__|\.lock$|-lock\.)'
 MARKER_RE='(TODO|FIXME|HACK|(^|[^-A-Za-z])XXX([^A-Za-z]|$)|unimplemented!|todo!|#\[allow\(|type:[[:space:]]*ignore|noqa|except:[[:space:]]*pass|@ts-ignore|@ts-nocheck|eslint-disable)'
+# Records and close-out files a story commit may change without declaring them
+# (docs/HARNESS.md, Plan Deviation Protocol), one path per line.
+RECORD_FILES='docs/TEST_MATRIX.md
+docs/HARNESS_BACKLOG.md
+docs/HARNESS_BACKLOG_ARCHIVE.md
+docs/ROADMAP.md
+docs/GARDEN_LEDGER.md'
 # ----------------------------------------------------------------------------
 
 note() { printf '%s\n' "$*"; }
@@ -278,6 +288,169 @@ while IFS= read -r f; do
     violations=$((violations + 1))
   fi
 done <<< "$new"
+
+# --- Check 3: story commits outside their stories' `## Declared Files` -------
+# Each commit of BASE..HEAD (merges left out) whose subject names story IDs in
+# its scope, `type(ID): ...` or `type(ID,ID2)!: ...`, may change only files
+# that one of those stories declares, its own packet, workpad or bundle, the
+# RECORD_FILES, or a file a `### D<n>` entry of its workpad `## Deviations`
+# names. Packets and workpads are read from the current tree, so a deviation
+# recorded after the commit counts. A rename changes both of its paths.
+story_log="$(exec git -c core.quotePath=false log --no-merges --no-renames '--format=%x1e%h %s' --name-only "$BASE..HEAD" 2>/dev/null)" || story_log=""
+if [ -n "$story_log" ]; then
+  # The documents of each bundle, whose ```files fences count as its packet's.
+  bundle_docs=""
+  while IFS=$'\t' read -r p _; do
+    case "$p" in
+      */execplan.md)
+        for md in "${p%/*}"/*.md; do
+          if [ -f "$md" ]; then bundle_docs="$bundle_docs$md"$'\n'; fi
+        done ;;
+    esac
+  done <<< "$PACKETS"
+  # One awk reads, from stdin, the packet list (list-packets.sh --ids), then
+  # after a \035 line naming each section the bundle documents (B), the
+  # RECORD_FILES (R) and the log (L); it opens the named packets and workpads
+  # itself. Its last line is \035, then the failures, commits checked and
+  # commits skipped.
+  ds_out="$(exec awk '
+    function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
+    # The part of a line outside <!-- ... -->; the state is kept in inc.
+    function vis(s,   out, p) {
+      out = ""
+      while (s != "") {
+        if (inc) { p = index(s, "-->"); if (p == 0) return out; s = substr(s, p + 3); inc = 0 }
+        else { p = index(s, "<!--"); if (p == 0) return out s; out = out substr(s, 1, p - 1); s = substr(s, p + 4); inc = 1 }
+      }
+      return out
+    }
+    # Whether text t names path p whole: no path character before it, none
+    # after it but a sentence-ending dot.
+    function names(t, p,   off, i, b, a) {
+      off = 0
+      while ((i = index(substr(t, off + 1), p)) > 0) {
+        i += off; off = i
+        b = (i > 1) ? substr(t, i - 1, 1) : ""
+        a = substr(t, i + length(p), 2)
+        if (b !~ /[A-Za-z0-9_.\/-]/ && a !~ /^[A-Za-z0-9_\/-]/ && a !~ /^\.[A-Za-z0-9_]/) return 1
+      }
+      return 0
+    }
+    # The packet of story ID token t ("" when none or several; said once).
+    function resolve(t,   e, id, i, n, top, nt, hit) {
+      if (t in res) return res[t]
+      e = ""; id = t
+      if (match(t, /^E[0-9]+-/) && substr(t, RLENGTH + 1) ~ /^[A-Za-z][A-Za-z0-9_]*-[0-9]+$/) {
+        e = substr(t, 1, RLENGTH - 1); id = substr(t, RLENGTH + 1)
+      }
+      id = tolower(id); n = 0; nt = 0; hit = ""; top = ""
+      for (i = 1; i <= np; i++) {
+        if (pid[i] != id || (e != "" && pep[i] != e)) continue
+        n++; hit = pp[i]
+        if (pp[i] !~ /^docs\/stories\/epics\//) { nt++; top = pp[i] }
+      }
+      # An ID with no epic means the single packet outside docs/stories/epics/.
+      if (n > 1 && e == "" && nt == 1) { n = 1; hit = top }
+      if (n == 0) printf "note: deviation-scan: %s (named by %s) has no story packet; the files of its commits are not checked against Declared Files.\n", t, sha
+      if (n > 1) printf "note: deviation-scan: %s (named by %s) matches several packets; name the epic (E07-%s) in the commit scope. Its files are not checked.\n", t, sha, t
+      res[t] = (n == 1) ? hit : ""
+      if (n == 1) load(hit)
+      return res[t]
+    }
+    # Read the Declared Files of packet k and the deviation entries of its workpad.
+    function load(k,   dir, n, i, docs, f, line, inf, insec, inent, fen, v) {
+      if (k in wp) return
+      if (k ~ /\/execplan\.md$/) {
+        dir = k; sub(/\/[^\/]*$/, "", dir); own[k] = dir "/"; wp[k] = dir "/workpad.md"
+        n = split(bdocs[dir], docs, "\n")
+      } else { own[k] = ""; wp[k] = substr(k, 1, length(k) - 3) ".workpad.md"; n = 1; docs[1] = k }
+      for (i = 1; i <= n; i++) {
+        f = docs[i]; if (f == "") continue
+        inf = 0
+        while ((getline line < f) > 0) {
+          sub(/\r$/, "", line)
+          if (line ~ /^```files/) { inf = 1; continue }
+          if (line ~ /^```/) { inf = 0; continue }
+          if (!inf) continue
+          sub(/[ \t]+$/, "", line)
+          if (line == "" || line ~ /</) continue
+          decl[k, line] = 1
+          if (line ~ /\/$/) dirs[k] = dirs[k] "\n" line
+        }
+        close(f)
+      }
+      dv[k] = ""; insec = 0; inent = 0; inc = 0; fen = 0
+      f = wp[k]
+      while ((getline line < f) > 0) {
+        sub(/\r$/, "", line)
+        if (!inc && line ~ /^[ \t]*(```|~~~)/) { fen = !fen; continue }
+        if (fen) continue
+        v = vis(line)
+        if (v ~ /^##?[ \t]/) { insec = (v ~ /^##[ \t]+[Dd]eviations?([^A-Za-z]|$)/); inent = 0; continue }
+        if (v ~ /^###[ \t]/) inent = insec && (v ~ /^###[ \t]+D[0-9]+([^0-9A-Za-z]|$)/)
+        if (inent) dv[k] = dv[k] "\n" v
+      }
+      close(f)
+    }
+    # Whether file f is under a folder line of packet k.
+    function indir(k, f,   n, i, d) {
+      n = split(dirs[k], d, "\n")
+      for (i = 1; i <= n; i++) if (d[i] != "" && index(f, d[i]) == 1) return 1
+      return 0
+    }
+    function commit(h,   scope, n, i, t, k, any) {
+      sha = h; sub(/ .*/, "", sha)
+      subj = substr(h, length(sha) + 2)
+      nk = 0; any = 0; kl = ""
+      if (match(subj, /^[A-Za-z]+\([^)]*\)!?:/)) {
+        scope = substr(subj, 1, RLENGTH)
+        sub(/^[^(]*\(/, "", scope); sub(/\)!?:$/, "", scope)
+        n = split(scope, tk, ",")
+        for (i = 1; i <= n; i++) {
+          t = trim(tk[i])
+          if (t !~ /^(E[0-9]+-)?[A-Za-z][A-Za-z0-9_]*-[0-9]+$/) continue
+          any = 1
+          k = resolve(t)
+          if (k == "" || index(SUBSEP kl SUBSEP, SUBSEP k SUBSEP)) continue
+          ks[++nk] = k; nm[nk] = t; kl = (nk == 1) ? k : kl SUBSEP k
+        }
+      }
+      if (any) nstory++; else nfree++
+    }
+    function check(f,   i, k, label) {
+      if (f in rec) return
+      for (i = 1; i <= nk; i++) {
+        k = ks[i]
+        if (f == k || f == wp[k] || (own[k] != "" && index(f, own[k]) == 1)) return
+        if ((k, f) in decl) return
+        if (indir(k, f)) return
+      }
+      for (i = 1; i <= nk; i++) if (names(dv[ks[i]], f)) return
+      label = nm[1]
+      for (i = 2; i <= nk; i++) label = label " or " nm[i]
+      if ((label, f) in told) return
+      told[label, f] = 1; nfail++
+      printf "FAIL — commit %s changed %s, which is not in the Declared Files of %s, and no ### D<n> entry in the workpad ## Deviations names it.\n", sha, f, label
+      printf "    fix: add it to ## Declared Files of %s if the plan covers it, or record a deviation naming it in %s ## Deviations.\n", ks[1], wp[ks[1]]
+    }
+    BEGIN { sec = "P"; nfail = 0; nstory = 0; nfree = 0 }
+    { sub(/\r$/, "") }
+    substr($0, 1, 1) == "\035" { sec = substr($0, 2); nk = 0; next }
+    $0 == "" { next }
+    sec == "P" { split($0, c, "\t"); np++; pp[np] = c[1]; pid[np] = tolower(c[2]); pep[np] = (c[3] == "-") ? "" : c[3]; next }
+    sec == "B" { d = $0; sub(/\/[^\/]*$/, "", d); bdocs[d] = bdocs[d] "\n" $0; next }
+    sec == "R" { rec[$0] = 1; next }
+    substr($0, 1, 1) == "\036" { commit(substr($0, 2)); next }
+    nk > 0 { check($0) }
+    END { printf "\035%d %d %d\n", nfail, nstory, nfree }
+  ' <<< "$PACKETS"$'\n\035B\n'"$bundle_docs"$'\n\035R\n'"$RECORD_FILES"$'\n\035L\n'"$story_log")" || ds_out=""
+  ds_body="${ds_out%$'\035'*}" ds_counts="${ds_out##*$'\035'}"
+  ds_fail=0 ds_story=0 ds_free=0
+  read -r ds_fail ds_story ds_free <<< "$ds_counts" || :
+  if [ -n "${ds_body%$'\n'}" ]; then printf '%s\n' "${ds_body%$'\n'}"; fi
+  note "deviation-scan: Declared Files: ${ds_story:-0} commit(s) naming a story checked, ${ds_free:-0} without a story ID skipped."
+  violations=$((violations + ${ds_fail:-0}))
+fi
 
 [ "$violations" -eq 0 ] && { note "deviation-scan: clean."; exit 0; }
 note "deviation-scan: $violations violation(s) — log + ratify in the workpad ## Deviations, or annotate the line with DEVIATION:."

@@ -291,9 +291,11 @@ crosses an `[INVARIANT]`:
 
 - changing a declared interface, signature, or data model;
 - swapping or adding a dependency;
-- adding a file or module not in the plan's `## Declared Files` list (the
-  story's own workpad, and `docs/GARDEN_LEDGER.md` in an auto-lane records
-  commit, are exempt);
+- adding or changing a file or module not in the plan's `## Declared Files`
+  list, also in a commit made for the story later on (the story's own packet
+  and workpad, and the records and close-out files `docs/TEST_MATRIX.md`,
+  `docs/HARNESS_BACKLOG.md`, `docs/HARNESS_BACKLOG_ARCHIVE.md`,
+  `docs/ROADMAP.md` and `docs/GARDEN_LEDGER.md`, are exempt);
 - changing an acceptance criterion's proof method;
 - bending an architecture constraint;
 - introducing a workaround, `TODO`/`FIXME`/`HACK`, or a suppressed
@@ -351,8 +353,12 @@ what it always caught, with human review remaining the backstop at the
   This needs no product code, so it runs even in a harness-only repo.
 - **L1 — source markers (opt-in, project-level).** `.harness/deviation-scan`
   (shipped as `.harness/deviation-scan.example`) is a language-agnostic gate
-  that fails on workaround markers added without a `DEVIATION:` note and on
-  new source files missing from the active story's `## Declared Files`. A
+  that fails on workaround markers added without a `DEVIATION:` note, on
+  new source files missing from the active story's `## Declared Files`, and on
+  any file changed by a commit of its range whose subject names a story
+  (`type(ID): ...`, `type(ID,ID2): ...`) when that file is neither declared
+  by one of those stories, nor exempt as above, nor named by a `### D<n>`
+  entry of the story's workpad `## Deviations`. A
   project enables it by copying the example and wiring it into its
   `.harness/quick` hook.
 - **L2 — evidence + independent rerun.** A claimed improvement, a

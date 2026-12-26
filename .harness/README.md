@@ -119,8 +119,14 @@ git add .harness/auto-lane
 
 `deviation-scan.example` is an opt-in, language-agnostic check that enforces the
 Plan Deviation Protocol (`docs/HARNESS.md`) mechanically: it fails on workaround
-markers added without a `DEVIATION:` annotation and on new source files missing
-from the active story's `## Declared Files`. Copy it to `.harness/deviation-scan`
+markers added without a `DEVIATION:` annotation, on new source files missing
+from the active story's `## Declared Files`, and on a file changed by a commit
+whose subject names a story (`feat(US-007): ...`, `fix(US-001,US-007): ...`)
+when no named story declares it (a line, or a folder line ending in `/`), it is
+not the story's own packet, workpad or bundle nor one of the `RECORD_FILES` set
+at the top of the hook, and no `### D<n>` entry under the workpad's
+`## Deviations` names it. Commits naming no story, and merges, are not read; a
+named story with no packet gets a `note:` line. Copy it to `.harness/deviation-scan`
 (executable, like a rung hook), configure its source globs at the top of the
 file, then call it from your `quick` hook if you want it.
 

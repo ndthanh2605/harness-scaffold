@@ -339,7 +339,7 @@ Normal (shipped gate; new failure only for undeclared crossings).
 
 ### Status
 
-proposed
+accepted (human, 2026-12-26)
 
 ## Missing Harness Capability
 
