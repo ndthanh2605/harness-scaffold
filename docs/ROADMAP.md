@@ -10,7 +10,10 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-26, the four backfill proposals done (US-100 to US-103,
+Last updated: 2026-12-26, the three review proposals done (US-104 to US-106,
+human-approved; US-105 reduced to the docs half): speed mode, no per-story
+supervise; Git Bash quick 200 passed, Linux CI run 51933319806 green. Before
+that, the four backfill proposals done (US-100 to US-103,
 human-approved; tracker-key shape widened by the human's decision): built by
 parallel agents, each through an independent supervise pass until clean; Git
 Bash quick 199 passed, Linux CI run 51922853916 green. Before that, Phase 21 complete: US-094 to US-097 landed in parallel
@@ -61,20 +64,24 @@ another session at the human's request and landed after a supervise pass. The tw
    story's range and update `docs/GARDEN_LEDGER.md`.
 5. Update this file: tick the item, move `Last updated`.
 
-## Next up (set 2026-12-26, after US-100 to US-103)
+## Next up (set 2026-12-26, after US-104 to US-106)
 
-Phase 21, its backfill (US-098, US-099) and the four backfill proposals
-(US-100 to US-103) are complete. The Phase 5 precondition stays not met on
-2026-12-26 (see the US-097 workpad); every story of this round needed at least
-one fix after its first supervise pass. Next: pilot one team repository
-read-only (`harness-doctor`, `harness-gardener audit`), as Phase 21 says, and a
-gardener sweep over bf52742..HEAD. This repository has no
-`.harness/deviation-scan` yet, so the new Declared Files check (Check 3) does
-not gate its own pushes until the hook is copied from the `.example`.
+Phase 21, its backfill and every 2026-12-26 review proposal (US-100 to US-106)
+are complete; US-104 to US-106 ran in speed mode, so a backfill (independent
+supervise per story, red-before for `templates_no_boilerplate`) is open. The
+Phase 5 precondition stays not met on 2026-12-26 (see the US-097 workpad).
+Next: pilot one team repository read-only (`harness-doctor`,
+`harness-gardener audit`), as Phase 21 says. This repository has no
+`.harness/deviation-scan` yet, so the Declared Files check (Check 3) does not
+gate its own pushes until the hook is copied from the `.example`.
 
-Waiting for the human to accept before they get a story: the three 2026-12-26
-proposals listed at the end of Phase 21. "Detect Justification Comments" stays
-parked (kept open by the human).
+From the gardener sweep over bf52742..2a1e8b5 (ledger 7d8cb49), not yet
+proposals: `skip-rung-grep-noise` reached three (an L1 doctor check for a rung
+hook that only prints `skip`); `commit-lint` could fail a commit on a story
+branch whose scope lacks the story ID (Check 3 relies on that scope); the human
+to decide whether `RECORD_FILES` in the shipped deviation-scan example may name
+`docs/ROADMAP.md`. "Detect Justification Comments" stays parked (kept open by
+the human).
 
 ## Phase 1 — Repair the inner loop (do first)
 
@@ -719,9 +726,17 @@ became its own story, US-095, so PR mode is US-096 and the autonomous lane US-09
   idiom is stated once in `scripts/README.md`; `tests/script-conventions.sh`
   flags comments that restate it.
 
-Proposed in the same review, waiting for the human to accept: "Story Templates
-Copy Boilerplate Into Every Packet", "Docs Restate Script Behaviour, and the Rung
-Examples Break the Exit Contract", "Pin the Install Source".
+Proposed in the same review and accepted by the human on 2026-12-26:
+- [x] **US-104 Story templates without copied boilerplate** (normal). One
+  `## Stop Conditions` line, no workpad pointer or AC/Validation mirrors, a
+  sync recorded only when it resolved a conflict; tiny work states
+  `Lane: tiny` instead of loading `harness-intake`.
+- [x] **US-105 HARNESS.md states each rule once** (normal, reduced to the docs
+  half). Check lists, exit-code detail and Check 3 rules link to
+  `scripts/README.md` and `.harness/README.md`; 531 → 477 lines.
+- [x] **US-106 Pinned install source** (tiny). `docs/ADOPTION.md` and the
+  installer's help show a pinned commit, or a run from a checkout, before the
+  moving `main`.
 
 ### Parked or waiting for a decision
 

@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -110,5 +110,6 @@ matching wording (handed to the orchestrator; see workpad Notes).
 
 ## Evidence
 
-Verification deferred to one final orchestrator pass (speed mode): no case,
-rung or check was run by this story's implementer; only `bash -n tests/run.sh`.
+- Approved whole by the human (2026-12-26), including the tiny-lane `Lane: tiny` line in `CLAUDE.md` and `harness-intake`. Two `docs/HARNESS.md` lines aligned by the orchestrator in fb3b725 (workpad D1, ratified).
+- Orchestrator final pass (speed mode): Git Bash `validate.sh quick` on fb3b725: 200 passed, 5 n/a, shellcheck SC2016 in the new case fixed in c346039 (shellcheck clean, case rerun green); `bash scripts/wsl-gate.sh quick` on c346039: 193 passed, 12 n/a; harness-check 106 packets clean. Pushed: 2a1e8b5..c346039 to origin/main on 2026-12-26 (7d8cb49 is the gardener sweep's ledger commit). Linux CI run 51933319806: 203 passed, 2 n/a, shellcheck clean.
+- Skipped by speed mode: red-before proof and an independent `harness-supervise` pass; `human_review → merging` approved by the orchestrator under the user's go-ahead.

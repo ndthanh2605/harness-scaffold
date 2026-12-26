@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -129,6 +129,6 @@ embed execution state in this packet — keep the packet a stable contract.
 
 ## Evidence
 
-- Speed mode: no test, lint or validation run on the branch; verification is
-  deferred to the orchestrator's one final pass (`bash scripts/validate.sh
-  quick`, which runs `harness-check.sh` and `tests/run.sh`).
+- Approved by the human (2026-12-26) with a reduced scope: the docs half only (the rung examples already exit 2). Scope widened by the orchestrator to the Check 3 restatements the gardener sweep reported. `docs/HARNESS.md` 531 → 477 lines.
+- Orchestrator final pass (speed mode): Git Bash `validate.sh quick` on fb3b725: 200 passed, 5 n/a, shellcheck SC2016 in the new case fixed in c346039 (shellcheck clean, case rerun green); `bash scripts/wsl-gate.sh quick` on c346039: 193 passed, 12 n/a; harness-check 106 packets clean. Pushed: 2a1e8b5..c346039 to origin/main on 2026-12-26 (7d8cb49 is the gardener sweep's ledger commit). Linux CI run 51933319806: 203 passed, 2 n/a, shellcheck clean.
+- Skipped by speed mode: red-before proof and an independent `harness-supervise` pass; `human_review → merging` approved by the orchestrator under the user's go-ahead.
