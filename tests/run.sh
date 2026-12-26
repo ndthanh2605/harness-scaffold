@@ -2742,8 +2742,8 @@ case_new_story_paths() {
 # tiny work states `Lane: tiny` instead of loading intake. A fresh packet still
 # passes harness-check.
 case_templates_no_boilerplate() {
-  local fx t="$BASE/docs/templates" f
-  grep -qxF 'Extra stop conditions: none. (The usual ones are in `docs/HARNESS.md` →' "$t/story.md" \
+  local fx t="$BASE/docs/templates" f bt=$'\x60'
+  grep -qxF "Extra stop conditions: none. (The usual ones are in ${bt}docs/HARNESS.md${bt} →" "$t/story.md" \
     || case_fail "story.md: '## Stop Conditions' is not the one 'Extra stop conditions: none.' line"
   if grep -qF 'needs a file not in' "$t/story.md"; then
     case_fail "story.md restates the Plan Deviation Protocol triggers"
@@ -2765,7 +2765,7 @@ case_templates_no_boilerplate() {
     || case_fail "harness-git-pull does not limit the workpad record to a conflict-resolving sync"
   grep -qxF 'For every non-trivial task:' "$BASE/CLAUDE.md" || case_fail "CLAUDE.md task loop does not say 'For every non-trivial task:'"
   for f in "$BASE/CLAUDE.md" "$BASE/.claude/skills/harness-intake/SKILL.md"; do
-    grep -qF '`Lane: tiny`' "$f" || case_fail "${f#"$BASE"/} does not tell tiny work to state 'Lane: tiny'"
+    grep -qF "${bt}Lane: tiny${bt}" "$f" || case_fail "${f#"$BASE"/} does not tell tiny work to state 'Lane: tiny'"
     grep -qF '### Tiny' "$f" || case_fail "${f#"$BASE"/} does not point at the tiny lane definition"
   done
   new_fixture fx
