@@ -102,13 +102,27 @@ The harness ships no copy of this file, so a re-install never sets the mode.
 What changes in PR mode: `docs/HARNESS.md` → `### State Machine`, **Git mode**,
 and the `harness-git-worktree` and `harness-git-push` skills.
 
+## Optional: auto lane (`.harness/auto-lane`)
+
+Not a rung: a one-line setting, written only by a human. Holding `on`, it lets
+intake put a narrow class of low-risk stories in the auto lane, where the agent
+moves `human_review → merging` itself once fixed checks hold. No file, or any
+other content, is off. The harness ships no copy of this file. The rules:
+`docs/HARNESS.md` → **Auto lane**, and `docs/FEATURE_INTAKE.md` → Lanes, Auto.
+
+```bash
+printf 'on\n' > .harness/auto-lane
+git add .harness/auto-lane
+```
+
 ## Optional: plan-deviation marker gate
 
 `deviation-scan.example` is an opt-in, language-agnostic check that enforces the
 Plan Deviation Protocol (`docs/HARNESS.md`) mechanically: it fails on workaround
 markers added without a `DEVIATION:` annotation and on new source files missing
-from the active story's `## Declared Files`. Configure its source globs at the top
-of the file, then call it from your `quick` hook if you want it.
+from the active story's `## Declared Files`. Copy it to `.harness/deviation-scan`
+(executable, like a rung hook), configure its source globs at the top of the
+file, then call it from your `quick` hook if you want it.
 
 How it picks what to check:
 

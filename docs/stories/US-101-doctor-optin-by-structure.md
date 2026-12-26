@@ -45,6 +45,10 @@ change to the doctor.
   naming it is still reported as a problem.
 - AC3: the installer manifest lists no extensionless `.harness/` file (the
   structural rule's premise), checked in the same test case.
+- AC5: a missing `.harness/<dir>/<name>` a skill names is still reported.
+- AC6 (harness repository only): every extensionless `.harness/<name>` a
+  shipped skill names in backticks is named in `.harness/README.md`, so a typo
+  such as `.harness/git-mdoe` fails the suite.
 - AC4: `doctor_clean_install`, `doctor_lists_problems` and `cdpath_root_lookup`
   still pass; a consumer install without `--with-scout` still reports no
   problem with the scout exception removed.
@@ -85,6 +89,7 @@ scripts/harness-doctor.sh
 tests/run.sh
 docs/TEST_MATRIX.md
 docs/HARNESS_BACKLOG.md
+.harness/README.md
 docs/stories/US-101-doctor-optin-by-structure.md
 docs/stories/US-101-doctor-optin-by-structure.workpad.md
 ```
@@ -145,3 +150,7 @@ embed execution state in this packet — keep the packet a stable contract.
   (`doctor_in_terminal`: not applicable on this machine).
 - `bash scripts/harness-check.sh` → `ok: harness-check passed`.
 - `scripts/validate.sh quick` not run here: the orchestrator runs it once.
+- Supervise fixes: `doctor_optin_by_structure` red by mutation (subfolder
+  branch removed) and green after; `optin_settings_documented` red before the
+  `.harness/README.md` fix (`.harness/deviation-scan`, `.harness/auto-lane`
+  undocumented) and green after; details in the workpad.

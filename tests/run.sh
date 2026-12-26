@@ -4171,13 +4171,52 @@ case_doctor_optin_by_structure() {
   [ -s "$d/shipped.out" ] && case_fail "install-harness.sh ships $(cat "$d/shipped.out")"
   grep -q '^\.harness/README\.md$' "$d/scripts/install-harness.sh" || case_fail "the manifest no longer lists .harness/README.md"
   rm "$d/.harness/README.md"
-  printf '\nRead %s.harness/new-flag%s and %s.harness/README.md%s.\n' "$bt" "$bt" "$bt" "$bt" \
+  printf '\nRead %s.harness/new-flag%s, %s.harness/README.md%s and %s.harness/hooks/new-flag%s.\n' "$bt" "$bt" "$bt" "$bt" "$bt" "$bt" \
     >> "$d/.claude/skills/harness-scout/SKILL.md"
   run bash "$d/scripts/harness-doctor.sh"
   expect_rc 1 "harness-doctor.sh (opt-in setting, missing shipped file)"
-  expect_no_out "new-flag" "harness-doctor.sh (a .harness/ setting with no .example)"
+  expect_no_out "names '.harness/new-flag'" "harness-doctor.sh (a .harness/ setting with no .example)"
   expect_out "names '.harness/README.md', which does not exist" "harness-doctor.sh (a missing shipped .harness/ file)"
-  expect_out "harness-doctor: 1 problem(s) found." "harness-doctor.sh (opt-in setting, missing shipped file)"
+  expect_out "names '.harness/hooks/new-flag', which does not exist" "harness-doctor.sh (a file in a .harness/ subfolder)"
+  expect_out "harness-doctor: 2 problem(s) found." "harness-doctor.sh (opt-in setting, missing shipped file)"
+}
+
+# Each extensionless .harness/<name> a shipped skill names in backticks, one
+# per line, that .harness/README.md does not name as .harness/<name>. The
+# doctor skips such paths as opt-in, so a typo in a skill is caught here.
+undocumented_optin_names() {
+  local dir="$1" f files=()
+  for f in "$dir"/.claude/skills/*/SKILL.md "$dir"/.claude/skills/*/references/*.md; do
+    [ -f "$f" ] && files+=("$f")
+  done
+  awk -v readme="$dir/.harness/README.md" '
+    BEGIN { while ((getline l < readme) > 0) doc = doc "\n" l }
+    { line = $0
+      while (match(line, /`\.harness\/[A-Za-z0-9_-]+`/)) {
+        tok = substr(line, RSTART + 1, RLENGTH - 2)
+        line = substr(line, RSTART + RLENGTH)
+        if (!seen[tok]++ && !named(tok)) print tok
+      }
+    }
+    # tok as a whole name: not the start of a longer one (.harness/quick.example).
+    function named(tok,   rest, i) {
+      rest = doc
+      while ((i = index(rest, tok)) > 0) {
+        rest = substr(rest, i + length(tok))
+        if (rest !~ /^[A-Za-z0-9_.-]/) return 1
+      }
+      return 0
+    }
+  ' "${files[@]}"
+}
+
+case_optin_settings_documented() {
+  local d out bt=$'\x60'; new_fixture d
+  out="$(undocumented_optin_names "$d")"
+  [ -z "$out" ] || case_fail "a shipped skill names a .harness/ file that .harness/README.md does not: $out"
+  printf '\nRead %s.harness/git-mdoe%s.\n' "$bt" "$bt" >> "$d/.claude/skills/harness-scout/SKILL.md"
+  out="$(undocumented_optin_names "$d")"
+  case "$out" in *".harness/git-mdoe"*) ;; *) case_fail "a typo .harness/git-mdoe in a skill was not reported (got: $out)" ;; esac
 }
 
 case_doctor_cannot_run() {
@@ -6743,6 +6782,7 @@ ALL_CASES=(
   install_update_byte_fallbacks
   deviation_scan_index_and_base
   doctor_optin_by_structure
+  optin_settings_documented
 )
 
 if [ -n "${TESTS_ONLY:-}" ]; then

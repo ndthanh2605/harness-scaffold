@@ -34,12 +34,19 @@
 
 ## Deviations
 
+### D1 — `.harness/README.md` added to Declared Files  (status: ratified)
+- Planned: the six files in the packet's Declared Files.
+- Actual / proposed: `.harness/README.md` also changes, to document
+  `.harness/auto-lane` and `.harness/deviation-scan` for the typo check.
+- Crosses invariant: Declared Files.
+- Why: the supervise trade-off fix the orchestrator decided needs the README to
+  name every extensionless `.harness/` file a shipped skill names.
+- Resolution: ratified by the orchestrator, 2026-12-26.
+
 Every departure from the approved plan that crosses an `[INVARIANT]` (see
 `docs/HARNESS.md` → `### Plan Deviation Protocol`). A crossing must not ship while
 its entry is still `open` (not yet `ratified`). Leave this reading "None." when
 empty.
-
-None.
 
 <!-- Template for each entry — copy below "None." (and remove "None.") when one occurs:
 ### D1 — <short title>  (status: open | ratified)
@@ -125,3 +132,31 @@ bf52742..ca42f1b).
   A cheaper middle ground, if wanted: still skip by shape, but have
   `harness-check.sh` (harness repository only) require each extensionless
   `.harness/` name in a shipped skill to be listed in `.harness/README.md`.
+
+## Supervise fixes (2026-12-26)
+
+Decided by the orchestrator, from the independent supervise pass above: keep
+the doctor's shape rule, and restore typo detection in the harness repository
+only, in `tests/run.sh` (not shipped).
+
+- Fix 1 (low, `gate-rule-no-case`): `doctor_optin_by_structure` also names
+  `.harness/hooks/new-flag` and expects it reported (2 problems now). Red by
+  mutation: with `.harness/*/*|` removed from the doctor's `case`, the case
+  fails with `expected output containing 'names '.harness/hooks/new-flag',
+  which does not exist'`; green with the rule restored.
+- Fix 2 (medium, typo trade-off): new case `optin_settings_documented` with
+  helper `undocumented_optin_names`: every extensionless `.harness/<name>` a
+  shipped skill names in backticks must appear as a whole name in
+  `.harness/README.md`; the case also appends `.harness/git-mdoe` to a skill and
+  expects it reported. Red before the README fix: `a shipped skill names a
+  .harness/ file that .harness/README.md does not: .harness/deviation-scan
+  .harness/auto-lane`. Fixed by naming `.harness/deviation-scan` in the
+  plan-deviation section and adding an "Optional: auto lane
+  (`.harness/auto-lane`)" section to `.harness/README.md`.
+- Declared Files gains `.harness/README.md` (D1 below in effect; ratified by
+  the orchestrator's instruction, recorded here as the ratification).
+- Green, each in its own `TESTS_ONLY` run: `optin_settings_documented`,
+  `doctor_optin_by_structure`, `doctor_clean_install`, `doctor_lists_problems`,
+  `cdpath_root_lookup`, `harness_check_hook_exec_bit`,
+  `install_survives_windows_commit`, `install_without_terminal`;
+  `bash scripts/harness-check.sh` ok.
