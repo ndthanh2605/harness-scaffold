@@ -3,6 +3,8 @@
 # story-worktree.sh — one git worktree per story, on the story's own branch.
 #
 # Usage: story-worktree.sh start <ID>    create (or report) the story's worktree
+#        story-worktree.sh start <ID> <slug>   the same in PR mode, before the
+#                                        packet exists (it names the branch)
 #        story-worktree.sh path <ID>     print the worktree path; exit 1 if none
 #        story-worktree.sh remove <ID>   delete the worktree and its landed branch
 #
@@ -22,6 +24,14 @@
 #
 # `start` also refuses while a story listed in the packet's "## Blocked By" is
 # not `done` on the main branch.
+#
+# PR mode (.harness/git-mode holds `pr`; no file is ff, today's flow): the
+# packet is written and committed on the story branch, so `start` takes the
+# branch name from a packet on the main branch if there is one, else from the
+# story's branch, else from <slug>; with no packet there it checks no
+# "## Blocked By". `remove` also takes a branch the host merged by squash or
+# rebase: its commits are not on the main branch, but merging it there would
+# change nothing (git 2.38 or later). Any other value in the file is refused.
 #
 # git worktree remove follows NTFS junctions, so `remove` unlinks the links git
 # does not track first. It refuses another worktree inside this one, and a
@@ -47,6 +57,9 @@ usage() {
   exit 2
 }
 
+# A slug is read only by `start` in PR mode; the mode is read below.
+SLUG=""
+if [ "$#" -eq 3 ] && [ "$1" = start ]; then SLUG="$3"; set -- "$1" "$2"; fi
 [ "$#" -eq 2 ] || usage
 CMD="$1" WANT="$2"
 case "$CMD" in start|path|remove) ;; *) usage ;; esac
@@ -62,13 +75,34 @@ parse_id() {
   QUAL="${BASH_REMATCH[2]}" ID="${BASH_REMATCH[3]}" EPIC="" TOP=""
   case "$QUAL" in top) TOP=1 ;; ?*) EPIC="$QUAL" ;; esac
 }
-parse_id "$WANT" || fail "ID '$WANT' should look like US-007, E07-US-007 or top-US-007"
+
+# The git mode of the repository in folder $1, into GIT_MODE: .harness/git-mode
+# holds ff or pr (blanks and line ends aside); no file is ff. Anything else is
+# refused, so a typo never falls back to the other flow. new-story.sh reads
+# the file by the same rule.
+read_git_mode() {
+  local f="$1/.harness/git-mode" raw=""
+  GIT_MODE=ff
+  [ -e "$f" ] || return 0
+  { IFS= read -r -d '' raw < "$f"; } 2>/dev/null || true
+  raw="${raw//[$' \t\r\n']/}"
+  case "$raw" in
+    ff|pr) GIT_MODE="$raw" ;;
+    *) fail ".harness/git-mode holds '$raw' — write ff (stories land on the main branch by push) or pr (each story lands by a pull request) in it, or delete it for ff." ;;
+  esac
+}
 
 # Each process is slow on Git Bash, so a git call is made where its answer is
 # first needed, once: the caller's top folder in cmd_remove, origin in
 # resolve_main.
 CALLER_PWD="$PWD"
 case "$0" in */*) CDPATH='' cd -- "${0%/*}/.." ;; *) cd .. ;; esac
+read_git_mode "$PWD"
+if [ -n "$SLUG" ]; then
+  [ "$GIT_MODE" = pr ] || usage
+  [[ "$SLUG" =~ ^[a-z0-9-]+$ ]] || fail "slug '$SLUG' should be kebab-case (a-z, 0-9, -)"
+fi
+parse_id "$WANT" || fail "ID '$WANT' should look like US-007, E07-US-007 or top-US-007"
 # The packet lister beside this script: the rule every harness script shares.
 # find_packet sources it and runs its git in this folder, as the script would.
 LISTER="$PWD/scripts/list-packets.sh" LISTER_ROOT="$PWD"
@@ -436,12 +470,42 @@ check_blockers() {
   [ -z "$open" ] || fail "$NAME is blocked by $open — land each with status done on $MAIN. Ask the human before you take one out of ## Blocked By in the packet there."
 }
 
+# PR mode: the packet is written on the story branch, so it need not be on MAIN
+# yet. A packet there is used as in ff mode (its name, its ## Blocked By);
+# otherwise the name comes from the story's branch, or from the slug.
+start_pr_name() {
+  NAME="" NAME_EPIC="" PACKET=""
+  find_packet remove
+  if [ -n "$PACKET" ]; then
+    [ -z "$SLUG" ] || [ "$NAME" = "${NAME_EPIC:+$NAME_EPIC-}$ID-$SLUG" ] \
+      || fail "the packet of $WANT on $MAIN is $NAME — drop the slug, or give the one it has."
+    check_blockers
+    return 0
+  fi
+  find_branch
+  NAME_EPIC="$EPIC"
+  if [ -n "$SLUG" ]; then
+    NAME="${EPIC:+$EPIC-}$ID-$SLUG"
+    [ -z "$BRANCH" ] || [ "$BRANCH" = "story/$NAME" ] \
+      || fail "$WANT already has the branch $BRANCH — run start $WANT without a slug, or rename it: git branch -m $BRANCH story/$NAME"
+  elif [ -n "$BRANCH" ]; then
+    NAME="${BRANCH#story/}"
+  else
+    fail "no packet for ${QUAL:+$QUAL-}$ID on $MAIN and no story branch yet — in PR mode, name the branch: story-worktree.sh start $WANT <slug>; then write the packet in the worktree (new-story.sh) and commit it there."
+  fi
+  log "note: no packet for ${QUAL:+$QUAL-}$ID on $MAIN yet, so its ## Blocked By is not checked — commit the packet on story/$NAME; it reaches $MAIN with the merge of the story's pull request."
+}
+
 cmd_start() {
   local root path
   resolve_main
   warn_origin_head
-  find_packet
-  check_blockers
+  if [ "$GIT_MODE" = pr ]; then
+    start_pr_name
+  else
+    find_packet
+    check_blockers
+  fi
   EPIC="$NAME_EPIC"
   find_branch
   [ -z "$BRANCH" ] || [ "$BRANCH" = "story/$NAME" ] \
@@ -705,6 +769,16 @@ delete_branch() {
   git config --remove-section "branch.$BRANCH" 2>/dev/null || true
 }
 
+# PR mode: whether the host merged branch tip $1 by squash or rebase, so that
+# its commits are not on MAIN but its changes are: merging it into MAIN would
+# change nothing. A git older than 2.38 (no merge-tree --write-tree), or a
+# conflict, answers no, so remove refuses when it cannot tell.
+pr_merged() {
+  local out
+  out="$(exec git merge-tree --write-tree "$MAIN" "$1" 2>/dev/null)" || return 1
+  [ "${out%%$'\n'*}" = "$(exec git rev-parse "$MAIN^{tree}")" ]
+}
+
 cmd_remove() {
   local status gitdir="" ignored p tip caller_top staged nl=$'\n' line_out wt_info="" stash=0 stash_known=0
   find_branch
@@ -759,8 +833,12 @@ cmd_remove() {
     fi
   fi
   tip="$BRANCH_TIP"   # find_branch read it
-  git merge-base --is-ancestor "$tip" "$MAIN" \
-    || fail "$BRANCH has commits that are not on $MAIN — land them first (harness-git-push), or delete the branch yourself to abandon them."
+  if ! git merge-base --is-ancestor "$tip" "$MAIN"; then
+    [ "$GIT_MODE" = pr ] \
+      || fail "$BRANCH has commits that are not on $MAIN — land them first (harness-git-push), or delete the branch yourself to abandon them."
+    pr_merged "$tip" \
+      || fail "$BRANCH has changes that are not on $MAIN — wait until the host merges the story's pull request, then run this again; to abandon them, delete the branch yourself."
+  fi
   if [ -n "$WT" ]; then
     # What git worktree remove refuses, refused here before anything is unlinked.
     [ ! -e "$gitdir/locked" ] || fail "$WT is locked — run: git worktree unlock '$WT'"

@@ -1,20 +1,22 @@
 ---
 name: harness-git-land
 description: >
-  DEPRECATED (see docs/HARNESS.md → State Machine). This project no
-  longer uses a PR-based merge gate — stories push directly to main via
-  harness-git-push and move to done without a PR to land. Kept as optional
-  reference only, for the rare story that deliberately chose to work on a
-  branch and needs merge/cleanup steps. Do not invoke for normal stories.
+  DEPRECATED (see docs/HARNESS.md → State Machine). Stories push directly
+  to main via harness-git-push, or, in PR mode (.harness/git-mode holds pr),
+  land by a pull request that the host merges (harness-git-push → PR Mode).
+  This skill merges the PR itself, which PR mode forbids. Kept as reference
+  only. Do not invoke.
 ---
 
 # Harness Git Land
 
 > **Deprecated.** Normal stories push directly to `main` via
 > `harness-git-push` and move `human_review → merging → done` without a PR
-> (see `docs/HARNESS.md` → `### State Machine`). This file is kept only as an
-> optional reference for the rare story that chose to work on its own branch
-> and still needs the merge-and-cleanup shape below.
+> (see `docs/HARNESS.md` → `### State Machine`). A repository with a protected
+> main branch uses PR mode instead (`harness-git-push` → `## PR Mode`): the
+> agent opens the pull request, and the host, not the agent, merges it. Its
+> approval check (step 1) and close-out are folded into that flow. This file
+> is kept only as a reference.
 
 ## Goal
 

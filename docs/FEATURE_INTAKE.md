@@ -141,3 +141,8 @@ Docs: permissions, account-settings, audit-log.
 Story: docs/stories/epics/E02-access-control/US-007-manager-updates-role.md.
 Validation: unit, integration, E2E.
 ```
+
+In PR mode (`.harness/git-mode` holds `pr`, `docs/HARNESS.md` → `### State
+Machine`, **Git mode**) a new story's ID is its key in the team's tracker
+(`PROJ-123`) or one the human gives, never the next local number, and the packet
+is committed on the story branch, not on the main branch.

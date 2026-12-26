@@ -53,7 +53,8 @@ toolchain — that keeps the scaffold general.
   missing or other `name` warns), and that each rung hook git tracks has its
   exec bit. Needs no product code; it is the always-on base of `validate:quick`.
 - **`new-story.sh <US-ID> <slug> [--high-risk]`** — scaffolds a story packet (and
-  workpad) from `docs/templates/`.
+  workpad) from `docs/templates/`. In PR mode (`.harness/git-mode` holds `pr`)
+  the ID is a tracker key and the packet is committed on the story branch.
 - **`story-worktree.sh start | path | remove <ID>`** — one `git worktree` per
   story on branch `story/<ID>-<slug>`, next to the repo in `<repo>.worktrees/`
   (`STORY_WORKTREE_DIR` overrides). `start` refuses a story whose `## Blocked By`
@@ -62,6 +63,10 @@ toolchain — that keeps the scaffold general.
   folder mounted inside, and a worktree nested in this one. It
   unlinks links and junctions instead of deleting through them, and prints the
   ignored paths it deletes. On Windows it needs `powershell.exe`. Called by `harness-git-worktree`.
+  In PR mode `start <ID> <slug>` makes the branch before the packet exists (no
+  `## Blocked By` check without a packet on the main branch), and `remove` also
+  takes a branch the host merged by squash or rebase (git 2.38 or later). Both
+  scripts refuse a `.harness/git-mode` that holds neither `ff` nor `pr`.
 - **`deviations.sh [--status open|ratified] [--story <ID>] [--invariant <text>]`** —
   read-only list of every plan deviation in the workpads of the current tree
   (all four locations, epic stories as `E07-US-007`): story, entry, status,

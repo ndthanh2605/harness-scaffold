@@ -21,7 +21,9 @@ never share a working tree, and a push never carries another story's commits.
   or `top-US-007` for the packet outside `docs/stories/epics/` when an epic
   packet shares its ID (its branch is still `story/US-007-<slug>`).
 - The story packet, committed and pushed on the main branch with `## Status`
-  `todo`. `start` refuses a packet that is not there yet.
+  `todo`. `start` refuses a packet that is not there yet. In PR mode
+  (`.harness/git-mode` holds `pr`) the packet is written on the story branch
+  instead: see `## PR Mode`.
 
 ## Start (`todo → in_progress`)
 
@@ -61,9 +63,39 @@ never share a working tree, and a push never carries another story's commits.
 Commit on the story branch. Do not push it before `merging`; then
 `harness-git-push` lands it on the main branch as a fast-forward.
 
+## PR Mode
+
+When `.harness/git-mode` holds `pr`, the main branch is protected and the packet
+travels on the story branch (`docs/HARNESS.md` → `### State Machine`,
+**Git mode**). Start differs:
+
+1. Take the ID from the team's tracker (`PROJ-123`), or the one the human
+   gives; never compute the next local number. Pick a kebab-case slug.
+2. Create the worktree before the packet exists; the slug names the branch:
+
+   ```bash
+   bash scripts/story-worktree.sh start <ID> <slug>
+   ```
+
+   It prints `worktree:` and `branch:` as above, and a `note:` that no
+   `## Blocked By` was checked: with no packet on the main branch there is none
+   to read. Check the stories it would list yourself; a blocker is done once
+   its pull request is merged. Later runs of `start <ID>` find the branch. When
+   the packet is already on the main branch, `start` reads it as in ff mode.
+3. In the worktree, write the packet with `bash scripts/new-story.sh <ID>
+   <slug>` (add `--high-risk` for a bundle), then go on with step 3 and 4 of
+   Start. Commit the packet on the story branch.
+
+The story branch is pushed at `in_progress → human_review`, when
+`harness-git-push` (PR Mode) opens its pull request. After the host merges it,
+remove the worktree as below: `remove` also accepts a branch the host merged by
+squash or rebase, whose commits are not on the main branch but whose changes
+are (it needs git 2.38 or later to tell; an older git refuses).
+
 ## Remove (after `done`)
 
-1. Push the commit that sets `done` (`harness-git-push`).
+1. Push the commit that sets `done` (`harness-git-push`). In PR mode, wait
+   until the host has merged the pull request instead.
 2. From the main working tree, not from inside the worktree:
 
    ```bash

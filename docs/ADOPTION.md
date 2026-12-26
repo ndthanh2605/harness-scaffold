@@ -405,6 +405,43 @@ edits, and files that were committed with CRLF. Commit those too.
 
 ---
 
+## Optional: Protected Main Branch (PR Mode)
+
+By default every story writes to the main branch twice: its packet is pushed
+there first, and the finished story lands as a fast-forward push. A host that
+protects the main branch (required reviews or required checks) refuses both
+pushes. Such a repository writes `pr` in `.harness/git-mode` and commits it
+(through a pull request, since the branch is protected):
+
+```bash
+printf 'pr\n' > .harness/git-mode
+git add .harness/git-mode
+```
+
+Then, per story (`docs/HARNESS.md` → `### State Machine`, **Git mode**):
+
+- The ID is the story's key in your tracker (`PROJ-123`), or one you give the
+  agent. The harness never computes the next local number in PR mode, so two
+  people cannot be handed the same ID; the tracker keeps keys unique.
+- `story-worktree.sh start <ID> <slug>` makes the story branch before the
+  packet exists; the agent writes the packet in that worktree and commits it on
+  the story branch.
+- When the story is ready for review, the agent runs `harness-supervise`, makes
+  one close-out commit (status `done`, Evidence, test matrix, any backlog or
+  roadmap close-out), pushes the story branch and opens the pull request with
+  `gh pr create`, the supervise report in its body. Without `gh` it gives you
+  the branch and the body to open the pull request yourself.
+- The pull request review is the human review. Requested changes are pushed to
+  the same branch, which takes in the main branch by merge, never by rebase.
+- The host merges the pull request; the agent never merges it. Afterwards
+  `story-worktree.sh remove <ID>` deletes the worktree and the branch, also
+  after a squash or rebase merge (git 2.38 or later).
+
+No file, or `ff`, keeps the default flow unchanged. Any other content makes the
+scripts refuse until it is `ff` or `pr`.
+
+---
+
 ## Optional: Choosing a Subagent Workflow
 
 This is an optional reference, not an execution gate. The consumer repository

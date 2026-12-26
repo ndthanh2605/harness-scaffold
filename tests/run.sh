@@ -603,6 +603,130 @@ case_new_story_id_in_use() {
   expect_rc 0 "new-story.sh US-972 alpha (an artifacts folder is no packet)"
 }
 
+# --- US-096: PR mode for a protected main branch ---------------------------------
+
+# No .harness/git-mode is ff mode, the flow of every repository before PR mode;
+# `ff` written out is the same. A slug for start is a usage error in ff mode,
+# as any third argument was.
+case_git_mode_absent_is_ff() {
+  local d; new_fixture d
+  [ ! -e "$d/.harness/git-mode" ] || case_fail "the fixture holds .harness/git-mode; no file must be the default"
+  run bash "$d/scripts/new-story.sh" US-960 alpha
+  expect_rc 0 "new-story.sh US-960 alpha (no git-mode)"
+  expect_no_out "PR mode" "new-story.sh US-960 alpha (no git-mode)"
+  run bash "$d/scripts/new-story.sh" US-960 beta
+  expect_rc 1 "new-story.sh US-960 beta (no git-mode)"
+  expect_out "pick the next free ID" "new-story.sh US-960 beta (no git-mode)"
+  d="$(mk_wt_repo)"
+  wt "$d" start US-101 alpha
+  expect_rc 2 "start US-101 alpha (no git-mode: no slug)"
+  expect_out "usage: story-worktree.sh start|path|remove <ID>" "start US-101 alpha (no git-mode)"
+  mkdir -p "$d/.harness"; printf 'ff\n' > "$d/.harness/git-mode"
+  wt "$d" start US-101
+  expect_rc 0 "start US-101 (git-mode ff)"
+  expect_out "branch: story/US-101-alpha" "start US-101 (git-mode ff)"
+  expect_no_out "note:" "start US-101 (git-mode ff)"
+  wt "$d" start US-104
+  expect_rc 1 "start US-104 (git-mode ff: packet not pushed)"
+  expect_out "commit the packet there and push it first" "start US-104 (git-mode ff)"
+}
+
+# Any other value fails closed in both scripts, naming the two values, and
+# writes nothing: a typo never falls back to the other flow.
+case_git_mode_unknown_fails_closed() {
+  local d v
+  new_fixture d
+  mkdir -p "$d/.harness"
+  for v in trunk 'ff\npr' '' PR; do
+    printf '%b\n' "$v" > "$d/.harness/git-mode"
+    run bash "$d/scripts/new-story.sh" US-961 alpha
+    expect_rc 1 "new-story.sh (git-mode '$v')"
+    expect_out "write ff (stories land on the main branch by push) or pr (each story lands by a pull request)" "new-story.sh (git-mode '$v')"
+    [ ! -e "$d/docs/stories/US-961-alpha.md" ] || case_fail "new-story.sh (git-mode '$v') wrote the packet"
+  done
+  d="$(mk_wt_repo)"
+  mkdir -p "$d/.harness"; printf 'trunk\n' > "$d/.harness/git-mode"
+  wt "$d" start US-101
+  expect_rc 1 "start US-101 (git-mode trunk)"
+  expect_out ".harness/git-mode holds 'trunk' — write ff" "start US-101 (git-mode trunk)"
+  [ "$(wt_count "$d")" -eq 1 ] || case_fail "start US-101 (git-mode trunk) made a worktree"
+  wt "$d" remove US-101
+  expect_rc 1 "remove US-101 (git-mode trunk)"
+  expect_out ".harness/git-mode holds 'trunk'" "remove US-101 (git-mode trunk)"
+}
+
+# PR mode: the ID is a tracker key, a taken one is refused with the tracker as
+# the fix, and the packet is to be committed on the story branch.
+case_new_story_pr_mode() {
+  local d; new_fixture d
+  mkdir -p "$d/.harness"; printf 'pr\r\n' > "$d/.harness/git-mode"
+  run bash "$d/scripts/new-story.sh" PROJ-123 login-form
+  expect_rc 0 "new-story.sh PROJ-123 login-form (pr)"
+  expect_out "PR mode: commit it on the story branch" "new-story.sh PROJ-123 login-form (pr)"
+  [ -f "$d/docs/stories/PROJ-123-login-form.md" ] || case_fail "new-story.sh PROJ-123 (pr) wrote no packet"
+  run bash "$d/scripts/new-story.sh" PROJ-123 other --high-risk
+  expect_rc 1 "new-story.sh PROJ-123 other (pr, ID taken)"
+  expect_out "Error: ID 'PROJ-123' is already used by 'docs/stories/PROJ-123-login-form.md' — take the story's own key from your tracker" "new-story.sh PROJ-123 other (pr)"
+  expect_no_out "pick the next free ID" "new-story.sh PROJ-123 other (pr)"
+  run bash "$d/scripts/new-story.sh" PROJ-124 bundle --high-risk
+  expect_rc 0 "new-story.sh PROJ-124 bundle --high-risk (pr)"
+  expect_out "PR mode: commit it on the story branch" "new-story.sh PROJ-124 bundle --high-risk (pr)"
+}
+
+# PR mode: start names the branch from a packet on main, the story's branch, or
+# the slug, and checks no Blocked By without a packet; remove takes a branch the
+# host squash-merged, and refuses one it has not merged.
+case_story_worktree_pr_mode() {
+  local d w sq; d="$(mk_wt_repo)"; w="$d.wt/PROJ-1-login"
+  mkdir -p "$d/.harness"; printf 'pr\n' > "$d/.harness/git-mode"
+  wt "$d" start PROJ-1
+  expect_rc 1 "start PROJ-1 (pr: no packet, no branch, no slug)"
+  expect_out "no packet for PROJ-1 on origin/main and no story branch yet — in PR mode, name the branch" "start PROJ-1 (pr)"
+  wt "$d" start PROJ-1 Login_Form
+  expect_rc 1 "start PROJ-1 Login_Form (pr)"
+  expect_out "slug 'Login_Form' should be kebab-case" "start PROJ-1 Login_Form (pr)"
+  wt "$d" start PROJ-1 login
+  expect_rc 0 "start PROJ-1 login (pr)"
+  expect_out "branch: story/PROJ-1-login" "start PROJ-1 login (pr)"
+  expect_out "note: no packet for PROJ-1 on origin/main yet, so its ## Blocked By is not checked" "start PROJ-1 login (pr)"
+  [ "$(git -C "$d" rev-parse story/PROJ-1-login)" = "$(git -C "$d" rev-parse origin/main)" ] \
+    || case_fail "start PROJ-1 login (pr): the branch does not start at origin/main"
+  wt "$d" start PROJ-1
+  expect_rc 0 "start PROJ-1 again (pr: the name from the branch)"
+  expect_out "branch: story/PROJ-1-login" "start PROJ-1 again (pr)"
+  [ "$(wt_count "$d")" -eq 2 ] || case_fail "start PROJ-1 again (pr): expected 2 worktrees, got $(wt_count "$d")"
+  wt "$d" start PROJ-1 signup
+  expect_rc 1 "start PROJ-1 signup (pr: another slug)"
+  expect_out "PROJ-1 already has the branch story/PROJ-1-login" "start PROJ-1 signup (pr)"
+  wt "$d" start US-101 wrong
+  expect_rc 1 "start US-101 wrong (pr: packet on main)"
+  expect_out "the packet of US-101 on origin/main is US-101-alpha" "start US-101 wrong (pr)"
+  wt "$d" start US-101 alpha
+  expect_rc 0 "start US-101 alpha (pr: packet on main)"
+  expect_out "branch: story/US-101-alpha" "start US-101 alpha (pr)"
+  expect_no_out "note:" "start US-101 alpha (pr)"
+  # The story's work on its branch, not merged yet: remove refuses.
+  printf 'x\n' > "$w/new.txt"
+  git -C "$w" add new.txt
+  gcommit "$w" work
+  wt "$d" remove PROJ-1
+  expect_rc 1 "remove PROJ-1 (pr: not merged)"
+  expect_out "story/PROJ-1-login has changes that are not on origin/main — wait until the host merges the story's pull request" "remove PROJ-1 (pr: not merged)"
+  [ -f "$w/new.txt" ] || case_fail "remove PROJ-1 (pr: not merged): the worktree is gone"
+  git -C "$d" merge-tree --write-tree HEAD HEAD >/dev/null 2>&1 \
+    || not_applicable "git merge-tree --write-tree needs git 2.38 or later"
+  # The host squashes the branch into main: one new commit with the branch's tree.
+  sq="$(git -C "$d" -c user.name=tests -c user.email=tests@example.invalid commit-tree -p origin/main -m squash 'story/PROJ-1-login^{tree}')"
+  git -C "$d" push -q origin "$sq:refs/heads/main"
+  wt "$d" remove PROJ-1
+  expect_rc 0 "remove PROJ-1 (pr: squash-merged by the host)"
+  expect_out "removed:" "remove PROJ-1 (pr: squash-merged)"
+  [ ! -e "$w" ] || case_fail "remove PROJ-1 (pr: squash-merged): the folder is still there"
+  if git -C "$d" rev-parse --verify -q story/PROJ-1-login >/dev/null; then
+    case_fail "remove PROJ-1 (pr: squash-merged): the branch is still there"
+  fi
+}
+
 # US-019 (ledger status-gate-prose): a done packet still read "Pending".
 case_status_gate_pending_evidence() {
   local d; new_fixture d
@@ -6310,6 +6434,10 @@ ALL_CASES=(
   trace_check_fails
   harness_check_duplicate_ids
   new_story_id_in_use
+  git_mode_absent_is_ff
+  git_mode_unknown_fails_closed
+  new_story_pr_mode
+  story_worktree_pr_mode
   install_precopy_tar_fails
   install_update_hash_object_fails
   harness_check_linked_epics

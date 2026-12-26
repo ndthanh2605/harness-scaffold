@@ -12,6 +12,11 @@
 # <US-ID>-<slug> paths; every other "US-XXX" becomes the ID. Refuses to
 # overwrite existing files.
 #
+# In PR mode (.harness/git-mode holds `pr`) the ID is the story's key in the
+# team's tracker (PROJ-123), or one given explicitly; run this in the story's
+# worktree and commit the packet on the story branch. No file is ff mode; any
+# other value is refused.
+#
 # Shell conventions: scripts/README.md (bash 3.2).
 set -euo pipefail
 
@@ -19,6 +24,21 @@ case "$0" in */*) CDPATH='' cd -- "${0%/*}/.." ;; *) cd .. ;; esac
 
 log()  { printf '%s\n' "$*"; }
 fail() { printf 'Error: %s\n' "$*" >&2; exit 1; }
+
+# The git mode, into GIT_MODE: .harness/git-mode holds ff or pr (blanks and line
+# ends aside); no file is ff. Anything else is refused. story-worktree.sh reads
+# the file by the same rule.
+read_git_mode() {
+  local f=".harness/git-mode" raw=""
+  GIT_MODE=ff
+  [ -e "$f" ] || return 0
+  { IFS= read -r -d '' raw < "$f"; } 2>/dev/null || true
+  raw="${raw//[$' \t\r\n']/}"
+  case "$raw" in
+    ff|pr) GIT_MODE="$raw" ;;
+    *) fail ".harness/git-mode holds '$raw' — write ff (stories land on the main branch by push) or pr (each story lands by a pull request) in it, or delete it for ff." ;;
+  esac
+}
 
 ID="" SLUG="" HIGH_RISK=0
 for arg in "$@"; do
@@ -34,6 +54,7 @@ done
 # The story-ID shape: lp_id_shape of scripts/list-packets.sh, letter for letter.
 grep -qE '^[A-Za-z]+-[0-9]+$' <<< "$ID"   || fail "ID '$ID' should look like US-001"
 grep -qE '^[a-z0-9-]+$'       <<< "$SLUG" || fail "slug '$SLUG' should be kebab-case (a-z, 0-9, -)"
+read_git_mode
 
 # One packet per ID. The packet this run would write (same slug, same lane) is
 # left to the overwrite refusal below.
@@ -48,7 +69,8 @@ for p in docs/stories/"$ID"-*; do
     *) [ -f "$p/execplan.md" ] || continue ;;
   esac
   [ "$p" != "$own" ] || continue
-  fail "ID '$ID' is already used by '$p' — pick the next free ID"
+  [ "$GIT_MODE" = pr ] || fail "ID '$ID' is already used by '$p' — pick the next free ID"
+  fail "ID '$ID' is already used by '$p' — take the story's own key from your tracker"
 done
 
 # Title Case the slug for the heading, e.g. install-harness -> Install Harness.
@@ -78,6 +100,7 @@ if [ "$HIGH_RISK" -eq 1 ]; then
   sed -i "1s|.*|# ${ID} ${title} — Exec Plan|" "${dir}/execplan.md"
   log ""
   log "High-risk story bundle ready at ${dir}/ (fill in overview/design/execplan/validation, set Status when work starts)."
+  [ "$GIT_MODE" = ff ] || log "PR mode: commit it on the story branch; it reaches the main branch with the merge of the story's pull request."
 else
   story="docs/stories/${ID}-${SLUG}.md"
   workpad="docs/stories/${ID}-${SLUG}.workpad.md"
@@ -86,4 +109,5 @@ else
   sed -i "1s|.*|# ${ID} ${title}|" "$story"
   log ""
   log "Story ready at ${story} (+ workpad); its status is todo. Set Status to in_progress when work starts."
+  [ "$GIT_MODE" = ff ] || log "PR mode: commit it on the story branch; it reaches the main branch with the merge of the story's pull request."
 fi

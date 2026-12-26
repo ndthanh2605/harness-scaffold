@@ -172,9 +172,34 @@ fully met. Never advance status optimistically.
 
 Each normal or high-risk story has its own `git worktree` on branch
 `story/<ID>-<slug>` (`story/<epic>-<ID>-<slug>` in an epic), so parallel
-sessions never share a working tree. The packet is committed and pushed on
-the main branch first. The story branch syncs by rebase and is not pushed
-before `merging`. Tiny work has no packet and stays on the main branch.
+sessions never share a working tree. In ff mode (below) the packet is committed
+and pushed on the main branch first, and the story branch syncs by rebase and
+is not pushed before `merging`. Tiny work has no packet and stays on the main
+branch.
+
+**Git mode.** The one-line file `.harness/git-mode` holds `ff` or `pr`. No file
+is `ff`: the table above, where every story lands on the main branch as a
+fast-forward push. `pr` is for a main branch the host protects (required
+reviews or checks), which refuses that push: nothing is pushed to the main
+branch, and every story lands by a pull request that the host merges. Any other
+value makes `new-story.sh` and `story-worktree.sh` refuse, so a typo never
+falls back to the other flow. PR mode changes these gates; the others stay as
+above:
+
+| Transition | PR mode |
+|---|---|
+| `todo` → `in_progress` | `story-worktree.sh start <ID> <slug>` creates the story branch from the main branch before the packet exists; `new-story.sh` writes the packet in the worktree, and it is committed on the story branch. The ID is the story's key in the team's tracker (`PROJ-123`), or one the human gives, never the next local number: the tracker keeps it unique, and the duplicate-ID check of `harness-check.sh` still fails a clash. `start` checks `## Blocked By` only for a packet already on the main branch. |
+| `in_progress` → `human_review` | `harness-supervise` runs on the story branch. Then one close-out commit, the last before review, sets the packet's status to `done`, completes Evidence, updates the test matrix row and closes any backlog or roadmap item the story finishes. `harness-git-push` pushes the story branch and opens the pull request, with the supervise report in its body. The pull request review is the human review. |
+| `human_review` → `rework` → `in_progress` | Changes requested on the pull request. Fixes are pushed to the same branch, which takes in a newer main branch by merge, never by rebase: it is shared once pushed. |
+| `human_review` → `merging` | The pull request is approved on the host. |
+| `merging` → `done` | The host merges the pull request; the agent never merges it. Then `story-worktree.sh remove` deletes the worktree and branch, also after a squash or rebase merge. |
+
+In PR mode the packet's status reaches the main branch only with the merge, so
+the main branch never reads `done` for a story that has not landed, and the
+status gate of `harness-check.sh` (a closed backlog or roadmap item needs its
+story `done`) holds in every commit of the branch. Until the merge, the pull
+request's state, not the packet on the branch, is the story's state; a pull
+request closed without a merge leaves nothing on the main branch.
 
 Story-execution status (`todo … done`) is distinct from behavior-proof
 status in `TEST_MATRIX.md` (`planned … implemented … retired`). Both stay.

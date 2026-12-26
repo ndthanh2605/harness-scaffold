@@ -87,6 +87,11 @@ Search `docs/stories/` for an existing story that covers this request.
 - **Already done:** if the code or a `done` story already does what is asked,
   create nothing: show the facts and ask what, if anything, should change.
 
+In PR mode (`.harness/git-mode` holds `pr`), a new packet's ID is the story's
+key in the team's tracker (`PROJ-123`), or the one the human gives; never
+propose the next local number. When the request names no key, the ID is an
+open decision for the round below.
+
 Before you propose a new packet or fill in a draft one, settle its open decisions:
 
 1. List the decisions the packet needs that the request and the docs leave open:
@@ -166,6 +171,8 @@ If proceeding:
 - If story is `todo`: transition to `in_progress` only after creating the
   story's worktree (`harness-git-worktree`), running `harness-git-pull` in it
   and filling in the workpad sibling. Record the transition in the workpad.
+  In PR mode the worktree comes first and the packet is written and committed
+  in it (`harness-git-worktree` → PR Mode).
 - If story is already `in_progress`: confirm you are the intended continuation
   (check workpad Notes for prior agent context).
 - If story is `blocked`: do not proceed without human resolution of the blocker.
@@ -182,7 +189,9 @@ see `docs/HARNESS.md` → `### State Machine`) — it mechanizes the L2
 enforcement tier (see
 `principle-enforcement-tiers`) by independently re-verifying Declared Files,
 Deviations, Validation, and Evidence, and reports what still needs a human
-decision rather than approving on your behalf.
+decision rather than approving on your behalf. In PR mode the review is the
+pull request: `harness-git-push` (PR Mode) puts the supervise report in its
+body.
 
 ---
 

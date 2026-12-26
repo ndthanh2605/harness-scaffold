@@ -34,3 +34,8 @@ future agent work safer or easier.
 A product-facing change such as code, tests, API shape, data model, or product
 documentation.
 
+## Git Mode
+
+How a story lands on the main branch, set in `.harness/git-mode`: `ff` (the
+default, also when the file is absent) pushes it as a fast-forward; `pr` lands
+it by a pull request that the host merges, for a protected main branch.

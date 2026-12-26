@@ -77,6 +77,28 @@ re-install never overwrites a hook you have created.
   it reports the line number of any command that trips `set -e` (a failing
   `[ test ] && cmd` ending a loop, a pipe into `head`, a failing `find`).
 
+## Optional: git mode (`.harness/git-mode`)
+
+Not a rung: a one-line setting that says how a story lands on the main branch.
+
+| Content | Flow |
+| --- | --- |
+| no file, or `ff` | Push to the main branch: the packet first, then the story branch as a fast-forward. The default. |
+| `pr` | The host protects the main branch: the packet travels on the story branch, and the story lands by a pull request that the host merges. Story IDs come from the team's tracker (`PROJ-123`). |
+
+Blanks and line endings around the word are ignored. Any other content makes
+`scripts/new-story.sh` and `scripts/story-worktree.sh` refuse, naming the two
+values, so a typo never falls back to the other flow. To use PR mode:
+
+```bash
+printf 'pr\n' > .harness/git-mode
+git add .harness/git-mode
+```
+
+The harness ships no copy of this file, so a re-install never sets the mode.
+What changes in PR mode: `docs/HARNESS.md` → `### State Machine`, **Git mode**,
+and the `harness-git-worktree` and `harness-git-push` skills.
+
 ## Optional: plan-deviation marker gate
 
 `deviation-scan.example` is an opt-in, language-agnostic check that enforces the
