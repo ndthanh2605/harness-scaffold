@@ -10,6 +10,8 @@
 #   3. files changed by a commit of the range whose subject names a story,
 #      `type(ID): ...`, that the story neither declares nor names in a
 #      workpad deviation (any path, not only SOURCE_RE; see Check 3 below).
+# A copy installed as .harness/deviation-scan is yours: `install-harness.sh
+# --update` refreshes only the .example, so re-copy it to gain new checks.
 # (The structural check — no unratified deviation on a done story — is handled by
 #  scripts/harness-check.sh, so it is not repeated here.)
 #
@@ -295,9 +297,21 @@ done <<< "$new"
 # that one of those stories declares, its own packet, workpad or bundle, the
 # RECORD_FILES, or a file a `### D<n>` entry of its workpad `## Deviations`
 # names. Packets and workpads are read from the current tree, so a deviation
-# recorded after the commit counts. A rename changes both of its paths.
-story_log="$(exec git -c core.quotePath=false log --no-merges --no-renames '--format=%x1e%h %s' --name-only "$BASE..HEAD" 2>/dev/null)" || story_log=""
-if [ -n "$story_log" ]; then
+# recorded after the commit counts. A rename counts as its new path only; a
+# delete counts as the deleted path. A commit naming no story is not read: on
+# story work its scope must be the story ID. Commits already on the remote's
+# default branch (origin/HEAD, else origin/main or origin/master) are left
+# out: they were checked before they were pushed.
+remote=""
+case "$MAIN" in
+  origin/*) remote="$MAIN" ;;
+  *) for r in origin/main origin/master; do
+       if git rev-parse --verify --quiet "${r}^{commit}" >/dev/null; then remote="$r"; break; fi
+     done ;;
+esac
+ds_ok=1 story_log=""
+story_log="$(exec git -c core.quotePath=false log --no-merges --find-renames '--format=%x1e%h %s' --name-only "$BASE..HEAD" ${remote:+"^$remote"} 2>/dev/null)" || ds_ok=0
+if [ "$ds_ok" -eq 1 ] && [ -n "$story_log" ]; then
   # The documents of each bundle, whose ```files fences count as its packet's.
   bundle_docs=""
   while IFS=$'\t' read -r p _; do
@@ -337,7 +351,7 @@ if [ -n "$story_log" ]; then
       return 0
     }
     # The packet of story ID token t ("" when none or several; said once).
-    function resolve(t,   e, id, i, n, top, nt, hit) {
+    function resolve(t,   e, id, i, n, top, nt, hit, hid, tid) {
       if (t in res) return res[t]
       e = ""; id = t
       if (match(t, /^E[0-9]+-/) && substr(t, RLENGTH + 1) ~ /^[A-Za-z][A-Za-z0-9_]*-[0-9]+$/) {
@@ -346,20 +360,24 @@ if [ -n "$story_log" ]; then
       id = tolower(id); n = 0; nt = 0; hit = ""; top = ""
       for (i = 1; i <= np; i++) {
         if (pid[i] != id || (e != "" && pep[i] != e)) continue
-        n++; hit = pp[i]
-        if (pp[i] !~ /^docs\/stories\/epics\//) { nt++; top = pp[i] }
+        n++; hit = pp[i]; hid = pidc[i]
+        if (pp[i] !~ /^docs\/stories\/epics\//) { nt++; top = pp[i]; tid = pidc[i] }
       }
       # An ID with no epic means the single packet outside docs/stories/epics/.
-      if (n > 1 && e == "" && nt == 1) { n = 1; hit = top }
+      if (n > 1 && e == "" && nt == 1) { n = 1; hit = top; hid = tid }
       if (n == 0) printf "note: deviation-scan: %s (named by %s) has no story packet; the files of its commits are not checked against Declared Files.\n", t, sha
       if (n > 1) printf "note: deviation-scan: %s (named by %s) matches several packets; name the epic (E07-%s) in the commit scope. Its files are not checked.\n", t, sha, t
       res[t] = (n == 1) ? hit : ""
-      if (n == 1) load(hit)
+      if (n == 1) load(hit, hid)
       return res[t]
     }
-    # Read the Declared Files of packet k and the deviation entries of its workpad.
-    function load(k,   dir, n, i, docs, f, line, inf, insec, inent, fen, v) {
+    # Read the Declared Files of packet k (story ID id) and the deviation
+    # entries of its workpad. Its <ID>-artifacts/ folder is its own.
+    function load(k, id,   dir, n, i, docs, f, line, inf, insec, inent, fen, v) {
       if (k in wp) return
+      dir = k; sub(/\/[^\/]*$/, "", dir)
+      if (k ~ /\/execplan\.md$/) sub(/\/[^\/]*$/, "", dir)
+      art[k] = dir "/" id "-artifacts/"
       if (k ~ /\/execplan\.md$/) {
         dir = k; sub(/\/[^\/]*$/, "", dir); own[k] = dir "/"; wp[k] = dir "/workpad.md"
         n = split(bdocs[dir], docs, "\n")
@@ -407,7 +425,8 @@ if [ -n "$story_log" ]; then
         sub(/^[^(]*\(/, "", scope); sub(/\)!?:$/, "", scope)
         n = split(scope, tk, ",")
         for (i = 1; i <= n; i++) {
-          t = trim(tk[i])
+          # An epic prefix in any case, as the ID itself (e07-us-007).
+          t = trim(tk[i]); t = toupper(substr(t, 1, 1)) substr(t, 2)
           if (t !~ /^(E[0-9]+-)?[A-Za-z][A-Za-z0-9_]*-[0-9]+$/) continue
           any = 1
           k = resolve(t)
@@ -421,7 +440,7 @@ if [ -n "$story_log" ]; then
       if (f in rec) return
       for (i = 1; i <= nk; i++) {
         k = ks[i]
-        if (f == k || f == wp[k] || (own[k] != "" && index(f, own[k]) == 1)) return
+        if (f == k || f == wp[k] || (own[k] != "" && index(f, own[k]) == 1) || index(f, art[k]) == 1) return
         if ((k, f) in decl) return
         if (indir(k, f)) return
       }
@@ -437,19 +456,26 @@ if [ -n "$story_log" ]; then
     { sub(/\r$/, "") }
     substr($0, 1, 1) == "\035" { sec = substr($0, 2); nk = 0; next }
     $0 == "" { next }
-    sec == "P" { split($0, c, "\t"); np++; pp[np] = c[1]; pid[np] = tolower(c[2]); pep[np] = (c[3] == "-") ? "" : c[3]; next }
+    sec == "P" { split($0, c, "\t"); np++; pp[np] = c[1]; pid[np] = tolower(c[2]); pidc[np] = c[2]; pep[np] = (c[3] == "-") ? "" : c[3]; next }
     sec == "B" { d = $0; sub(/\/[^\/]*$/, "", d); bdocs[d] = bdocs[d] "\n" $0; next }
     sec == "R" { rec[$0] = 1; next }
     substr($0, 1, 1) == "\036" { commit(substr($0, 2)); next }
     nk > 0 { check($0) }
     END { printf "\035%d %d %d\n", nfail, nstory, nfree }
-  ' <<< "$PACKETS"$'\n\035B\n'"$bundle_docs"$'\n\035R\n'"$RECORD_FILES"$'\n\035L\n'"$story_log")" || ds_out=""
+  ' <<< "$PACKETS"$'\n\035B\n'"$bundle_docs"$'\n\035R\n'"$RECORD_FILES"$'\n\035L\n'"$story_log")" || ds_ok=0
   ds_body="${ds_out%$'\035'*}" ds_counts="${ds_out##*$'\035'}"
-  ds_fail=0 ds_story=0 ds_free=0
-  read -r ds_fail ds_story ds_free <<< "$ds_counts" || :
-  if [ -n "${ds_body%$'\n'}" ]; then printf '%s\n' "${ds_body%$'\n'}"; fi
-  note "deviation-scan: Declared Files: ${ds_story:-0} commit(s) naming a story checked, ${ds_free:-0} without a story ID skipped."
-  violations=$((violations + ${ds_fail:-0}))
+  ds_counts="${ds_counts%$'\n'}"
+  if [ "$ds_ok" -eq 1 ] && [[ "$ds_counts" =~ ^([0-9]+)\ ([0-9]+)\ ([0-9]+)$ ]]; then
+    if [ -n "${ds_body%$'\n'}" ]; then printf '%s\n' "${ds_body%$'\n'}"; fi
+    note "deviation-scan: Declared Files: ${BASH_REMATCH[2]} commit(s) naming a story checked, ${BASH_REMATCH[3]} without a story ID skipped${remote:+ (commits on $remote left out)}."
+    violations=$((violations + BASH_REMATCH[1]))
+  else
+    ds_ok=0
+  fi
+fi
+if [ "$ds_ok" -eq 0 ]; then
+  note "FAIL — could not check the story commits of ${BASE:0:12}..HEAD against Declared Files (git log or awk failed); run git log ${BASE:0:12}..HEAD to see why, then rerun the scan."
+  violations=$((violations + 1))
 fi
 
 [ "$violations" -eq 0 ] && { note "deviation-scan: clean."; exit 0; }

@@ -6722,11 +6722,12 @@ case_story_id_tracker_keys_matrix_row() {
 # later supervise pass noticed. Paths outside src/ keep the scan's other checks
 # quiet, so only the Declared Files check speaks.
 case_deviation_scan_declared_files() {
-  local d s w wp c w1 w2
+  local d s w wp c w1 w2 crossing real_awk
   d="$(mk_scan_repo)"; s="$d/docs/stories"; wp="$s/US-901-demo.workpad.md"
-  mkdir -p "$d/tools" "$d/docs"
+  mkdir -p "$d/tools" "$d/docs" "$s/epics/E07-x"
   mk_scan_packet "$s/US-901-demo.md" in_progress scripts/a.sh tools/
   mk_scan_packet "$s/US-902-other.md" "done" scripts/b.sh
+  mk_scan_packet "$s/epics/E07-x/US-907-e.md" "done" scripts/e.sh
   git -C "$d" add -A
   gcommit "$d" story
   printf '# W\n\nHEAD: %s\n\n## Deviations\n\nNone.\n' "$(git -C "$d" rev-parse --short HEAD)" > "$wp"
@@ -6757,36 +6758,70 @@ case_deviation_scan_declared_files() {
   printf 'x\n' > "$d/scripts/c.sh"
   git -C "$d" add -A
   gcommit "$d" "feat(US-901)!: crossing"
+  crossing="$(git -C "$d" rev-parse HEAD)"
   printf 'x\n' > "$d/scripts/g.sh"
   git -C "$d" add -A
   gcommit "$d" "feat(US-999): ghost"
+  # A rename counts as its new path (declared folder), a delete as its path
+  # (undeclared: fails); the story's <ID>-artifacts/ folder is its own.
+  mkdir -p "$s/US-901-artifacts"; printf 'r\n' > "$s/US-901-artifacts/run.txt"
+  git -C "$d" mv scripts/free.sh tools/free.sh
+  git -C "$d" rm -q scripts/m.sh
+  git -C "$d" add -A
+  gcommit "$d" "feat(US-901): move, drop, record"
+  # A lower-case epic prefix names the epic story, as a lower-case ID does.
+  printf 'x\n' > "$d/scripts/e.sh"; printf 'x\n' > "$d/scripts/f.sh"
+  git -C "$d" add -A
+  gcommit "$d" "fix(e07-us-907): epic"
   w="deviation-scan (story commits outside Declared Files)"
   run bash "$d/.harness/deviation-scan"
   expect_rc 1 "$w"
   expect_out "changed scripts/c.sh, which is not in the Declared Files of US-901" "$w"
   expect_out "changed scripts/d.sh, which is not in the Declared Files of US-901 or US-902" "$w"
   expect_out "note: deviation-scan: US-999 (named by" "$w"
-  expect_out "5 commit(s) naming a story checked, 2 without a story ID skipped" "$w"
+  expect_out "changed scripts/m.sh, which is not in the Declared Files of US-901" "$w"
+  expect_out "changed scripts/f.sh, which is not in the Declared Files of E07-us-907" "$w"
+  expect_out "7 commit(s) naming a story checked, 2 without a story ID skipped" "$w"
   for c in scripts/a.sh tools/x.sh docs/TEST_MATRIX.md docs/GARDEN_LEDGER.md docs/HARNESS_BACKLOG.md \
-           docs/stories/US-901-demo.md docs/stories/US-901-demo.workpad.md scripts/b.sh scripts/free.sh scripts/m.sh scripts/g.sh; do
+           docs/stories/US-901-demo.md docs/stories/US-901-demo.workpad.md scripts/b.sh scripts/free.sh \
+           tools/free.sh docs/stories/US-901-artifacts/run.txt scripts/e.sh scripts/g.sh; do
     expect_no_out "changed $c," "$w"
   done
+  # Commits already on the remote's default branch are not read again.
+  git -C "$d" update-ref refs/remotes/origin/main "$crossing"
+  run bash "$d/.harness/deviation-scan"
+  expect_out "changed scripts/m.sh, which" "deviation-scan (commits on origin/main left out)"
+  expect_no_out "changed scripts/c.sh," "deviation-scan (commits on origin/main left out)"
+  expect_no_out "changed scripts/d.sh," "deviation-scan (commits on origin/main left out)"
+  expect_out "3 commit(s) naming a story checked, 0 without a story ID skipped (commits on origin/main left out)" "deviation-scan (commits on origin/main left out)"
+  git -C "$d" update-ref -d refs/remotes/origin/main
   # An entry only in an HTML comment, or naming a longer path, does not count.
   w1="### D1 — c  (status: open)
 - Actual: added scripts/c.sh.bak"
   w2="### D2 — shared  (status: ratified)
 - Actual: scripts/d.sh and \`scripts/c.sh\` added for both stories"
   printf '\n<!--\n### D9 — x  (status: open)\n- scripts/c.sh scripts/d.sh\n-->\n%s\n' "$w1" >> "$wp"
+  # Only entries under ## Deviations count, not a D<n> heading under ## Notes.
+  printf '\n## Notes\n\n### D7 — n  (status: open)\n- scripts/c.sh\n' >> "$wp"
   run bash "$d/.harness/deviation-scan"
-  expect_rc 1 "deviation-scan (deviation only in a comment, or a longer path)"
-  expect_out "changed scripts/c.sh, which" "deviation-scan (deviation only in a comment, or a longer path)"
+  expect_rc 1 "deviation-scan (deviation in a comment, under Notes, or a longer path)"
+  expect_out "changed scripts/c.sh, which" "deviation-scan (deviation in a comment, under Notes, or a longer path)"
   # Named by an entry: passes, with CRLF packet and workpad too.
-  printf '%s\n' "$w2" >> "$wp"
+  printf '\n## Deviations\n\n%s\n- Also: scripts/m.sh dropped.\n' "$w2" >> "$wp"
+  printf '# W\n\n## Deviations\n\n### D1 — f  (status: ratified)\n- scripts/f.sh\n' > "$s/epics/E07-x/US-907-e.workpad.md"
   to_crlf "$wp"; to_crlf "$s/US-901-demo.md"; to_crlf "$s/US-902-other.md"
   run bash "$d/.harness/deviation-scan"
   expect_rc 0 "deviation-scan (crossings named by a deviation, CRLF)"
   expect_out "deviation-scan: clean." "deviation-scan (crossings named by a deviation, CRLF)"
   expect_out "note: deviation-scan: US-999 (named by" "deviation-scan (crossings named by a deviation, CRLF)"
+  # A failed read of the commits is a failure, never `clean.`
+  real_awk="$(command -v awk)"; mkdir -p "$d/shim"
+  printf '#!/bin/sh\ncase "$*" in *nstory*) exit 3 ;; esac\nexec "%s" "$@"\n' "$real_awk" > "$d/shim/awk"
+  chmod +x "$d/shim/awk"
+  run env PATH="$d/shim:$PATH" bash "$d/.harness/deviation-scan"
+  expect_rc 1 "deviation-scan (the commit check fails to run)"
+  expect_out "FAIL — could not check the story commits" "deviation-scan (the commit check fails to run)"
+  expect_no_out "deviation-scan: clean." "deviation-scan (the commit check fails to run)"
 }
 
 # The evidence check skips a row that names another epic (E02-US-5). An epic is

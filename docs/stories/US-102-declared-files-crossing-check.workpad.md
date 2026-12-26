@@ -39,7 +39,12 @@ Every departure from the approved plan that crosses an `[INVARIANT]` (see
 its entry is still `open` (not yet `ratified`). Leave this reading "None." when
 empty.
 
-None.
+### D1 — two files added to Declared Files for the supervise fixes  (status: ratified)
+- Planned: Declared Files without `docs/templates/story.md` and `.claude/skills/harness-git-commit/SKILL.md`.
+- Actual / proposed: the fix commit changes `docs/templates/story.md` (create, modify, rename or delete) and `.claude/skills/harness-git-commit/SKILL.md` (story ID as the commit scope); both added to Declared Files.
+- Crosses invariant: the declared file list.
+- Why: supervise items 1 and 2.
+- Resolution: ratified by the orchestrator, 2026-12-26 (it asked for both changes).
 
 <!-- Template for each entry — copy below "None." (and remove "None.") when one occurs:
 ### D1 — <short title>  (status: open | ratified)
@@ -86,3 +91,24 @@ Independent pass (fresh subagent, worktree `us-102-supervise` at 9ab4caf, range 
 - Packet has `## Invariants & Flex` twice (lines 101, 111), the second the template's placeholder. `template-section-left-in-packet`
 - Consumers copy `.harness/deviation-scan.example` to `.harness/deviation-scan`; an `install-harness.sh --update` refreshes only the `.example`, so existing copies never gain Check 3 while `docs/HARNESS.md` L1 now describes it. Pre-existing shipping model, no row.
 - Missing proof / Wrong / Not asked for: none beyond the items above.
+
+## Supervise fixes (2026-12-26)
+
+Fix commit on top of 163affe. Each item was decided by the orchestrator:
+
+1. Subject-based attribution kept: giving commits with no ID to the active story would misfire on upstream commits. The limit is stated in `.harness/README.md` and `docs/HARNESS.md` (L1), and `harness-git-commit` step 5 now says that a story commit's scope is the story ID.
+2. Renames: `--find-renames` replaces `--no-renames`, so only the new path counts; a plain delete still needs its path declared. The story's `<ID>-artifacts/` folder (normal packet or bundle: the folder next to it) is its own. The new wording is in `.harness/README.md`, `docs/HARNESS.md` and `docs/templates/story.md` ("create, modify, rename or delete").
+3. `docs/HARNESS.md` auto-lane check 2 now names the commit check.
+4. Case line: a `### D7` under `## Notes` naming `scripts/c.sh` does not count. The mutation `insec = 1` fails the case.
+5. A lower-case epic prefix is accepted: the token's first letter is upper-cased before the shape match, so `fix(e07-us-907): ...` names E07's US-907.
+6. Fail-open fixed: a failure of git log or awk, or a count line that does not parse, prints `FAIL — could not check the story commits of <base>..HEAD ...` and adds a violation (exit 1). Case line: an `awk` shim fails the check's awk.
+7. Commits reachable from the remote's default branch are left out: `$MAIN` when it is `origin/*`, else the first of `origin/main` and `origin/master`. The summary says `(commits on <ref> left out)`. Case line: `origin/main` set at the crossing commit hides c.sh and d.sh, and m.sh (later) still fails.
+8. The duplicate template `## Invariants & Flex` in the packet is removed.
+9. `.harness/README.md` and the hook header say that `--update` refreshes only the `.example`: re-copy it to gain new checks.
+
+Red before, each new case line checked by undoing its fix in a copy of the fixed hook (each run fails the case at the named step): `--no-renames` (scripts/free.sh flagged), artifacts exemption removed (run.txt flagged), `insec = 1` (c.sh passes under Notes), no upper-casing (f.sh not flagged), no `^origin/main` (c.sh flagged), fail check disabled (exit 0). The main-branch hook (163affe) fails the case too.
+
+
+Verification after the fixes: one TESTS_ONLY run of all 26 `deviation_scan_*` / `deviations_*` cases plus `story_id_shape_one` gave 26 passed, 1 n/a. shellcheck 0.12.0 is clean on the hook and `tests/run.sh`. `tests/script-conventions.sh` passes. `scripts/harness-check.sh` passed (103 packets).
+
+Sanity: bf52742..HEAD read 15 story commits (commits on origin/main left out) and was clean. The whole history, scanned in a clone without origin, read 355 story commits and skipped 162; its one finding was again 81862fe (US-014, `.gitignore`).

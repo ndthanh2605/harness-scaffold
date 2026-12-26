@@ -38,7 +38,8 @@ must be
 
 - declared in the `## Declared Files` of one of the named stories (a line, or a
   folder line ending in `/` that holds it), or
-- exempt: the named story's own packet, workpad or bundle folder, or one of the
+- exempt: the named story's own packet, workpad, bundle folder or
+  `<ID>-artifacts/` folder, or one of the
   records and close-out files (`docs/TEST_MATRIX.md`, `docs/HARNESS_BACKLOG.md`,
   `docs/HARNESS_BACKLOG_ARCHIVE.md`, `docs/ROADMAP.md`, `docs/GARDEN_LEDGER.md`),
   set in the hook's configure block, or
@@ -46,9 +47,14 @@ must be
   story's workpad, outside HTML comments.
 
 Otherwise the scan prints a `FAIL` line naming the commit, the story, the file
-and the fix, and exits 1. A commit naming no story ID is skipped; a named story
-with no packet (or several) is reported on a `note:` line and its files are not
-checked; neither fails the scan.
+and the fix, and exits 1. A rename counts as its new path, a delete as the
+deleted path. A commit naming no story ID is skipped (on story work the commit
+scope is the story ID; `harness-git-commit` says so); commits already on the
+remote's default branch are not read; a named story with no packet (or several)
+is reported on a `note:` line and its files are not checked; none of these
+fails the scan. An epic prefix may be in either case (`e07-us-007`). When the
+commits cannot be read (git log or awk fails) the scan prints a `FAIL` line and
+exits 1, never `clean.`
 
 ## Relevant Product Docs
 
@@ -72,6 +78,11 @@ checked; neither fails the scan.
 - AC5: a commit naming two stories passes for a file declared in either, and
   fails for a file declared in neither; a named story with no packet is reported
   on a `note:` line without failing; CRLF packets and workpads read the same.
+- AC7 (supervise fixes): a rename passes when its new path is declared; a
+  delete of an undeclared path fails; a file in `<ID>-artifacts/` passes; a
+  `### D<n>` under `## Notes` does not count; `fix(e07-us-907): ...` names the
+  epic story; commits on `origin/main` are left out; a failed awk prints a
+  `FAIL` and exits 1.
 - AC6: the existing `deviation_scan_*` cases still pass; the scan's exit codes
   are unchanged (0 clean or skipped, 1 findings, 2 nothing scanned).
 
@@ -88,7 +99,9 @@ checked; neither fails the scan.
   failure this closes (a script changed for another story) is not source in a
   docs/scripts repository either.
 - Files and declarations are read from the current tree: a deviation recorded
-  after the commit counts. `--no-renames`: a rename touches both paths.
+  after the commit counts. `--find-renames`: a rename counts as its new path
+  only (decided by the orchestrator after supervise); a plain delete still
+  needs the path declared.
 - Story IDs: the scope tokens that match the story ID shape of
   `scripts/list-packets.sh` (optionally with the epic in front); other scope
   tokens (`fix(scripts):`) name no story. IDs compare case-insensitively, as
@@ -108,20 +121,6 @@ checked; neither fails the scan.
 
 Anything not marked is treated as `[INVARIANT]` by default.
 
-## Invariants & Flex
-
-Mark load-bearing decisions so an implementer — especially a fast/weak model in
-auto-accept — knows what must not change. See `docs/HARNESS.md` →
-`### Plan Deviation Protocol`.
-
-- `[INVARIANT]` <interface/signature, data model, dependency, architecture
-  constraint, or AC proof method that must not change without a ratified
-  deviation>
-- `[FLEX]` <internal structure / naming / decomposition the implementer may
-  decide freely>
-
-Anything not marked is treated as `[INVARIANT]` by default.
-
 ## Declared Files
 
 The complete list of files this story may create or modify. Adding a file not
@@ -137,6 +136,8 @@ docs/HARNESS.md
 tests/run.sh
 docs/TEST_MATRIX.md
 docs/HARNESS_BACKLOG.md
+docs/templates/story.md
+.claude/skills/harness-git-commit/SKILL.md
 docs/stories/US-102-declared-files-crossing-check.md
 docs/stories/US-102-declared-files-crossing-check.workpad.md
 ```

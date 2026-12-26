@@ -125,10 +125,20 @@ whose subject names a story (`feat(US-007): ...`, `fix(US-001,US-007): ...`)
 when no named story declares it (a line, or a folder line ending in `/`), it is
 not the story's own packet, workpad or bundle nor one of the `RECORD_FILES` set
 at the top of the hook, and no `### D<n>` entry under the workpad's
-`## Deviations` names it. Commits naming no story, and merges, are not read; a
-named story with no packet gets a `note:` line. Copy it to `.harness/deviation-scan`
+`## Deviations` names it. A rename counts as its new path and a delete as the
+deleted path; the story's `<ID>-artifacts/` folder is its own. The check sees
+only commits whose subject names the story: commits naming no story, merges,
+and commits already on the remote's default branch (`origin/HEAD`, else
+`origin/main` or `origin/master`) are not read, so on story work make the story
+ID the commit scope. A named story with no packet gets a `note:` line; if the
+commits cannot be read the scan fails. Copy it to `.harness/deviation-scan`
 (executable, like a rung hook), configure its source globs at the top of the
 file, then call it from your `quick` hook if you want it.
+
+The copy is yours: `install-harness.sh --update` refreshes only
+`deviation-scan.example`, so an existing `.harness/deviation-scan` does not
+gain new checks. Re-copy it from the `.example` (and redo your settings at the
+top) after an update.
 
 How it picks what to check:
 

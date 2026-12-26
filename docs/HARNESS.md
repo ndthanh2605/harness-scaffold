@@ -213,8 +213,9 @@ place of the human's approval:
    no hard gate, no L3 category, and none of the files the Auto conditions in
    `docs/FEATURE_INTAKE.md` exclude changed.
 2. `.harness/deviation-scan` passes without printing `skip` (a skip checked
-   nothing): no new source file outside Declared Files, no unmarked workaround
-   (`harness-supervise` checks the rest of Declared Files). The workpad records
+   nothing): no new source file outside Declared Files, no unmarked workaround,
+   and no file outside Declared Files in a commit whose scope names the story
+   (`harness-supervise` checks the commits that do not). The workpad records
    no deviation; ratifying one is a human's call, so any deviation ends the
    auto lane.
 3. `bash scripts/validate.sh quick` is green on the story's last commit before
@@ -291,9 +292,10 @@ crosses an `[INVARIANT]`:
 
 - changing a declared interface, signature, or data model;
 - swapping or adding a dependency;
-- adding or changing a file or module not in the plan's `## Declared Files`
-  list, also in a commit made for the story later on (the story's own packet
-  and workpad, and the records and close-out files `docs/TEST_MATRIX.md`,
+- creating, modifying, renaming (to) or deleting a file or module not in the
+  plan's `## Declared Files` list, also in a commit made for the story later on
+  (the story's own packet, workpad, bundle and `<ID>-artifacts/` folder, and
+  the records and close-out files `docs/TEST_MATRIX.md`,
   `docs/HARNESS_BACKLOG.md`, `docs/HARNESS_BACKLOG_ARCHIVE.md`,
   `docs/ROADMAP.md` and `docs/GARDEN_LEDGER.md`, are exempt);
 - changing an acceptance criterion's proof method;
@@ -358,7 +360,10 @@ what it always caught, with human review remaining the backstop at the
   any file changed by a commit of its range whose subject names a story
   (`type(ID): ...`, `type(ID,ID2): ...`) when that file is neither declared
   by one of those stories, nor exempt as above, nor named by a `### D<n>`
-  entry of the story's workpad `## Deviations`. A
+  entry of the story's workpad `## Deviations` (a rename counts as its new
+  path, a delete as the deleted one; commits already on the remote's default
+  branch are left out). It sees only commits whose subject names the story,
+  so a commit made for a story takes the story ID as its scope. A
   project enables it by copying the example and wiring it into its
   `.harness/quick` hook.
 - **L2 — evidence + independent rerun.** A claimed improvement, a

@@ -64,8 +64,8 @@ Anything not marked is treated as `[INVARIANT]` by default.
 
 ## Declared Files
 
-The complete list of files this story may create or modify. Adding a file not
-listed here is a deviation when it crosses an `[INVARIANT]` — log it in the
+The complete list of files this story may create, modify, rename or delete.
+Touching a file not listed here is a deviation when it crosses an `[INVARIANT]` — log it in the
 workpad `## Deviations`. In a harness-only repo this lists the docs, skills, and
 templates the story touches; once a project adds implementation it also lists the
 product source paths. One path per line inside the fence.
