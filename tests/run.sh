@@ -5470,6 +5470,32 @@ case_install_remote_source() {
   expect_rc 1 "remote install, CLAUDE.md missing from the source"
   expect_out "Error: Could not download $u/CLAUDE.md" "remote install, CLAUDE.md missing"
 }
+
+# Read from stdin (curl | bash -s), the installer has no file of its own, so
+# the folder it runs in says nothing about a checkout: run from <project>/scripts
+# of a harnessed project, it must still take its files from the pinned base.
+case_install_piped_ignores_cwd_checkout() {
+  local d p u w="piped from <project>/scripts"
+  new_fixture d; slim_manifest "$d"
+  new_repo p
+  run bash "$d/scripts/install-harness.sh" --directory "$p" --yes
+  expect_rc 0 "install-harness.sh (the project's first install)"
+  [ -f "$p/CLAUDE.md" ] && [ -f "$p/docs/HARNESS.md" ] || case_fail "the project's first install left no CLAUDE.md or docs/HARNESS.md"
+  printf 'piped-base-marker\n' >> "$d/scripts/README.md"
+  u="$(file_url "$d")"
+  run env HARNESS_SOURCE_BASE_URL="$u" bash -c 'cd "$1/scripts" && bash -s -- --directory "$1" --update --yes < "$2"' _ "$p" "$d/scripts/install-harness.sh"
+  expect_rc 0 "install-harness.sh --update ($w)"
+  expect_out "Harness source: $u" "install-harness.sh --update ($w)"
+  expect_no_out "Harness source: $p" "install-harness.sh --update ($w)"
+  grep -q 'piped-base-marker' "$p/scripts/README.md" || case_fail "install-harness.sh --update ($w): scripts/README.md is not the base's"
+  # The reverse: run from a checkout file, it copies the checkout and never
+  # reaches the base (a dead address here).
+  run env HARNESS_SOURCE_BASE_URL="http://127.0.0.1:9/dead-base" bash -c 'cd "$1/scripts" && bash "$2" --directory "$1" --update --dry-run --yes' _ "$p" "$d/scripts/install-harness.sh"
+  expect_rc 0 "install-harness.sh --update --dry-run (from a checkout file)"
+  expect_out "Harness source: " "install-harness.sh --update --dry-run (from a checkout file)"
+  expect_no_out "dead-base" "install-harness.sh --update --dry-run (from a checkout file)"
+  expect_no_out "Harness source: $p" "install-harness.sh --update --dry-run (from a checkout file)"
+}
 # --- US-042: scripts/scout-enrich.py ----------------------------------------------
 # The payload fixtures under tests/fixtures/scout-enrich were captured from real
 # `claude -p` sessions with the hook registered (see the story's ## Evidence);
@@ -7068,6 +7094,7 @@ ALL_CASES=(
   install_arguments
   install_source_problems
   install_remote_source
+  install_piped_ignores_cwd_checkout
   trace_check_fails
   harness_check_duplicate_ids
   new_story_id_in_use

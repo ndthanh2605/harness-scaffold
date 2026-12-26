@@ -1227,7 +1227,11 @@ SOURCE_MODE="remote"
 SOURCE_BASE_URL="${HARNESS_SOURCE_BASE_URL:-https://raw.githubusercontent.com/ndthanh2605/harness-scaffold/main}"
 SOURCE_BASE_URL="${SOURCE_BASE_URL%/}"
 
-if [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/../CLAUDE.md" ] && [ -f "$SCRIPT_DIR/../docs/HARNESS.md" ]; then
+# Read from stdin (curl | bash -s), there is no script file: $0 is "bash" and
+# SCRIPT_DIR the current folder, whose parent may be a harnessed project, not
+# a checkout. Only a script file can name its checkout.
+if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ] &&
+   [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/../CLAUDE.md" ] && [ -f "$SCRIPT_DIR/../docs/HARNESS.md" ]; then
   enter_physical "$SCRIPT_DIR/.." || exit 1
   SOURCE_ROOT="$PWD"
   leave_dir
