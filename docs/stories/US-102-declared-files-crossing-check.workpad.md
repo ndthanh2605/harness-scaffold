@@ -140,3 +140,25 @@ Sanity: bf52742..HEAD read 15 story commits (commits on origin/main left out) an
 - Cause, which predates this story: the hook's push-to-main in_progress lookup prints the first line after `## Status` with `NF > 0`. Linux awk (mawk/gawk) does not split on `\r`, so a CRLF blank line `\r` counts as that line and the status reads empty. Git Bash awk drops the `\r`. So the Check 3 code reads CRLF fine, but a CRLF packet of the active story is not found on Linux. This is a limit of the existing resolver; it was recorded here, not fixed (decided by the orchestrator: out of this story's scope; a candidate for the backlog).
 - Change: the case now converts only the workpad and US-902's packet (a named story's Declared Files) to CRLF; the active packet stays LF.
 - Verified: `bash scripts/wsl-gate.sh quick`: 192 passed, 12 n/a, validate:quick passed, message trace clean. Git Bash `TESTS_ONLY=deviation_scan_declared_files` passes.
+
+## Supervise fixes, round 2 (2026-12-26)
+
+Fixes for the re-check of 496fd19. Each item was decided by the orchestrator:
+
+1. Left-out commits are counted. With a remote ref set, one `git rev-list --count --no-merges BASE..HEAD` gives the range size. The summary line ends `, <n> already on <ref> left out`. A range wholly on the remote prints `Declared Files: nothing checked — all <n> commit(s) of the range are already on <ref> and were left out.` instead of nothing.
+2. Exit 2 when the commit check cannot run (the could-not-run code in the hook header); findings still exit 1. `DEVIATION_BASE=deadbeef` now exits 2.
+3. Both failure sites are proven: a `git log` failure (`DEVIATION_BASE=deadbeef`, a new case line) and an awk failure (the shim). The awk's own `|| ds_ok=0` was dropped: a failed awk leaves no count line, and the count-shape guard is the one check for it.
+4. A rename into a declared folder passes: an accepted trade-off. `.harness/README.md` and `docs/HARNESS.md` now say so, and that a heavily rewritten rename reads as delete plus add.
+5. The CRLF bug that predates this story is fixed: the push-to-main in_progress lookup awk now strips `\r`. The CRLF step converts the active packet again. The lookup is in `.harness/deviation-scan.example`, which is declared, so no D2 entry is needed.
+6. Story IDs in `FAIL` and `note:` lines are fully upper-cased (`E07-US-907`).
+
+Red before, each case line checked by undoing its fix in a copy of the fixed hook:
+- left-out count forced to 0: the origin/main line fails;
+- exit 2 changed to 1: the shim line fails ("expected exit 2, got 1");
+- the `git log` site's `ds_ok=0` made a no-op: the deadbeef line fails ("got 0");
+- the count-shape guard made a no-op: the shim line fails ("got 0");
+- no upper-casing: the E07-US-907 line fails;
+- the `\r` strip removed in the lookup: in a WSL clone at 2494fa4 with the new case, the CRLF step fails with `no in_progress story — skip`; with the fix it passes.
+
+
+Verification: one Git Bash TESTS_ONLY run of all 26 `deviation_scan_*` / `deviations_*` cases plus `story_id_shape_one` gave 26 passed, 1 n/a. shellcheck 0.12.0 is clean. `tests/script-conventions.sh` passes. `scripts/harness-check.sh` passed. `bash scripts/wsl-gate.sh quick` gave 192 passed, 12 n/a, and validate:quick passed.

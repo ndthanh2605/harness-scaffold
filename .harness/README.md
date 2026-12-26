@@ -125,13 +125,17 @@ whose subject names a story (`feat(US-007): ...`, `fix(US-001,US-007): ...`)
 when no named story declares it (a line, or a folder line ending in `/`), it is
 not the story's own packet, workpad or bundle nor one of the `RECORD_FILES` set
 at the top of the hook, and no `### D<n>` entry under the workpad's
-`## Deviations` names it. A rename counts as its new path and a delete as the
-deleted path; the story's `<ID>-artifacts/` folder is its own. The check sees
-only commits whose subject names the story: commits naming no story, merges,
-and commits already on the remote's default branch (`origin/HEAD`, else
+`## Deviations` names it. A rename counts as its new path only, so moving an
+undeclared file into a declared folder passes (a rename that also rewrites most
+of the file reads as a delete plus an add); a delete counts as the deleted
+path. The story's `<ID>-artifacts/` folder is its own. The check sees only
+commits whose subject names the story: commits naming no story, merges, and
+commits already on the remote's default branch (`origin/HEAD`, else
 `origin/main` or `origin/master`) are not read, so on story work make the story
-ID the commit scope. A named story with no packet gets a `note:` line; if the
-commits cannot be read the scan fails. Copy it to `.harness/deviation-scan`
+ID the commit scope. Its summary line counts the commits left out, and says
+`nothing checked` when the whole range is already on the remote. A named story
+with no packet gets a `note:` line; if the commits cannot be read the scan
+prints a `FAIL` line and exits 2 (could not run). Copy it to `.harness/deviation-scan`
 (executable, like a rung hook), configure its source globs at the top of the
 file, then call it from your `quick` hook if you want it.
 

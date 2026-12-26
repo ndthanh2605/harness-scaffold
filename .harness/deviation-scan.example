@@ -127,7 +127,8 @@ else
   if [ "${#packets[@]}" -gt 0 ]; then
     while IFS= read -r p && IFS= read -r s; do
       if [ "${s//[[:space:]]/}" = in_progress ]; then active="${active:+$active$'\n'}$p"; n=$((n + 1)); fi
-    done < <(awk 'FNR == 1 { f = 0; d = 0 }
+    done < <(awk '{ sub(/\r$/, "") }
+                  FNR == 1 { f = 0; d = 0 }
                   d { next }
                   /^## Status/ { f = 1; next }
                   f && NF { print FILENAME; print; d = 1 }' "${packets[@]}")
@@ -309,7 +310,7 @@ case "$MAIN" in
        if git rev-parse --verify --quiet "${r}^{commit}" >/dev/null; then remote="$r"; break; fi
      done ;;
 esac
-ds_ok=1 story_log=""
+ds_ok=1 story_log="" ds_story=0 ds_free=0
 story_log="$(exec git -c core.quotePath=false log --no-merges --find-renames '--format=%x1e%h %s' --name-only "$BASE..HEAD" ${remote:+"^$remote"} 2>/dev/null)" || ds_ok=0
 if [ "$ds_ok" -eq 1 ] && [ -n "$story_log" ]; then
   # The documents of each bundle, whose ```files fences count as its packet's.
@@ -365,8 +366,8 @@ if [ "$ds_ok" -eq 1 ] && [ -n "$story_log" ]; then
       }
       # An ID with no epic means the single packet outside docs/stories/epics/.
       if (n > 1 && e == "" && nt == 1) { n = 1; hit = top; hid = tid }
-      if (n == 0) printf "note: deviation-scan: %s (named by %s) has no story packet; the files of its commits are not checked against Declared Files.\n", t, sha
-      if (n > 1) printf "note: deviation-scan: %s (named by %s) matches several packets; name the epic (E07-%s) in the commit scope. Its files are not checked.\n", t, sha, t
+      if (n == 0) printf "note: deviation-scan: %s (named by %s) has no story packet; the files of its commits are not checked against Declared Files.\n", toupper(t), sha
+      if (n > 1) printf "note: deviation-scan: %s (named by %s) matches several packets; name the epic (E07-%s) in the commit scope. Its files are not checked.\n", toupper(t), sha, toupper(t)
       res[t] = (n == 1) ? hit : ""
       if (n == 1) load(hit, hid)
       return res[t]
@@ -431,7 +432,7 @@ if [ "$ds_ok" -eq 1 ] && [ -n "$story_log" ]; then
           any = 1
           k = resolve(t)
           if (k == "" || index(SUBSEP kl SUBSEP, SUBSEP k SUBSEP)) continue
-          ks[++nk] = k; nm[nk] = t; kl = (nk == 1) ? k : kl SUBSEP k
+          ks[++nk] = k; nm[nk] = toupper(t); kl = (nk == 1) ? k : kl SUBSEP k
         }
       }
       if (any) nstory++; else nfree++
@@ -462,22 +463,40 @@ if [ "$ds_ok" -eq 1 ] && [ -n "$story_log" ]; then
     substr($0, 1, 1) == "\036" { commit(substr($0, 2)); next }
     nk > 0 { check($0) }
     END { printf "\035%d %d %d\n", nfail, nstory, nfree }
-  ' <<< "$PACKETS"$'\n\035B\n'"$bundle_docs"$'\n\035R\n'"$RECORD_FILES"$'\n\035L\n'"$story_log")" || ds_ok=0
+  ' <<< "$PACKETS"$'\n\035B\n'"$bundle_docs"$'\n\035R\n'"$RECORD_FILES"$'\n\035L\n'"$story_log")" || ds_out=""
+  # A failed awk leaves no count line, which the shape test below catches.
   ds_body="${ds_out%$'\035'*}" ds_counts="${ds_out##*$'\035'}"
   ds_counts="${ds_counts%$'\n'}"
-  if [ "$ds_ok" -eq 1 ] && [[ "$ds_counts" =~ ^([0-9]+)\ ([0-9]+)\ ([0-9]+)$ ]]; then
+  if [[ "$ds_counts" =~ ^([0-9]+)\ ([0-9]+)\ ([0-9]+)$ ]]; then
     if [ -n "${ds_body%$'\n'}" ]; then printf '%s\n' "${ds_body%$'\n'}"; fi
-    note "deviation-scan: Declared Files: ${BASH_REMATCH[2]} commit(s) naming a story checked, ${BASH_REMATCH[3]} without a story ID skipped${remote:+ (commits on $remote left out)}."
-    violations=$((violations + BASH_REMATCH[1]))
+    violations=$((violations + BASH_REMATCH[1])) ds_story="${BASH_REMATCH[2]}" ds_free="${BASH_REMATCH[3]}"
   else
     ds_ok=0
   fi
 fi
-if [ "$ds_ok" -eq 0 ]; then
-  note "FAIL — could not check the story commits of ${BASE:0:12}..HEAD against Declared Files (git log or awk failed); run git log ${BASE:0:12}..HEAD to see why, then rerun the scan."
-  violations=$((violations + 1))
+if [ "$ds_ok" -eq 1 ]; then
+  # How many commits of the range the remote rule left out, so that a range
+  # wholly on the remote never reads as a pass.
+  ds_left=0
+  if [ -n "$remote" ]; then
+    ds_total="$(exec git rev-list --count --no-merges "$BASE..HEAD" 2>/dev/null)" || ds_total=""
+    if [[ "$ds_total" =~ ^[0-9]+$ ]]; then ds_left=$((ds_total - ${ds_story:-0} - ${ds_free:-0})); fi
+  fi
+  if [ -n "$story_log" ]; then
+    ds_note="deviation-scan: Declared Files: ${ds_story:-0} commit(s) naming a story checked, ${ds_free:-0} without a story ID skipped"
+    if [ "$ds_left" -gt 0 ]; then ds_note="$ds_note, $ds_left already on $remote left out"; fi
+    note "$ds_note."
+  elif [ "$ds_left" -gt 0 ]; then
+    note "deviation-scan: Declared Files: nothing checked — all $ds_left commit(s) of the range are already on $remote and were left out."
+  fi
+else
+  note "FAIL — could not check the story commits of ${BASE:0:12}..HEAD against Declared Files (git log or awk failed), so the scan could not run; run git log ${BASE:0:12}..HEAD to see why, then rerun the scan."
 fi
 
-[ "$violations" -eq 0 ] && { note "deviation-scan: clean."; exit 0; }
-note "deviation-scan: $violations violation(s) — log + ratify in the workpad ## Deviations, or annotate the line with DEVIATION:."
+if [ "$violations" -eq 0 ] && [ "$ds_ok" -eq 1 ]; then note "deviation-scan: clean."; exit 0; fi
+if [ "$violations" -gt 0 ]; then
+  note "deviation-scan: $violations violation(s) — log + ratify in the workpad ## Deviations, or annotate the line with DEVIATION:."
+fi
+# Exit codes: 2 when the commit check could not run, else 1 for findings.
+if [ "$ds_ok" -eq 0 ]; then exit 2; fi
 exit 1

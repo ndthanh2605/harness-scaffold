@@ -54,7 +54,9 @@ remote's default branch are not read; a named story with no packet (or several)
 is reported on a `note:` line and its files are not checked; none of these
 fails the scan. An epic prefix may be in either case (`e07-us-007`). When the
 commits cannot be read (git log or awk fails) the scan prints a `FAIL` line and
-exits 1, never `clean.`
+exits 2 (could not run), never `clean.` The summary line counts the commits
+left out as already on the remote, and reads `nothing checked` when that is the
+whole range. IDs in `FAIL` lines are upper-cased.
 
 ## Relevant Product Docs
 
@@ -83,8 +85,9 @@ exits 1, never `clean.`
 - AC7 (supervise fixes): a rename passes when its new path is declared; a
   delete of an undeclared path fails; a file in `<ID>-artifacts/` passes; a
   `### D<n>` under `## Notes` does not count; `fix(e07-us-907): ...` names the
-  epic story; commits on `origin/main` are left out; a failed awk prints a
-  `FAIL` and exits 1.
+  epic story; commits on `origin/main` are left out and counted (`nothing
+  checked` for a whole range on it); a failed awk or git log prints a `FAIL`
+  and exits 2; the active packet in CRLF is still found on Linux.
 - AC6: the existing `deviation_scan_*` cases still pass; the scan's exit codes
   are unchanged (0 clean or skipped, 1 findings, 2 nothing scanned).
 

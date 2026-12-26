@@ -361,8 +361,9 @@ what it always caught, with human review remaining the backstop at the
   (`type(ID): ...`, `type(ID,ID2): ...`) when that file is neither declared
   by one of those stories, nor exempt as above, nor named by a `### D<n>`
   entry of the story's workpad `## Deviations` (a rename counts as its new
-  path, a delete as the deleted one; commits already on the remote's default
-  branch are left out). It sees only commits whose subject names the story,
+  path only, so a move into a declared folder passes; a delete counts as the
+  deleted path; commits already on the remote's default branch are left out,
+  and counted on the summary line). It sees only commits whose subject names the story,
   so a commit made for a story takes the story ID as its scope. A
   project enables it by copying the example and wiring it into its
   `.harness/quick` hook.

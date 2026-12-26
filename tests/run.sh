@@ -6780,7 +6780,7 @@ case_deviation_scan_declared_files() {
   expect_out "changed scripts/d.sh, which is not in the Declared Files of US-901 or US-902" "$w"
   expect_out "note: deviation-scan: US-999 (named by" "$w"
   expect_out "changed scripts/m.sh, which is not in the Declared Files of US-901" "$w"
-  expect_out "changed scripts/f.sh, which is not in the Declared Files of E07-us-907" "$w"
+  expect_out "changed scripts/f.sh, which is not in the Declared Files of E07-US-907" "$w"
   expect_out "7 commit(s) naming a story checked, 2 without a story ID skipped" "$w"
   for c in scripts/a.sh tools/x.sh docs/TEST_MATRIX.md docs/GARDEN_LEDGER.md docs/HARNESS_BACKLOG.md \
            docs/stories/US-901-demo.md docs/stories/US-901-demo.workpad.md scripts/b.sh scripts/free.sh \
@@ -6793,7 +6793,11 @@ case_deviation_scan_declared_files() {
   expect_out "changed scripts/m.sh, which" "deviation-scan (commits on origin/main left out)"
   expect_no_out "changed scripts/c.sh," "deviation-scan (commits on origin/main left out)"
   expect_no_out "changed scripts/d.sh," "deviation-scan (commits on origin/main left out)"
-  expect_out "3 commit(s) naming a story checked, 0 without a story ID skipped (commits on origin/main left out)" "deviation-scan (commits on origin/main left out)"
+  expect_out "3 commit(s) naming a story checked, 0 without a story ID skipped, 6 already on origin/main left out." "deviation-scan (commits on origin/main left out)"
+  # A range wholly on the remote says that nothing was checked.
+  git -C "$d" update-ref refs/remotes/origin/main HEAD
+  run bash "$d/.harness/deviation-scan"
+  expect_out "Declared Files: nothing checked — all 9 commit(s) of the range are already on origin/main" "deviation-scan (whole range on origin/main)"
   git -C "$d" update-ref -d refs/remotes/origin/main
   # An entry only in an HTML comment, or naming a longer path, does not count.
   w1="### D1 — c  (status: open)
@@ -6806,12 +6810,10 @@ case_deviation_scan_declared_files() {
   run bash "$d/.harness/deviation-scan"
   expect_rc 1 "deviation-scan (deviation in a comment, under Notes, or a longer path)"
   expect_out "changed scripts/c.sh, which" "deviation-scan (deviation in a comment, under Notes, or a longer path)"
-  # Named by an entry: passes, with a CRLF workpad and a CRLF packet of a
-  # named story. The active story's packet stays LF: the in_progress lookup
-  # reads a CRLF blank line after `## Status` as the status on Linux awk.
+  # Named by an entry: passes, with CRLF packets and workpad too.
   printf '\n## Deviations\n\n%s\n- Also: scripts/m.sh dropped.\n' "$w2" >> "$wp"
   printf '# W\n\n## Deviations\n\n### D1 — f  (status: ratified)\n- scripts/f.sh\n' > "$s/epics/E07-x/US-907-e.workpad.md"
-  to_crlf "$wp"; to_crlf "$s/US-902-other.md"
+  to_crlf "$wp"; to_crlf "$s/US-901-demo.md"; to_crlf "$s/US-902-other.md"
   run bash "$d/.harness/deviation-scan"
   expect_rc 0 "deviation-scan (crossings named by a deviation, CRLF)"
   expect_out "deviation-scan: clean." "deviation-scan (crossings named by a deviation, CRLF)"
@@ -6821,9 +6823,14 @@ case_deviation_scan_declared_files() {
   printf '#!/bin/sh\ncase "$*" in *nstory*) exit 3 ;; esac\nexec "%s" "$@"\n' "$real_awk" > "$d/shim/awk"
   chmod +x "$d/shim/awk"
   run env PATH="$d/shim:$PATH" bash "$d/.harness/deviation-scan"
-  expect_rc 1 "deviation-scan (the commit check fails to run)"
+  expect_rc 2 "deviation-scan (the commit check fails to run)"
   expect_out "FAIL — could not check the story commits" "deviation-scan (the commit check fails to run)"
   expect_no_out "deviation-scan: clean." "deviation-scan (the commit check fails to run)"
+  # So does a git log that fails (a base that is not a commit).
+  run env -C "$d" DEVIATION_BASE=deadbeef bash .harness/deviation-scan
+  expect_rc 2 "deviation-scan (DEVIATION_BASE=deadbeef)"
+  expect_out "FAIL — could not check the story commits of deadbeef..HEAD" "deviation-scan (DEVIATION_BASE=deadbeef)"
+  expect_no_out "deviation-scan: clean." "deviation-scan (DEVIATION_BASE=deadbeef)"
 }
 
 # The evidence check skips a row that names another epic (E02-US-5). An epic is
