@@ -36,7 +36,7 @@ read_git_mode() {
   [ -e "$f" ] || return 0
   # read stops at a NUL and then succeeds; at the end of the file it fails.
   if { IFS= read -r -d '' raw < "$f"; } 2>/dev/null; then
-    fail ".harness/git-mode holds NUL bytes, so it is UTF-16 (as PowerShell 5.1 writes by default) — save it as UTF-8 or ASCII, with ff or pr in it: printf 'pr\\n' > .harness/git-mode"
+    fail ".harness/git-mode holds NUL bytes (UTF-16? PowerShell 5.1 writes that by default) — save it as UTF-8 or ASCII, with ff or pr in it: printf 'pr\\n' > .harness/git-mode"
   fi
   raw="${raw#$'\xef\xbb\xbf'}"
   cut="${raw%%[!"$ws"]*}"; raw="${raw#"$cut"}"

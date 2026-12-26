@@ -32,12 +32,11 @@
 # "## Blocked By". The story's branch may be only on origin (pushed from
 # another clone): `start` then makes the local branch tracking it. `remove`
 # also takes a branch the host merged by squash or rebase, though its commits
-# are not on the main branch: when each of its commits has a patch-equal one
-# there (git cherry), when gh says a pull request with the branch tip as its
-# head is merged, or when a commit on the main branch since the fork point
-# already holds its changes (git 2.38 or later, and no merge driver set for a
-# changed path). When none of these holds it refuses. Any other value in the
-# file is refused.
+# are not on the main branch, when a commit on the main branch since the fork
+# point already holds its changes (git 2.38 or later, and no merge driver set
+# for a changed path). Git alone decides; when it cannot tell, `remove`
+# refuses and says how to delete a merged branch by hand. Any other value in
+# the file is refused.
 #
 # git worktree remove follows NTFS junctions, so `remove` unlinks the links git
 # does not track first. It refuses another worktree inside this one, and a
@@ -94,7 +93,7 @@ read_git_mode() {
   [ -e "$f" ] || return 0
   # read stops at a NUL and then succeeds; at the end of the file it fails.
   if { IFS= read -r -d '' raw < "$f"; } 2>/dev/null; then
-    fail ".harness/git-mode holds NUL bytes, so it is UTF-16 (as PowerShell 5.1 writes by default) — save it as UTF-8 or ASCII, with ff or pr in it: printf 'pr\\n' > .harness/git-mode"
+    fail ".harness/git-mode holds NUL bytes (UTF-16? PowerShell 5.1 writes that by default) — save it as UTF-8 or ASCII, with ff or pr in it: printf 'pr\\n' > .harness/git-mode"
   fi
   raw="${raw#$'\xef\xbb\xbf'}"
   cut="${raw%%[!"$ws"]*}"; raw="${raw#"$cut"}"
@@ -549,6 +548,7 @@ cmd_start() {
   EPIC="$NAME_EPIC"
   find_branch
   rename_hint "$NAME"
+  [ "$BRANCH_REMOTE" -eq 1 ] || RENAME="run: $RENAME"
   [ -z "$BRANCH" ] || [ "$BRANCH" = "story/$NAME" ] \
     || fail "the packet is now $NAME but the story already has a branch — $RENAME"
   BRANCH="story/$NAME"
@@ -815,30 +815,22 @@ delete_branch() {
 }
 
 # PR mode: whether the host merged branch tip $1 by squash or rebase, so that
-# its commits are not on MAIN but its changes are. Yes when any of these holds:
-#  1. each commit of the branch has a patch-equal commit on MAIN (a rebase
-#     merge, or a squash of one commit); a merge commit on the branch never has;
-#  2. gh is installed and logged in, and a merged pull request has the tip as
-#     its head (the host's own answer);
-#  3. git 2.38 or later: a commit C on MAIN since the fork point already holds
-#     the changes, so merging the tip into C gives C's tree. C is MAIN, then
-#     each commit that changed every path the branch changed, newest first: the
-#     squash commit itself still counts once MAIN has changed the same lines
-#     since. A merge driver (merge=union, or merge=ours with its driver) can
-#     drop the branch's side of that merge, so a changed path whose merge
-#     attribute is a driver name answers no; merge.default is ignored.
+# its commits are not on MAIN but its changes are. Git alone decides: a
+# patch-id match ignores whitespace (an indented YAML or Python line would
+# read as merged), and an outside tool such as gh may answer for another base
+# branch or repository, so neither is asked. Yes when, with git 2.38 or later,
+# a commit C on MAIN since the fork point already holds the changes, so
+# merging the tip into C gives C's tree. C is MAIN, then each commit that
+# changed every path the branch changed, newest first: the squash commit itself
+# still counts once MAIN has changed the same lines since, and a change found
+# in MAIN's history counts even if MAIN reverted it later (as an ancestor does
+# in ff mode). A merge driver (merge=union, or merge=ours with its driver) can
+# drop the branch's side of that merge, so a changed path whose merge
+# attribute is a driver name answers no; merge.default is ignored.
 # Anything else, a git that fails included, answers no: remove refuses when it
 # cannot tell.
 pr_merged() {
   local tip="$1" out paths mb line c t n=0 hits=0 cands="" nl=$'\n'
-  out="$(exec git log --cherry-mark --right-only --format=%m "$MAIN...$tip")" || return 1
-  [ -n "$out" ] || return 1
-  case "$nl$out" in *"$nl"[!=]*) ;; *) return 0 ;; esac
-  if command -v gh >/dev/null 2>&1; then
-    out="$(exec gh pr list --head "$BRANCH" --state merged --json headRefOid --jq '.[].headRefOid' 2>/dev/null)" || out=""
-    out="${out//$'\r'/}"
-    case "$nl$out$nl" in *"$nl$tip$nl"*) return 0 ;; esac
-  fi
   mb="$(exec git merge-base "$MAIN" "$tip")" || return 1
   paths="$(exec git -c core.quotePath=false diff --no-renames --name-only "$mb" "$tip")" || return 1
   [ -n "$paths" ] || return 0   # the branch changes no file
@@ -850,12 +842,12 @@ pr_merged() {
     n=$((n + 1))
   done <<< "$out"
   out="$(exec git -c core.quotePath=false --literal-pathspecs log --no-merges --no-renames \
-    '--format=%x01%H %T' --name-only --stdin "$mb..$MAIN" <<< "--$nl$paths")" || return 1
+    '--format=@@commit %H %T' --name-only --stdin "$mb..$MAIN" <<< "--$nl$paths")" || return 1
   c=""
   while IFS= read -r line; do
     case "$line" in
-      $'\001'*) if [ -n "$c" ] && [ "$hits" -eq "$n" ]; then cands="$cands$c$nl"; fi
-                c="${line#?}" hits=0 ;;
+      "@@commit "*) if [ -n "$c" ] && [ "$hits" -eq "$n" ]; then cands="$cands$c$nl"; fi
+                    c="${line#@@commit }" hits=0 ;;
       ?*) hits=$((hits + 1)) ;;
     esac
   done <<< "$out"

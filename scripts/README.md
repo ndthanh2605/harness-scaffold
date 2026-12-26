@@ -66,12 +66,11 @@ toolchain — that keeps the scaffold general.
   In PR mode `start <ID> <slug>` makes the branch before the packet exists (no
   `## Blocked By` check without a packet on the main branch), `start` checks
   out a story branch that is only on origin tracking it, and `remove` also
-  takes a branch the host merged by squash or rebase: patch-equal commits on
-  the main branch, a merged pull request with the branch tip as its head (when
-  `gh` is installed and logged in), or a commit on the main branch that already
-  holds the changes (git 2.38 or later; never through a merge driver set in
-  `.gitattributes`). When it cannot tell, it refuses and says how to delete a
-  merged branch by hand. Both scripts refuse a `.harness/git-mode` that holds
+  takes a branch the host merged by squash or rebase, when a commit on the
+  main branch already holds its changes (git 2.38 or later; never through a
+  merge driver set in `.gitattributes`, and never on a patch-id, which ignores
+  whitespace). Git alone decides, no outside tool. When it cannot tell, it
+  refuses and says how to delete a merged branch by hand. Both scripts refuse a `.harness/git-mode` that holds
   neither `ff` nor `pr`, and one saved as UTF-16.
 - **`deviations.sh [--status open|ratified] [--story <ID>] [--invariant <text>]`** —
   read-only list of every plan deviation in the workpads of the current tree

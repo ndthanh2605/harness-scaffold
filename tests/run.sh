@@ -753,7 +753,7 @@ case_git_mode_blanks_and_encoding() {
   printf '\377\376p\000r\000\r\000\n\000' > "$d/.harness/git-mode"
   run bash "$d/scripts/new-story.sh" PROJ-964 alpha
   expect_rc 1 "new-story.sh (git-mode in UTF-16LE)"
-  expect_out ".harness/git-mode holds NUL bytes, so it is UTF-16" "new-story.sh (git-mode in UTF-16LE)"
+  expect_out ".harness/git-mode holds NUL bytes (UTF-16?" "new-story.sh (git-mode in UTF-16LE)"
   expect_out "save it as UTF-8 or ASCII" "new-story.sh (git-mode in UTF-16LE)"
   [ ! -e "$d/docs/stories/PROJ-964-alpha.md" ] || case_fail "new-story.sh (git-mode in UTF-16LE) wrote the packet"
   d="$(mk_wt_repo)"
@@ -761,7 +761,7 @@ case_git_mode_blanks_and_encoding() {
   printf 'p\000r\000' > "$d/.harness/git-mode"
   wt "$d" start US-101
   expect_rc 1 "start US-101 (git-mode in UTF-16LE, no BOM)"
-  expect_out ".harness/git-mode holds NUL bytes, so it is UTF-16" "start US-101 (git-mode in UTF-16LE)"
+  expect_out ".harness/git-mode holds NUL bytes (UTF-16?" "start US-101 (git-mode in UTF-16LE)"
   printf 'f f\n' > "$d/.harness/git-mode"
   wt "$d" start US-101
   expect_rc 1 "start US-101 (git-mode 'f f')"
@@ -897,26 +897,37 @@ case_story_worktree_pr_merge_driver() {
   [ -f "$w/notes.txt" ] || case_fail "remove PROJ-2 (pr: merge=union): the worktree is gone"
 }
 
-# PR mode with gh: the host's answer settles a squash that git cannot match
-# (here the host changed the story's line while merging): a merged pull request
-# whose head is the branch tip is merged; one with another head is not.
-case_story_worktree_pr_gh_merged() {
+# PR mode: remove decides from git alone. A gh on PATH that says the pull
+# request with this head is merged does not make remove delete a branch whose
+# changes are not on main (gh may answer for another base or repository).
+case_story_worktree_pr_gh_ignored() {
   local d w bin tip; d="$(mk_wt_repo)"; bin="$d.bin"
   w="$(pr_fixture "$d" host)"
   printf '1\n2b\n3\n4\n' > "$w/notes.txt"; git -C "$w" add notes.txt; gcommit "$w" one
-  printf 'x\n' > "$w/new.txt"; git -C "$w" add new.txt; gcommit "$w" two
   tip="$(git -C "$d" rev-parse story/PROJ-2-host)"
-  pr_main_commit "$d" squash-edited '1\n2B\n3\n4\nx\n'
   mkdir -p "$bin"
-  printf '#!/bin/sh\ncat "%s"\n' "$bin/answer" > "$bin/gh"; chmod +x "$bin/gh"
-  printf '%s\n' 0123456789012345678901234567890123456789 > "$bin/answer"
+  printf '#!/bin/sh\necho "%s"\n' "$tip" > "$bin/gh"; chmod +x "$bin/gh"
   PATH="$bin:$PATH" wt "$d" remove PROJ-2
-  expect_rc 1 "remove PROJ-2 (pr: gh knows a merged pull request with another head)"
-  expect_out "cannot tell that its changes are on origin/main" "remove PROJ-2 (pr: gh, another head)"
-  printf '%s\n' "$tip" > "$bin/answer"
-  PATH="$bin:$PATH" wt "$d" remove PROJ-2
-  expect_rc 0 "remove PROJ-2 (pr: gh says the pull request with this head is merged)"
-  expect_out "removed:" "remove PROJ-2 (pr: gh, merged)"
+  expect_rc 1 "remove PROJ-2 (pr: not merged, a gh on PATH says merged)"
+  expect_out "cannot tell that its changes are on origin/main" "remove PROJ-2 (pr: gh says merged)"
+  git -C "$d" rev-parse --verify -q story/PROJ-2-host >/dev/null \
+    || case_fail "remove PROJ-2 (pr: gh says merged): the unmerged branch was deleted"
+}
+
+# PR mode: a change that differs from main's only in whitespace is not merged.
+# The host took d: 3 nested under b:, the author then made it top-level; a
+# patch-id (which ignores whitespace) would match the two.
+case_story_worktree_pr_whitespace_change() {
+  local d w; d="$(mk_wt_repo)"
+  w="$(pr_fixture "$d" cfg)"
+  printf 'b:\n  c: 2\n  d: 3\n' > "$w/cfg.yml"; git -C "$w" add cfg.yml; gcommit "$w" cfg
+  pr_squash "$d" story/PROJ-2-cfg
+  printf 'b:\n  c: 2\nd: 3\n' > "$w/cfg.yml"; git -C "$w" add cfg.yml; gcommit "$w" cfg --amend
+  wt "$d" remove PROJ-2
+  expect_rc 1 "remove PROJ-2 (pr: main has d: 3 nested, the branch top-level)"
+  expect_out "cannot tell that its changes are on origin/main" "remove PROJ-2 (pr: whitespace-only difference)"
+  git -C "$d" rev-parse --verify -q story/PROJ-2-cfg >/dev/null \
+    || case_fail "remove PROJ-2 (pr: whitespace-only difference): the unmerged branch was deleted"
 }
 
 # ff mode never takes a squash: the branch's commits must be on the main branch.
@@ -6666,7 +6677,8 @@ ALL_CASES=(
   story_worktree_pr_remote_branch
   story_worktree_pr_merged_main_moved
   story_worktree_pr_merge_driver
-  story_worktree_pr_gh_merged
+  story_worktree_pr_gh_ignored
+  story_worktree_pr_whitespace_change
   story_worktree_ff_refuses_squash
   deviations_many_workpads
   install_precopy_tar_fails

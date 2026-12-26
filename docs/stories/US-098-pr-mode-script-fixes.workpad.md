@@ -83,3 +83,59 @@ None.
   branch the host deleted after merging is not checked out again.
 - 2026-12-26: decision (deviations.sh): stdin + `getline < "/dev/stdin"`, no
   temp file (exec awk leaves no shell to clean one up).
+
+## Supervise follow-up (2026-12-26)
+
+Landed as 1f586a6; an independent supervise pass found it not clean. Fixed on
+branch `US-098-fix` (worktree `F:/Projects/harness-scaffold.worktrees/US-098-fix`).
+
+Defects:
+
+- D1 HIGH (regression of "remove never deletes an unmerged branch"):
+  `pr_merged` step 1 (`git log --cherry-mark`) matched on patch-id, which
+  ignores whitespace. The host took `d: 3` nested under `b:`, the author then
+  amended it to top-level, and `remove` deleted the branch (Python indentation
+  alike).
+- D2 MEDIUM: the gh step (`gh pr list --head <branch> --state merged`, no
+  `--base`/`--repo`) counted a stacked PR merged into another story branch, or
+  a PR in another repository gh defaults to, as merged.
+- Nits: the ff "the packet is now ... already has a branch" message lost
+  `run:`; the `$'\001'` record marker in `pr_merged` (bash 3.2 quirk); the NUL
+  refusal claimed UTF-16 for any NUL byte.
+
+Decisions (by the orchestrator, under the user's go-ahead):
+
+1. Step 1 (cherry-mark) dropped entirely, with no weaker heuristic in its place.
+2. The gh step dropped entirely: a deletion guard takes no "yes" from an
+   outside tool or the network. `remove` decides from git alone; when unsure it
+   refuses, and the message says how to delete a merged branch by hand.
+   `story_worktree_pr_gh_merged` became `story_worktree_pr_gh_ignored`: a fake
+   gh saying "merged" does not make remove delete an unmerged branch.
+   scripts/README.md, the script header, the packet Harness Delta and the
+   TEST_MATRIX row updated (no gh dependency). `.harness/README.md` does not
+   mention the merged checks, so it is unchanged.
+3. A revert after a squash reads as merged (the change is found in main's
+   history), as an ancestor does in ff mode: recorded in the `pr_merged`
+   comment, no change.
+4. New fixture `story_worktree_pr_whitespace_change` (YAML nesting).
+5. Nits fixed: `— run: git branch -m ...` restored for a local branch (6ec8146
+   wording; a branch only on origin keeps "rename ... on the host"); the record
+   marker is now the printable `@@commit `; the NUL message reads "holds NUL
+   bytes (UTF-16? PowerShell 5.1 writes that by default)".
+
+Red (scripts at 1f586a6, new cases in place):
+
+- `story_worktree_pr_gh_ignored`: `expected exit 1, got 0; output: removed: ... branch story/PROJ-2-host`.
+- `story_worktree_pr_whitespace_change`: `expected exit 1, got 0; output: removed: ... branch story/PROJ-2-cfg`.
+- `git_mode_blanks_and_encoding`: old NUL wording (`so it is UTF-16`).
+
+Green (after):
+
+- `TESTS_ONLY=<all 49 story_worktree_*, new_story_*, git_mode_* cases>`: 47 ok,
+  2 n/a (`story_worktree_remove_mount_point`, `story_worktree_remove_mount_fallback`: Windows).
+- `TESTS_ONLY=trace_check_fails` (no outer TESTS_TRACE): ok.
+- The supervisor's `sv098/run_e2e.sh` repro against the fixed script: remove
+  exits 1 with the "cannot tell" refusal; the branch stays.
+- shellcheck 0.12.0 on `scripts/story-worktree.sh scripts/new-story.sh`: only
+  SC1091 (info, already at 6ec8146). `tests/script-conventions.sh`: ok.
+- `deviations.sh` untouched by this follow-up.

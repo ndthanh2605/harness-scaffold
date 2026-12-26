@@ -55,8 +55,9 @@ consumer's machine:
   of the same file.
 - AC3 (D4): with `merge=union` on a changed path, an unmerged branch whose side
   the driver drops is not removed; the refusal names both possibilities.
-- AC4: with `gh` answering, a merged pull request whose head is the branch tip
-  lets `remove` delete it; one with another head does not.
+- AC4: a `gh` on PATH saying the pull request with this head is merged does
+  not make `remove` delete an unmerged branch; a change that differs from
+  main's only in whitespace (YAML nesting) is refused.
 - AC5: ff mode `remove` refuses a squash-merged branch.
 - AC6 (D5, parser): `p\nr`, `f f`, `p\tr` fail closed; ` pr ` with blanks
   around it and a UTF-8 BOM before `pr` or `ff` work; UTF-16 is refused naming
@@ -73,12 +74,12 @@ consumer's machine:
   branch of the same name wins. `start` makes the branch with
   `git worktree add --track -b <branch> <path> origin/<branch>`. PR mode
   fetches with `--prune`, so a branch the host deleted is not checked out again.
-- D2/D4: `pr_merged` answers yes when (1) every branch commit is patch-equal
-  to one on main (`git log --cherry-mark --right-only main...tip`; a merge
-  commit is never `=`), or (2) `gh pr list --head <branch> --state merged`
-  lists the tip as a head, or (3) merging the tip into a commit C gives C's
-  tree, for C = main, then each commit since the fork point that changed every
-  path the branch changed (the squash commit itself), newest first. Step 3
+- D2/D4: `pr_merged` answers yes only when merging the tip into a commit C
+  gives C's tree, for C = main, then each commit since the fork point that
+  changed every path the branch changed (the squash commit itself), newest
+  first. Git alone decides (supervise follow-up): no patch-id match (it ignores
+  whitespace) and no `gh` answer (it can speak for another base branch or
+  repository). It
   answers no when a changed path has a `merge` attribute naming a driver (only
   unspecified, set and unset pass: the built-in text and binary merges), runs
   with `merge.default` emptied and `merge.renormalize=false`, and a path git
@@ -137,8 +138,8 @@ workpad `## Deviations`, do not silently work around — when any of these occur
 
 ## Harness Delta
 
-No new knob or file. PR mode `remove` now asks `gh` when it is installed; the
-git checks alone decide without it.
+No new knob, file or dependency: PR mode `remove` decides from git alone and
+asks no outside tool (`gh` included).
 
 ## Workpad
 
@@ -152,7 +153,7 @@ Targeted runs only (details in the workpad `## Validation`):
   `git_mode_reader_one`, `story_worktree_empty_slug`,
   `story_worktree_pr_remote_branch`, `story_worktree_pr_merged_main_moved`,
   `story_worktree_pr_merge_driver` (the unmerged branch was deleted before),
-  `story_worktree_pr_gh_merged`. `story_worktree_ff_refuses_squash` guards
+  `story_worktree_pr_gh_ignored`. `story_worktree_ff_refuses_squash` guards
   unchanged behaviour: green on both.
 - `deviations_many_workpads`: n/a on Windows; on WSL Debian red on the 6ec8146
   `deviations.sh` (`/usr/bin/awk: Argument list too long`, exit 126), green
@@ -169,3 +170,9 @@ Targeted runs only (details in the workpad `## Validation`):
   untraced nested run; alone, without it, it passes.
 - shellcheck 0.12.0 on the three changed scripts: only the SC1091 info that
   6ec8146 has too. `tests/script-conventions.sh`: ok.
+- Supervise follow-up (workpad section of 2026-12-26): patch-id and gh steps
+  dropped. Red on 1f586a6, green after: `story_worktree_pr_whitespace_change`
+  and `story_worktree_pr_gh_ignored` (both deleted the unmerged branch before),
+  `git_mode_blanks_and_encoding` (new NUL wording). All 49
+  `story_worktree_*`, `new_story_*`, `git_mode_*` cases: 47 ok, 2 n/a;
+  `trace_check_fails` ok; the supervisor's YAML repro now refuses (exit 1).
