@@ -68,3 +68,66 @@ empty.
 ## Confusions
 
 <!-- only include when something was genuinely unclear during execution -->
+
+## Supervise (backfill, 2026-12-26)
+
+Independent `harness-supervise` pass over 6272ab7, fb3b725, c346039 (close-out
+c82d664), run in a fresh agent on branch `us-104-supervise`. Verdict: not clean.
+
+### Verified (L0-L2)
+
+- Declared Files: every file the three story commits touch is declared, or is
+  the story's own packet, workpad or `docs/TEST_MATRIX.md`; c82d664 touches only
+  record files (`docs/ROADMAP.md`, `docs/HARNESS_BACKLOG.md`,
+  `docs/HARNESS_BACKLOG_ARCHIVE.md`, the matrix). `docs/HARNESS.md` is covered
+  by D1.
+- Deviations: D1 reads `(status: ratified)`; no open entry.
+- Rerun: `TESTS_ONLY="templates_no_boilerplate new_story_paths" bash tests/run.sh`
+  -> "all 2 case(s) passed"; `shellcheck tests/run.sh` exit 0;
+  `bash scripts/harness-check.sh` -> 106 packets, no violations; `gh run view
+  51933319806` -> quick job green.
+- Red-before for `templates_no_boilerplate`: at 2a1e8b5 with only the case and
+  its `ALL_CASES` line added it fails with "FAIL: templates_no_boilerplate:
+  story.md: '## Stop Conditions' is not the one 'Extra stop conditions: none.'
+  line". Restoring the files one group at a time, each later assertion fails in
+  turn ("harness-git-pull still records the HEAD SHA after every sync";
+  "CLAUDE.md task loop does not say 'For every non-trivial task:'";
+  "harness-intake/SKILL.md does not tell tiny work to state 'Lane: tiny'"), and
+  the case passes once all of them are restored. The fresh-packet part (AC5)
+  passes before and after, as a no-regression check should.
+- AC1 to AC5 met by the diff: `docs/templates/story.md:91-94`,
+  `high-risk-story/execplan.md:73-83` (pointer at `### Plan Deviation
+  Protocol`, which exists at `docs/HARNESS.md:268`), `story.workpad.md` has no
+  AC or Validation section, `harness-git-pull` steps 5 and Output and
+  `principle-default-posture` item 3, `CLAUDE.md:48` and the intake skill
+  preamble, fresh packets clean under harness-check.
+- `harness-intake/SKILL.md` is 190 lines, under the 200-line budget.
+- Cold start (fresh agent, throwaway checkout, `CLAUDE.md` only, task "fix the
+  typo 'teh' in docs/ADOPTION.md"): it stated `Lane: tiny`, did not load
+  `harness-intake`, patched directly and ran `validate.sh quick` (green).
+
+### Needs your decision
+
+- Wrong (AC3), L3 (weakens a validation gate): `harness-git-pull` no longer
+  writes `HEAD: <sha>`, but `.harness/deviation-scan.example:28,189-195,206`
+  and `.harness/README.md:187` take the push-to-main diff base from that line.
+  Reproduced on c82d664 with `case_deviation_scan_main_workpad_base` minus its
+  `HEAD:` line: "deviation-scan: warning - base is HEAD, so only uncommitted
+  changes are scanned. Record `HEAD: <sha>` in the workpad (harness-git-pull)
+  ... deviation-scan: clean.", exit 0, over a committed `# HACK` in an
+  undeclared file. The new test case forbids the line the scan reads. Fix:
+  have the pull skill record the story's start SHA once (`HEAD: <sha>` at the
+  first sync of a story) and relax the case to forbid only per-sync records, or
+  make the scan derive the base another way and update its README and warning.
+  Ledger `l1-scan-noop-on-main`.
+- Missing or partial (AC4, propagation): `README.md:104-113` still says every
+  request passes through `harness-intake`, which picks tiny; `CLAUDE.md:35`
+  still says "invoke at task start" with no exception. The cold-start agent
+  named the clash with the Task Loop bullet and was unsure whether Task Loop
+  steps 2-4 apply to tiny work. Fix: one clause in each place ("non-trivial";
+  tiny work states `Lane: tiny`). Ledger `lane-rule-not-propagated`.
+- Wrong: none beyond the first item.
+- Not asked for: none.
+- Evidence: `docs/TEST_MATRIX.md` US-104 row still says "verification deferred
+  to the final orchestrator pass" beside the later "final quick + Linux CI run
+  51933319806 green"; stale wording only, no ledger row.
