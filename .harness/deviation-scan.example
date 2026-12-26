@@ -50,7 +50,8 @@ EXT_RE='\.(ts|tsx|js|jsx|py|rs|go|java|rb)$'
 EXCLUDE_RE='(node_modules|\.venv|/target/|/dist/|/build/|__pycache__|\.lock$|-lock\.)'
 MARKER_RE='(TODO|FIXME|HACK|(^|[^-A-Za-z])XXX([^A-Za-z]|$)|unimplemented!|todo!|#\[allow\(|type:[[:space:]]*ignore|noqa|except:[[:space:]]*pass|@ts-ignore|@ts-nocheck|eslint-disable)'
 # Records and close-out files a story commit may change without declaring them
-# (docs/HARNESS.md, Plan Deviation Protocol), one path per line.
+# (docs/HARNESS.md, Plan Deviation Protocol), one path per line. A path your
+# project does not have is never matched; add the ones it keeps elsewhere.
 RECORD_FILES='docs/TEST_MATRIX.md
 docs/HARNESS_BACKLOG.md
 docs/HARNESS_BACKLOG_ARCHIVE.md
