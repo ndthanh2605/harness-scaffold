@@ -30,14 +30,19 @@ warn() { printf 'warn: %s\n' "$*"; }  # reported, never a violation
 # packets at docs/stories/ root or directly in an epic folder, high-risk bundles
 # by their execplan.md; no workpad, no link, nothing under artifacts/).
 # No Status/AC-based filtering: a real packet missing `## Status` must fail.
+# --ids gives each packet's story ID and epic, so this script never parses a
+# packet's name: pk_id and pk_epic hold them (empty for none).
 normal_stories=() hr_execplans=() skill_mds=()
-packet_list="$(bash scripts/list-packets.sh)" || {
+declare -A pk_id=() pk_epic=()
+packet_list="$(bash scripts/list-packets.sh --ids)" || {
   printf 'harness-check.sh: could not list the story packets with scripts/list-packets.sh, so nothing was checked — restore it from the harness (install-harness.sh --update)\n' >&2
   exit 2
 }
-while IFS= read -r f; do
+while IFS=$'\t' read -r f pid pep; do
+  [ -n "$f" ] || continue
+  [ "$pid" = - ] || pk_id[$f]="$pid"
+  [ "$pep" = - ] || pk_epic[$f]="$pep"
   case "$f" in
-    '') ;;
     */execplan.md) hr_execplans+=("$f") ;;
     *) normal_stories+=("$f") ;;
   esac
@@ -53,19 +58,18 @@ packet_count=$(( ${#normal_stories[@]} + ${#hr_execplans[@]} ))
 # Story ID -> status, filled by check_packet; read by the closure-claim rules.
 declare -A story_status=()
 
-# The story ID shape scripts/new-story.sh accepts (letters, a dash, digits:
-# US-007, BUG-001), the shape scripts/list-packets.sh lists packets by.
+# The story ID and epic shapes, for IDs in text that is not a packet path (a
+# closure claim, a matrix row): lp_id_shape and lp_epic_shape of
+# scripts/list-packets.sh, letter for letter (case_story_id_shape_one in
+# tests/run.sh fails on any other spelling). story_cite_re further down stays
+# US-[0-9]+ on purpose: it is not a story-ID reader but the shipped-file
+# citation rule, which names this repository's own prefix.
 STORY_ID_RE='[A-Za-z]+-[0-9]+'
+EPIC_RE='E[0-9]+'
 
-# The story ID prefix of a packet's file name, or of its high-risk bundle
-# folder; sets SID (empty when the name has none).
-story_id() {
-  local b="$1"
-  SID=""
-  case "$b" in */execplan.md) b="${b%/execplan.md}" ;; esac
-  b="${b##*/}"
-  if [[ "$b" =~ ^($STORY_ID_RE)(-|$) ]]; then SID="${BASH_REMATCH[1]}"; fi
-}
+# The story ID of packet $1, as list-packets.sh --ids gave it, into SID (empty
+# when its name has none).
+story_id() { SID="${pk_id[$1]:-}"; }
 
 # --- Scan every packet and workpad in one awk pass -----------------------------
 # Process creation dominates the run time on Windows Git Bash, so the per-file
@@ -388,8 +392,7 @@ for f in "${normal_stories[@]:-}" "${hr_execplans[@]:-}"; do
   [ -n "$f" ] || continue
   story_id "$f"
   [ -n "$SID" ] || continue
-  scope=""
-  if [[ "$f" =~ /epics/(E[0-9]+)- ]]; then scope="${BASH_REMATCH[1]}"; fi
+  scope="${pk_epic[$f]:-}"
   if [ -n "${id_owner[$scope/$SID]:-}" ]; then
     viol "$f: story ID $SID is also used by ${id_owner[$scope/$SID]} — give this story the next free ID: rename its packet, workpad and branch"
   else
@@ -881,11 +884,17 @@ for f in "${!pk_status[@]}"; do
   [ -z "$(exec "${hook_git[@]}" diff --name-only -G "$EV_STATUS" HEAD -- "$f" 2>/dev/null)" ] || continue   # being presented
   if [ -z "$ev_facts" ]; then
     # "D<packet>\037<declared file>" for every packet, bundle documents included.
-    ev_files=()
+    # The operand n=1 before the normal packets and n=0 before the bundle
+    # documents tells the awk which is which (a bundle document is attributed to
+    # its execplan.md), whatever the file is named: phase-2.md in a bundle is a
+    # bundle document. Every path starts with docs/, so none reads as an
+    # assignment.
+    ev_files=(n=1)
     for q in "${normal_stories[@]:-}"; do [ -z "$q" ] || ev_files+=("$q"); done
+    ev_files+=(n=0)
     for q in "${hr_execplans[@]:-}"; do [ -z "$q" ] || ev_files+=("${q%/*}"/*.md); done
     ev_facts="$(exec awk '
-      FNR == 1 { f = 0; p = FILENAME; if (p !~ /\/[A-Za-z]+-[0-9]+[^\/]*\.md$/) sub(/[^\/]*$/, "execplan.md", p) }
+      FNR == 1 { f = 0; p = FILENAME; if (!n) sub(/[^\/]*$/, "execplan.md", p) }
       { sub(/[[:space:]]+$/, "") }
       /^```files/ { f = 1; next }
       /^```/ { f = 0 }
@@ -900,15 +909,14 @@ for f in "${!pk_status[@]}"; do
     ev_facts+=$'\nC\n'"$ev_changed"
     ev_rows="$(exec "${hook_git[@]}" diff -U0 --no-color --no-ext-diff HEAD -- docs/TEST_MATRIX.md 2>/dev/null)"
   fi
-  story_id "$f"; epic=""
-  if [[ "$f" =~ /epics/(E[0-9]+)- ]]; then epic="${BASH_REMATCH[1]}"; fi
+  story_id "$f"; epic="${pk_epic[$f]:-}"
   # The commits since: an L line, then git's lines with F before each; the awk
   # takes an "FC<sha>" line there back to "C<sha>".
   ev_log="$(exec "${hook_git[@]}" log --format='C%H' --name-only --relative --no-renames "$presented..HEAD" 2>/dev/null)"
   ev_prefix ev_log "$ev_log"
   ev_mlog="$(exec "${hook_git[@]}" log -p -U0 --no-color --no-ext-diff --format='C%H' "$presented..HEAD" -- docs/TEST_MATRIX.md 2>/dev/null)"
   # Age of a path: 0 = uncommitted, 1 = newest commit, and so on.
-  msg="$(exec awk -F '\037' -v self="$f" -v id="$SID" -v epic="$epic" -v matrix="$ev_matrix" '
+  msg="$(exec awk -F '\037' -v self="$f" -v id="$SID" -v epic="$epic" -v epic_re="$EPIC_RE" -v matrix="$ev_matrix" '
     function age(p) { return (p in seen) ? seen[p] : 1e9 }
     function covered(f,  q) {
       for (q in status) {
@@ -928,7 +936,7 @@ for f in "${!pk_status[@]}"; do
     rows && /^[-+]\|/ && row == "" {
       split($0, cell, "|")
       if (cell[2] !~ ("(^|[^A-Za-z0-9])" id "([^0-9]|$)")) next
-      if (epic != "" && cell[2] ~ /E[0-9]/ && cell[2] !~ (epic "([^0-9]|$)")) next
+      if (epic != "" && cell[2] ~ epic_re && cell[2] !~ (epic "([^0-9]|$)")) next
       row = now
     }
     END {

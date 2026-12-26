@@ -59,26 +59,13 @@ command -v git >/dev/null 2>&1 || { note "skip: deviation-scan: git is not insta
 # --- Resolve the active story packet -----------------------------------------
 # Packets come from scripts/list-packets.sh, the rule every harness script
 # shares: normal <ID>-*.md (not *.workpad.md) at docs/stories/ root or directly in
-# an epic folder, and high-risk bundles via their execplan.md. Listed once, below.
+# an epic folder, and high-risk bundles via their execplan.md. Listed once, below,
+# with --ids: "<path>\t<ID>\t<epic>" per line ("-" for none), so the scan reads
+# each packet's ID and epic there instead of parsing its name.
 PACKETS=""
-# The id of a packet, into REPLY: US-007 from .../US-007-slug.md or
-# .../US-007-slug/execplan.md; empty if the name carries none.
-packet_id() {
-  local p="$1" re='^[A-Za-z]+-[0-9]+'
-  if [ "${p##*/}" = execplan.md ]; then p="${p%/*}"; fi
-  REPLY=""
-  if [[ "${p##*/}" =~ $re ]]; then REPLY="${BASH_REMATCH[0]}"; fi
-}
-# The epic of a packet, into REPLY: E07 from docs/stories/epics/E07-auth/...;
-# empty at root.
-packet_epic() {
-  local re='^docs/stories/epics/(E[0-9]+)-'
-  REPLY=""
-  if [[ "$1" =~ $re ]]; then REPLY="${BASH_REMATCH[1]}"; fi
-}
 
 [ -d docs/stories ] || { note "deviation-scan: no docs/stories directory — skip."; exit 0; }
-PACKETS="$(bash scripts/list-packets.sh)" \
+PACKETS="$(bash scripts/list-packets.sh --ids)" \
   || { note "deviation-scan: could not list the story packets with scripts/list-packets.sh — restore it from the harness (install-harness.sh --update)."; exit 2; }
 # `$(exec git ... 2>/dev/null)` starts one process; a redirect or `|| ...`
 # inside $( ) costs one more.
@@ -89,15 +76,17 @@ if [ -n "${STORY_DIR:-}" ]; then
 elif [[ "$branch" == story/* ]]; then
   # story/<ID>-<slug> or story/<epic>-<ID>-<slug>: match the exact id (and
   # epic), never a prefix of a longer one (E07 ≠ E070, and the same for IDs).
+  # A branch name is not a listed path, so it is parsed here, with the shapes
+  # of scripts/list-packets.sh (lp_epic_shape, lp_id_shape) letter for letter.
   rest="${branch#story/}"; epic=""
   if [[ "$rest" =~ ^E[0-9]+-[A-Za-z]+-[0-9]+ ]]; then epic="${rest%%-*}"; rest="${rest#*-}"; fi
   id="" re='^[A-Za-z]+-[0-9]+'
   if [[ "$rest" =~ $re ]]; then id="${BASH_REMATCH[0]}"; fi
   [ -n "$id" ] || { note "deviation-scan: branch '$branch' has no story id — skip."; exit 0; }
   n=0
-  while IFS= read -r p; do
-    packet_id "$p"; [ "$REPLY" = "$id" ] || continue
-    if [ -n "$epic" ]; then packet_epic "$p"; [ "$REPLY" = "$epic" ] || continue; fi
+  while IFS=$'\t' read -r p pid pep; do
+    [ "$pid" = "$id" ] || continue
+    if [ -n "$epic" ] && [ "$pep" != "$epic" ]; then continue; fi
     PACKET="${PACKET:+$PACKET$'\n'}$p"; n=$((n + 1))
   done <<< "$PACKETS"
   # An epic story's branch always names its epic, so a branch without one means
@@ -124,7 +113,7 @@ else
   # and the first non-blank line after `## Status`; bash drops the whitespace.
   packets=()
   if [ -n "$PACKETS" ]; then
-    while IFS= read -r p; do packets+=("$p"); done <<< "$PACKETS"
+    while IFS=$'\t' read -r p _; do packets+=("$p"); done <<< "$PACKETS"
   fi
   active="" n=0
   if [ "${#packets[@]}" -gt 0 ]; then

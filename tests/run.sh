@@ -3416,9 +3416,13 @@ case_deviations_filter_story() {
   dv "$d" --story E07-US-007
   expect_eq "E07-US-007 D1 open | E07 seven | invariant: a dependency | docs/stories/epics/E07-x/US-007-a.workpad.md
 entries: 1, open: 1, unknown: 0" "--story E07-US-007"
-  dv "$d" --story e08-us-007
-  expect_out "E08-US-007 D1 ratified" "--story e08-us-007 (case ignored)"
-  expect_out "entries: 1, open: 0" "--story e08-us-007"
+  dv "$d" --story E08-us-007
+  expect_out "E08-US-007 D1 ratified" "--story E08-us-007 (ID case ignored)"
+  expect_out "entries: 1, open: 0" "--story E08-us-007"
+  # The epic is an uppercase E only, the shape of every epic folder.
+  dv "$d" --story e08-US-007
+  expect_rc 2 "--story e08-US-007 (lowercase epic)"
+  [[ "$ERR" == *"must look like US-007 or E07-US-007"* ]] || case_fail "--story e08-US-007: expected the ID-shape message, got: $ERR"
   dv "$d" --story E09-US-007
   expect_out "no entry matches" "--story E09-US-007"
   n="$(grep -c '^US-007 ' <<< "$OUT" || true)"
@@ -4553,6 +4557,95 @@ case_evidence_stale_any_id_shape() {
   printf 'again\n' >> "$d/docs/stories/BUG-901-crash.workpad.md"
   run bash "$d/scripts/harness-check.sh"
   expect_no_out "warn: evidence" "harness-check (BUG-901, workpad and row renewed)"
+}
+
+# US-095: ev_declared took any file whose name starts <letters>-<digits> for a
+# normal packet, so a bundle document named phase-2.md that declares a file was
+# attributed to itself, and the bundle story's evidence warning missed the file.
+# harness-check now tells the awk which files are normal packets.
+case_evidence_stale_bundle_document_id_name() {
+  local d b t; d="$(mk_evidence_repo)"; b="$d/docs/stories/US-902-big"
+  rm "$d"/docs/stories/US-901-demo*; mkdir -p "$b"
+  printf 'w\n' > "$b/workpad.md"
+  mk_scan_packet "$b/phase-2.md" - src/a.py
+  printf '# x\n\n## Status\n\nhuman_review\n' > "$b/execplan.md"
+  printf '| US-902 (big) | old |\n' >> "$d/docs/TEST_MATRIX.md"
+  ev_commit "$d" present
+  printf 'x = 9\n' > "$d/src/a.py"
+  t="harness-check (bundle document phase-2.md declares src/a.py)"
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "$t"
+  expect_out "warn: evidence: docs/stories/US-902-big/execplan.md: in human_review, but src/a.py changed after its workpad and its docs/TEST_MATRIX.md row" "$t"
+  expect_no_out "phase-2.md:" "$t"
+}
+
+# US-095: list-packets.sh --ids prints each packet's (and workpad's) story ID
+# and epic, "-" for none, so callers stop parsing names; deviations.sh reads the
+# workpads' IDs from it, and a bundle folder without an ID still names its
+# entries by the folder.
+case_packet_lister_ids() {
+  local d s want wpads t; new_repo d; s="$d/docs/stories"
+  mkdir -p "$d/scripts" "$s/US-003-b" "$s/plan-v2" "$s/epics/E07-x" "$s/epics/E100-big/US-005"
+  cp "$BASE/scripts/list-packets.sh" "$BASE/scripts/deviations.sh" "$d/scripts/"
+  for t in BUG-002-k.md US-001-a.md US-003-b/execplan.md plan-v2/execplan.md \
+           epics/E07-x/US-004-c.md epics/E100-big/US-005/execplan.md; do
+    printf '# x\n\n## Status\n\ntodo\n' > "$s/$t"
+  done
+  for t in US-001-a.workpad.md plan-v2/workpad.md epics/E07-x/US-004-c.workpad.md; do
+    printf '# W\n\n## Deviations\n\n### D1 — x  (status: open)\n' > "$s/$t"
+  done
+  want="$(LC_ALL=C sort <<< "docs/stories/BUG-002-k.md	BUG-002	-
+docs/stories/US-001-a.md	US-001	-
+docs/stories/US-003-b/execplan.md	US-003	-
+docs/stories/plan-v2/execplan.md	-	-
+docs/stories/epics/E07-x/US-004-c.md	US-004	E07
+docs/stories/epics/E100-big/US-005/execplan.md	US-005	E100")"
+  wpads="$(LC_ALL=C sort <<< "docs/stories/US-001-a.workpad.md	US-001	-
+docs/stories/plan-v2/workpad.md	-	-
+docs/stories/epics/E07-x/US-004-c.workpad.md	US-004	E07")"
+  ev_commit "$d" packets
+  run bash "$d/scripts/list-packets.sh" --ids
+  expect_rc 0 "list-packets.sh --ids"
+  [ "$OUT" = "$want" ] || case_fail "list-packets.sh --ids: expected $(tr '\n\t' '~ ' <<< "$want"), got: $(tr '\n\t' '~ ' <<< "$OUT")"
+  run bash "$d/scripts/list-packets.sh" --ref HEAD --ids
+  [ "$OUT" = "$want" ] || case_fail "list-packets.sh --ref HEAD --ids: expected $(tr '\n\t' '~ ' <<< "$want"), got: $(tr '\n\t' '~ ' <<< "$OUT")"
+  run bash "$d/scripts/list-packets.sh" --workpads --ids
+  [ "$OUT" = "$wpads" ] || case_fail "list-packets.sh --workpads --ids: expected $(tr '\n\t' '~ ' <<< "$wpads"), got: $(tr '\n\t' '~ ' <<< "$OUT")"
+  run bash "$d/scripts/list-packets.sh"
+  [ "$OUT" = "$(cut -f1 <<< "$want")" ] || case_fail "list-packets.sh without --ids: expected paths only, got: $(tr '\n' ' ' <<< "$OUT")"
+  run bash "$d/scripts/deviations.sh"
+  expect_rc 0 "deviations.sh (IDs from list-packets.sh --ids)"
+  expect_out "US-001 D1 open | x | invariant: (missing) | docs/stories/US-001-a.workpad.md" "deviations.sh (root workpad)"
+  expect_out "plan-v2 D1 open | x | invariant: (missing) | docs/stories/plan-v2/workpad.md" "deviations.sh (bundle folder without an ID)"
+  expect_out "E07-US-004 D1 open | x | invariant: (missing) | docs/stories/epics/E07-x/US-004-c.workpad.md" "deviations.sh (epic workpad)"
+  run bash "$d/scripts/deviations.sh" --story E07-US-004
+  expect_out "entries: 1, open: 1" "deviations.sh --story E07-US-004"
+}
+
+# US-095: the story-ID and epic shapes are written out where a script reads an
+# ID that is not a listed path (a command argument, a branch name, a "Blocked
+# By" line, a closure claim), so list-packets.sh --ids cannot serve them. Every
+# such literal in scripts/*.sh and .harness/*.example must be lp_id_shape or
+# lp_epic_shape of scripts/list-packets.sh, letter for letter, so the copies
+# cannot drift apart again (deviations.sh took [Ee] where the rest took E).
+case_story_id_shape_one() {
+  local lp="$BASE/scripts/list-packets.sh" id ep hits line m bad=""
+  id="$(sed -n "s/^lp_id_shape='\(.*\)'\$/\1/p" "$lp")"
+  ep="$(sed -n "s/^lp_epic_shape='\(.*\)'\$/\1/p" "$lp")"
+  [ -n "$id" ] && [ -n "$ep" ] \
+    || case_fail "scripts/list-packets.sh: no lp_id_shape='...' or lp_epic_shape='...' line, the one definition the copies are checked against"
+  # Anything shaped like a story ID (a bracket class, a dash, [0-9]) or an epic
+  # ([Ee] or E, then [0-9]). list-packets.sh, which holds the definition (and
+  # coarse globs before it), is not scanned.
+  hits="$(cd "$BASE" && grep -noE '\[[^]]*\][+*]?-\[0-9\][+*]?|(\[[Ee]+\]|[Ee])\[0-9\][+*]?' scripts/*.sh .harness/*.example \
+    | grep -v '^scripts/list-packets\.sh:')" || true
+  [ -n "$hits" ] || case_fail "no story-ID shape found in scripts/*.sh or .harness/*.example; this case's pattern no longer matches how the scripts write it"
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    m="${line#*:*:}"
+    [ "$m" = "$id" ] || [ "$m" = "$ep" ] || bad="${bad:+$bad, }$line"
+  done <<< "$hits"
+  [ -z "$bad" ] || case_fail "story-ID or epic shape other than '$id' / '$ep' (lp_id_shape / lp_epic_shape of scripts/list-packets.sh): $bad — write it as list-packets.sh does, or read the ID from list-packets.sh --ids"
 }
 
 case_evidence_stale_silent() {
@@ -6208,6 +6301,9 @@ ALL_CASES=(
   packet_listers_agree
   status_gate_claim_any_id_shape
   evidence_stale_any_id_shape
+  evidence_stale_bundle_document_id_name
+  packet_lister_ids
+  story_id_shape_one
   install_arguments
   install_source_problems
   install_remote_source

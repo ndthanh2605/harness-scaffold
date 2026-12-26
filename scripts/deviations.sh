@@ -44,7 +44,9 @@ hashes, then D and a number. It is read under any heading, not only under
 
   --status open|ratified  only entries with that status
   --story <ID>            only that story: US-007 matches it in every epic,
-                          E07-US-007 only the one in epic E07
+                          E07-US-007 only the one in epic E07 (the epic with
+                          an uppercase E, as its folder is named; the ID in
+                          any case)
   --invariant <text>      only entries whose `Crosses invariant` text contains
                           <text> (plain text, case ignored)
 
@@ -78,8 +80,11 @@ die() {
   exit 2
 }
 
-status="" story="" inv="" got_status=0 got_story=0 got_inv=0
-re_story='^([Ee][0-9]+-)?[A-Za-z]+-[0-9]+$'
+status="" story="" inv="" got_status=0 got_story=0 got_inv=0 wantepic=0
+# The epic and story-ID shapes of scripts/list-packets.sh (lp_epic_shape,
+# lp_id_shape), letter for letter: the epic is an uppercase E and digits, as in
+# every epic folder name the lister reads.
+re_story='^(E[0-9]+-)?[A-Za-z]+-[0-9]+$'
 while [ $# -gt 0 ]; do
   case "$1" in
     -h|--help) usage; exit 0 ;;
@@ -92,6 +97,7 @@ while [ $# -gt 0 ]; do
       [ $# -ge 2 ] || die "--story needs a story ID"
       [ "$got_story" -eq 0 ] || die "--story was given twice"
       [[ "$2" =~ $re_story ]] || die "--story must look like US-007 or E07-US-007, not '$2'"
+      if [ -n "${BASH_REMATCH[1]}" ]; then wantepic=1; fi
       story="$2"; got_story=1; shift 2 ;;
     --invariant)
       [ $# -ge 2 ] || die "--invariant needs a text"
@@ -105,13 +111,14 @@ done
 case "$0" in */*) CDPATH='' cd -- "${0%/*}/.." ;; *) cd .. ;; esac
 
 # The workpads, by the rule every harness script shares, in byte order: the
-# root first, then each epic.
-listed="$(bash scripts/list-packets.sh --workpads)" || {
+# root first, then each epic. --ids adds each one's story ID and epic, which
+# the awk reads from DV_IDS instead of parsing the path.
+listed="$(bash scripts/list-packets.sh --workpads --ids)" || {
   printf 'deviations.sh: could not list the workpads with scripts/list-packets.sh — restore it from the harness (install-harness.sh --update)\n' >&2
   exit 2
 }
 files=()
-while IFS= read -r p; do
+while IFS=$'\t' read -r p _; do
   if [ -n "$p" ]; then files+=("$p"); fi
 done <<< "$listed"
 if [ "${#files[@]}" -eq 0 ]; then
@@ -120,7 +127,7 @@ if [ "${#files[@]}" -eq 0 ]; then
 fi
 
 # The last command: exec saves the fork, and the exit code of awk is the script's.
-export DV_STATUS="$status" DV_STORY="$story" DV_INV="$inv"
+export DV_STATUS="$status" DV_STORY="$story" DV_INV="$inv" DV_WANTEPIC="$wantepic" DV_IDS="$listed"
 exec awk '
 # The visible part of a line: everything outside <!-- ... --> (the comment
 # state is kept in inc across lines). A <!-- after an odd number of backticks
@@ -150,22 +157,13 @@ function strip(s,   out, p, off, q, pre) {
   return out
 }
 function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
-# Story id and epic of the workpad path, into sid (epic in front) and gid.
-function ids(path,   rest, n, name, epic) {
-  rest = path; epic = ""
-  sub(/^docs\/stories\//, "", rest)
-  if (substr(rest, 1, 6) == "epics/") {
-    rest = substr(rest, 7)
-    n = index(rest, "/")
-    name = substr(rest, 1, n - 1)
-    rest = substr(rest, n + 1)
-    epic = name
-    if (match(name, /^E[0-9]+/)) epic = substr(name, 1, RLENGTH)
-  }
-  n = index(rest, "/")
-  if (n > 0) name = substr(rest, 1, n - 1)
-  else { name = rest; sub(/\.workpad\.md$/, "", name) }
-  if (match(name, /^[A-Za-z]+-[0-9]+/)) name = substr(name, 1, RLENGTH)
+# Story id and epic of the workpad path, as scripts/list-packets.sh --ids gave
+# them ("-" for none), into sid (epic in front) and gid. A bundle folder whose
+# name carries no ID stands for the story by its whole name.
+function ids(path,   name, epic) {
+  name = lid[path]; epic = lep[path]
+  if (epic == "-") epic = ""
+  if (name == "-" || name == "") { name = path; sub(/\/[^\/]*$/, "", name); sub(/.*\//, "", name) }
   gid = name
   sid = (epic != "") ? epic "-" name : name
 }
@@ -237,7 +235,11 @@ BEGIN {
   fstatus = ENVIRON["DV_STATUS"]
   fstory = tolower(ENVIRON["DV_STORY"])
   finv = tolower(ENVIRON["DV_INV"])
-  wantepic = (fstory ~ /^e[0-9]+-/)
+  wantepic = (ENVIRON["DV_WANTEPIC"] == 1)
+  dv_n = split(ENVIRON["DV_IDS"], dv_rows, "\n")
+  for (dv_i = 1; dv_i <= dv_n; dv_i++) {
+    split(dv_rows[dv_i], dv_c, "\t"); lid[dv_c[1]] = dv_c[2]; lep[dv_c[1]] = dv_c[3]
+  }
 }
 FNR == 1 {
   endfile()

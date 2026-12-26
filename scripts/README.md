@@ -89,7 +89,7 @@ toolchain — that keeps the scaffold general.
   lists managed files that are missing, out of date, edited by the project, or
   no longer shipped. Exit 0 when nothing is found, 1 when something is, 2 when
   it could not run. It does not repeat `harness-check.sh`, the gate.
-- **`list-packets.sh [--ref <rev>] [--workpads | --all]`** — the one rule for
+- **`list-packets.sh [--ref <rev>] [--workpads | --all] [--ids]`** — the one rule for
   where story packets are, used by `harness-check.sh`, `harness-doctor.sh`,
   `deviations.sh`, `story-worktree.sh` and `.harness/deviation-scan`. A packet
   is `<ID>-*.md` (not `*.workpad.md`; `<ID>` as `new-story.sh` takes it, such
@@ -98,7 +98,10 @@ toolchain — that keeps the scaffold general.
   digits, a dash: `E07-auth`, `E100-big`); a
   workpad is `<ID>-*.workpad.md` or `<folder>/workpad.md` there. Nothing deeper
   (`artifacts/`, bundle subfolders) and no symbolic link counts. Prints one path
-  per line in byte order; `--ref` reads a git tree instead of the working tree.
+  per line in byte order; `--ref` reads a git tree instead of the working tree;
+  `--ids` adds a tab, the story ID, a tab and the epic (`-` for none), so a
+  caller reads the ID instead of parsing the name. It also holds the one
+  definition of the story-ID and epic shapes (`lp_id_shape`, `lp_epic_shape`).
   Exit 2 on wrong usage or an unreadable ref; a script that cannot run it says
   so and checks nothing.
 - **`secret-scan.sh --staged | <base>..<head>`** — refuses secret-looking file

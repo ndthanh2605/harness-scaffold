@@ -31,6 +31,7 @@ for arg in "$@"; do
 done
 
 [ -n "$ID" ] && [ -n "$SLUG" ] || fail "usage: new-story.sh <US-ID> <slug> [--high-risk]"
+# The story-ID shape: lp_id_shape of scripts/list-packets.sh, letter for letter.
 grep -qE '^[A-Za-z]+-[0-9]+$' <<< "$ID"   || fail "ID '$ID' should look like US-001"
 grep -qE '^[a-z0-9-]+$'       <<< "$SLUG" || fail "slug '$SLUG' should be kebab-case (a-z, 0-9, -)"
 

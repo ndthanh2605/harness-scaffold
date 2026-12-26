@@ -52,7 +52,10 @@ CMD="$1" WANT="$2"
 case "$CMD" in start|path|remove) ;; *) usage ;; esac
 
 # Splits story ID $1 into ID, EPIC (E07, or empty) and TOP (1 for top-<ID>: the
-# packet outside docs/stories/epics/). QUAL is E07, top or empty.
+# packet outside docs/stories/epics/). QUAL is E07, top or empty. The epic and
+# ID shapes here and below are lp_epic_shape and lp_id_shape of
+# scripts/list-packets.sh, letter for letter: a command argument, a branch name
+# and a "Blocked By" line are not listed paths.
 re='^((E[0-9]+|top)-)?([A-Za-z]+-[0-9]+)$'
 parse_id() {
   [[ "$1" =~ $re ]] || return 1
