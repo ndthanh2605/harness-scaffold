@@ -92,6 +92,27 @@ Independent pass (fresh subagent, worktree `us-102-supervise` at 9ab4caf, range 
 - Consumers copy `.harness/deviation-scan.example` to `.harness/deviation-scan`; an `install-harness.sh --update` refreshes only the `.example`, so existing copies never gain Check 3 while `docs/HARNESS.md` L1 now describes it. Pre-existing shipping model, no row.
 - Missing proof / Wrong / Not asked for: none beyond the items above.
 
+### Re-check (2026-12-26)
+
+Re-check of 496fd19 (fixes for the items above), same supervisor, worktree reset to 496fd19.
+
+**Verified**
+
+- `TESTS_ONLY="<all 26 deviation_scan_* / deviations_* cases> story_id_shape_one" bash tests/run.sh`: 26 passed, 1 n/a. shellcheck 0.12.0 on the hook and `tests/run.sh`: clean. `tests/script-conventions.sh` ok; `scripts/harness-check.sh` passed. The scan over a9e04b6..496fd19 here: 5 story commits, clean.
+- Each new case line kills its mutation: `--find-renames` → `--no-renames`, the `<ID>-artifacts/` exemption removed, the epic upper-casing removed, the `^origin/...` exclusion removed, `insec = 1` (the Notes line), the counts-shape guard replaced by `true`.
+- Declared Files of 496fd19: all 8 files declared; D1 (skill + template added) reads ratified (by the orchestrator, not a human).
+- Remote rule by hand, with a bare remote: PR mode with `story/US-1-a` pushed to origin still checks the story's commits (origin/HEAD = origin/main is left out, not the story branch); no remote leaves nothing out (the case's own repos); `DEVIATION_MAIN` set to a local branch still leaves out origin/main, a stale origin/main only leaves out less.
+- Renames: a rename + rewrite below git's similarity threshold reads as delete + add, so the old path must be declared, as the docs now say; a copy reads as an add of the new path.
+
+**Needs your decision**
+
+- Once the story's commits are on origin/<default> (a CI run on main, a rerun after an ff push, a fork whose story work sits on its own origin/main), Check 3 reads nothing and prints no Declared Files line at all; the scan ends `clean.` (reproduced: 5 story commits with 4 crossings, pushed to origin/main: clean). A summary line saying how many commits were left out would keep it from reading as a pass. `skipped-gate-reads-green`
+- The fail-closed path exits 1 (a finding) where the exit contract gives 2 for could-not-run; a bad `DEVIATION_BASE=deadbeef` (header: a bad override is 2) now exits 1 (0 at 163affe). `exit-contract-not-applied`
+- The `git log` failure branch (line 313) has no case: its `ds_ok=0` mutated to a no-op stays green (the case shims only awk); the awk's own `ds_ok=0` (line 465) is masked by the counts-shape guard. `fallback-path-no-case`
+- With rename detection, moving an undeclared file into a declared folder (`git mv src/keep.ts src/feature/keep.ts`) passes: the file leaves its undeclared place unseen. Documented ("a rename counts as its new path"), so a trade-off for a human to accept. `rename-hides-deletion`
+- Item 1 (subject-based attribution) kept by the orchestrator, now documented in `.harness/README.md`, `docs/HARNESS.md` and `harness-git-commit`; the lint does not enforce the story scope.
+- Cosmetic: a lower-case scope is named as written with its first letter raised (`E07-us-907`, `Us-1`) in FAIL lines.
+
 ## Supervise fixes (2026-12-26)
 
 Fix commit on top of 163affe. Each item was decided by the orchestrator:
