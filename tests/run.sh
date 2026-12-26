@@ -2761,6 +2761,10 @@ case_templates_no_boilerplate() {
   if grep -qE 'HEAD SHA|HEAD: <short-sha>|rev-parse --short HEAD' "$f"; then
     case_fail "harness-git-pull still records the HEAD SHA after every sync"
   fi
+  # deviation-scan diffs from the first workpad HEAD: line off story branches,
+  # so the skill must still record the story's start commit, once.
+  grep -qF 'HEAD: <sha> (story start)' "$f" \
+    || case_fail "harness-git-pull no longer records the story's start commit (HEAD: <sha>) that deviation-scan reads as its diff base"
   grep -qF 'only when it resolved a conflict' "$f" \
     || case_fail "harness-git-pull does not limit the workpad record to a conflict-resolving sync"
   grep -qxF 'For every non-trivial task:' "$BASE/CLAUDE.md" || case_fail "CLAUDE.md task loop does not say 'For every non-trivial task:'"

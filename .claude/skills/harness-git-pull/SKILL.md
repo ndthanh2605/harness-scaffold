@@ -4,8 +4,8 @@ description: >
   Sync the current branch with its upstream (and, on a non-default branch,
   with the remote default branch) before editing. Use instead of a plain git
   pull in this project — this skill includes conflict resolution guidance and
-  records a sync in the story workpad Notes only when it resolved a conflict.
-  Invoke before starting or continuing any implementation work.
+  records a sync in the story workpad Notes only when it resolved a conflict
+  (plus, off a story branch, the story's start commit once). Invoke before starting or continuing any implementation work.
 ---
 
 # Harness Git Pull
@@ -81,7 +81,20 @@ git already keeps the commit a clean sync lands on.
    - Run `git add <resolved-file>` for each resolved file.
    - Run `git merge --continue` (or `git rebase --continue`).
 
-5. Record the sync only when step 4 resolved a conflict. A clean sync
+5. Record the story's start once. Off a `story/*` branch (the push-to-main
+   workflow), when the story's workpad has no `HEAD: <sha>` line yet, add one
+   to its Notes before any code change, with the commit the story starts from
+   (`git rev-parse HEAD`):
+
+   ```
+   HEAD: <sha> (story start)
+   ```
+
+   `.harness/deviation-scan` diffs from the first such line, so it still sees
+   the story's commits after they are pushed; without it the scan sees only
+   uncommitted changes. Never add a second one: later syncs record nothing.
+
+6. Record the sync only when step 4 resolved a conflict. A clean sync
    records nothing.
    - **Normal / high-risk lane:** in the **workpad sibling** Notes section,
      naming the files and how each was resolved:
@@ -97,8 +110,9 @@ git already keeps the commit a clean sync lands on.
 ## Output
 
 The current branch is up to date with its upstream and, off the default
-branch, with the remote default branch. A sync that resolved a conflict is
-recorded; a clean one is not.
+branch, with the remote default branch. Off a story branch the workpad holds
+the story's start commit (`HEAD: <sha>`) once. A sync that resolved a conflict
+is recorded; a clean one is not.
 
 ## Related Skills
 

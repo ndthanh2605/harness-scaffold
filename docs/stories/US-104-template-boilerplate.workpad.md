@@ -131,3 +131,15 @@ c82d664), run in a fresh agent on branch `us-104-supervise`. Verdict: not clean.
 - Evidence: `docs/TEST_MATRIX.md` US-104 row still says "verification deferred
   to the final orchestrator pass" beside the later "final quick + Linux CI run
   51933319806 green"; stale wording only, no ledger row.
+
+### Backfill fixes (2026-12-26, orchestrator)
+
+- Finding 1 (deviation-scan lost its diff base on the push-to-main workflow):
+  `harness-git-pull` step 5 again records the story's start commit, once, as
+  `HEAD: <sha> (story start)` off a story branch; later syncs record nothing.
+  This restores the gate's base rather than changing the scan (decided by the
+  orchestrator: the fix undoes an accidental weakening, so it is not an L3
+  change). `templates_no_boilerplate` now fails if that line goes.
+- Finding 2 (tiny rule not propagated): `README.md` task loop and the
+  `CLAUDE.md` skill list now say non-trivial, with `Lane: tiny` for tiny work.
+- Note: the matrix row's "verification deferred" text replaced with the proof.

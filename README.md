@@ -102,7 +102,8 @@ agent:
 
 ### Task loop
 
-Every request passes through the same loop:
+Every non-trivial request passes through the same loop; work that fits the
+tiny lane states one line, `Lane: tiny`, and patches directly:
 
 ```text
 human intent

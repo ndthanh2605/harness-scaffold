@@ -32,7 +32,7 @@ Read in this order:
 8. `docs/TEST_MATRIX.md` for proof status.
 9. `docs/decisions/` for why important choices were made.
 10. `.claude/skills/` for skill contracts:
-    - `harness-intake` — feature intake, lane classification, story location (invoke at task start)
+    - `harness-intake` — feature intake, lane classification, story location (invoke at the start of every non-trivial task; tiny work states `Lane: tiny` instead)
     - `harness-gardener` — periodic weed sweep; a recurring failure pattern is tallied in `docs/GARDEN_LEDGER.md` and promoted to a check, not prose (see `docs/HARNESS.md` → `## Growth Rule`)
     - `harness-scout` — hand a cross-file "where is X, what calls X" search to an Explore subagent with a prompt that reads only enclosing definitions
     - `harness-git-worktree`, `harness-git-pull`, `harness-git-commit`, `harness-git-push` — git workflow contracts (use these, not the global commit-commands skills). Each story runs in its own worktree and branch and lands on `main` as a fast-forward; there is no PR merge step.
