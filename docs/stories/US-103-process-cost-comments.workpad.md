@@ -153,6 +153,37 @@ implementer) on b58f315, range ca42f1b..b58f315, worktree
   quick-rung check enforces, not a driver, setup script or feature map.
 - L3: none (adds a check; weakens no validation).
 
+### Re-check (2026-12-26)
+
+Re-check of 345468d (the fixes) by the same independent supervisor. Clean.
+
+- Comment lines only: `git diff -U0 345468d~1 345468d -- scripts .harness`
+  has no added or removed line that is not a comment.
+- AC2 now met: `scripts/story-worktree.sh` "a pipe in $( ) costs a fork of its
+  own" and `scripts/harness-check.sh` "(no subprocess)" are gone; a grep for
+  `subprocess|fork of its own|no process` in comments of `scripts/*.sh
+  .harness/*.example` finds nothing. US-100 (d4d17cf) landed first, so the
+  5-line collision invariant no longer binds line 455.
+- Re-wraps: `scripts/scout-hook.sh:30-31` and `scripts/story-worktree.sh:108-109`
+  under 80 columns, text unchanged.
+- Anchoring: `COSTRULE_RE` needs `#` at line start or after a blank. Probe:
+  `echo "${#files[@]} ... costs one more process ..."` no longer flagged;
+  whole-line, tab-indented and trailing (`y=2 # ...`) comments still flagged.
+  Residual, disclosed in the check header and the fixes note, low: a ` #`
+  inside a quoted string and a here-doc line are still read as comments (false
+  positive); `x=1;# ...` with no blank is missed (false negative). No such line
+  in the tree.
+- Case proves each fix: with the 75b2132 check restored,
+  `TESTS_ONLY=script_conventions_comments bash tests/run.sh` fails (line 13
+  flagged, line 14 not); with the 345468d check it passes.
+- Rerun: `bash tests/script-conventions.sh` exit 0 (18 files);
+  `script_conventions`, `script_conventions_more`, `script_conventions_comments`
+  one at a time, each `all 1 case(s) passed`; shellcheck 0.12.0 on
+  `scripts/*.sh .harness/*.example .harness/quick tests/run.sh
+  tests/script-conventions.sh` clean; `bash scripts/harness-check.sh` passed
+  (102 packets).
+- Ledger: no new defect, no new row.
+
 ## Supervise fixes (2026-12-26)
 
 Fixes for the findings of the supervise record above (comment lines only in
