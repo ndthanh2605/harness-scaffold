@@ -257,7 +257,11 @@ The fastest way to understand the harness is to inspect a tiny example:
 
 ## Install Harness Into A Project
 
-From a target project directory, run:
+For a team repository, pin the version: install from a checkout of a chosen
+commit, or put the same commit SHA or tag in the `curl` URL and in
+`HARNESS_SOURCE_BASE_URL`, as `docs/ADOPTION.md` → "Step 1: Install the harness"
+shows. The commands below install the moving `main` branch. From a target
+project directory, run:
 
 ```bash
 curl -fsSL "https://raw.githubusercontent.com/ndthanh2605/harness-scaffold/main/scripts/install-harness.sh?$(date +%s)" | bash -s -- --yes

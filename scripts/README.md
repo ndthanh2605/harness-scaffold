@@ -12,6 +12,11 @@ accepts a target path, and asks interactive users whether to `1. Merge`,
 Non-interactive installs stop on those protected paths unless `--merge` or
 `--override` is provided.
 
+These commands install the moving `main` branch. To pin a version, run the
+installer from a checkout of a chosen commit, or give the `curl` URL and
+`HARNESS_SOURCE_BASE_URL` the same commit SHA or tag (`install-harness.sh --help`
+shows both; the harness repository's `docs/ADOPTION.md` explains them).
+
 ```bash
 curl -fsSL "https://raw.githubusercontent.com/ndthanh2605/harness-scaffold/main/scripts/install-harness.sh?$(date +%s)" | bash -s -- --yes
 ```

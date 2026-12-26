@@ -131,3 +131,4 @@ implemented until tests or validation evidence exist.
   behavior that cannot be proven in lower layers.
 - A story can be implemented without every proof column if the story packet
   explains why.
+| US-106 (pin the install source) | `docs/ADOPTION.md` shows a pinned install first (a checkout of a chosen commit, or `curl` with one commit SHA or tag in the script URL and in `HARNESS_SOURCE_BASE_URL`, set on `bash`), then `main` as the moving option, and how `--update` stays pinned; `install-harness.sh --help` explains the source and lists a pinned example first (text only); `README.md` and `scripts/README.md` point to the pinned forms | n/a | pending | n/a | n/a | implemented | docs and help text only; speed mode, verification deferred to the final orchestrator pass (`validate.sh quick`, `tests/run.sh`, `install-harness.sh --help`); `docs/stories/US-106-pin-install-source.workpad.md` |

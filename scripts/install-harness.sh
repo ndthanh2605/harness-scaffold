@@ -45,11 +45,23 @@ Safety:
   stop. Non-interactive installs stop unless --merge or --override is
   provided.
 
+Source:
+  Run from a checkout of the harness, the installer copies that checkout's
+  files and downloads nothing. Run any other way (curl | bash), it downloads
+  each file from $HARNESS_SOURCE_BASE_URL/<path>; unset, that is the moving
+  main branch. To pin a version, check out a commit and run from there, or
+  give curl and HARNESS_SOURCE_BASE_URL the same commit SHA or tag, as below.
+
 Examples:
   scripts/install-harness.sh
   scripts/install-harness.sh --directory /path/to/project --yes
   scripts/install-harness.sh ./my-project --force
   scripts/install-harness.sh ./my-project --update --dry-run
+  # Pinned: the script and every file it fetches come from one commit
+  base=https://raw.githubusercontent.com/ndthanh2605/harness-scaffold/<commit>
+  curl -fsSL "$base/scripts/install-harness.sh" | HARNESS_SOURCE_BASE_URL="$base" bash -s -- --yes
+  curl -fsSL "$base/scripts/install-harness.sh" | HARNESS_SOURCE_BASE_URL="$base" bash -s -- --update --yes
+  # Moving: whatever is on main now
   curl -fsSL https://raw.githubusercontent.com/ndthanh2605/harness-scaffold/main/scripts/install-harness.sh | bash -s -- --yes
   curl -fsSL https://raw.githubusercontent.com/ndthanh2605/harness-scaffold/main/scripts/install-harness.sh | bash -s -- --merge --yes
 EOF

@@ -16,15 +16,50 @@ README. The harness installs without conflict and shapes the project from day on
 
 ### Step 1: Install the harness
 
-Run the installer against your new project directory:
+Run the installer against your new project directory. For a team repository,
+pin the harness version, so that every machine and every later `--update`
+installs files you have read.
+
+#### Pinned (recommended)
+
+From a vendored checkout or an internal mirror, at a commit you chose:
+
+```bash
+git clone <harness repository or internal mirror> /path/to/harness-experimental
+git -C /path/to/harness-experimental checkout <commit>
+bash /path/to/harness-experimental/scripts/install-harness.sh --directory /path/to/project --yes
+```
+
+Run from a checkout, the installer copies that checkout's files and downloads
+nothing. A full clone also lets `--update` name the files you had edited (see
+"Upgrading an Existing Install").
+
+Or by `curl`, with a commit SHA (or a tag) in place of `main`:
+
+```bash
+# From within the project directory:
+base=https://raw.githubusercontent.com/ndthanh2605/harness-scaffold/<commit>
+curl -fsSL "$base/scripts/install-harness.sh" | HARNESS_SOURCE_BASE_URL="$base" bash -s -- --yes
+```
+
+The script that `curl` fetches downloads every other file from
+`HARNESS_SOURCE_BASE_URL` + `/<path>`, which is the `main` branch when the variable
+is unset. Set both to the same ref, or the script of one version installs the files
+of another. Put the variable before `bash`, not before `curl`: `bash` is the
+process that reads it. For an internal mirror, set `base` to the URL that serves
+the raw files of that ref (the folder that holds `CLAUDE.md`); the downloads send
+no credentials, so a mirror that needs a login takes the checkout form above.
+Write the ref in the install commit message (`chore: install harness <commit>`),
+so the next upgrade knows where it starts.
+
+#### Moving (`main`)
+
+To take whatever is on `main` now (fine for a trial, not for a team repository):
 
 ```bash
 # From within the project directory:
 curl -fsSL https://raw.githubusercontent.com/ndthanh2605/harness-scaffold/main/scripts/install-harness.sh \
   | bash -s -- --yes
-
-# Or clone harness-experimental and run locally:
-bash /path/to/harness-experimental/scripts/install-harness.sh --directory /path/to/project --yes
 ```
 
 The installer copies the harness file manifest — `CLAUDE.md`, `HARNESS.md`,
@@ -291,6 +326,22 @@ bash /path/to/harness-experimental/scripts/install-harness.sh \
 bash /path/to/harness-experimental/scripts/install-harness.sh \
   --directory /path/to/project --update --yes
 ```
+
+To stay pinned, move the checkout to the new commit you chose first
+(`git -C /path/to/harness-experimental fetch` and `checkout <new commit>`), then
+run the two commands above. By `curl`, set the new ref in both places, as in
+"Step 1: Install the harness":
+
+```bash
+base=https://raw.githubusercontent.com/ndthanh2605/harness-scaffold/<new commit>
+curl -fsSL "$base/scripts/install-harness.sh" \
+  | HARNESS_SOURCE_BASE_URL="$base" bash -s -- --directory /path/to/project --update --dry-run
+curl -fsSL "$base/scripts/install-harness.sh" \
+  | HARNESS_SOURCE_BASE_URL="$base" bash -s -- --directory /path/to/project --update --yes
+```
+
+Without `HARNESS_SOURCE_BASE_URL`, a `curl` run of `--update` takes its files from
+`main`, whatever ref the script came from.
 
 - **Managed files** (skills, templates, `docs/HARNESS.md`, the gate scripts,
   `.harness/*.example`) that differ from the new version are copied to
