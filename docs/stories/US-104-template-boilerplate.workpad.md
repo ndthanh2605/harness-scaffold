@@ -24,7 +24,17 @@ Every departure from the approved plan that crosses an `[INVARIANT]` (see
 its entry is still `open` (not yet `ratified`). Leave this reading "None." when
 empty.
 
-None.
+### D1 — docs/HARNESS.md wording changed after landing  (status: ratified)
+- Planned: leave `docs/HARNESS.md` alone (a sibling story owned it).
+- Actual / proposed: after the sibling landed, the orchestrator changed two
+  lines: the `in_progress → human_review` gate ("Workpad Plan checked off and
+  each acceptance criterion verified") and Default Posture item 3 ("Record a
+  sync in workpad Notes only when it resolved a conflict").
+- Crosses invariant: Declared Files.
+- Why: both lines restated the workpad AC mirror and the per-sync record that
+  this story removes.
+- Resolution: ratified by the orchestrator on 2026-12-26 (decided by the
+  orchestrator); `docs/HARNESS.md` added to Declared Files.
 
 <!-- Template for each entry — copy below "None." (and remove "None.") when one occurs:
 ### D1 — <short title>  (status: open | ratified)

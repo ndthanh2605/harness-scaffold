@@ -34,8 +34,8 @@ Source: backlog item "Story Templates Copy Boilerplate Into Every Packet"
 
 ## Relevant Product Docs
 
-- `docs/HARNESS.md` → Plan Deviation Protocol, State Machine (not edited here:
-  a sibling story owns the file; the wanted wording is in the workpad Notes)
+- `docs/HARNESS.md` → Plan Deviation Protocol, State Machine (two lines
+  changed after the sibling story landed; see workpad D1)
 - `docs/FEATURE_INTAKE.md` → Lanes, Tiny
 
 ## Acceptance Criteria
@@ -82,6 +82,7 @@ docs/templates/high-risk-story/execplan.md
 .claude/skills/principle-default-posture/SKILL.md
 CLAUDE.md
 docs/ADOPTION.md
+docs/HARNESS.md
 tests/run.sh
 ```
 

@@ -163,7 +163,7 @@ fully met. Never advance status optimistically.
 | From | To | Gate |
 |---|---|---|
 | `todo` | `in_progress` | Agent creates the story's worktree (`harness-git-worktree`) and works only there, runs `harness-git-pull`, fills in the workpad sibling (`scripts/new-story.sh` created it with the packet), begins implementation |
-| `in_progress` | `human_review` | Workpad Plan + AC checked off, validation green and recorded in the packet's `## Evidence` (no line starting "Pending"; `harness-check.sh` fails it), any plan deviations recorded and ratified (see Plan Deviation Protocol), no uncommitted changes. The `harness-supervise` skill (L2, see Enforcement below) runs here — additive: the gate itself is unchanged, the human now receives a pre-triaged report alongside the agent's summary. No PR is required — the agent presents the work (commits, diff, summary) in chat. |
+| `in_progress` | `human_review` | Workpad Plan checked off and each acceptance criterion verified, validation green and recorded in the packet's `## Evidence` (no line starting "Pending"; `harness-check.sh` fails it), any plan deviations recorded and ratified (see Plan Deviation Protocol), no uncommitted changes. The `harness-supervise` skill (L2, see Enforcement below) runs here — additive: the gate itself is unchanged, the human now receives a pre-triaged report alongside the agent's summary. No PR is required — the agent presents the work (commits, diff, summary) in chat. |
 | `human_review` | `merging` | Human approves in chat; the agent records the approval in the workpad Notes. Auto lane: the checks under **Auto lane** below stand in for the approval |
 | `human_review` | `rework` | Human posts actionable feedback |
 | `rework` | `in_progress` | Agent resets workpad, re-implements |
@@ -253,7 +253,7 @@ See this project's own `docs/decisions/` for the rationale, where tracked locall
 2. **Workpad-first** — update the workpad sibling's plan before writing
    implementation. Planning lives in the file, not in the agent's memory.
 3. **Sync before editing** — invoke the `harness-git-pull` skill before any
-   code changes. Record the sync result in workpad Notes.
+   code changes. Record a sync in workpad Notes only when it resolved a conflict.
 4. **Status gates** — only transition story status when the gate for that
    state is fully met. Do not advance status optimistically.
 5. **Scope discipline** — out-of-scope improvements discovered during
