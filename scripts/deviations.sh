@@ -83,7 +83,7 @@ status="" story="" inv="" got_status=0 got_story=0 got_inv=0 wantepic=0
 # The epic and story-ID shapes of scripts/list-packets.sh (lp_epic_shape,
 # lp_id_shape), letter for letter: the epic is an uppercase E and digits, as in
 # every epic folder name the lister reads.
-re_story='^(E[0-9]+-)?[A-Za-z]+-[0-9]+$'
+re_story='^(E[0-9]+-)?[A-Za-z][A-Za-z0-9_]*-[0-9]+$'
 while [ $# -gt 0 ]; do
   case "$1" in
     -h|--help) usage; exit 0 ;;

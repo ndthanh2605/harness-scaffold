@@ -1,0 +1,87 @@
+# US-100 Workpad
+
+<!-- This is the live execution log for the story. Mutate freely.
+     Do not store contract material here — that belongs in US-100-tracker-key-shape.md. -->
+
+**Environment:** `windows:F:/Projects/harness-scaffold.worktrees/us-100@bf52742`
+
+## Plan
+
+- [x] 1 Widen `lp_id_shape` and every checked copy (`deviations.sh`,
+  `harness-check.sh`, `new-story.sh`, `story-worktree.sh` x2,
+  `.harness/deviation-scan.example` x2).
+- [x] 2 Epic ambiguity: `names_story` takes `E<digits>-` as an epic only before
+  a letter; the anchored regexes already backtrack (`E12-34` is an ID).
+- [x] 3 Evidence check matrix-row boundary takes `_`.
+- [x] 4 `story_id_shape_one` reads a run of bracket classes; the test-only CRLF
+  allowlist takes the new shape.
+- [x] 5 New cases, red at bf52742, green after.
+- [x] 6 Docs: HARNESS Git mode table, ADOPTION PR mode, GLOSSARY Story ID,
+  scripts/README; backlog item accepted.
+
+## Acceptance Criteria
+
+- [x] AC1 one shape, copies letter for letter (`story_id_shape_one` green; it
+  still matches the old `[A-Za-z]+-[0-9]+` spelling as a hit, so a stale copy fails)
+- [x] AC2 tracker keys accepted by every reader
+- [x] AC3 `2X-1`, `_A-1` refused
+- [x] AC4 matrix row boundary
+- [x] AC5 docs; no US-number, ledger id or ROADMAP in shipped text
+
+## Validation
+
+- [x] Red before: the three new cases against the scripts of bf52742 (a
+  scratch worktree at bf52742 with this branch's `tests/run.sh`):
+  `story_id_tracker_keys` failed ("new-story.sh R2D2-45 droid: expected exit 0,
+  got 1 ... should look like US-001"), `story_id_tracker_keys_worktree` failed
+  ("start R2D2-45 ... should look like US-007"); with only the `names_story`
+  fix reverted, `story_id_tracker_keys_worktree` failed at "path E12-34 ... no
+  worktree for E12-34"; with only the matrix-row `_` reverted,
+  `story_id_tracker_keys_matrix_row` failed ("harness-check passed" where the
+  warning was expected).
+- [x] Green: `TESTS_ONLY="<89 cases>" bash tests/run.sh` — 86 passed, 3 n/a
+  (Linux-only), 3m53s, Git Bash. Cases: every `story_worktree_*`,
+  `deviation_scan_*`, `deviations_*`, `new_story_*`, `git_mode_*`,
+  `script_conventions*` case plus `story_id_shape_one`, `story_id_citation`,
+  `packet_lister_ids`, `packet_listers_agree`, `status_gate_claim_any_id_shape`,
+  `evidence_stale_any_id_shape`, `evidence_stale_bundle_document_id_name`,
+  `harness_check_duplicate_ids`, `harness_check_linked_epics`,
+  `no_committed_crlf` and the three new cases.
+- [x] `shellcheck` on the six touched scripts and `tests/run.sh`: clean.
+- [x] `bash scripts/harness-check.sh` (see Evidence).
+- [ ] Full `scripts/validate.sh quick`: left to the orchestrator's final pass
+  (at most two full suites on this machine).
+
+## Deviations
+
+None.
+
+## Notes
+
+- 2026-12-26: todo → in_progress. Worktree
+  `F:/Projects/harness-scaffold.worktrees/us-100` on branch
+  `us-100-tracker-key-shape` from bf52742 (branch name given by the
+  orchestrator). HEAD: bf52742.
+- Decision (L3, decided by the human 2026-12-26): widen the story-ID shape to
+  `[A-Za-z][A-Za-z0-9_]*-[0-9]+`, do not just document the limit.
+- Decision (decided by the agent): an ID starts with a letter, so `E<digits>-`
+  is an epic only before a letter; `names_story` gets that rule, the anchored
+  parsers already had it by backtracking. `E12-34` is an ID; `E07-45-x.md` at
+  the top level is now a packet with ID `E07-45` (before, not a packet).
+- Decision (decided by the agent): the evidence check's matrix-row boundary
+  excludes `_` before the ID, as `check_claim` already did.
+- Decision (decided by the agent): the `## Blocked By` trailing note boundary
+  `[^A-Za-z0-9]` is kept; `- US-1_x` still reads US-1 and a note.
+- Decision (decided by the agent): skills (`harness-git-worktree`,
+  `harness-intake/references/open-decisions.md`) only give `PROJ-123` as an
+  example and state no shape, so they are unchanged.
+- Known limit, not changed: in the evidence check an epic story's row is skipped
+  when the cell holds another `E<digits>` token; a top-level key such as
+  `E12-34` in an epic story's row cell is such a token. Edge case only.
+- Backlog item Status set to `accepted (human, 2026-12-26: widen)`; the close-out
+  to `implemented` is the orchestrator's.
+
+## Confusions
+
+- The branch is `us-100-tracker-key-shape`, not the `story/<ID>-<slug>` shape the
+  state machine names; used as given by the orchestrator.

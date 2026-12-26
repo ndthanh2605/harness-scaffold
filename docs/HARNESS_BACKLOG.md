@@ -369,7 +369,7 @@ L3 (changes the story-ID invariant): needs the human's decision.
 
 ### Status
 
-proposed
+accepted (human, 2026-12-26: widen)
 
 ## Missing Harness Capability
 

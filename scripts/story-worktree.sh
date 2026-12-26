@@ -74,8 +74,9 @@ case "$CMD" in start|path|remove) ;; *) usage ;; esac
 # packet outside docs/stories/epics/). QUAL is E07, top or empty. The epic and
 # ID shapes here and below are lp_epic_shape and lp_id_shape of
 # scripts/list-packets.sh, letter for letter: a command argument, a branch name
-# and a "Blocked By" line are not listed paths.
-re='^((E[0-9]+|top)-)?([A-Za-z]+-[0-9]+)$'
+# and a "Blocked By" line are not listed paths. An ID starts with a letter, so
+# E07-US-007 is epic E07 and US-007, while E12-34 is an ID with no epic.
+re='^((E[0-9]+|top)-)?([A-Za-z][A-Za-z0-9_]*-[0-9]+)$'
 parse_id() {
   [[ "$1" =~ $re ]] || return 1
   QUAL="${BASH_REMATCH[2]}" ID="${BASH_REMATCH[3]}" EPIC="" TOP=""
@@ -264,8 +265,9 @@ refuse_missing() {
 }
 
 # Whether $1, a branch name without story/ or a folder name, is the wanted story's.
+# E<digits>- is an epic only before a letter: E12-34-x is the story E12-34.
 names_story() {
-  local rest="$1" epic_re='^(E[0-9]+)-(.*)$'
+  local rest="$1" epic_re='^(E[0-9]+)-([A-Za-z].*)$'
   if [[ "$rest" =~ $epic_re ]]; then
     if [ -n "$TOP" ]; then return 1; fi
     if [ -n "$EPIC" ] && [ "${BASH_REMATCH[1]}" != "$EPIC" ]; then return 1; fi
@@ -446,7 +448,7 @@ blocker_statuses() {
 check_blockers() {
   local content section line rest b st blockers="" open="" items=0 i
   # Groups 2 and 5: the ID, and what follows it (and its slug, if written).
-  local id='((E[0-9]+-|top-)?[A-Za-z]+-[0-9]+)(-[A-Za-z0-9_-]*)?([^A-Za-z0-9].*)?$'
+  local id='((E[0-9]+-|top-)?[A-Za-z][A-Za-z0-9_]*-[0-9]+)(-[A-Za-z0-9_-]*)?([^A-Za-z0-9].*)?$'
   local first="^[[:space:]]*([-*+]|[0-9]+[.)])?[[:space:]]*$id"
   local more="^([[:space:],;&+/]|and[[:space:]])*$id"
   local none='^[[:space:]]*([-*+]|[0-9]+[.)])?[[:space:]]*[Nn]one\.?[[:space:]]*$'

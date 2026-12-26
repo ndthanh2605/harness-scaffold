@@ -421,8 +421,10 @@ git add .harness/git-mode
 Then, per story (`docs/HARNESS.md` → `### State Machine`, **Git mode**):
 
 - The ID is the story's key in your tracker (`PROJ-123`), or one you give the
-  agent. The harness never computes the next local number in PR mode, so two
-  people cannot be handed the same ID; the tracker keeps keys unique.
+  agent. A key is a letter, then letters, digits or `_`, a dash and digits
+  (`R2D2-45`, `MY_PROJ-1`); `E07-R2D2-45` names that key in epic `E07`. The
+  harness never computes the next local number in PR mode, so two people
+  cannot be handed the same ID; the tracker keeps keys unique.
 - `story-worktree.sh start <ID> <slug>` makes the story branch before the
   packet exists; the agent writes the packet in that worktree and commits it on
   the story branch.

@@ -368,7 +368,7 @@ case_epic_packet_missing_status() {
 # mixed endings); a folder that only ends in -artifacts/ is not exempt.
 crlf_in_index() {  # $1 = repo; prints each tracked path whose index copy has CRLF
   git -C "$1" ls-files --eol |
-    awk -F '\t' '$1 ~ /^i[/](crlf|mixed)[[:space:]]/ && $2 !~ /(^|[/])[A-Za-z]+-[0-9]+-artifacts[/]/ { print $2 }'
+    awk -F '\t' '$1 ~ /^i[/](crlf|mixed)[[:space:]]/ && $2 !~ /(^|[/])[A-Za-z][A-Za-z0-9_]*-[0-9]+-artifacts[/]/ { print $2 }'
 }
 case_no_committed_crlf() {
   local r found
@@ -5048,10 +5048,10 @@ case_story_id_shape_one() {
   ep="$(sed -n "s/^lp_epic_shape='\(.*\)'\$/\1/p" "$lp")"
   [ -n "$id" ] && [ -n "$ep" ] \
     || case_fail "scripts/list-packets.sh: no lp_id_shape='...' or lp_epic_shape='...' line, the one definition the copies are checked against"
-  # Anything shaped like a story ID (a bracket class, a dash, [0-9]) or an epic
-  # ([Ee] or E, then [0-9]). list-packets.sh, which holds the definition (and
-  # coarse globs before it), is not scanned.
-  hits="$(cd "$BASE" && grep -noE '\[[^]]*\][+*]?-\[0-9\][+*]?|(\[[Ee]+\]|[Ee])\[0-9\][+*]?' scripts/*.sh .harness/*.example \
+  # Anything shaped like a story ID (one or more bracket classes, a dash, [0-9])
+  # or an epic ([Ee] or E, then [0-9]). list-packets.sh, which holds the
+  # definition (and coarse globs before it), is not scanned.
+  hits="$(cd "$BASE" && grep -noE '(\[[^]]*\][+*]?)+-\[0-9\][+*]?|(\[[Ee]+\]|[Ee])\[0-9\][+*]?' scripts/*.sh .harness/*.example \
     | grep -v '^scripts/list-packets\.sh:')" || true
   [ -n "$hits" ] || case_fail "no story-ID shape found in scripts/*.sh or .harness/*.example; this case's pattern no longer matches how the scripts write it"
   while IFS= read -r line; do
@@ -6601,6 +6601,117 @@ case_deviation_scan_index_and_base() {
   expect_out "warning — base is HEAD" "deviation-scan (DEVIATION_BASE=HEAD)"
 }
 
+# Tracker keys with digits or '_' (Jira R2D2-45, MY_PROJ-1) are story IDs; an
+# ID starts with a letter, so E07-R2D2-45 is epic E07 and R2D2-45 while E12-34
+# is a key with no epic; an ID that starts with a digit or '_' is refused.
+case_story_id_tracker_keys() {
+  local d s bad t want; new_fixture d; s="$d/docs/stories"
+  for t in "R2D2-45 droid" "MY_PROJ-1 proj" "E12-34 key"; do
+    run bash "$d/scripts/new-story.sh" "${t% *}" "${t#* }"
+    expect_rc 0 "new-story.sh $t"
+  done
+  for bad in 2X-1 _A-1 R2D2-x E07-R2D2-45; do
+    run bash "$d/scripts/new-story.sh" "$bad" bad
+    expect_rc 1 "new-story.sh $bad"
+    expect_out "ID '$bad' should look like US-001" "new-story.sh $bad"
+  done
+  mkdir -p "$s/epics/E07-x"
+  mk_packet "$s/epics/E07-x/R2D2-45-epic.md" todo 'x'
+  for t in R2D2-45-droid epics/E07-x/R2D2-45-epic MY_PROJ-1-proj; do
+    printf '# W\n\n## Deviations\n\n### D1 — x  (status: open)\n' > "$s/$t.workpad.md"
+  done
+  want="docs/stories/E12-34-key.md	E12-34	-
+docs/stories/MY_PROJ-1-proj.md	MY_PROJ-1	-
+docs/stories/R2D2-45-droid.md	R2D2-45	-
+docs/stories/epics/E07-x/R2D2-45-epic.md	R2D2-45	E07"
+  run bash "$d/scripts/list-packets.sh" --ids
+  expect_rc 0 "list-packets.sh --ids (tracker keys)"
+  [ "$OUT" = "$want" ] || case_fail "list-packets.sh --ids: expected $(tr '\n\t' '~ ' <<< "$want"), got: $(tr '\n\t' '~ ' <<< "$OUT")"
+  run bash "$d/scripts/deviations.sh" --story R2D2-45
+  expect_out "entries: 2, open: 2" "deviations.sh --story R2D2-45 (top level and E07)"
+  run bash "$d/scripts/deviations.sh" --story E07-R2D2-45
+  expect_out "E07-R2D2-45 D1 open" "deviations.sh --story E07-R2D2-45"
+  expect_out "entries: 1, open: 1" "deviations.sh --story E07-R2D2-45"
+  run bash "$d/scripts/deviations.sh" --story MY_PROJ-1
+  expect_out "MY_PROJ-1 D1 open" "deviations.sh --story MY_PROJ-1"
+  for bad in 2X-1 _A-1; do
+    run bash "$d/scripts/deviations.sh" --story "$bad"
+    expect_rc 2 "deviations.sh --story $bad"
+    expect_out "must look like US-007 or E07-US-007" "deviations.sh --story $bad"
+  done
+  rm "$s"/*.workpad.md "$s"/epics/E07-x/*.workpad.md
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 0 "harness-check (packets named by tracker keys)"
+  expect_out "4 story packet(s) validated" "harness-check (every tracker-key packet is read)"
+  printf '\n- [x] **Droid** (normal). Story: MY_PROJ-1.\n' >> "$d/docs/ROADMAP.md"
+  mk_packet "$s/MY_PROJ-1-dup.md" todo 'x'
+  run bash "$d/scripts/harness-check.sh"
+  expect_rc 1 "harness-check (MY_PROJ-1 twice, claimed done while todo)"
+  expect_out "story ID MY_PROJ-1 is also used by docs/stories/MY_PROJ-1-dup.md" "harness-check (duplicate tracker key)"
+  expect_out "names MY_PROJ-1, which is todo" "harness-check (closure claim names a tracker key)"
+}
+
+# story-worktree.sh and .harness/deviation-scan take the same tracker keys: in a
+# command argument, a "Blocked By" line and a story branch name.
+case_story_id_tracker_keys_worktree() {
+  local d bad; d="$(mk_wt_repo)"
+  mkdir -p "$d/docs/stories/epics/E07-x"
+  push_packet "$d" MY_PROJ-1-proj.md "done"
+  push_packet "$d" E12-34-key.md in_progress
+  push_packet "$d" epics/E07-x/R2D2-45-epic.md in_progress
+  push_packet "$d" R2D2-45-droid.md todo '- MY_PROJ-1, E12-34' '- E07-R2D2-45-epic: the parts'
+  wt "$d" start R2D2-45
+  expect_rc 1 "start R2D2-45 (top level and E07)"
+  expect_out "name one: top-R2D2-45, E07-R2D2-45" "start R2D2-45"
+  wt "$d" start top-R2D2-45
+  expect_rc 1 "start top-R2D2-45 (blockers not done)"
+  expect_out "R2D2-45-droid is blocked by E12-34 (in_progress), E07-R2D2-45 (in_progress)" "start top-R2D2-45"
+  push_packet "$d" E12-34-key.md "done"
+  push_packet "$d" epics/E07-x/R2D2-45-epic.md "done"
+  wt "$d" start top-R2D2-45
+  expect_rc 0 "start top-R2D2-45 (blockers done)"
+  expect_out "branch: story/R2D2-45-droid" "start top-R2D2-45"
+  push_packet "$d" epics/E07-x/R2D2-45-epic.md in_progress
+  wt "$d" start E07-R2D2-45
+  expect_rc 0 "start E07-R2D2-45"
+  expect_out "branch: story/E07-R2D2-45-epic" "start E07-R2D2-45"
+  push_packet "$d" E12-34-key.md in_progress
+  wt "$d" start E12-34
+  expect_rc 0 "start E12-34 (a key, not epic E12)"
+  expect_out "branch: story/E12-34-key" "start E12-34"
+  wt "$d" path E12-34
+  expect_rc 0 "path E12-34 (the branch E12-34-key is the story's)"
+  for bad in 2X-1 _A-1; do
+    wt "$d" start "$bad"
+    expect_rc 1 "start $bad"
+    expect_out "ID '$bad' should look like US-007" "start $bad"
+  done
+  run env -C "$d.wt/E07-R2D2-45-epic" bash .harness/deviation-scan
+  expect_out "story packet = docs/stories/epics/E07-x/R2D2-45-epic.md" "deviation-scan (story/E07-R2D2-45-epic)"
+  run env -C "$d.wt/E12-34-key" bash .harness/deviation-scan
+  expect_out "story packet = docs/stories/E12-34-key.md" "deviation-scan (story/E12-34-key)"
+}
+
+# A tracker key may hold '_', so the evidence check reads PROJ-1's matrix row
+# only where no letter, digit or '_' comes before it: MY_PROJ-1's row is not it.
+case_story_id_tracker_keys_matrix_row() {
+  local d; new_repo d
+  mkdir -p "$d/scripts" "$d/docs/stories" "$d/src"
+  cp "$BASE/scripts/harness-check.sh" "$BASE/scripts/validate.sh" "$BASE/scripts/list-packets.sh" "$d/scripts/"
+  printf 'a = 1\n' > "$d/src/a.py"
+  ev_packet "$d/docs/stories/PROJ-1-crash.md" in_progress src/a.py
+  printf 'start\n' > "$d/docs/stories/PROJ-1-crash.workpad.md"
+  printf '## Matrix\n\n| Story | Contract |\n| --- | --- |\n| MY_PROJ-1 (other) | old |\n| PROJ-1 (crash) | old |\n' > "$d/docs/TEST_MATRIX.md"
+  ev_commit "$d" work
+  ev_packet "$d/docs/stories/PROJ-1-crash.md" human_review src/a.py
+  ev_commit "$d" present
+  printf 'a = 2\n' > "$d/src/a.py"
+  sed -i 's/other) | old/other) | new/' "$d/docs/TEST_MATRIX.md"
+  printf 'again\n' >> "$d/docs/stories/PROJ-1-crash.workpad.md"
+  run bash "$d/scripts/harness-check.sh"
+  expect_out "warn: evidence: docs/stories/PROJ-1-crash.md: in human_review, but src/a.py changed after its docs/TEST_MATRIX.md row" "harness-check (only MY_PROJ-1's row renewed)"
+}
+
 ALL_CASES=(
   scout_hook_wrapper scout_install_merge scout_install_refusals scout_install_modes
   scout_registered_command scout_install_status scout_python_isolated
@@ -6783,6 +6894,9 @@ ALL_CASES=(
   deviation_scan_index_and_base
   doctor_optin_by_structure
   optin_settings_documented
+  story_id_tracker_keys
+  story_id_tracker_keys_worktree
+  story_id_tracker_keys_matrix_row
 )
 
 if [ -n "${TESTS_ONLY:-}" ]; then

@@ -54,7 +54,9 @@ toolchain — that keeps the scaffold general.
   exec bit. Needs no product code; it is the always-on base of `validate:quick`.
 - **`new-story.sh <US-ID> <slug> [--high-risk]`** — scaffolds a story packet (and
   workpad) from `docs/templates/`. In PR mode (`.harness/git-mode` holds `pr`)
-  the ID is a tracker key and the packet is committed on the story branch.
+  the ID is a tracker key and the packet is committed on the story branch. An
+  ID is a letter, then letters, digits or `_`, a dash and digits (`US-001`,
+  `R2D2-45`, `MY_PROJ-1`): `lp_id_shape` in `list-packets.sh`.
 - **`story-worktree.sh start | path | remove <ID>`** — one `git worktree` per
   story on branch `story/<ID>-<slug>`, next to the repo in `<repo>.worktrees/`
   (`STORY_WORKTREE_DIR` overrides). `start` refuses a story whose `## Blocked By`

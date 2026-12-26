@@ -13,8 +13,9 @@
 #   packet   <ID>-<slug>.md that is not *.workpad.md (normal lane), and
 #            <folder>/execplan.md (a high-risk bundle);
 #   workpad  <ID>-<slug>.workpad.md, and <folder>/workpad.md.
-# <ID> is the story ID shape (lp_id_shape below): letters, a dash, digits
-# (US-007, BUG-001); the name is the ID alone or the ID, a dash and more.
+# <ID> is the story ID shape (lp_id_shape below): a letter, then letters, digits
+# or '_', a dash, digits (US-007, BUG-001, a tracker key such as R2D2-45 or
+# MY_PROJ-1); the name is the ID alone or the ID, a dash and more.
 # Nothing deeper counts: a file in artifacts/ or in a bundle's subfolder is not a
 # packet. Any folder's execplan.md and workpad.md are read as a bundle's, whatever
 # the folder's name (artifacts/ and epics/ too). A file that is a symbolic link is
@@ -51,7 +52,7 @@ set -uo pipefail
 # argument, a "Blocked By" line, a closure claim) writes these same two shapes,
 # letter for letter: case_story_id_shape_one in tests/run.sh fails on any other
 # spelling in scripts/*.sh and .harness/*.example.
-lp_id_shape='[A-Za-z]+-[0-9]+'
+lp_id_shape='[A-Za-z][A-Za-z0-9_]*-[0-9]+'
 lp_epic_shape='E[0-9]+'
 # The story ID at the start of a file name: <ID> alone or <ID>-<more>.
 lp_id_re="^($lp_id_shape)(-|\$)"

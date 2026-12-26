@@ -64,7 +64,7 @@ declare -A story_status=()
 # tests/run.sh fails on any other spelling). story_cite_re further down stays
 # US-[0-9]+ on purpose: it is not a story-ID reader but the shipped-file
 # citation rule, which names this repository's own prefix.
-STORY_ID_RE='[A-Za-z]+-[0-9]+'
+STORY_ID_RE='[A-Za-z][A-Za-z0-9_]*-[0-9]+'
 EPIC_RE='E[0-9]+'
 
 # The story ID of packet $1, as list-packets.sh --ids gave it, into SID (empty
@@ -932,7 +932,7 @@ for f in "${!pk_status[@]}"; do
     /^C/ { if (!rows) { if ($0 != "C") order[$0] = ++now; else now = 0 } else now = order[$0]; next }
     rows && /^[-+]\|/ && row == "" {
       split($0, cell, "|")
-      if (cell[2] !~ ("(^|[^A-Za-z0-9])" id "([^0-9]|$)")) next
+      if (cell[2] !~ ("(^|[^A-Za-z0-9_])" id "([^0-9]|$)")) next
       if (epic != "" && cell[2] ~ epic_re && cell[2] !~ (epic "([^0-9]|$)")) next
       row = now
     }

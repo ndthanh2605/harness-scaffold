@@ -34,6 +34,13 @@ future agent work safer or easier.
 A product-facing change such as code, tests, API shape, data model, or product
 documentation.
 
+## Story ID
+
+The key a story packet's name starts with: a letter, then letters, digits or
+`_`, a dash and digits (`US-007`, or a tracker key such as `R2D2-45` or
+`MY_PROJ-1`). An epic prefix `E<digits>-` comes before a letter (`E07-US-007`),
+so `E12-34` is a story ID, not an epic.
+
 ## Git Mode
 
 How a story lands on the main branch, set in `.harness/git-mode`: `ff` (the

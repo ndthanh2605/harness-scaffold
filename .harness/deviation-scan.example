@@ -75,8 +75,8 @@ elif [[ "$branch" == story/* ]]; then
   # A branch name is not a listed path, so it is parsed here, with the shapes
   # of scripts/list-packets.sh (lp_epic_shape, lp_id_shape) letter for letter.
   rest="${branch#story/}"; epic=""
-  if [[ "$rest" =~ ^E[0-9]+-[A-Za-z]+-[0-9]+ ]]; then epic="${rest%%-*}"; rest="${rest#*-}"; fi
-  id="" re='^[A-Za-z]+-[0-9]+'
+  if [[ "$rest" =~ ^E[0-9]+-[A-Za-z][A-Za-z0-9_]*-[0-9]+ ]]; then epic="${rest%%-*}"; rest="${rest#*-}"; fi
+  id="" re='^[A-Za-z][A-Za-z0-9_]*-[0-9]+'
   if [[ "$rest" =~ $re ]]; then id="${BASH_REMATCH[0]}"; fi
   [ -n "$id" ] || { note "deviation-scan: branch '$branch' has no story id — skip."; exit 0; }
   n=0
