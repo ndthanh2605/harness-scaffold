@@ -102,8 +102,9 @@ agent:
 
 ### Task loop
 
-Every non-trivial request passes through the same loop; work that fits the
-tiny lane states one line, `Lane: tiny`, and patches directly:
+Every request passes through the same loop. Work that plainly fits the tiny
+lane skips the intake skill: it states one line, `Lane: tiny`, and patches
+directly; everything else starts with `harness-intake`:
 
 ```text
 human intent

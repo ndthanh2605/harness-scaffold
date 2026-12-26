@@ -47,7 +47,7 @@ never share a working tree, and a push never carries another story's commits.
 
    A `warn:` line about `origin/HEAD` means it is unset or is not the remote's
    default branch, so the story branch may start from an old one. Run the
-   command it names; `harness-git-pull` (step 4) then rebases onto the right
+   command it names; `harness-git-pull` (step 3) then rebases onto the right
    branch.
 
 2. Work only in that path from here on: `cd <path>`, and use absolute paths

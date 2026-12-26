@@ -213,3 +213,13 @@ sentences remain.
 - Pre-existing, outside this fix: `.claude/skills/harness-git-worktree/SKILL.md:50`
   says `harness-git-pull` "(step 4) then rebases"; the rebase is step 3 (stale
   since f9e8de3, US-053).
+
+### Re-check fixes (2026-12-26, orchestrator)
+
+- `harness-git-pull` Goal names the story-start line; step 5 says which
+  commit to record when the story already has commits.
+- The US-104 matrix row no longer says "no HEAD SHA".
+- README task loop: tiny work skips only the intake skill (the diagram's
+  tiny branch stays true).
+- Outside this story, fixed alongside: `harness-git-worktree` pointed at
+  `harness-git-pull` step 4 for the rebase, which is step 3.

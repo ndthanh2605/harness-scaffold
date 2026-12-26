@@ -15,7 +15,9 @@ description: >
 Bring the current branch up to date before starting or continuing work,
 whichever branch the case uses (a feature branch, `main`, or staging).
 Record a sync in the story workpad sibling only when it resolved a conflict;
-git already keeps the commit a clean sync lands on.
+git already keeps the commit a clean sync lands on. Off a story branch, also
+record the story's start commit once, which `.harness/deviation-scan` reads as
+its diff base.
 
 ## Inputs
 
@@ -84,7 +86,8 @@ git already keeps the commit a clean sync lands on.
 5. Record the story's start once. Off a `story/*` branch (the push-to-main
    workflow), when the story's workpad has no `HEAD: <sha>` line yet, add one
    to its Notes before any code change, with the commit the story starts from
-   (`git rev-parse HEAD`):
+   (`git rev-parse HEAD`; if the story already has commits, the commit just
+   before its first one):
 
    ```
    HEAD: <sha> (story start)
