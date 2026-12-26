@@ -6454,7 +6454,8 @@ EOF
 
 # A comment that restates the process rules of scripts/README.md fails the check
 # in each common wording, whole-line or trailing; a comment about a cost that is
-# particular to its site, and the same words outside a comment, pass.
+# particular to its site, and the same words outside a comment (also after a
+# `${#`), pass.
 case_script_conventions_comments() {
   local d n w="tests/script-conventions.sh"
   new_fixture d
@@ -6471,15 +6472,17 @@ x="$(exec git rev-parse HEAD 2>/dev/null)" || :  # a here-string: one process fe
 # Git Bash shows a junction to a volume path as a plain folder.
 # Two processes in all: one git cat-file --batch and one awk.
 echo "slow on Git Bash"
+echo "${#files[@]} files; each costs one more process on Windows"
+  # A pipe in $( ) costs a fork of its own.
 EOF
   run bash "$d/tests/script-conventions.sh" "$d"
   expect_rc 1 "$w (restating comments)"
-  for n in 2 3 4 5 6 7 8; do
+  for n in 2 3 4 5 6 7 8 14; do
     expect_out "scripts/fxc.sh:$n: a comment restates the process rules" "$w (restating comments)"
   done
-  expect_out "script-conventions: FAIL — 7 finding(s) above" "$w (restating comments)"
-  for n in 9 10 11 12; do
-    expect_no_out "scripts/fxc.sh:$n: " "$w (a site-specific comment, or no comment)"
+  expect_out "script-conventions: FAIL — 8 finding(s) above" "$w (restating comments)"
+  for n in 9 10 11 12 13; do
+    expect_no_out "scripts/fxc.sh:$n: " "$w (a site-specific comment, or no comment, or \${#)"
   done
 }
 

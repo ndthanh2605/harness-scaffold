@@ -401,7 +401,7 @@ done
 
 # --- Closure claims must not run ahead of the story they name (L0) ------------
 # $1 = where the claim is, $2 = claim text. A story ID with no packet is skipped.
-# IDs are taken in byte order, each once, with bash builtins (no subprocess).
+# IDs are taken in byte order, each once.
 # An ID is STORY_ID_RE not preceded by a letter, digit or '_' (so "xUS-1" names
 # no story and "fix BUG-2" names BUG-2).
 check_claim() {

@@ -134,5 +134,8 @@ embed execution state in this packet — keep the packet a stable contract.
   `script_conventions_more`, `script_conventions_comments`: each `ok`.
 - shellcheck 0.12.0 on the 9 touched scripts, `tests/script-conventions.sh`
   and `tests/run.sh`: clean. `bash scripts/harness-check.sh`: see workpad.
+- Supervise fixes (2026-12-26): the two remaining restating comments pruned,
+  the `${#` false positive and the "of its own" wording fixed in the check,
+  each with red-before; see the workpad `## Supervise fixes (2026-12-26)`.
 - Not run: the full `validate.sh quick` (the orchestrator's final pass), so the
   full-run message trace for the new `viol` message is unproved here.

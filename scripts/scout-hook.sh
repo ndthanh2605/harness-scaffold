@@ -27,8 +27,8 @@ script="${BASH_SOURCE[0]%/*}/scout-enrich.py"
 # is the likeliest, and each alias costs about 0.2 s.
 names="python3 python py"
 case "${OSTYPE:-}" in msys*|cygwin*) names="py python3 python" ;; esac
-# The newline the here-string adds is JSON white space. Its redirect comes after 2>/dev/null, so a temp file that cannot
-# be made prints nothing either.
+# The newline the here-string adds is JSON white space. Its redirect comes
+# after 2>/dev/null, so a temp file that cannot be made prints nothing either.
 for python in $names; do
   out="$(exec "$python" "$script" 2>/dev/null <<< "$payload")" || continue
   case "$out" in

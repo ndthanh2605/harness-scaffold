@@ -16,8 +16,10 @@
 #            claims bash 3.2, so it uses no syntax of bash 4 or later.
 #   comment  a comment (whole-line or trailing) in a common wording of the
 #            process rules (`slow on Git Bash`, `$(exec ...` `one process`,
-#            `costs a fork more`, `one process fewer`): scripts/README.md states
-#            them once, so the comment says only what is particular to its site.
+#            `costs a fork more` or `of its own`, `one process fewer`):
+#            scripts/README.md states them once, so the comment says only what
+#            is particular to its site. A `#` that starts a line or follows a
+#            blank counts; a line of a here-doc is read as code, not skipped.
 #
 # Output: one `<file>:<line>: <what> — <fix>` line per finding, then an `ok:`
 # line or the count. Exit 0 clean, 1 one or more findings, 2 could not run
@@ -29,7 +31,8 @@ export LC_ALL=C
 CLAIM='Shell conventions: scripts/README.md (bash 3.2)'
 COMMENT_RE='^[[:space:]]*#'
 PROCESS_RE='([$][(]|`)[[:space:]]*(dirname|basename)([^[:alnum:]_-]|$)'
-COSTRULE_RE='#.*((slow|cost|dominates)[^.]* on (Windows )?Git Bash|[$][(]exec .*one process|costs? (a|one) (fork|process) more|costs? one more process|(one|a) (process|fork) fewer)'
+# A comment starts a line or follows a blank, so `${#` is not one.
+COSTRULE_RE='(^|[[:space:]])#.*((slow|cost|dominates)[^.]* on (Windows )?Git Bash|[$][(]exec .*one process|costs? (a|one) (fork|process) (more|of its own)|costs? one more process|(one|a) (process|fork) fewer)'
 # A cd whose argument starts with $0 or ${0...}; `CDPATH='' cd` is masked first.
 ROOTCD_RE='(^|[^[:alnum:]_])cd[[:space:]]+(--[[:space:]]+)?"?[$][{]?0([^[:alnum:]_]|$)'
 

@@ -152,3 +152,31 @@ implementer) on b58f315, range ca42f1b..b58f315, worktree
 - Cold start: not required; the README change is a comment convention that the
   quick-rung check enforces, not a driver, setup script or feature map.
 - L3: none (adds a check; weakens no validation).
+
+## Supervise fixes (2026-12-26)
+
+Fixes for the findings of the supervise record above (comment lines only in
+`scripts/`; US-100 has landed, so the collision rule no longer holds).
+
+- MEDIUM (AC2, two restating comments left): `scripts/story-worktree.sh` drops
+  "Two processes, not three: a pipe in $( ) costs a fork of its own" (the
+  packet-is-text sentence stays); `scripts/harness-check.sh` drops "with bash
+  builtins (no subprocess)" from the closure-claims note. `COSTRULE_RE` also
+  takes "costs a fork/process of its own". Red-before: the new check run on the
+  tree of the previous commit (`git archive HEAD scripts .harness`) reports
+  `scripts/story-worktree.sh:455`, exit 1; the check of the previous commit
+  does not flag fixture line 14 (`# A pipe in $( ) costs a fork of its own.`),
+  the new one does.
+- LOW (false positive on `${#`): `COSTRULE_RE` now needs the `#` at the start
+  of a line or after a blank. Red-before: the check of the previous commit
+  flags fixture line 13 (`echo "${#files[@]} files; each costs one more process
+  on Windows"`), the new one does not. A line of a here-doc is still read as
+  code (stated in the check's header); a `#` after a blank inside a quoted
+  string would still count.
+- Nits: `scripts/scout-hook.sh:30` and `scripts/story-worktree.sh:107` re-wrapped
+  under 80 columns.
+- Rerun: `bash tests/script-conventions.sh` (ok, exit 0); `TESTS_ONLY=` each of
+  `script_conventions`, `script_conventions_more`, `script_conventions_comments`
+  (ok); shellcheck 0.12.0 on list-packets.sh, harness-check.sh, scout-hook.sh,
+  story-worktree.sh, tests/script-conventions.sh, tests/run.sh (clean);
+  `bash scripts/harness-check.sh` (passed). Full quick not run.

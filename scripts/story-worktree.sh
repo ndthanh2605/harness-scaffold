@@ -105,8 +105,8 @@ read_git_mode() {
   esac
 }
 
-# A git call is made where its answer is first needed, once: the caller's top folder in cmd_remove, origin in
-# resolve_main.
+# A git call is made where its answer is first needed, once: the caller's top
+# folder in cmd_remove, origin in resolve_main.
 CALLER_PWD="$PWD"
 case "$0" in */*) CDPATH='' cd -- "${0%/*}/.." ;; *) cd .. ;; esac
 read_git_mode "$PWD"
@@ -452,8 +452,8 @@ check_blockers() {
   local first="^[[:space:]]*([-*+]|[0-9]+[.)])?[[:space:]]*$id"
   local more="^([[:space:],;&+/]|and[[:space:]])*$id"
   local none='^[[:space:]]*([-*+]|[0-9]+[.)])?[[:space:]]*[Nn]one\.?[[:space:]]*$'
-  # Two processes, not three: a pipe in $( ) costs a fork of its own. A packet
-  # is text, so a variable holds it whole (trailing blank lines change nothing).
+  # A packet is text, so a variable holds it whole (trailing blank lines
+  # change nothing).
   if ! content="$(exec git show "$MAIN:$PACKET")" \
     || ! section="$(exec awk '
     { sub(/\r$/, ""); r = tolower($0) }
