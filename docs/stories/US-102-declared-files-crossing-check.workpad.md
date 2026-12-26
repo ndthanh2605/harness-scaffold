@@ -59,3 +59,30 @@ None.
 ## Confusions
 
 <!-- only include when something was genuinely unclear during execution -->
+
+## Supervise (2026-12-26)
+
+Independent pass (fresh subagent, worktree `us-102-supervise` at 9ab4caf, range a9e04b6..9ab4caf). Report, not approval; status unchanged.
+
+**Verified (L0–L2)**
+
+- Declared Files: `git diff --name-only a9e04b6 9ab4caf` lists 8 files, all declared. Deviations: `None.`
+- Rerun: `TESTS_ONLY="<all 26 deviation_scan_* / deviations_* cases> story_id_shape_one" bash tests/run.sh`: 26 passed, 1 n/a. shellcheck 0.12.0 on the hook and `tests/run.sh`: clean. `tests/script-conventions.sh`: ok. `scripts/harness-check.sh`: passed, 103 packets.
+- Red before: the a9e04b6 hook (same as d4d17cf) fails the new case, "expected exit 1, got 0".
+- E2E sanity: `bf52742..9ab4caf` clean (12 story commits, 1.4 s); whole history 352 checked, 162 skipped, one finding 81862fe/US-014 `.gitignore` (1.8 s); with `scripts/harness-doctor.sh` blanked from the US-096/US-097 bundle workpads, a984fcc fails naming both stories.
+- Mutations killed by the case: comment stripping (`v = line`), the path-boundary test after a name, the folder-line check, the own-workpad exemption, ID lower-casing.
+- By hand: paths with a space and `café` pass; a bundle's `execplan.md`/`design.md` fences, a `dir/` line in a bundle document and a new file in the bundle folder pass; a deviation in another story's workpad, or under `## Notes`, does not count.
+- AC1–AC6 met by the diff; Product Contract matches the hook.
+
+**Needs your decision**
+
+- Coverage rests on the commit scope naming the story: `harness-git-commit` asks only for `type(scope):`, so on a story branch whose story the scan already knows, `feat(auth): ...` touching any undeclared file is skipped (AC4 asks for that; design call, no ledger row).
+- A rename or delete in a story commit fails unless the old path is declared (`--no-renames`; reproduced); only the packet's Design Notes say so, not `.harness/README.md`, `docs/HARNESS.md` or the story template. Also: the `US-XXX-artifacts/` folder the story template's Evidence section recommends is not exempt (unlike a bundle folder), so it must be declared. `consumer-doc-omits-gate-rule`
+- `docs/HARNESS.md:214-217` auto-lane check 2 still describes the scan as new source files plus markers only. `lane-rule-not-propagated`
+- AC2's "under `## Deviations`" is unproven: `insec = 1` at `.harness/deviation-scan.example:389` survives the case. AC5's CRLF part is unprovable on Git Bash (MSYS awk drops `\r`; removing the packet `sub(/\r$/...)` survives here); Linux CI is the only proof. `ac-restriction-no-case`
+- `fix(e07-us-007): ...` is counted as no story ID (upper-case-only epic in the token shape, line 411) while plain IDs fold case. `id-case-folding-partial`
+- An awk failure at line 316 falls back to `ds_out=""` and prints `clean.` with 0 commits checked. `gate-fails-open-on-tool-error`
+- Commits of other stories inside `BASE..HEAD` (push-to-main base = workpad `HEAD:` after a rebase pull) are checked too, so another story's crossing fails this story's scan, with a fix line pointing at that story's packet (reproduced). Check 2 already behaved this way for new source files; Check 3 widens it to every path. No ledger row (pre-existing behaviour).
+- Packet has `## Invariants & Flex` twice (lines 101, 111), the second the template's placeholder. `template-section-left-in-packet`
+- Consumers copy `.harness/deviation-scan.example` to `.harness/deviation-scan`; an `install-harness.sh --update` refreshes only the `.example`, so existing copies never gain Check 3 while `docs/HARNESS.md` L1 now describes it. Pre-existing shipping model, no row.
+- Missing proof / Wrong / Not asked for: none beyond the items above.
