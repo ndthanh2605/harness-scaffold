@@ -1704,12 +1704,12 @@ EOF
   expect_out "cygpath could not convert" "install-harness.sh with a failing cygpath"
   [ ! -e "$t/scripts" ] || case_fail "a failing cygpath installed into the current directory"
   # A backslash script path that cygpath cannot convert also stops the run.
-  # On Windows "a\i.sh" is a/i.sh; elsewhere the backslash is in the name.
-  new_repo t
-  cd "$t"
-  if is_windows; then mkdir a && cp "$d/scripts/install-harness.sh" a/i.sh
-  else cp "$d/scripts/install-harness.sh" 'a\i.sh'; fi
-  run env PATH="$s:$PATH" CYGPATH_LOG="$s/log" CYGPATH_RC=1 bash 'a\i.sh' --yes
+  # On Windows "x\a" is the folder x/a; elsewhere it is one folder with a
+  # backslash in its name. Either way the file keeps its name, so the
+  # message trace (which keys on it) sees the run.
+  if is_windows; then mkdir -p x/a; else mkdir 'x\a'; fi
+  cp "$d/scripts/install-harness.sh" 'x\a/install-harness.sh'
+  run env PATH="$s:$PATH" CYGPATH_LOG="$s/log" CYGPATH_RC=1 bash 'x\a/install-harness.sh' --yes
   expect_rc 1 "a backslash script path with a failing cygpath"
   expect_out "cygpath could not convert the script path" "a backslash script path with a failing cygpath"
 }
