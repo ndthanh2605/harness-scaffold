@@ -429,7 +429,7 @@ Normal (shipped doctor; warning surface only).
 
 ### Status
 
-proposed
+accepted (human, 2026-12-26)
 
 ## Archived
 

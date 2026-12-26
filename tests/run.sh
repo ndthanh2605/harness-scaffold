@@ -4162,6 +4162,24 @@ case_doctor_lists_problems() {
   [ "$before" = "$after" ] || case_fail "harness-doctor.sh changed the working tree"
 }
 
+case_doctor_optin_by_structure() {
+  local d bt=$'\x60'; new_fixture d
+  # The installer ships no .harness/ file without an extension, so such a file
+  # is one a project writes (a rung hook or a one-line setting).
+  awk '/^MANIFEST=\(\)$/ {m = 1} m && /^EOF$/ {exit} m {t = $0; sub(/^[^:]*:/, "", t); if (t ~ /^\.harness\/[^.]*$/) print "extensionless: " t}' \
+    "$d/scripts/install-harness.sh" > "$d/shipped.out"
+  [ -s "$d/shipped.out" ] && case_fail "install-harness.sh ships $(cat "$d/shipped.out")"
+  grep -q '^\.harness/README\.md$' "$d/scripts/install-harness.sh" || case_fail "the manifest no longer lists .harness/README.md"
+  rm "$d/.harness/README.md"
+  printf '\nRead %s.harness/new-flag%s and %s.harness/README.md%s.\n' "$bt" "$bt" "$bt" "$bt" \
+    >> "$d/.claude/skills/harness-scout/SKILL.md"
+  run bash "$d/scripts/harness-doctor.sh"
+  expect_rc 1 "harness-doctor.sh (opt-in setting, missing shipped file)"
+  expect_no_out "new-flag" "harness-doctor.sh (a .harness/ setting with no .example)"
+  expect_out "names '.harness/README.md', which does not exist" "harness-doctor.sh (a missing shipped .harness/ file)"
+  expect_out "harness-doctor: 1 problem(s) found." "harness-doctor.sh (opt-in setting, missing shipped file)"
+}
+
 case_doctor_cannot_run() {
   local d; new_fixture d
   run bash "$d/scripts/harness-doctor.sh" --help
@@ -6692,6 +6710,7 @@ ALL_CASES=(
   story_worktree_remove_git_dir_entries
   install_update_byte_fallbacks
   deviation_scan_index_and_base
+  doctor_optin_by_structure
 )
 
 if [ -n "${TESTS_ONLY:-}" ]; then
