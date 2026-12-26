@@ -5495,6 +5495,16 @@ case_install_piped_ignores_cwd_checkout() {
   expect_out "Harness source: " "install-harness.sh --update --dry-run (from a checkout file)"
   expect_no_out "dead-base" "install-harness.sh --update --dry-run (from a checkout file)"
   expect_no_out "Harness source: $p" "install-harness.sh --update --dry-run (from a checkout file)"
+  # On Windows, the checkout file named by a backslash drive path (as typed
+  # from PowerShell or cmd) still names its checkout, not the current folder.
+  if is_windows && command -v cygpath >/dev/null 2>&1; then
+    w="$(cygpath -w "$d/scripts/install-harness.sh")"
+    run env HARNESS_SOURCE_BASE_URL="http://127.0.0.1:9/dead-base" bash -c 'cd "$1/scripts" && bash "$2" --directory "$1" --update --dry-run --yes' _ "$p" "$w"
+    expect_rc 0 "install-harness.sh --update --dry-run (a backslash drive path)"
+    expect_no_out "dead-base" "install-harness.sh --update --dry-run (a backslash drive path)"
+    # The installer prints the physical path (pwd -P).
+    expect_out "Harness source: $(cd "$d" && pwd -P)" "install-harness.sh --update --dry-run (a backslash drive path)"
+  fi
 }
 # --- US-042: scripts/scout-enrich.py ----------------------------------------------
 # The payload fixtures under tests/fixtures/scout-enrich were captured from real

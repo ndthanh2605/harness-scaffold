@@ -1219,6 +1219,9 @@ if [ -n "$POSITIONAL_TARGET" ]; then
 fi
 
 SCRIPT_PATH="${BASH_SOURCE[0]:-$0}"
+# A backslash drive path (bash C:\...\install-harness.sh from PowerShell or
+# cmd) has no "/" to split on; convert it first, or its folder reads as ".".
+case "$SCRIPT_PATH" in [A-Za-z]:[/\\]*) expand_path "$SCRIPT_PATH"; SCRIPT_PATH="$REPLY" ;; esac
 split_path "$SCRIPT_PATH"
 physical_dir "$PARENT"
 SCRIPT_DIR="$REPLY"

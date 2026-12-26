@@ -67,3 +67,16 @@ Independent `harness-supervise` pass over bc364e8 (fresh agent, worktree `us-107
 - Wrong: none.
 - Not asked for: none.
 - L3: none. Evidence gap disclosed by the packet: the full suite was left to the orchestrator (not rerun here).
+
+### Supervise fix (2026-12-26, orchestrator)
+
+- Finding 1 (a backslash drive path, `bash C:\...\install-harness.sh`, read
+  its folder as `.`): `SCRIPT_PATH` goes through `expand_path` (cygpath) when
+  it is a drive path, before `split_path`. Same class as this story, so fixed
+  here (decided by the orchestrator).
+- Proof: `install_piped_ignores_cwd_checkout` gained a Windows-only step that
+  runs the checkout file by its backslash path from `<project>/scripts` with a
+  dead base. Red before the fix: "expected output containing 'Harness source:
+  /c/Users/.../fx.2709', got: ... Done. Created: 0, updated: 0, skipped: 7."
+  Green after; the 4 nearby install cases, the 3 script-convention cases and
+  shellcheck clean.
