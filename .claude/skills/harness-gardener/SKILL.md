@@ -45,6 +45,11 @@ impossible to reintroduce, without growing the prose rulebook.
 | `audit` | Once after install, or on request | Whole repo and its full history |
 
 Record the mode, range, and HEAD short SHA at the top of the report.
+An auto-lane story (`docs/HARNESS.md` → `### State Machine`, **Auto lane**)
+runs `diff <main branch>` over its own range before `merging`: the report goes
+in the story's workpad, any ledger rows go in the story's next commit, and
+`Last sweep` does not move. Mark each finding `nit` or not; one that is not a
+nit stops the story at `human_review`.
 For `audit`, follow `references/audit.md` instead of Steps 2–7; it reuses
 Steps 3–5 for classification, counting, and placement.
 

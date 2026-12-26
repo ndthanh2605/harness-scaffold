@@ -62,7 +62,10 @@ Record the sync result in the story workpad sibling.
 
    On a `story/*` branch, rebase instead of merging (`git rebase "$DEFAULT"`):
    it lands on the default branch as a fast-forward, and nobody else has it,
-   because it is not pushed before `merging`.
+   because it is not pushed before `merging`. In PR mode (`.harness/git-mode`
+   holds `pr`), once the branch is pushed or its pull request is open, merge
+   the default branch in as above and never rebase (`harness-git-push` → PR
+   Mode, step 6).
 
    On any other branch, merge is the default convention. Use `git rebase "$DEFAULT"` instead of the
    merge only when the project uses rebase (`git config pull.rebase`) and the

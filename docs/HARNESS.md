@@ -164,7 +164,7 @@ fully met. Never advance status optimistically.
 |---|---|---|
 | `todo` | `in_progress` | Agent creates the story's worktree (`harness-git-worktree`) and works only there, runs `harness-git-pull`, fills in the workpad sibling (`scripts/new-story.sh` created it with the packet), begins implementation |
 | `in_progress` | `human_review` | Workpad Plan + AC checked off, validation green and recorded in the packet's `## Evidence` (no line starting "Pending"; `harness-check.sh` fails it), any plan deviations recorded and ratified (see Plan Deviation Protocol), no uncommitted changes. The `harness-supervise` skill (L2, see Enforcement below) runs here — additive: the gate itself is unchanged, the human now receives a pre-triaged report alongside the agent's summary. No PR is required — the agent presents the work (commits, diff, summary) in chat. |
-| `human_review` | `merging` | Human approves in chat; the agent records the approval in the workpad Notes |
+| `human_review` | `merging` | Human approves in chat; the agent records the approval in the workpad Notes. Auto lane: the checks under **Auto lane** below stand in for the approval |
 | `human_review` | `rework` | Human posts actionable feedback |
 | `rework` | `in_progress` | Agent resets workpad, re-implements |
 | `merging` | `done` | Story branch landed on `origin/main` as a fast-forward (`harness-git-push`), test matrix row updated, Evidence complete. Once the `done` commit is pushed too, the worktree is removed (`harness-git-worktree`) |
@@ -200,6 +200,34 @@ status gate of `harness-check.sh` (a closed backlog or roadmap item needs its
 story `done`) holds in every commit of the branch. Until the merge, the pull
 request's state, not the packet on the branch, is the story's state; a pull
 request closed without a merge leaves nothing on the main branch.
+
+**Auto lane.** A repository opts in with the one-line file `.harness/auto-lane`
+holding `on`; no file, or anything else, is off, the table above unchanged.
+Only a human writes the file. For a story intake put in the auto lane
+(`docs/FEATURE_INTAKE.md` → Lanes, Auto), the agent itself moves `human_review →
+merging` when every check below holds, and records each with its proof in the
+workpad Notes in place of the human's approval:
+
+1. The intake conditions still hold over the story's whole range: 0 risk flags,
+   no hard gate, nothing under `.harness/` or in `CLAUDE.md` changed.
+2. `.harness/deviation-scan` passes: Declared Files respected, no unmarked
+   workaround. The workpad records no deviation; ratifying one is a human's
+   call, so any deviation ends the auto lane.
+3. `bash scripts/validate.sh quick` is green on the story's last commit.
+4. `harness-supervise` ran independently and its report is clean: "Needs your
+   decision" reads `none` and the report does not start `Not independent`.
+5. `harness-gardener diff <main branch>` over the story's range is recorded in
+   the workpad, and every finding in it is a nit (wording, layout or a name, no
+   effect on behaviour or proof). Nits are recorded, not fixed: a fix changes
+   the range after the supervise pass.
+
+Then ff mode lands the story as above (`harness-git-push`). PR mode makes the
+close-out commit with these records and opens the pull request with the
+supervise and gardener reports in its body; the host merges it when its own
+rules (required checks, and any review it still requires) pass. The agent never
+merges, approves or turns on auto-merge. When any check fails, the agent writes
+`Auto lane: dropped — <check>` in the workpad Notes and the story stops at
+`human_review` for the human, in the normal lane from then on.
 
 Story-execution status (`todo … done`) is distinct from behavior-proof
 status in `TEST_MATRIX.md` (`planned … implemented … retired`). Both stay.

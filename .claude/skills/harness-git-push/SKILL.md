@@ -144,7 +144,8 @@ ready for review:
    ```
 
    The body holds the story ID and packet path, your summary of the change,
-   and the `harness-supervise` report in full. Without `gh`, or when it fails,
+   and the `harness-supervise` report in full; for an auto-lane story, also the
+   `harness-gardener diff` report. Without `gh`, or when it fails,
    print the branch name and the body, and ask the human to open the pull
    request. Give its URL (or the branch) in the final response; the pull
    request is the record of the push, so nothing more is committed for it.

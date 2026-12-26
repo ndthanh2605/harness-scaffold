@@ -25,6 +25,7 @@ Run risk checklist
     |
     v
 Choose lane: tiny, normal, or high-risk
+(normal may be auto, where the repository opts in)
 ```
 
 ## Input Types
@@ -81,6 +82,25 @@ Requirements:
 - Ask for human confirmation before implementation if direction is ambiguous.
 - Record a decision when behavior or architecture changes meaningfully.
 
+### Auto
+
+A normal-lane story that the agent may land without a human approval. Off
+unless the repository opts in: the file `.harness/auto-lane` holds the one word
+`on`. Only a human writes that file; an agent never creates or changes it.
+
+Use when all of these hold at intake:
+
+- 0 risk flags and no hard gate.
+- The story is a normal-lane packet that already exists; high-risk work is never
+  auto.
+- The work leaves `.harness/` and `CLAUDE.md` alone and touches no L3 category
+  (`docs/HARNESS.md` → `**Enforcement.**`).
+- `.harness/deviation-scan` (L1) is enabled.
+
+Requirements: everything the normal lane asks, then the end-of-story checks in
+`docs/HARNESS.md` → `### State Machine`, **Auto lane**. If one fails, the story
+drops to the normal lane and stops at `human_review` for the human.
+
 ## Risk Checklist
 
 Mark one flag for each item that applies:
@@ -101,6 +121,9 @@ Mark one flag for each item that applies:
 ## Classification
 
 ```text
+0 flags, opted-in repository, the Auto conditions above:
+  auto
+
 0-1 flags:
   tiny or normal, based on code impact
 

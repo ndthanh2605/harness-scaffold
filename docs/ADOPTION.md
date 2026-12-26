@@ -442,6 +442,34 @@ scripts refuse until it is `ff` or `pr`.
 
 ---
 
+## Optional: Auto Lane
+
+By default every story stops at `human_review` until you approve it in chat.
+The auto lane lets the agent land a zero-risk normal-lane story without that
+approval (`docs/FEATURE_INTAKE.md` → Lanes, Auto; `docs/HARNESS.md` → `### State
+Machine`, **Auto lane**). It is off until you turn it on, and only you should:
+
+1. Enable `.harness/deviation-scan` first (copy `.harness/deviation-scan.example`
+   and wire it into `.harness/quick`); the lane needs it.
+2. Write and commit the switch (in PR mode, through a pull request):
+
+   ```bash
+   printf 'on\n' > .harness/auto-lane
+   git add .harness/auto-lane
+   ```
+
+A story stays in the lane only while it has 0 risk flags and no hard gate,
+leaves `.harness/` and `CLAUDE.md` alone, records no deviation, passes the
+quick rung and the deviation scan, gets a clean independent `harness-supervise`
+report, and gets a `harness-gardener diff` sweep over its range with nothing
+but nits. The workpad records each of these. Anything else stops the story at
+`human_review` as before. In PR mode the agent still only opens the pull
+request; whether the host merges it without a review is your branch protection
+setting. Delete the file, or write anything other than `on`, to turn the lane
+off.
+
+---
+
 ## Optional: Choosing a Subagent Workflow
 
 This is an optional reference, not an execution gate. The consumer repository

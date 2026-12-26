@@ -21,8 +21,8 @@ docs, design notes, and validation expectations for a feature.
 
 ## Feature Intake
 
-The classification step that turns a prompt into tiny, normal, or high-risk
-work before implementation begins.
+The classification step that turns a prompt into tiny, normal (or auto), or
+high-risk work before implementation begins.
 
 ## Harness Delta
 
@@ -39,3 +39,10 @@ documentation.
 How a story lands on the main branch, set in `.harness/git-mode`: `ff` (the
 default, also when the file is absent) pushes it as a fast-forward; `pr` lands
 it by a pull request that the host merges, for a protected main branch.
+
+## Auto Lane
+
+A normal-lane story with 0 risk flags and no hard gate that the agent lands
+without a human approval, after a green quick rung, a clean independent
+supervise pass and a gardener diff sweep with nits only. Off unless
+`.harness/auto-lane` holds `on`, a file only a human writes.

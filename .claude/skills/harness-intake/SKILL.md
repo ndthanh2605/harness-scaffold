@@ -72,6 +72,11 @@ stop and ask before proceeding. An instruction that names the exact value to
 change does narrow it, to the normal lane: see "What narrows the scope" in
 `docs/FEATURE_INTAKE.md`.
 
+**Auto** applies only when `.harness/auto-lane` holds `on`, the count is 0, no
+hard gate applies, the story is an existing normal-lane packet, and the
+conditions under "Auto" in `docs/FEATURE_INTAKE.md` → Lanes hold. Otherwise
+choose as above; never pick auto because the work looks easy.
+
 ---
 
 ## Step 4 — Locate or propose the story
@@ -140,7 +145,7 @@ Step 3 (risk flags and hard gates) is not run on this path.
 ## Intake Report
 
 **Input type:** <type>
-**Lane:** <tiny | normal | high-risk | n/a — already done>
+**Lane:** <tiny | normal | auto | high-risk | n/a — already done>
 **Risk flags:** <N> — <list flags, or "none">
 **Hard gate:** <yes — <which one> | no>
 **Story:** <path/to/story.md — status: <status>> | proposed: <title>
@@ -157,6 +162,7 @@ Lane-to-principle mapping (cite by name, do not inline their content):
 |------|----------------------|
 | tiny | `principle-default-posture` (no story/workpad, so this is the only one with a surface) |
 | normal | `principle-default-posture`, `principle-invariant-markers`, `principle-plan-deviation` |
+| auto | same as normal, plus `principle-enforcement-tiers` (its checks replace the human approval) |
 | high-risk | all of the above, plus `principle-enforcement-tiers` (hard gates and L3 categories are most load-bearing here) |
 
 Do not begin implementation until the report is written and, for high-risk
@@ -191,7 +197,9 @@ enforcement tier (see
 Deviations, Validation, and Evidence, and reports what still needs a human
 decision rather than approving on your behalf. In PR mode the review is the
 pull request: `harness-git-push` (PR Mode) puts the supervise report in its
-body.
+body. In the auto lane the agent moves on to `merging` itself only after the
+checks under **Auto lane** in `docs/HARNESS.md` → `### State Machine`; any
+failed check stops the story at `human_review` as usual.
 
 ---
 
