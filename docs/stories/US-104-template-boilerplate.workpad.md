@@ -143,3 +143,73 @@ c82d664), run in a fresh agent on branch `us-104-supervise`. Verdict: not clean.
 - Finding 2 (tiny rule not propagated): `README.md` task loop and the
   `CLAUDE.md` skill list now say non-trivial, with `Lane: tiny` for tiny work.
 - Note: the matrix row's "verification deferred" text replaced with the proof.
+
+## Supervise re-check (2026-12-26)
+
+Independent `harness-supervise` pass over the backfill fix cbdb0fb, run in a
+fresh agent on branch `us-104-recheck`. Verdict: the fix works; two stale
+sentences remain.
+
+### Verified (L0-L2)
+
+- Finding 1 end to end, following only the shipped text of
+  `harness-git-pull` step 5: throwaway repo with a bare `origin`, an
+  `in_progress` packet declaring `src/b.py`, the workpad Notes given
+  `HEAD: <full git rev-parse HEAD> (story start)` and committed, then a
+  committed `# HACK` in undeclared `src/a.py`, pushed so `main` equals
+  `origin/main`. `.harness/deviation-scan` (copied from the `.example`) printed
+  "base 8cb0d0c81d1a, from workpad HEAD", both FAIL lines (marker in
+  `src/a.py`, `src/a.py` not in Declared Files), exit 1. The regex
+  `HEAD: *([0-9a-f]{7,40})` takes the full 40-hex SHA and ignores the
+  ` (story start)` suffix.
+- Mutation: with the skill line changed to `HEAD: <sha>`,
+  `templates_no_boilerplate` fails with "harness-git-pull no longer records the
+  story's start commit"; restored, it passes.
+- Skill coherence: steps 1-6 numbered in order; step 6 still points at step 4
+  (conflicts); outside references (`harness-git-push` "step 3" rebase, its own
+  "step 6") are still right; the description and Output mention the start
+  line. "Never add a second one" fits a resumed story: the first line stays the
+  start, so the scan still covers every story commit. Step 6's conflict line
+  carries no `HEAD:` and cannot shadow it.
+- Finding 2: `README.md:105-106`, `CLAUDE.md:35` and `CLAUDE.md:48-57` agree
+  with `harness-intake/SKILL.md:3-21` and `docs/FEATURE_INTAKE.md` `### Tiny`.
+  No shipped file still says every task loads `harness-intake`
+  (`docs/FEATURE_INTAKE.md:3` "every implementation prompt enters the intake
+  gate" covers choosing the tiny lane, which is part of that gate).
+- Rerun: `TESTS_ONLY="templates_no_boilerplate new_story_paths
+  deviation_scan_main_workpad_base" bash tests/run.sh` -> "all 3 case(s)
+  passed"; `shellcheck tests/run.sh` exit 0; `bash scripts/harness-check.sh` ->
+  106 packets, no violations.
+
+### Needs your decision
+
+- Evidence, contradicted: `docs/TEST_MATRIX.md:124` still says
+  "`harness-git-pull` records a sync only when it resolved a conflict (no HEAD
+  SHA)", while the same row and the skill now carry the story-start
+  `HEAD: <sha>`. A reader of the matrix would think the scan has no workpad
+  base. Fix: "records a sync only when it resolved a conflict, plus the story's
+  start `HEAD: <sha>` once off a story branch". Ledger
+  `presented-story-evidence-goes-stale`.
+- Partial (AC3 fix): `.claude/skills/harness-git-pull/SKILL.md:17-18` (Goal)
+  still says the skill records a sync "only when it resolved a conflict" and
+  never mentions the start line that step 5, the description and Output now
+  carry. Fix: add "and, off a story branch, the story's start commit once".
+  Ledger `presented-story-evidence-goes-stale`.
+- Wrong: none.
+- Not asked for: none.
+- Nit, no ledger row: `README.md:105-106` now says only non-trivial requests
+  pass through the loop, but the loop below still routes `tiny` ("pick lane
+  (tiny | normal | high-risk)", "tiny: patch directly"). Either drop the tiny
+  branches or say tiny work skips only the intake skill.
+- Nit, no ledger row: step 5 records `git rev-parse HEAD` "before any code
+  change"; a story first synced after its own commits exist (begun before this
+  skill text) would record a later commit and the scan would miss the earlier
+  ones. One clause could say to use the commit before the story's first commit.
+- L3 note: the first supervise listed finding 1 as L3 (a weakened gate). The
+  orchestrator fixed it by restoring the gate, not by changing the scan; that
+  restores the earlier validation requirement and weakens nothing, so this pass
+  sees no open L3 item, but the classification was the orchestrator's, not the
+  human's.
+- Pre-existing, outside this fix: `.claude/skills/harness-git-worktree/SKILL.md:50`
+  says `harness-git-pull` "(step 4) then rebases"; the rebase is step 3 (stale
+  since f9e8de3, US-053).
