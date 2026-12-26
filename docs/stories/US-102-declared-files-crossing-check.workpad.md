@@ -112,3 +112,10 @@ Red before, each new case line checked by undoing its fix in a copy of the fixed
 Verification after the fixes: one TESTS_ONLY run of all 26 `deviation_scan_*` / `deviations_*` cases plus `story_id_shape_one` gave 26 passed, 1 n/a. shellcheck 0.12.0 is clean on the hook and `tests/run.sh`. `tests/script-conventions.sh` passes. `scripts/harness-check.sh` passed (103 packets).
 
 Sanity: bf52742..HEAD read 15 story commits (commits on origin/main left out) and was clean. The whole history, scanned in a clone without origin, read 355 story commits and skipped 162; its one finding was again 81862fe (US-014, `.gitignore`).
+
+## WSL fix (2026-12-26)
+
+- `bash scripts/wsl-gate.sh quick` on 496fd19 failed `deviation_scan_declared_files` at the CRLF step with `no in_progress story — skip`. The message-trace failure for the `FAIL — could not check the story commits` line followed from it: the case stopped before its awk-shim step.
+- Cause, which predates this story: the hook's push-to-main in_progress lookup prints the first line after `## Status` with `NF > 0`. Linux awk (mawk/gawk) does not split on `\r`, so a CRLF blank line `\r` counts as that line and the status reads empty. Git Bash awk drops the `\r`. So the Check 3 code reads CRLF fine, but a CRLF packet of the active story is not found on Linux. This is a limit of the existing resolver; it was recorded here, not fixed (decided by the orchestrator: out of this story's scope; a candidate for the backlog).
+- Change: the case now converts only the workpad and US-902's packet (a named story's Declared Files) to CRLF; the active packet stays LF.
+- Verified: `bash scripts/wsl-gate.sh quick`: 192 passed, 12 n/a, validate:quick passed, message trace clean. Git Bash `TESTS_ONLY=deviation_scan_declared_files` passes.

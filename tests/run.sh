@@ -6806,10 +6806,12 @@ case_deviation_scan_declared_files() {
   run bash "$d/.harness/deviation-scan"
   expect_rc 1 "deviation-scan (deviation in a comment, under Notes, or a longer path)"
   expect_out "changed scripts/c.sh, which" "deviation-scan (deviation in a comment, under Notes, or a longer path)"
-  # Named by an entry: passes, with CRLF packet and workpad too.
+  # Named by an entry: passes, with a CRLF workpad and a CRLF packet of a
+  # named story. The active story's packet stays LF: the in_progress lookup
+  # reads a CRLF blank line after `## Status` as the status on Linux awk.
   printf '\n## Deviations\n\n%s\n- Also: scripts/m.sh dropped.\n' "$w2" >> "$wp"
   printf '# W\n\n## Deviations\n\n### D1 — f  (status: ratified)\n- scripts/f.sh\n' > "$s/epics/E07-x/US-907-e.workpad.md"
-  to_crlf "$wp"; to_crlf "$s/US-901-demo.md"; to_crlf "$s/US-902-other.md"
+  to_crlf "$wp"; to_crlf "$s/US-902-other.md"
   run bash "$d/.harness/deviation-scan"
   expect_rc 0 "deviation-scan (crossings named by a deviation, CRLF)"
   expect_out "deviation-scan: clean." "deviation-scan (crossings named by a deviation, CRLF)"

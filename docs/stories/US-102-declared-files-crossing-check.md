@@ -77,7 +77,9 @@ exits 1, never `clean.`
   counts the checked and skipped commits); a merge commit is not read.
 - AC5: a commit naming two stories passes for a file declared in either, and
   fails for a file declared in neither; a named story with no packet is reported
-  on a `note:` line without failing; CRLF packets and workpads read the same.
+  on a `note:` line without failing; a CRLF workpad and a CRLF packet of a
+  named story read the same (the active story's packet stays LF: see the
+  workpad, WSL fix).
 - AC7 (supervise fixes): a rename passes when its new path is declared; a
   delete of an undeclared path fails; a file in `<ID>-artifacts/` passes; a
   `### D<n>` under `## Notes` does not count; `fix(e07-us-907): ...` names the
