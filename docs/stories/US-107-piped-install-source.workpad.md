@@ -80,3 +80,19 @@ Independent `harness-supervise` pass over bc364e8 (fresh agent, worktree `us-107
   /c/Users/.../fx.2709', got: ... Done. Created: 0, updated: 0, skipped: 7."
   Green after; the 4 nearby install cases, the 3 script-convention cases and
   shellcheck clean.
+
+### Second supervise and fix (2026-12-26, orchestrator)
+
+- Re-review of b4ac82b: the drive-path fix is correct for `C:\...` and
+  `C:/...`; the new step fails without it (red reproduced on a scratch copy).
+- Finding: a relative backslash path (`bash scripts\install-harness.sh` from
+  the checkout root) still read its folder as `.` and fell back to the remote
+  base. Fixed: any `SCRIPT_PATH` with a backslash goes through `cygpath -u`
+  where cygpath exists; without it a backslash stays part of a file name.
+- Proof: a second Windows-only step in `install_piped_ignores_cwd_checkout`.
+  Red before the fix ("expected exit 0, got 1 ... Could not download
+  http://127.0.0.1:9/dead-base/CLAUDE.md"), green after; the 4 nearby install
+  cases and shellcheck clean. The Windows steps run only on Windows; Linux CI
+  skips them.
+- Not covered by a test: UNC script paths (`\\server\share\...`); they take
+  the same cygpath branch.

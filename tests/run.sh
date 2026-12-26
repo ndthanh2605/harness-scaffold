@@ -5504,6 +5504,11 @@ case_install_piped_ignores_cwd_checkout() {
     expect_no_out "dead-base" "install-harness.sh --update --dry-run (a backslash drive path)"
     # The installer prints the physical path (pwd -P).
     expect_out "Harness source: $(cd "$d" && pwd -P)" "install-harness.sh --update --dry-run (a backslash drive path)"
+    # A relative backslash path, run from the checkout root, names it too.
+    run env HARNESS_SOURCE_BASE_URL="http://127.0.0.1:9/dead-base" bash -c 'cd "$2" && bash "scripts\install-harness.sh" --directory "$1" --update --dry-run --yes' _ "$p" "$d"
+    expect_rc 0 "install-harness.sh --update --dry-run (a relative backslash path)"
+    expect_no_out "dead-base" "install-harness.sh --update --dry-run (a relative backslash path)"
+    expect_out "Harness source: $(cd "$d" && pwd -P)" "install-harness.sh --update --dry-run (a relative backslash path)"
   fi
 }
 # --- US-042: scripts/scout-enrich.py ----------------------------------------------

@@ -213,3 +213,11 @@ Independent `harness-supervise` re-check of the fix `d70badd`, in worktree
 - Outside this story, fixed alongside: `.harness/README.md` now says a scan
   whose commit check cannot run exits 1, not 2, when another check found
   something (as the hook does).
+
+### Third supervise (2026-12-26, orchestrator)
+
+- Re-review of 775b520: both corrected sentences match `.harness/deviation-scan.example`
+  (`--no-merges` and `^<remote>` in the commit check; exit 2 only when no
+  other check found something). Every line the US-105 range removed from
+  `docs/HARNESS.md` was traced to its new home; no rule condition lost; every
+  link target exists. No defects.
