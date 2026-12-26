@@ -133,6 +133,51 @@ bf52742..ca42f1b).
   `harness-check.sh` (harness repository only) require each extensionless
   `.harness/` name in a shipped skill to be listed in `.harness/README.md`.
 
+### Re-check (2026-12-26)
+
+Independent re-check of the supervise fixes in 24c9b6a (range dab3848..24c9b6a).
+
+**Verified (L0–L2):**
+
+- Declared Files: the range touches `.harness/README.md`, `tests/run.sh`,
+  `docs/TEST_MATRIX.md` and this story's packet and workpad, all declared;
+  `.harness/README.md` is added to the list by D1.
+- D1 reads `(status: ratified)`, names the crossed invariant (Declared Files) and
+  the ratifier (orchestrator, under the user's standing go-ahead for
+  orchestration runs); `harness-check.sh` → `ok: ... 101 story packet(s)
+  validated, no violations.`
+- Rerun, one `TESTS_ONLY` run each, all `all 1 case(s) passed.`:
+  `optin_settings_documented`, `doctor_optin_by_structure`,
+  `doctor_clean_install`, `doctor_lists_problems`, `cdpath_root_lookup`,
+  `harness_check_hook_exec_bit`, `install_survives_windows_commit`,
+  `install_without_terminal`.
+- AC5 met: with `.harness/*/*|` removed from the doctor, `doctor_optin_by_structure`
+  fails (`expected output containing 'names '.harness/hooks/new-flag'...`).
+- AC6 met: the case appends `.harness/git-mdoe` and expects it; red before the
+  README fix (with the dab3848 `.harness/README.md`: `... README.md does not:
+  .harness/deviation-scan`). A probe of the helper on a scratch copy reports
+  `.harness/git-mod`, `.harness/auto` and `.harness/README` and passes
+  `.harness/quick`, so prefix typos are caught and no shipped name is a false
+  positive.
+- `.harness/README.md` (shipped): the new auto-lane section and the
+  deviation-scan copy step cite no story or ledger id; the copy step matches the
+  header of `.harness/deviation-scan.example` (copy, `chmod +x`, set globs); the
+  links `docs/HARNESS.md` → **Auto lane** and `docs/FEATURE_INTAKE.md` → Lanes,
+  Auto exist.
+
+**Needs your decision:**
+
+- Missing or partial: the whole-name guard of the helper (tests/run.sh:4206,
+  `if (rest !~ /^[A-Za-z0-9_.-]/) return 1`) has no case. Replaced by
+  `return 1`, `optin_settings_documented` stays green; the helper would then
+  miss a typo that is a prefix of a documented name (`.harness/git-mod`,
+  `.harness/auto`). The code is right today (probe above); only the guard is
+  untested. Severity low. `gate-rule-no-case`
+- Wrong: none.
+- Not asked for: none.
+- Nit (no row): the workpad's "Supervise fixes" note says "D1 below", but D1
+  sits above it under `## Deviations`.
+
 ## Supervise fixes (2026-12-26)
 
 Decided by the orchestrator, from the independent supervise pass above: keep
