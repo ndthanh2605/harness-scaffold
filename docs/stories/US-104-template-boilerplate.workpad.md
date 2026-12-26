@@ -36,6 +36,17 @@ empty.
 - Resolution: ratified by the orchestrator on 2026-12-26 (decided by the
   orchestrator); `docs/HARNESS.md` added to Declared Files.
 
+### D2 — README.md and harness-git-worktree changed in the backfill  (status: ratified)
+- Planned: neither file in Declared Files.
+- Actual / proposed: `README.md` (task loop states the tiny-lane exception)
+  and `.claude/skills/harness-git-worktree/SKILL.md` (pull step number) were
+  changed by the orchestrator in the backfill fixes.
+- Crosses invariant: Declared Files.
+- Why: the backfill supervise found the tiny rule missing from `README.md`;
+  the re-check found the worktree skill's wrong step reference.
+- Resolution: ratified by the orchestrator on 2026-12-26 (decided by the
+  orchestrator); both added to Declared Files.
+
 <!-- Template for each entry — copy below "None." (and remove "None.") when one occurs:
 ### D1 — <short title>  (status: open | ratified)
 - Planned: <what the plan said>

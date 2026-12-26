@@ -81,6 +81,8 @@ docs/templates/high-risk-story/execplan.md
 .claude/skills/harness-intake/SKILL.md
 .claude/skills/principle-default-posture/SKILL.md
 CLAUDE.md
+README.md
+.claude/skills/harness-git-worktree/SKILL.md
 docs/ADOPTION.md
 docs/HARNESS.md
 tests/run.sh
