@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -74,4 +74,5 @@ None: a bug fix in the installer and one test case.
 ## Evidence
 
 - Red before the fix: the new case failed (`updated: 0`, the source was the project); see the workpad.
-- After the fix, on Windows Git Bash: the five targeted cases and the three script-convention cases pass; shellcheck clean. Full suite left to the orchestrator.
+- Independent `harness-supervise`: fix correct across every start form; one older bug of the same kind (a backslash drive path read its folder as the current one) fixed in b4ac82b, red before on Windows. Opened and approved by the orchestrator from the US-106 backfill, under the user's go-ahead for the backfill.
+- Pushed: c82d664..b4ac82b to origin/main on 2026-12-26. Final pass on b4ac82b: Git Bash `validate.sh quick` 201 passed, 5 n/a, shellcheck clean; `wsl-gate.sh quick` 194 passed, 12 n/a; Linux CI run 51950523058: 204 passed, 2 n/a.

@@ -10,7 +10,10 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-26, the three review proposals done (US-104 to US-106,
+Last updated: 2026-12-26, backfill of US-104 to US-106 done: each through an
+independent supervise until clean, US-107 opened for the installer bug it
+found; Linux CI run 51950523058 green. Before that, the three review
+proposals done (US-104 to US-106,
 human-approved; US-105 reduced to the docs half): speed mode, no per-story
 supervise; Git Bash quick 200 passed, Linux CI run 51933319806 green. Before
 that, the four backfill proposals done (US-100 to US-103,
@@ -67,8 +70,8 @@ another session at the human's request and landed after a supervise pass. The tw
 ## Next up (set 2026-12-26, after US-104 to US-106)
 
 Phase 21, its backfill and every 2026-12-26 review proposal (US-100 to US-106)
-are complete; US-104 to US-106 ran in speed mode, so a backfill (independent
-supervise per story, red-before for `templates_no_boilerplate`) is open. The
+are complete, and so is their backfill (US-104 to US-106 supervised and
+fixed; US-107 for the installer bug it found). The
 Phase 5 precondition stays not met on 2026-12-26 (see the US-097 workpad).
 Next: pilot one team repository read-only (`harness-doctor`,
 `harness-gardener audit`), as Phase 21 says. This repository has no
@@ -737,6 +740,10 @@ Proposed in the same review and accepted by the human on 2026-12-26:
 - [x] **US-106 Pinned install source** (tiny). `docs/ADOPTION.md` and the
   installer's help show a pinned commit, or a run from a checkout, before the
   moving `main`.
+- [x] **US-107 A piped install keeps its pinned source** (normal, opened by
+  the orchestrator from the US-106 backfill). `curl | bash -s` run inside a
+  harnessed project no longer takes that project for the checkout; a
+  backslash drive path names its checkout on Windows.
 
 ### Parked or waiting for a decision
 
