@@ -33,8 +33,11 @@ never falsely green. This is deliberate: an agent must not claim a rung passes
 before it exists. To deliberately opt a rung out (genuinely not applicable to this
 project), make its hook print `skip: <reason>` as its only output and exit 0, for
 example `echo "skip: no browser UI"`. `validate.sh` shows the reason, and the
-`harness-gardener` sweep lists every opted-out rung with it, so the opt-out is asked
-about again once the reason may no longer hold. A bare `skip` still works but prints
+`harness-gardener` sweep lists each opted-out rung with it (from `harness-doctor.sh`),
+so the opt-out is asked about again once the reason may no longer hold. Keep the
+opt-out that one `echo` (or `printf`) line: the doctor reads the hook without running
+it, so a skip line built from a variable, a heredoc or a pipe still opts the rung out
+but is missing from that list. A bare `skip` still works but prints
 a `warn:` line asking for the reason.
 
 To skip one check inside a rung (a lint tool that is not installed; see
