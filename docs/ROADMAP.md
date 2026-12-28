@@ -10,7 +10,7 @@ holds only order, dependencies, and entry conditions. When an item ships,
 tick it here, set its backlog `### Status`, and move the item to
 `docs/HARNESS_BACKLOG_ARCHIVE.md` (one index line stays under `## Archived`).
 
-Last updated: 2026-12-26, backfill of US-104 to US-106 done: each through an
+Last updated: 2026-12-28, US-108 to US-110 landed with independent supervise and fixes; previously 2026-12-26, backfill of US-104 to US-106 done: each through an
 independent supervise until clean, US-107 opened for the installer bug it
 found; Linux CI run 51950523058 green. Before that, the three review
 proposals done (US-104 to US-106,
@@ -78,13 +78,14 @@ Next: pilot one team repository read-only (`harness-doctor`,
 `.harness/deviation-scan` yet, so the Declared Files check (Check 3) does not
 gate its own pushes until the hook is copied from the `.example`.
 
-From the gardener sweep over bf52742..2a1e8b5 (ledger 7d8cb49), not yet
-proposals: `skip-rung-grep-noise` reached three (an L1 doctor check for a rung
-hook that only prints `skip`); `commit-lint` could fail a commit on a story
-branch whose scope lacks the story ID (Check 3 relies on that scope).
-`RECORD_FILES` in the shipped deviation-scan example keeps `docs/ROADMAP.md`
-(decided by the orchestrator under the human's go-ahead, 2026-12-26:
-`harness-check.sh` already treats that file as optional; fff4190). "Detect Justification Comments" stays parked (kept open by
+From the gardener sweep over bf52742..2a1e8b5 (ledger 7d8cb49): done on 2026-12-28 as US-108 (the doctor reports
+opted-out rungs; the gardener reads those lines) and US-109 (commit-lint holds story-branch commits
+to the story scope, `<epic>-<ID>` on an epic branch); US-110 closed the script-conventions backlog
+item; this repository now runs `.harness/deviation-scan` (narrowed to `scripts/`). New in the ledger:
+`rebase-orphans-cited-sha` reached three and is `proposed` (harness-check could require each cited
+SHA to be an ancestor of HEAD). `RECORD_FILES` in the shipped deviation-scan example keeps
+`docs/ROADMAP.md` (decided by the orchestrator under the human's go-ahead, 2026-12-26: `harness-check.sh`
+already treats that file as optional; fff4190). "Detect Justification Comments" stays parked (kept open by
 the human).
 
 ## Phase 1 — Repair the inner loop (do first)

@@ -79,3 +79,5 @@ commit-lint now enforces the story scope that deviation-scan relies on.
 - Supervise fix: each new check red before `f3d034a` (workpad `## Supervise fix`); after it `TESTS_ONLY="commit_lint_story_scope commit_lint_story_scope_off_branch commit_lint_breaking_marker commit_lint_epic_scope_scan commit_lint_valid commit_lint_type commit_lint_length commit_lint_why commit_lint_usage story_id_shape_one deviation_scan_declared_files deviation_scan_without_git" bash tests/run.sh` — all 12 passed; `TESTS_TRACE=1` leaves no `scripts/commit-lint.sh` message untraced; shellcheck clean.
 - Dogfood: on this branch the new rule refused `docs: probe` before the commit and passed `feat(US-109): ...`.
 - Not run (by the orchestrator's instruction): the full suite, `validate.sh`, `wsl-gate.sh`; the orchestrator runs one final gate.
+- Pushed: 357bd75..027b2e0 and, after the supervise fix, 83042e1..5644693 to origin/main on 2026-12-28 (83042e1 is another session's workpad-template commit). Final gate on 5644693: Git Bash quick 207 passed, 5 n/a, shellcheck clean; WSL quick 200 passed, 12 n/a; Linux CI run 52208346486 green (210 passed, 2 n/a).
+

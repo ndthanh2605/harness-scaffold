@@ -109,3 +109,5 @@ reports the opt-out shape deterministically, and the gardener reads it.
 - The doctor on this repository prints no `opt-out:` line for `.harness/quick` and exits 0.
 - Supervise fix (D1 false opt-outs, D2 reasons with shell text, D3 missed shapes): case `doctor_optout_matches_validate`, 27 hook shapes, doctor and `validate.sh e2e` on the same hook; red on 18 rows against the doctor at 83042e1 (listed in the workpad, `## Supervise fix`), then green with the targeted run above (9 cases: 8 passed, 1 not applicable here); shellcheck clean; ledger row `static-mirror-diverges-from-runtime`. Fix commit b8bb2a5; the two opt-out cases also pass under mawk 1.3.4 (Debian WSL, a clone of the branch).
 - Not run here, by the orchestrator's instruction: the full suite, `validate.sh`, `wsl-gate.sh` (one final gate runs after the parallel stories land).
+- Pushed: 357bd75..027b2e0 and, after the supervise fix, 83042e1..5644693 to origin/main on 2026-12-28 (83042e1 is another session's workpad-template commit). Final gate on 5644693: Git Bash quick 207 passed, 5 n/a, shellcheck clean; WSL quick 200 passed, 12 n/a; Linux CI run 52208346486 green (210 passed, 2 n/a).
+
