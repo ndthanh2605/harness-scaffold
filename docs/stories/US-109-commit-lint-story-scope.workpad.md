@@ -41,6 +41,7 @@ None.
 - Decision (decided by the implementer): the branch is read with `git symbolic-ref --short -q HEAD` in the current folder (the repository being committed); an unborn branch counts, a detached HEAD or no git means no story. A `story/` branch whose name holds no ID is skipped, as deviation-scan skips it.
 - Decision (decided by the implementer): a scope token matches the branch's ID, or `<epic>-<ID>` when the branch names an epic, in any letter case (deviation-scan upper-cases scope tokens too). On a branch with no epic an `E07-<ID>` token is refused: deviation-scan would resolve it to a different packet.
 - Decision (decided by the implementer): the scope rule runs even when the type rule fails, so one run lists every failure.
+- 2026-12-28: Committed `5fc79ec`; status done with Evidence. Not pushed, not merged (orchestrator lands it).
 
 ## Confusions
 

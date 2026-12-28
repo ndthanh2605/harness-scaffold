@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -73,4 +73,8 @@ commit-lint now enforces the story scope that deviation-scan relies on.
 
 ## Evidence
 
-Pending.
+- Implementation commit `5fc79ec` on `story/US-109-commit-lint-story-scope`.
+- Red before: `commit_lint_story_scope` failed on the unchanged script (`expected exit 1, got 0; output: ok: commit-lint: message passes.`).
+- Green after: `TESTS_ONLY="commit_lint_story_scope commit_lint_story_scope_off_branch commit_lint_valid commit_lint_type commit_lint_length commit_lint_why commit_lint_usage story_id_shape_one" bash tests/run.sh` — all 8 passed; `TESTS_TRACE=1` on them leaves no `scripts/commit-lint.sh` message untraced; `shellcheck scripts/commit-lint.sh tests/run.sh` clean; `bash scripts/harness-check.sh` passed.
+- Dogfood: on this branch the new rule refused `docs: probe` before the commit and passed `feat(US-109): ...`.
+- Not run (by the orchestrator's instruction): the full suite, `validate.sh`, `wsl-gate.sh`; the orchestrator runs one final gate.
