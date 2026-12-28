@@ -100,7 +100,7 @@ D3 shapes `validate.sh` honours that the doctor missed.
   unset setting (`NO_SUCH_SETTING`) rather than `command -v make`, as the
   latter's verdict depends on the machine (Git Bash has no `make`, so
   `validate.sh` read it as an opt-out).
-- 2026-12-28: Green at 3a7c340 on Git Bash (gawk): the 9 doctor cases, 8 passed, 1 not applicable; `TESTS_TRACE=1` over them leaves no untraced message of the opt-out code (the one doctor line left, `could not list the story packets`, is printed by a case outside the doctor group). On Debian WSL (mawk 1.3.4), a clone of the branch at 3a7c340: `doctor_optout_matches_validate` and `doctor_reports_optout_rungs` pass. `tests/script-conventions.sh` flagged `(;|&&)` in the awk as a bash 4 `|&`; the regex was reordered to `(&&|;)`.
+- 2026-12-28: Green at b8bb2a5 on Git Bash (gawk): the 9 doctor cases, 8 passed, 1 not applicable; `TESTS_TRACE=1` over them leaves no untraced message of the opt-out code (the one doctor line left, `could not list the story packets`, is printed by a case outside the doctor group). On Debian WSL (mawk 1.3.4), a clone of the branch at b8bb2a5: `doctor_optout_matches_validate` and `doctor_reports_optout_rungs` pass. `tests/script-conventions.sh` flagged `(;|&&)` in the awk as a bash 4 `|&`; the regex was reordered to `(&&|;)`.
 - 2026-12-28: Ledger row `static-mirror-diverges-from-runtime` added (count 1,
   `promoted-L0`, pointing at the table case).
 
