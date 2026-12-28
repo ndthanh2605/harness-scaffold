@@ -4233,6 +4233,27 @@ case_doctor_optin_by_structure() {
   expect_out "harness-doctor: 2 problem(s) found." "harness-doctor.sh (opt-in setting, missing shipped file)"
 }
 
+# A rung hook whose only command prints a skip line is an opt-out: the doctor
+# names it as information. The copied .harness/quick prints in-rung skip: lines
+# among real commands, so it is not one; nor is a missing hook or an .example.
+case_doctor_reports_optout_rungs() {
+  local d; new_fixture d
+  printf '#!/usr/bin/env bash\n# e2e: opted out.\nset -euo pipefail\ntrap '\''echo fail'\'' ERR\n\n  echo "skip: no browser UI"\n' > "$d/.harness/e2e"
+  printf '#!/bin/sh\nprintf '\''skip\\n'\''\nexit 0\n' > "$d/.harness/platform"
+  printf '#!/usr/bin/env bash\ncommand -v make >/dev/null || { echo "skip: make not installed"; exit 0; }\nmake check\n' > "$d/.harness/release"
+  chmod +x "$d/.harness/e2e" "$d/.harness/platform" "$d/.harness/release"
+  rm -f "$d/.harness/integration"
+  run bash "$d/scripts/harness-doctor.sh"
+  expect_rc 0 "harness-doctor.sh (opted-out rungs)"
+  expect_out "opt-out: rung 'e2e' (.harness/e2e): no browser UI" "harness-doctor.sh (an echo opt-out)"
+  expect_out "opt-out: rung 'platform' (.harness/platform): no reason" "harness-doctor.sh (a bare printf skip)"
+  expect_no_out "opt-out: rung 'release'" "harness-doctor.sh (a hook with real commands)"
+  expect_no_out "opt-out: rung 'quick'" "harness-doctor.sh (this repository's quick hook)"
+  expect_no_out "opt-out: rung 'integration'" "harness-doctor.sh (a missing hook)"
+  expect_no_out ".example" "harness-doctor.sh (an .example file)"
+  expect_out "harness-doctor: no problems found." "harness-doctor.sh (opted-out rungs)"
+}
+
 # Each extensionless .harness/<name> a shipped skill names in backticks, one
 # per line, that .harness/README.md does not name as .harness/<name>. The
 # doctor skips such paths as opt-in, so a typo in a skill is caught here.
@@ -7183,6 +7204,7 @@ ALL_CASES=(
   story_id_tracker_keys_matrix_row
   deviation_scan_declared_files
   story_id_tracker_keys_epic_row
+  doctor_reports_optout_rungs
 )
 
 if [ -n "${TESTS_ONLY:-}" ]; then

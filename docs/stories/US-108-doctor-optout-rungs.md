@@ -1,0 +1,102 @@
+# US-108 The doctor reports an opted-out rung, and the gardener reads that line
+
+## Status
+
+in_progress
+
+<!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
+     States: todo, in_progress, human_review, rework, merging, done, blocked. -->
+
+## Lane
+
+normal
+
+<!-- An auto-lane story keeps normal here: intake writes `Lane: auto` in the
+     workpad Notes (docs/FEATURE_INTAKE.md → Lanes, Auto). -->
+
+## Blocked By
+
+None
+
+## Product Contract
+
+`scripts/harness-doctor.sh` prints one `opt-out:` line for each rung hook
+`.harness/<rung>` whose only command is an `echo` or `printf` of a `skip` line
+(the opt-out shape `.harness/README.md` describes), with the reason it prints or
+`no reason`. The line is information, not a problem: it does not change the
+exit code. A hook with real commands that prints in-rung `skip:` lines in some
+branches is not an opt-out, nor is a missing hook or a `*.example` file. The
+`harness-gardener` sweep lists opted-out rungs from those lines instead of its
+own grep over `.harness/*`, so a hook like this repository's `.harness/quick`
+is no longer flagged and reread on every sweep.
+
+## Relevant Product Docs
+
+- `.harness/README.md` (The honest-unconfigured rule: the opt-out shape)
+- `scripts/README.md` (the `harness-doctor.sh` entry)
+
+## Acceptance Criteria
+
+- A hook whose only command is `echo "skip: <reason>"` (comments, `set`, `trap`
+  and `exit 0` lines aside) yields `opt-out: rung '<rung>' (.harness/<rung>): <reason>`;
+  a bare `skip` yields `... : no reason`; `printf` works the same.
+- A hook with other commands that prints `skip:` lines in some branches (this
+  repository's `.harness/quick`), a missing hook, and a `*.example` file yield no
+  `opt-out:` line.
+- An opt-out alone leaves the doctor at exit 0 with `no problems found.`
+- The gardener's opted-out-rung step runs the doctor and takes its `opt-out:`
+  lines; it no longer carries its own grep.
+- The existing doctor cases still pass.
+
+## Design Notes
+
+- Domain rules: the doctor reads the hook's text, it never runs the hook
+  (read-only, and a hook can be slow). Lines that are blank, comments, the
+  shebang, `set ...`, `trap ...`, and `exit`/`exit 0` are not commands.
+
+## Invariants & Flex
+
+- `[INVARIANT]` The doctor's exit codes keep their meaning (0 no problem, 1
+  problems, 2 could not run); an opt-out is not a problem.
+- `[INVARIANT]` The doctor stays read-only and bash 3.2.
+- `[FLEX]` The exact wording of the `opt-out:` line and the test case name.
+
+## Declared Files
+
+```files
+scripts/harness-doctor.sh
+scripts/README.md
+.claude/skills/harness-gardener/SKILL.md
+tests/run.sh
+docs/TEST_MATRIX.md
+docs/GARDEN_LEDGER.md
+docs/stories/US-108-doctor-optout-rungs.md
+docs/stories/US-108-doctor-optout-rungs.workpad.md
+```
+
+## Validation
+
+Choose proof that fits the kind of change: `docs/EVIDENCE.md`.
+
+| Layer | Expected proof |
+| --- | --- |
+| Unit | n/a |
+| Integration | `TESTS_ONLY="doctor_reports_optout_rungs doctor_clean_install doctor_lists_problems doctor_optin_by_structure doctor_cannot_run doctor_drift_from_source doctor_in_terminal doctor_drift_cannot_run" bash tests/run.sh`; the new case red before the change |
+| E2E | n/a |
+| Platform | shellcheck on `scripts/harness-doctor.sh` and `tests/run.sh` |
+| Release | n/a |
+| Model/Property | n/a |
+
+## Stop Conditions
+
+Extra stop conditions: none. (The usual ones are in `docs/HARNESS.md` →
+`### Plan Deviation Protocol`.)
+
+## Harness Delta
+
+Promotes the ledger row `skip-rung-grep-noise` to an L1 check: the doctor
+reports the opt-out shape deterministically, and the gardener reads it.
+
+## Evidence
+
+Add commands, reports, screenshots, or links after validation exists.

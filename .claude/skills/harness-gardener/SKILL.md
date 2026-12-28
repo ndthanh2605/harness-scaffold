@@ -69,12 +69,11 @@ tree find the same weeds.
    `sleep(`, `time.sleep`, `Thread.sleep`, retry loops in tests.
 4. Run `bash scripts/harness-check.sh` and collect every `warn:` line (rule
    budget) as a token-cost weed.
-5. List every opted-out rung: a `.harness/<rung>` hook (not `*.example`) whose
-   body only prints `skip` or `skip: <reason>`. Find them with
-   `grep -lE '^[[:space:]]*(echo|printf)[[:space:]]+.?skip(:|[^a-z_]|$)' .harness/*`
-   and read each hit's body. Record the rung and its reason (or "no reason" for a
-   bare `skip`) under `### Skipped rungs` in the report. Do not judge whether the
-   reason still holds; the human decides.
+5. List every opted-out rung: run `bash scripts/harness-doctor.sh` and take each
+   `opt-out: rung '<rung>' (.harness/<rung>): <reason>` line (its exit code is
+   about other problems). Record the rung and its reason under
+   `### Skipped rungs` in the report. Do not reread the hooks, and do not judge
+   whether the reason still holds; the human decides.
 6. Only then read the hits and their neighbours to classify them.
 
 ## Step 3 — Classify

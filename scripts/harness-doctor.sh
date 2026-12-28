@@ -11,6 +11,8 @@
 #   hooks     each rung hook .harness/<rung> that exists is executable and has
 #             LF line endings; each rung that an unfinished story packet expects
 #             as proof (`validate.sh <rung>` in its `## Validation`) has a hook.
+#             A hook whose only command prints a `skip` line opts its rung out:
+#             it is listed, not counted as a problem.
 #   workpads  each workpad has its story packet.
 #   skills    each repository path a skill names in backticks exists.
 #   drift     only with --source: the installer of that harness clone, run as
@@ -18,8 +20,10 @@
 #             out of date, or edited by the project, and files the harness no
 #             longer ships.
 #
-# Output: one `problem: <what is wrong> — <what to do>` line per problem, `note:`
-# lines for what was not checked, then a summary line.
+# Output: one `problem: <what is wrong> — <what to do>` line per problem, one
+# `opt-out: rung '<rung>' (.harness/<rung>): <reason>` line per opted-out rung
+# (`no reason` for a bare `skip`), `note:` lines for what was not checked, then
+# a summary line.
 #
 # Exit codes: 0 no problem found; 1 one or more problems; 2 could not run (wrong
 # usage, no Harness install here, or the drift check failed to run).
@@ -36,7 +40,8 @@ Usage: bash scripts/harness-doctor.sh [--source <harness clone>]
 Read-only health check of the Harness install in this repository. Lists each
 problem with a fix: a rung hook that is not executable, has CRLF line endings,
 or is missing for a rung an unfinished story expects; a workpad with no story
-packet; a skill that names a file that does not exist.
+packet; a skill that names a file that does not exist. Also lists each rung
+whose hook opts it out (its only command prints a skip line), with the reason.
 
   --source <dir>  Also check the managed files against the harness at <dir>
                   (best a full git clone; a relative <dir> is read from the
@@ -105,6 +110,24 @@ for rung in $rungs; do
   case "$first" in
     *$'\r') problem "$hook has CRLF line endings, so it cannot run in a Linux checkout — convert it to LF and commit (docs/ADOPTION.md, \"Line Endings and the Exec Bit\")" ;;
   esac
+  # An opt-out (.harness/README.md, "The honest-unconfigured rule"): the hook's
+  # only command echoes or printfs a skip line. Read, never run. Blank lines,
+  # comments, set, trap and a bare exit or exit 0 are not commands. A hook that
+  # prints skip: in one branch among other commands is not an opt-out.
+  reason="$(awk '
+    { sub(/\r$/, "") }
+    /^[[:space:]]*(#|$)/ || /^[[:space:]]*(set|trap)[[:space:]]/ || /^[[:space:]]*exit([[:space:]]+0)?[[:space:]]*(;[[:space:]]*)?$/ { next }
+    { n++; cmd = $0 }
+    END {
+      if (n != 1) exit 1
+      if (!sub(/^[[:space:]]*(echo|printf)[[:space:]]+/, "", cmd)) exit 1
+      gsub(/["\047]/, "", cmd); sub(/\\n[[:space:]]*$/, "", cmd); sub(/[[:space:]]+$/, "", cmd)
+      if (cmd != "skip" && cmd !~ /^skip:/) exit 1
+      sub(/^skip:?[[:space:]]*/, "", cmd)
+      print (cmd == "" ? "no reason" : cmd)
+    }
+  ' "$hook")" \
+    && printf "opt-out: rung '%s' (%s): %s\n" "$rung" "$hook" "$reason"
 done
 
 # Story packets and workpads, by the rule every harness script shares

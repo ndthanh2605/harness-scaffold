@@ -139,8 +139,11 @@ toolchain — that keeps the scaffold general.
   file in backticks that does not exist. With `--source`, it also runs that
   harness's installer as `--update --dry-run` (which writes nothing here) and
   lists managed files that are missing, out of date, edited by the project, or
-  no longer shipped. Exit 0 when nothing is found, 1 when something is, 2 when
-  it could not run. It does not repeat `harness-check.sh`, the gate.
+  no longer shipped. It also prints one `opt-out: rung '<rung>' (.harness/<rung>):
+  <reason>` line for each rung hook whose only command prints a `skip` line (read,
+  never run); an opt-out is a choice, not a problem. Exit 0 when nothing is found,
+  1 when something is, 2 when it could not run. It does not repeat
+  `harness-check.sh`, the gate.
 - **`list-packets.sh [--ref <rev>] [--workpads | --all] [--ids]`** — the one rule for
   where story packets are, used by `harness-check.sh`, `harness-doctor.sh`,
   `deviations.sh`, `story-worktree.sh` and `.harness/deviation-scan`. A packet
