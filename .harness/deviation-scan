@@ -1,0 +1,505 @@
+#!/usr/bin/env bash
+#
+# .harness/deviation-scan — opt-in, language-agnostic plan-deviation marker gate.
+#
+# Enforces the Plan Deviation Protocol (docs/HARNESS.md) mechanically on a story
+# branch. It fails when implementation has silently drifted from the plan:
+#   1. workaround markers on ADDED lines of source files (no DEVIATION: note);
+#      every line of an untracked source file counts as added;
+#   2. NEW source files not listed in the active story's `## Declared Files`;
+#   3. files changed by a commit of the range whose subject names a story,
+#      `type(ID): ...`, that the story neither declares nor names in a
+#      workpad deviation (any path, not only SOURCE_RE; see Check 3 below).
+# A copy installed as .harness/deviation-scan is yours: `install-harness.sh
+# --update` refreshes only the .example, so re-copy it to gain new checks.
+# (The structural check — no unratified deviation on a done story — is handled by
+#  scripts/harness-check.sh, so it is not repeated here.)
+#
+# Copy to `.harness/deviation-scan`, `chmod +x`, set SOURCE_RE/EXT_RE for your
+# layout, and call it from `.harness/quick`.
+#
+# Active story: on a `story/<ID>-<slug>` branch, the packet with that exact ID
+# (when epic packets share the ID, the single one outside docs/stories/epics/);
+# on `story/<epic>-<ID>-<slug>` (e.g. story/E07-US-007-login, for epics that
+# each restart at US-001), the packet with that ID under
+# docs/stories/epics/<epic>-*/ (an epic is E and digits, as
+# scripts/list-packets.sh finds them); otherwise the single packet whose `## Status` is `in_progress`
+# (push-to-main workflow). No in_progress story -> prints `skip`, exits 0. Several -> exits 2.
+# Diff base: the first `HEAD: <sha>` in the story's workpad (off story branches),
+# else the merge-base with the main branch: origin/HEAD, else main, master,
+# origin/main, origin/master. The scan prints which one it used.
+#
+# Overrides:
+#   STORY_DIR=<path>            force the active story: every *.md in <path>
+#   DEVIATION_MAIN=<git ref>    force the main branch used for the merge-base
+#   DEVIATION_BASE=<git ref>    force the diff base (default: see above)
+#
+# Exit codes (docs/HARNESS.md, Exit codes): 0 clean or skipped, 1 findings,
+# 2 nothing could be scanned (no packet, no diff base, a bad override), or
+# the commit check could not read the story commits and nothing else failed.
+#
+set -euo pipefail
+# Never exit silently: report the line of any command that trips set -e.
+trap 'echo "deviation-scan: FAIL — line $LINENO exited $? with no message; fix that command, or guard it with if/|| true" >&2' ERR
+case "$0" in */*) CDPATH='' cd -- "${0%/*}/.." ;; *) cd .. ;; esac
+
+# --- CONFIGURE FOR YOUR PROJECT ---------------------------------------------
+# Which paths count as source (anchored at repo root). Customise these two.
+SOURCE_RE='^scripts/'                          # shipped scripts; tests/ fixtures hold markers on purpose
+EXT_RE='\.(sh|py)$'
+EXCLUDE_RE='(node_modules|\.venv|/target/|/dist/|/build/|__pycache__|\.lock$|-lock\.)'
+MARKER_RE='(TODO|FIXME|HACK|(^|[^-A-Za-z])XXX([^A-Za-z]|$)|unimplemented!|todo!|#\[allow\(|type:[[:space:]]*ignore|noqa|except:[[:space:]]*pass|@ts-ignore|@ts-nocheck|eslint-disable)'
+# Records and close-out files a story commit may change without declaring them
+# (docs/HARNESS.md, Plan Deviation Protocol), one path per line. A path your
+# project does not have is never matched; add the ones it keeps elsewhere.
+RECORD_FILES='docs/TEST_MATRIX.md
+docs/HARNESS_BACKLOG.md
+docs/HARNESS_BACKLOG_ARCHIVE.md
+docs/ROADMAP.md
+docs/GARDEN_LEDGER.md'
+# ----------------------------------------------------------------------------
+
+note() { printf '%s\n' "$*"; }
+# Shell conventions: scripts/README.md (bash 3.2).
+# True when $1 is a whole line of $2.
+is_line() { case $'\n'"$2"$'\n' in *$'\n'"$1"$'\n'*) return 0 ;; esac; return 1; }
+# Print each line of $1 indented by four spaces.
+indent() { local l; while IFS= read -r l; do printf '    %s\n' "$l"; done <<< "$1"; }
+# A missing tool skips the scan; it is not a failure (docs/HARNESS.md, Exit codes).
+command -v git >/dev/null 2>&1 || { note "skip: deviation-scan: git is not installed — install git to run the plan-deviation scan"; exit 0; }
+
+# --- Resolve the active story packet -----------------------------------------
+# Packets come from scripts/list-packets.sh, the rule every harness script
+# shares: normal <ID>-*.md (not *.workpad.md) at docs/stories/ root or directly in
+# an epic folder, and high-risk bundles via their execplan.md. Listed once, below,
+# with --ids: "<path>\t<ID>\t<epic>" per line ("-" for none), so the scan reads
+# each packet's ID and epic there instead of parsing its name.
+PACKETS=""
+
+[ -d docs/stories ] || { note "deviation-scan: no docs/stories directory — skip."; exit 0; }
+PACKETS="$(bash scripts/list-packets.sh --ids)" \
+  || { note "deviation-scan: could not list the story packets with scripts/list-packets.sh — restore it from the harness (install-harness.sh --update)."; exit 2; }
+branch="$(exec git rev-parse --abbrev-ref HEAD 2>/dev/null)" || :
+PACKET=""
+if [ -n "${STORY_DIR:-}" ]; then
+  [ -d "$STORY_DIR" ] || { note "deviation-scan: STORY_DIR '$STORY_DIR' is not a directory."; exit 2; }
+elif [[ "$branch" == story/* ]]; then
+  # story/<ID>-<slug> or story/<epic>-<ID>-<slug>: match the exact id (and
+  # epic), never a prefix of a longer one (E07 ≠ E070, and the same for IDs).
+  # A branch name is not a listed path, so it is parsed here, with the shapes
+  # of scripts/list-packets.sh (lp_epic_shape, lp_id_shape) letter for letter.
+  rest="${branch#story/}"; epic=""
+  if [[ "$rest" =~ ^E[0-9]+-[A-Za-z][A-Za-z0-9_]*-[0-9]+ ]]; then epic="${rest%%-*}"; rest="${rest#*-}"; fi
+  id="" re='^[A-Za-z][A-Za-z0-9_]*-[0-9]+'
+  if [[ "$rest" =~ $re ]]; then id="${BASH_REMATCH[0]}"; fi
+  [ -n "$id" ] || { note "deviation-scan: branch '$branch' has no story id — skip."; exit 0; }
+  n=0
+  while IFS=$'\t' read -r p pid pep; do
+    [ "$pid" = "$id" ] || continue
+    if [ -n "$epic" ] && [ "$pep" != "$epic" ]; then continue; fi
+    PACKET="${PACKET:+$PACKET$'\n'}$p"; n=$((n + 1))
+  done <<< "$PACKETS"
+  # An epic story's branch always names its epic, so a branch without one means
+  # the single packet outside docs/stories/epics/, when there is exactly one.
+  if [ "$n" -gt 1 ] && [ -z "$epic" ]; then
+    top="" t=0
+    while IFS= read -r p; do
+      case "$p" in docs/stories/epics/*) ;; *) top="$p"; t=$((t + 1)) ;; esac
+    done <<< "$PACKET"
+    if [ "$t" -eq 1 ]; then PACKET="$top" n=1; fi
+  fi
+  if [ -z "$PACKET" ] && [ -n "$epic" ]; then
+    note "deviation-scan: no packet for $id in epic $epic (docs/stories/epics/$epic-*/; branch $branch) — fix the branch name or add the packet."; exit 2
+  fi
+  [ -n "$PACKET" ] || { note "deviation-scan: no packet for $id (branch $branch) — fix the branch name or add the packet."; exit 2; }
+  if [ "$n" -gt 1 ]; then
+    note "deviation-scan: several packets carry id $id; name the branch story/<epic>-$id-<slug> (e.g. story/E07-$id-...), or set STORY_DIR:"
+    indent "$PACKET"
+    exit 2
+  fi
+else
+  # Push-to-main workflow: the active story is the one packet in_progress.
+  # One awk reads every packet and prints, per packet with a status, its path
+  # and the first non-blank line after `## Status`; bash drops the whitespace.
+  packets=()
+  if [ -n "$PACKETS" ]; then
+    while IFS=$'\t' read -r p _; do packets+=("$p"); done <<< "$PACKETS"
+  fi
+  active="" n=0
+  if [ "${#packets[@]}" -gt 0 ]; then
+    while IFS= read -r p && IFS= read -r s; do
+      if [ "${s//[[:space:]]/}" = in_progress ]; then active="${active:+$active$'\n'}$p"; n=$((n + 1)); fi
+    done < <(awk '{ sub(/\r$/, "") }
+                  FNR == 1 { f = 0; d = 0 }
+                  d { next }
+                  /^## Status/ { f = 1; next }
+                  f && NF { print FILENAME; print; d = 1 }' "${packets[@]}")
+  fi
+  [ "$n" -gt 0 ] || { note "deviation-scan: no in_progress story — skip."; exit 0; }
+  if [ "$n" -gt 1 ]; then
+    note "deviation-scan: $n stories are in_progress; the scan needs exactly one. Move all but one to blocked, or set STORY_DIR:"
+    indent "$active"
+    exit 2
+  fi
+  PACKET="$active"
+fi
+
+# Files whose ```files fences declare the story's scope.
+if [ -n "$PACKET" ] && [ "${PACKET##*/}" = execplan.md ]; then STORY_DIR="${PACKET%/*}"; fi
+if [ -n "${STORY_DIR:-}" ]; then
+  # The regular *.md files directly in it, dotfiles too, sorted: what
+  # `find -maxdepth 1 -type f -name '*.md' | sort` lists (it does not enter a
+  # symlink named without a trailing /).
+  PACKET_FILES=""
+  linked=0
+  case "$STORY_DIR" in */) ;; *) if [ -L "$STORY_DIR" ]; then linked=1; fi ;; esac
+  if [ "$linked" -eq 0 ]; then
+    shopt -s dotglob nullglob
+    for md in "$STORY_DIR"/*.md; do
+      if [ -f "$md" ] && [ ! -L "$md" ]; then PACKET_FILES="${PACKET_FILES:+$PACKET_FILES$'\n'}$md"; fi
+    done
+    shopt -u dotglob nullglob
+  fi
+  WORKPAD="$STORY_DIR/workpad.md"
+else
+  PACKET_FILES="$PACKET"
+  WORKPAD="${PACKET%.md}.workpad.md"
+fi
+SCOPE="${STORY_DIR:-$PACKET}"
+
+# --- Resolve the diff base ---------------------------------------------------
+# On main after a push, the merge-base with main is HEAD, so the story's own
+# start point is used instead: the first `HEAD: <sha>` the pull skill recorded
+# in the workpad.
+# The main branch: DEVIATION_MAIN, else the remote's default (origin/HEAD), else
+# the first of main, master, origin/main, origin/master that exists.
+main_ref() {  # into REPLY
+  local r
+  REPLY="${DEVIATION_MAIN:-}"
+  if [ -n "$REPLY" ]; then return; fi
+  REPLY="$(exec git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null)" || :
+  if [ -n "$REPLY" ]; then return; fi
+  for r in main master origin/main origin/master; do
+    if git rev-parse --verify --quiet "${r}^{commit}" >/dev/null; then REPLY="$r"; return; fi
+  done
+}
+if [ -n "${DEVIATION_MAIN:-}" ] && ! git rev-parse --verify --quiet "${DEVIATION_MAIN}^{commit}" >/dev/null; then
+  note "deviation-scan: DEVIATION_MAIN '$DEVIATION_MAIN' is not a commit; set it to your main branch (e.g. origin/master)."; exit 2
+fi
+main_ref; MAIN="$REPLY"
+BASE="${DEVIATION_BASE:-}"; BASE_FROM="DEVIATION_BASE"
+if [ -z "$BASE" ] && [[ "$branch" != story/* ]] && [ -f "$WORKPAD" ]; then
+  sha="" re='HEAD: *([0-9a-f]{7,40})'
+  while IFS= read -r line || [ -n "$line" ]; do
+    if [[ "$line" =~ $re ]]; then sha="${BASH_REMATCH[1]}"; break; fi
+  done < "$WORKPAD"
+  if [ -n "$sha" ] && git cat-file -e "${sha}^{commit}" 2>/dev/null; then BASE="$sha"; BASE_FROM="workpad HEAD"; fi
+fi
+if [ -z "$BASE" ]; then
+  if [ -n "$MAIN" ]; then BASE="$(exec git merge-base HEAD "$MAIN" 2>/dev/null)" || :; fi
+  BASE_FROM="merge-base with ${MAIN:-?}"
+fi
+[ -n "$BASE" ] || { note "deviation-scan: no diff base (no workpad sync SHA, no main/master branch) — set DEVIATION_MAIN or DEVIATION_BASE."; exit 2; }
+note "deviation-scan: story packet = $SCOPE (base ${BASE:0:12}, from $BASE_FROM)"
+# Both commits from one rev-parse; it fails as a whole when BASE does not resolve.
+heads="$(exec git rev-parse "$BASE" HEAD 2>/dev/null)" || heads=""
+if [ -n "$heads" ] && [ "${heads%%$'\n'*}" = "${heads#*$'\n'}" ]; then
+  note "deviation-scan: warning — base is HEAD, so only uncommitted changes are scanned. Record \`HEAD: <sha>\` in the workpad (harness-git-pull) or set DEVIATION_BASE."
+fi
+
+violations=0
+
+# --- Changed and new files ----------------------------------------------------
+# The paths each check reads: check 1 every path changed since BASE, committed
+# or not, and every untracked one; check 2 the paths added since BASE,
+# committed or staged, and every untracked one. One `git diff --name-status`
+# gives both views of the commits (the last field is the path --name-only
+# prints; A marks an added one). A path changed only in the index has no added
+# line in either diff check 1 reads, so the index is read for check 2 only.
+untracked="$(exec git ls-files --others --exclude-standard 2>/dev/null)" || :
+committed="$(exec git diff --name-status "$BASE" HEAD 2>/dev/null)" || :
+worktree="$(exec git diff --name-only HEAD 2>/dev/null)" || :
+staged_new="$(exec git diff --cached --diff-filter=A --name-only 2>/dev/null)" || :
+all_changed="$worktree" all_new="$staged_new"
+while IFS= read -r l; do
+  [ -n "$l" ] || continue
+  p="${l##*$'\t'}"
+  all_changed="$all_changed"$'\n'"$p"
+  case "$l" in A$'\t'*) all_new="$all_new"$'\n'"$p" ;; esac
+done <<< "$committed"
+all_changed="$all_changed"$'\n'"$untracked" all_new="$all_new"$'\n'"$untracked"
+# Every candidate of either check, sorted once and filtered once by SOURCE_RE
+# and EXCLUDE_RE; grep does every regex match.
+sources="$(sort -u <<< "$all_changed"$'\n'"$all_new" | grep -E "$SOURCE_RE" | grep -Ev "$EXCLUDE_RE")" || :
+changed_src="" new=""
+while IFS= read -r f; do
+  [ -n "$f" ] || continue
+  if is_line "$f" "$all_changed"; then changed_src="${changed_src:+$changed_src$'\n'}$f"; fi
+  if is_line "$f" "$all_new"; then new="${new:+$new$'\n'}$f"; fi
+done <<< "$sources"
+changed=""
+if [ -n "$changed_src" ]; then changed="$(exec grep -E "$EXT_RE" <<< "$changed_src")" || :; fi
+
+# --- Check 1: workaround markers on added lines -----------------------------
+while IFS= read -r f; do
+  [ -n "$f" ] && [ -f "$f" ] || continue
+  if is_line "$f" "$untracked"; then
+    added="$(sed 's/^/+/' "$f")"   # untracked: every line is added
+  else
+    # Lines that start with `+` but not `+++` (the diff's file header).
+    d1="$(exec git diff "$BASE" HEAD -- "$f" 2>/dev/null)" || :
+    d2="$(exec git diff HEAD -- "$f" 2>/dev/null)" || :
+    added="$(exec grep -E '^\+($|[^+]|\+($|[^+]))' <<< "$d1"$'\n'"$d2")" || :
+  fi
+  hit="$(exec grep -E "$MARKER_RE" <<< "$added")" || :
+  # Drop the lines that carry a DEVIATION: note; keep the rest, trailing blank
+  # lines trimmed as $(...) would.
+  kept=""
+  if [ -n "$hit" ]; then
+    while IFS= read -r l; do
+      case "$l" in *DEVIATION:*) ;; *) kept="$kept$l"$'\n' ;; esac
+    done <<< "$hit"
+    while [ "${kept%$'\n'}" != "$kept" ]; do kept="${kept%$'\n'}"; done
+  fi
+  if [ -n "$kept" ]; then
+    note "FAIL — workaround marker added without a DEVIATION: note in $f:"
+    while IFS= read -r l; do
+      case "$l" in +*) printf '    %s\n' "${l#+}" ;; *) printf '%s\n' "$l" ;; esac
+    done <<< "$kept"
+    violations=$((violations + 1))
+  fi
+done <<< "$changed"
+
+# --- Check 2: new source files not in `## Declared Files` --------------------
+# One awk over the packet files: the lines of their ```files fences, trailing
+# blanks trimmed, blank and placeholder (<...>) lines left out.
+md_files=()
+while IFS= read -r md; do
+  if [ -f "$md" ] && [ -r "$md" ]; then md_files+=("$md"); fi
+done <<< "$PACKET_FILES"
+declared=""
+if [ "${#md_files[@]}" -gt 0 ]; then
+  declared="$(exec awk '
+    FNR == 1 { f = 0 }
+    /^```files/ { f = 1; next }
+    /^```/ { f = 0 }
+    f { sub(/[[:space:]]*$/, ""); if ($0 != "" && $0 !~ /</) print }
+  ' "${md_files[@]}" 2>/dev/null)" || :
+fi
+while IFS= read -r f; do
+  [ -n "$f" ] || continue
+  if ! is_line "$f" "$declared"; then
+    note "FAIL — new source file not in $SCOPE ## Declared Files: $f"
+    violations=$((violations + 1))
+  fi
+done <<< "$new"
+
+# --- Check 3: story commits outside their stories' `## Declared Files` -------
+# Each commit of BASE..HEAD (merges left out) whose subject names story IDs in
+# its scope, `type(ID): ...` or `type(ID,ID2)!: ...`, may change only files
+# that one of those stories declares, its own packet, workpad or bundle, the
+# RECORD_FILES, or a file a `### D<n>` entry of its workpad `## Deviations`
+# names. Packets and workpads are read from the current tree, so a deviation
+# recorded after the commit counts. A rename counts as its new path only; a
+# delete counts as the deleted path. A commit naming no story is not read: on
+# story work its scope must be the story ID. Commits already on the remote's
+# default branch (origin/HEAD, else origin/main or origin/master) are left
+# out: they were checked before they were pushed.
+remote=""
+case "$MAIN" in
+  origin/*) remote="$MAIN" ;;
+  *) for r in origin/main origin/master; do
+       if git rev-parse --verify --quiet "${r}^{commit}" >/dev/null; then remote="$r"; break; fi
+     done ;;
+esac
+ds_ok=1 story_log="" ds_story=0 ds_free=0
+story_log="$(exec git -c core.quotePath=false log --no-merges --find-renames '--format=%x1e%h %s' --name-only "$BASE..HEAD" ${remote:+"^$remote"} 2>/dev/null)" || ds_ok=0
+if [ "$ds_ok" -eq 1 ] && [ -n "$story_log" ]; then
+  # The documents of each bundle, whose ```files fences count as its packet's.
+  bundle_docs=""
+  while IFS=$'\t' read -r p _; do
+    case "$p" in
+      */execplan.md)
+        for md in "${p%/*}"/*.md; do
+          if [ -f "$md" ]; then bundle_docs="$bundle_docs$md"$'\n'; fi
+        done ;;
+    esac
+  done <<< "$PACKETS"
+  # One awk reads, from stdin, the packet list (list-packets.sh --ids), then
+  # after a \035 line naming each section the bundle documents (B), the
+  # RECORD_FILES (R) and the log (L); it opens the named packets and workpads
+  # itself. Its last line is \035, then the failures, commits checked and
+  # commits skipped.
+  ds_out="$(exec awk '
+    function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
+    # The part of a line outside <!-- ... -->; the state is kept in inc.
+    function vis(s,   out, p) {
+      out = ""
+      while (s != "") {
+        if (inc) { p = index(s, "-->"); if (p == 0) return out; s = substr(s, p + 3); inc = 0 }
+        else { p = index(s, "<!--"); if (p == 0) return out s; out = out substr(s, 1, p - 1); s = substr(s, p + 4); inc = 1 }
+      }
+      return out
+    }
+    # Whether text t names path p whole: no path character before it, none
+    # after it but a sentence-ending dot.
+    function names(t, p,   off, i, b, a) {
+      off = 0
+      while ((i = index(substr(t, off + 1), p)) > 0) {
+        i += off; off = i
+        b = (i > 1) ? substr(t, i - 1, 1) : ""
+        a = substr(t, i + length(p), 2)
+        if (b !~ /[A-Za-z0-9_.\/-]/ && a !~ /^[A-Za-z0-9_\/-]/ && a !~ /^\.[A-Za-z0-9_]/) return 1
+      }
+      return 0
+    }
+    # The packet of story ID token t ("" when none or several; said once).
+    function resolve(t,   e, id, i, n, top, nt, hit, hid, tid) {
+      if (t in res) return res[t]
+      e = ""; id = t
+      if (match(t, /^E[0-9]+-/) && substr(t, RLENGTH + 1) ~ /^[A-Za-z][A-Za-z0-9_]*-[0-9]+$/) {
+        e = substr(t, 1, RLENGTH - 1); id = substr(t, RLENGTH + 1)
+      }
+      id = tolower(id); n = 0; nt = 0; hit = ""; top = ""
+      for (i = 1; i <= np; i++) {
+        if (pid[i] != id || (e != "" && pep[i] != e)) continue
+        n++; hit = pp[i]; hid = pidc[i]
+        if (pp[i] !~ /^docs\/stories\/epics\//) { nt++; top = pp[i]; tid = pidc[i] }
+      }
+      # An ID with no epic means the single packet outside docs/stories/epics/.
+      if (n > 1 && e == "" && nt == 1) { n = 1; hit = top; hid = tid }
+      if (n == 0) printf "note: deviation-scan: %s (named by %s) has no story packet; the files of its commits are not checked against Declared Files.\n", toupper(t), sha
+      if (n > 1) printf "note: deviation-scan: %s (named by %s) matches several packets; name the epic (E07-%s) in the commit scope. Its files are not checked.\n", toupper(t), sha, toupper(t)
+      res[t] = (n == 1) ? hit : ""
+      if (n == 1) load(hit, hid)
+      return res[t]
+    }
+    # Read the Declared Files of packet k (story ID id) and the deviation
+    # entries of its workpad. Its <ID>-artifacts/ folder is its own.
+    function load(k, id,   dir, n, i, docs, f, line, inf, insec, inent, fen, v) {
+      if (k in wp) return
+      dir = k; sub(/\/[^\/]*$/, "", dir)
+      if (k ~ /\/execplan\.md$/) sub(/\/[^\/]*$/, "", dir)
+      art[k] = dir "/" id "-artifacts/"
+      if (k ~ /\/execplan\.md$/) {
+        dir = k; sub(/\/[^\/]*$/, "", dir); own[k] = dir "/"; wp[k] = dir "/workpad.md"
+        n = split(bdocs[dir], docs, "\n")
+      } else { own[k] = ""; wp[k] = substr(k, 1, length(k) - 3) ".workpad.md"; n = 1; docs[1] = k }
+      for (i = 1; i <= n; i++) {
+        f = docs[i]; if (f == "") continue
+        inf = 0
+        while ((getline line < f) > 0) {
+          sub(/\r$/, "", line)
+          if (line ~ /^```files/) { inf = 1; continue }
+          if (line ~ /^```/) { inf = 0; continue }
+          if (!inf) continue
+          sub(/[ \t]+$/, "", line)
+          if (line == "" || line ~ /</) continue
+          decl[k, line] = 1
+          if (line ~ /\/$/) dirs[k] = dirs[k] "\n" line
+        }
+        close(f)
+      }
+      dv[k] = ""; insec = 0; inent = 0; inc = 0; fen = 0
+      f = wp[k]
+      while ((getline line < f) > 0) {
+        sub(/\r$/, "", line)
+        if (!inc && line ~ /^[ \t]*(```|~~~)/) { fen = !fen; continue }
+        if (fen) continue
+        v = vis(line)
+        if (v ~ /^##?[ \t]/) { insec = (v ~ /^##[ \t]+[Dd]eviations?([^A-Za-z]|$)/); inent = 0; continue }
+        if (v ~ /^###[ \t]/) inent = insec && (v ~ /^###[ \t]+D[0-9]+([^0-9A-Za-z]|$)/)
+        if (inent) dv[k] = dv[k] "\n" v
+      }
+      close(f)
+    }
+    # Whether file f is under a folder line of packet k.
+    function indir(k, f,   n, i, d) {
+      n = split(dirs[k], d, "\n")
+      for (i = 1; i <= n; i++) if (d[i] != "" && index(f, d[i]) == 1) return 1
+      return 0
+    }
+    function commit(h,   scope, n, i, t, k, any) {
+      sha = h; sub(/ .*/, "", sha)
+      subj = substr(h, length(sha) + 2)
+      nk = 0; any = 0; kl = ""
+      if (match(subj, /^[A-Za-z]+\([^)]*\)!?:/)) {
+        scope = substr(subj, 1, RLENGTH)
+        sub(/^[^(]*\(/, "", scope); sub(/\)!?:$/, "", scope)
+        n = split(scope, tk, ",")
+        for (i = 1; i <= n; i++) {
+          # An epic prefix in any case, as the ID itself (e07-us-007).
+          t = trim(tk[i]); t = toupper(substr(t, 1, 1)) substr(t, 2)
+          if (t !~ /^(E[0-9]+-)?[A-Za-z][A-Za-z0-9_]*-[0-9]+$/) continue
+          any = 1
+          k = resolve(t)
+          if (k == "" || index(SUBSEP kl SUBSEP, SUBSEP k SUBSEP)) continue
+          ks[++nk] = k; nm[nk] = toupper(t); kl = (nk == 1) ? k : kl SUBSEP k
+        }
+      }
+      if (any) nstory++; else nfree++
+    }
+    function check(f,   i, k, label) {
+      if (f in rec) return
+      for (i = 1; i <= nk; i++) {
+        k = ks[i]
+        if (f == k || f == wp[k] || (own[k] != "" && index(f, own[k]) == 1) || index(f, art[k]) == 1) return
+        if ((k, f) in decl) return
+        if (indir(k, f)) return
+      }
+      for (i = 1; i <= nk; i++) if (names(dv[ks[i]], f)) return
+      label = nm[1]
+      for (i = 2; i <= nk; i++) label = label " or " nm[i]
+      if ((label, f) in told) return
+      told[label, f] = 1; nfail++
+      printf "FAIL — commit %s changed %s, which is not in the Declared Files of %s, and no ### D<n> entry in the workpad ## Deviations names it.\n", sha, f, label
+      printf "    fix: add it to ## Declared Files of %s if the plan covers it, or record a deviation naming it in %s ## Deviations.\n", ks[1], wp[ks[1]]
+    }
+    BEGIN { sec = "P"; nfail = 0; nstory = 0; nfree = 0 }
+    { sub(/\r$/, "") }
+    substr($0, 1, 1) == "\035" { sec = substr($0, 2); nk = 0; next }
+    $0 == "" { next }
+    sec == "P" { split($0, c, "\t"); np++; pp[np] = c[1]; pid[np] = tolower(c[2]); pidc[np] = c[2]; pep[np] = (c[3] == "-") ? "" : c[3]; next }
+    sec == "B" { d = $0; sub(/\/[^\/]*$/, "", d); bdocs[d] = bdocs[d] "\n" $0; next }
+    sec == "R" { rec[$0] = 1; next }
+    substr($0, 1, 1) == "\036" { commit(substr($0, 2)); next }
+    nk > 0 { check($0) }
+    END { printf "\035%d %d %d\n", nfail, nstory, nfree }
+  ' <<< "$PACKETS"$'\n\035B\n'"$bundle_docs"$'\n\035R\n'"$RECORD_FILES"$'\n\035L\n'"$story_log")" || ds_out=""
+  # A failed awk leaves no count line, which the shape test below catches.
+  ds_body="${ds_out%$'\035'*}" ds_counts="${ds_out##*$'\035'}"
+  ds_counts="${ds_counts%$'\n'}"
+  if [[ "$ds_counts" =~ ^([0-9]+)\ ([0-9]+)\ ([0-9]+)$ ]]; then
+    if [ -n "${ds_body%$'\n'}" ]; then printf '%s\n' "${ds_body%$'\n'}"; fi
+    violations=$((violations + BASH_REMATCH[1])) ds_story="${BASH_REMATCH[2]}" ds_free="${BASH_REMATCH[3]}"
+  else
+    ds_ok=0
+  fi
+fi
+if [ "$ds_ok" -eq 1 ]; then
+  # How many commits of the range the remote rule left out, so that a range
+  # wholly on the remote never reads as a pass.
+  ds_left=0
+  if [ -n "$remote" ]; then
+    ds_total="$(exec git rev-list --count --no-merges "$BASE..HEAD" 2>/dev/null)" || ds_total=""
+    if [[ "$ds_total" =~ ^[0-9]+$ ]]; then ds_left=$((ds_total - ${ds_story:-0} - ${ds_free:-0})); fi
+  fi
+  if [ -n "$story_log" ]; then
+    ds_note="deviation-scan: Declared Files: ${ds_story:-0} commit(s) naming a story checked, ${ds_free:-0} without a story ID skipped"
+    if [ "$ds_left" -gt 0 ]; then ds_note="$ds_note, $ds_left already on $remote left out"; fi
+    note "$ds_note."
+  elif [ "$ds_left" -gt 0 ]; then
+    note "deviation-scan: Declared Files: nothing checked — all $ds_left commit(s) of the range are already on $remote and were left out."
+  fi
+else
+  note "FAIL — could not check the story commits of ${BASE:0:12}..HEAD against Declared Files (git log or awk failed), so the scan could not run; run git log ${BASE:0:12}..HEAD to see why, then rerun the scan."
+fi
+
+if [ "$violations" -eq 0 ] && [ "$ds_ok" -eq 1 ]; then note "deviation-scan: clean."; exit 0; fi
+if [ "$violations" -gt 0 ]; then
+  note "deviation-scan: $violations violation(s) — log + ratify in the workpad ## Deviations, or annotate the line with DEVIATION:."
+fi
+# Exit codes: 1 for findings, even when the commit check could not run;
+# 2 only when it could not run and nothing else was found.
+if [ "$violations" -eq 0 ] && [ "$ds_ok" -eq 0 ]; then exit 2; fi
+exit 1
