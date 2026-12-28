@@ -81,9 +81,10 @@ gate its own pushes until the hook is copied from the `.example`.
 From the gardener sweep over bf52742..2a1e8b5 (ledger 7d8cb49), not yet
 proposals: `skip-rung-grep-noise` reached three (an L1 doctor check for a rung
 hook that only prints `skip`); `commit-lint` could fail a commit on a story
-branch whose scope lacks the story ID (Check 3 relies on that scope); the human
-to decide whether `RECORD_FILES` in the shipped deviation-scan example may name
-`docs/ROADMAP.md`. "Detect Justification Comments" stays parked (kept open by
+branch whose scope lacks the story ID (Check 3 relies on that scope).
+`RECORD_FILES` in the shipped deviation-scan example keeps `docs/ROADMAP.md`
+(decided by the orchestrator under the human's go-ahead, 2026-12-26:
+`harness-check.sh` already treats that file as optional; fff4190). "Detect Justification Comments" stays parked (kept open by
 the human).
 
 ## Phase 1 — Repair the inner loop (do first)
