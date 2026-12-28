@@ -166,10 +166,11 @@ toolchain — that keeps the scaffold general.
   on a match, exit 2 when there is nothing to scan (an empty or unresolvable
   range fails closed). Called by `harness-git-commit` and `harness-git-push`.
 - **`commit-lint.sh --message-file <f>`** — checks a commit message before
-  `git commit -F <f>`: conventional type, subject of 72 characters or fewer, a
-  `Why:` line, and, on a story branch (`story/<ID>-<slug>`,
-  `story/<epic>-<ID>-<slug>`), a scope naming that story (alone or in a comma
-  list). Called by `harness-git-commit`; never run over a push range.
+  `git commit -F <f>`: conventional type (an optional `!` before the colon),
+  subject of 72 characters or fewer, a `Why:` line, and, on a story branch, a
+  scope naming that story, alone or in a comma list: `<ID>` on
+  `story/<ID>-<slug>`, `<epic>-<ID>` on `story/<epic>-<ID>-<slug>`. Called by
+  `harness-git-commit`; never run over a push range.
 
 - **`scout-hook.sh`** and **`scout-enrich.py`** — optional, only where the harness was
   installed with `--with-scout`. A PostToolUse hook in `.claude/settings.json` runs

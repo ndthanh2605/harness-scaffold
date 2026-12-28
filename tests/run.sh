@@ -2725,18 +2725,23 @@ case_commit_lint_story_scope() {
   # A longer ID that starts with the branch's is another story.
   lint_on story/US-901-demo $'feat(US-9010): y\n\nWhy: z.\n'
   expect_rc 1 "commit-lint (story branch, longer ID)"
-  for m in 'feat(US-901): y' 'fix(US-900,US-901): y' 'docs(US-900, US-901): y' 'test(us-901): y'; do
+  # The branch's ID ends where its shape ends, as deviation-scan reads it.
+  lint_on story/US-901x-demo $'docs: tidy\n\nWhy: z.\n'
+  expect_rc 1 "commit-lint (branch story/US-901x-demo, no scope)"
+  expect_out "does not name story US-901 of branch 'story/US-901x-demo'" "commit-lint (branch story/US-901x-demo, no scope)"
+  for m in 'feat(US-901): y' 'fix(US-900,US-901): y' 'docs(US-900, US-901): y' $'docs(US-900,\tUS-901 ): y' 'test(us-901): y' 'feat(US-901)!: y'; do
     lint_on story/US-901-demo "$m"$'\n\nWhy: z.\n'
     expect_rc 0 "commit-lint (story branch, '$m')"
   done
-  # An epic story: its ID alone or with the branch's epic; another epic fails.
-  lint_on story/E07-US-901-demo $'feat(E07-US-901): y\n\nWhy: z.\n'
+  # An epic story: only <epic>-<ID> names it (a bare ID may match a packet in
+  # another epic, and deviation-scan then reads none); another epic fails.
+  lint_on story/E07-US-901-demo $'feat(e07-us-901): y\n\nWhy: z.\n'
   expect_rc 0 "commit-lint (epic branch, epic scope)"
   lint_on story/E07-US-901-demo $'feat(US-901): y\n\nWhy: z.\n'
-  expect_rc 0 "commit-lint (epic branch, ID scope)"
+  expect_rc 1 "commit-lint (epic branch, bare ID scope)"
+  expect_out "does not name story E07-US-901 of branch 'story/E07-US-901-demo' — write the subject as 'type(E07-US-901): summary'" "commit-lint (epic branch, bare ID scope)"
   lint_on story/E07-US-901-demo $'feat(E08-US-901): y\n\nWhy: z.\n'
   expect_rc 1 "commit-lint (epic branch, other epic)"
-  expect_out "does not name story US-901 of branch 'story/E07-US-901-demo'" "commit-lint (epic branch, other epic)"
   # Tracker keys, and E12-34, which is an ID with no epic.
   lint_on story/MY_PROJ-12-demo $'feat(MY_PROJ-12): y\n\nWhy: z.\n'
   expect_rc 0 "commit-lint (tracker-key branch)"
@@ -2762,6 +2767,52 @@ case_commit_lint_story_scope_off_branch() {
   cd "$r" || return
   run bash "$BASE/scripts/commit-lint.sh" --message-file "$f"
   expect_rc 0 "commit-lint (detached HEAD)"
+  # No git on PATH, in a story branch's repository: the rule does not apply.
+  # PATH holds only the other tools the script runs.
+  lint_on story/US-901-demo $'docs: tidy\n\nWhy: z.\n'
+  new_path nogit; mkdir -p "$REPLY"
+  for c in tr grep wc tail; do
+    printf '#!/bin/sh\nexec %s "$@"\n' "$(command -v "$c")" > "$REPLY/$c"
+    chmod +x "$REPLY/$c"
+  done
+  run env PATH="$REPLY" "$BASH" "$BASE/scripts/commit-lint.sh" --message-file "$f"
+  expect_rc 0 "commit-lint (no git on PATH, story branch repository)"
+  expect_out "ok: commit-lint: message passes." "commit-lint (no git on PATH, story branch repository)"
+}
+
+# A breaking-change '!' after the type or the scope, as deviation-scan reads it.
+case_commit_lint_breaking_marker() {
+  lint $'feat(x)!: y\n\nWhy: z.\n'
+  expect_rc 0 "commit-lint (breaking marker after the scope)"
+  lint $'feat!: y\n\nWhy: z.\n'
+  expect_rc 0 "commit-lint (breaking marker, no scope)"
+  lint $'feat(x)!!: y\n\nWhy: z.\n'
+  expect_rc 1 "commit-lint (two breaking markers)"
+}
+
+# On an epic branch a bare-ID scope slips deviation-scan Check 3 when another
+# epic holds the same ID; commit-lint refuses it on the same fixture.
+case_commit_lint_epic_scope_scan() {
+  local d s m w="deviation-scan (bare ID on an epic branch)"
+  d="$(mk_scan_repo)"; s="$d/docs/stories/epics"
+  git -C "$d" checkout -q -b story/E07-US-901-demo
+  mkdir -p "$s/E07-x" "$s/E08-y" "$d/scripts"
+  mk_scan_packet "$s/E07-x/US-901-demo.md" in_progress scripts/a.sh
+  mk_scan_packet "$s/E08-y/US-901-other.md" "done" scripts/b.sh
+  git -C "$d" add -A
+  gcommit "$d" "docs(E07-US-901): start"
+  printf 'x\n' > "$d/scripts/z.sh"
+  git -C "$d" add -A
+  m="feat(US-901): bare"
+  gcommit "$d" "$m"
+  run env -C "$d" bash .harness/deviation-scan
+  expect_out "US-901 (named by" "$w"
+  expect_out "matches several packets" "$w"
+  new_path msg; printf '%s\n\nWhy: z.\n' "$m" > "$REPLY"
+  cd "$d" || return
+  run bash "$BASE/scripts/commit-lint.sh" --message-file "$REPLY"
+  expect_rc 1 "commit-lint (bare ID on the scan's epic branch)"
+  expect_out "does not name story E07-US-901" "commit-lint (bare ID on the scan's epic branch)"
 }
 
 # --- AC10: skills call the scripts; the pattern lives only in the script -----------
@@ -7280,6 +7331,8 @@ ALL_CASES=(
   doctor_reports_optout_rungs
   commit_lint_story_scope
   commit_lint_story_scope_off_branch
+  commit_lint_breaking_marker
+  commit_lint_epic_scope_scan
 )
 
 if [ -n "${TESTS_ONLY:-}" ]; then

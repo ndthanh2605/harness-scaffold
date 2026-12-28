@@ -5,11 +5,14 @@
 # Usage: commit-lint.sh --message-file <file>
 #
 # Rules: the subject (line 1) is `type(scope): summary` with type one of
-# feat|fix|docs|refactor|test|chore; the subject is 72 characters or fewer; a
+# feat|fix|docs|refactor|test|chore, the scope optional, and an optional `!`
+# (breaking change) before the colon; the subject is 72 characters or fewer; a
 # later line starts with `Why: `. On a story branch (story/<ID>-<slug> or
 # story/<epic>-<ID>-<slug>, read from the current folder's repository), the
-# scope names that story: `type(<ID>): ...`, `type(<epic>-<ID>): ...`, or a
-# comma list holding one of them, in any letter case; records-only commits too.
+# scope names that story: `type(<ID>): ...` on a branch with no epic,
+# `type(<epic>-<ID>): ...` on an epic branch (a bare ID there can match a
+# packet in another epic), alone or in a comma list, in any letter case;
+# records-only commits too.
 # Off a story branch (another branch, detached HEAD, no repository, no git)
 # this rule does not apply. A closing `🤖` line or an attribution trailer is
 # allowed, never required. Trailing CRs are ignored.
@@ -23,7 +26,7 @@
 set -euo pipefail
 
 MAX_SUBJECT=72
-TYPE_RE='^(feat|fix|docs|refactor|test|chore)(\([^)]+\))?: [^ ]'
+TYPE_RE='^(feat|fix|docs|refactor|test|chore)(\([^)]+\))?!?: [^ ]'
 
 usage_fail() { printf 'Error: %s\n' "$*" >&2; exit 2; }
 
@@ -39,7 +42,7 @@ failures=0
 lint_fail() { printf 'FAIL: %s\n' "$*" >&2; failures=$((failures + 1)); }
 
 if ! grep -qE "$TYPE_RE" <<< "$subject"; then
-  lint_fail "subject '$subject' is not 'type(scope): summary' — start it with one of feat, fix, docs, refactor, test, chore, then an optional (scope), ': ', and the summary"
+  lint_fail "subject '$subject' is not 'type(scope): summary' — start it with one of feat, fix, docs, refactor, test, chore, then an optional (scope), an optional '!', ': ', and the summary"
 fi
 
 # Count characters, not bytes: drop UTF-8 continuation bytes (0x80-0xBF), so the
@@ -57,17 +60,19 @@ fi
 # parsed here with the epic and story-ID shapes of scripts/list-packets.sh
 # (lp_epic_shape, lp_id_shape), letter for letter. An ID starts with a letter,
 # so story/E07-US-007-x is epic E07 and US-007, while story/E12-34-x is E12-34.
+# The ID ends where its shape ends (story/US-007x-y is US-007), as
+# .harness/deviation-scan reads the branch.
 branch="$(git symbolic-ref --short -q HEAD 2>/dev/null)" || branch=""
-branch_re='^story/(E[0-9]+-)?([A-Za-z][A-Za-z0-9_]*-[0-9]+)(-|$)'
+branch_re='^story/(E[0-9]+-)?([A-Za-z][A-Za-z0-9_]*-[0-9]+)'
 if [[ "$branch" =~ $branch_re ]]; then
-  story="${BASH_REMATCH[2]}" epic="${BASH_REMATCH[1]}" named=0
+  story="${BASH_REMATCH[1]}${BASH_REMATCH[2]}" named=0
   scope_re='^[a-z]+\(([^)]+)\)'
   if [[ "$subject" =~ $scope_re ]]; then
     shopt -s nocasematch
     IFS=, read -r -a tokens <<< "${BASH_REMATCH[1]}"
     for t in ${tokens[@]+"${tokens[@]}"}; do
-      t="${t#"${t%%[! ]*}"}"; t="${t%"${t##*[! ]}"}"
-      if [[ "$t" == "$story" ]] || { [ -n "$epic" ] && [[ "$t" == "$epic$story" ]]; }; then named=1; fi
+      t="${t#"${t%%[![:space:]]*}"}"; t="${t%"${t##*[![:space:]]}"}"
+      if [[ "$t" == "$story" ]]; then named=1; fi
     done
     shopt -u nocasematch
   fi
