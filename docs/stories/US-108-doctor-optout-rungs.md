@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -99,4 +99,8 @@ reports the opt-out shape deterministically, and the gardener reads it.
 
 ## Evidence
 
-Add commands, reports, screenshots, or links after validation exists.
+- Red before: `doctor_reports_optout_rungs` failed against the unchanged doctor at 357bd75 (no `opt-out:` line for an `echo "skip: no browser UI"` hook); failure text in the workpad.
+- Green at 329a5f7: `TESTS_ONLY="doctor_reports_optout_rungs doctor_clean_install doctor_lists_problems doctor_optin_by_structure doctor_cannot_run doctor_drift_from_source doctor_in_terminal doctor_drift_cannot_run" bash tests/run.sh` → 7 passed, 1 not applicable here (`doctor_in_terminal`, no util-linux `script` on Git Bash).
+- `shellcheck scripts/harness-doctor.sh tests/run.sh` (0.12.0) clean; `scripts/harness-check.sh` and `tests/script-conventions.sh` pass.
+- The doctor on this repository prints no `opt-out:` line for `.harness/quick` and exits 0.
+- Not run here, by the orchestrator's instruction: the full suite, `validate.sh`, `wsl-gate.sh` (one final gate runs after the parallel stories land).
