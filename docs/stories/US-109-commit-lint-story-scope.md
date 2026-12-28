@@ -17,7 +17,7 @@ None
 
 ## Product Contract
 
-`scripts/commit-lint.sh` fails (exit 1, the fix printed) a commit message made on a story branch, `story/<ID>-<slug>` or `story/<epic>-<ID>-<slug>`, when the subject's scope does not name that branch's story ID. `.harness/deviation-scan` Check 3 and its commit check read only commits whose scope names a story, so an unscoped commit on a story branch slipped past them. The scope may be the ID, `<epic>-<ID>`, or a comma list holding one of them, in any letter case (as deviation-scan reads it). Off a story branch (any other branch, a detached HEAD, no repository, no git) the rule does not apply. Commits that touch only records (packet, workpad, matrix) get no exemption: they still carry the story ID.
+`scripts/commit-lint.sh` fails (exit 1, the fix printed) a commit message made on a story branch, `story/<ID>-<slug>` or `story/<epic>-<ID>-<slug>`, when the subject's scope does not name that branch's story ID. `.harness/deviation-scan` Check 3 and its commit check read only commits whose scope names a story, so an unscoped commit on a story branch slipped past them. The scope names the story as `<ID>` on a branch with no epic and as `<epic>-<ID>` on an epic branch (a bare ID there can match a packet in another epic, and deviation-scan then checks none), alone or in a comma list, in any letter case, spaces and tabs around items ignored (as deviation-scan reads it). The branch's ID ends where its shape ends (`story/US-901x-demo` is US-901), as deviation-scan reads it. A breaking-change `!` before the colon (`feat(US-901)!: ...`, `feat!: ...`) is accepted. Off a story branch (any other branch, a detached HEAD, no repository, no git) the rule does not apply. Commits that touch only records (packet, workpad, matrix) get no exemption: they still carry the story ID.
 
 ## Relevant Product Docs
 
@@ -28,8 +28,8 @@ None
 
 - On `story/US-901-demo`, `docs: tidy` and `feat(US-902): y` fail with exit 1 and the message `subject scope does not name story US-901 of branch 'story/US-901-demo'`; `feat(US-9010): y` fails (a longer ID is another story).
 - On that branch `feat(US-901)`, `fix(US-900,US-901)`, `docs(US-900, US-901)` and `test(us-901)` pass.
-- On `story/E07-US-901-demo`, `E07-US-901` and `US-901` pass and `E08-US-901` fails; tracker keys (`story/MY_PROJ-12-demo`) and an epic-free `E12-34` branch are read with the shapes of `scripts/list-packets.sh`.
-- On `main`, `story/notes` (no ID), `feature/US-901-demo` and a detached HEAD, an unscoped subject passes; the existing `commit_lint_*` cases still pass.
+- On `story/E07-US-901-demo`, `E07-US-901` (any case) passes, while a bare `US-901` and `E08-US-901` fail and the message tells the writer to use `type(E07-US-901): summary`; on the same fixture deviation-scan reports the bare-ID commit as matching several packets (case `commit_lint_epic_scope_scan`); tracker keys (`story/MY_PROJ-12-demo`) and an epic-free `E12-34` branch are read with the shapes of `scripts/list-packets.sh`.
+- On `main`, `story/notes` (no ID), `feature/US-901-demo`, a detached HEAD and with no git on PATH, an unscoped subject passes; on `story/US-901x-demo` it fails; `docs(US-900,<tab>US-901 )`, `feat(US-901)!:` and `feat!:` pass; the existing `commit_lint_*` cases still pass.
 
 ## Design Notes
 
@@ -57,7 +57,7 @@ docs/stories/US-109-commit-lint-story-scope.workpad.md
 | Layer | Expected proof |
 | --- | --- |
 | Unit | n/a |
-| Integration | `TESTS_ONLY="commit_lint_story_scope commit_lint_story_scope_off_branch commit_lint_valid commit_lint_type commit_lint_length commit_lint_why commit_lint_usage story_id_shape_one" bash tests/run.sh`, red before the change; `TESTS_TRACE=1` on the same cases; `shellcheck scripts/commit-lint.sh tests/run.sh` |
+| Integration | `TESTS_ONLY="commit_lint_story_scope commit_lint_story_scope_off_branch commit_lint_breaking_marker commit_lint_epic_scope_scan commit_lint_valid commit_lint_type commit_lint_length commit_lint_why commit_lint_usage story_id_shape_one deviation_scan_declared_files deviation_scan_without_git" bash tests/run.sh`, red before the change; `TESTS_TRACE=1` on the same cases; `shellcheck scripts/commit-lint.sh tests/run.sh` |
 | E2E | n/a |
 | Platform | n/a |
 | Release | n/a |
@@ -73,8 +73,9 @@ commit-lint now enforces the story scope that deviation-scan relies on.
 
 ## Evidence
 
-- Implementation commit `5fc79ec` on `story/US-109-commit-lint-story-scope`.
+- Implementation commit `d9e943b` (landed on main); supervise fix commit `a73c259` on `story/US-109-commit-lint-story-scope`.
 - Red before: `commit_lint_story_scope` failed on the unchanged script (`expected exit 1, got 0; output: ok: commit-lint: message passes.`).
 - Green after: `TESTS_ONLY="commit_lint_story_scope commit_lint_story_scope_off_branch commit_lint_valid commit_lint_type commit_lint_length commit_lint_why commit_lint_usage story_id_shape_one" bash tests/run.sh` — all 8 passed; `TESTS_TRACE=1` on them leaves no `scripts/commit-lint.sh` message untraced; `shellcheck scripts/commit-lint.sh tests/run.sh` clean; `bash scripts/harness-check.sh` passed.
+- Supervise fix: each new check red before `a73c259` (workpad `## Supervise fix`); after it `TESTS_ONLY="commit_lint_story_scope commit_lint_story_scope_off_branch commit_lint_breaking_marker commit_lint_epic_scope_scan commit_lint_valid commit_lint_type commit_lint_length commit_lint_why commit_lint_usage story_id_shape_one deviation_scan_declared_files deviation_scan_without_git" bash tests/run.sh` — all 12 passed; `TESTS_TRACE=1` leaves no `scripts/commit-lint.sh` message untraced; shellcheck clean.
 - Dogfood: on this branch the new rule refused `docs: probe` before the commit and passed `feat(US-109): ...`.
 - Not run (by the orchestrator's instruction): the full suite, `validate.sh`, `wsl-gate.sh`; the orchestrator runs one final gate.
