@@ -6582,7 +6582,8 @@ EOF
 # (an exported CDPATH can redirect it). CDPATH='' cd, read -r and grep -v pass;
 # the older `CDPATH= cd` (shellcheck SC1007) counts as a bare cd. US-110 adds
 # `[ ! -v`, `&& -v`, read -t 0.5, {01..10} and ${x:0:-1}; cd -P --, pushd and
-# BASH_SOURCE lookups; `-i` in a trailing comment or a string passes.
+# BASH_SOURCE lookups; `-i` in a trailing comment or a string passes, but an
+# escaped quote, `$'...'` or `${x%% #*}` before a flagged form hides nothing.
 case_script_conventions_more() {
   local d n w="tests/script-conventions.sh"
   new_fixture d
@@ -6611,6 +6612,11 @@ echo "read -r then -i flag"
 read -t 5 line < /dev/null
 for i in {1..10}; do :; done
 last="${here: -1}" first="${here:0:1}" dflt="${here:-x}"
+x=${line%% #*}; read -i v w
+case $c in \"*) read -N 1 k ;; esac
+[[ $x == *\'* ]] && read -i a b
+y=$'it\'s'; read -N 1 m
+echo "a \" read -i x"
 EOF
   cat > "$d/scripts/fx4b.sh" <<'EOF'
 #!/usr/bin/env bash
@@ -6626,7 +6632,7 @@ CDPATH='' pushd -- "${0%/*}/.." > /dev/null
 EOF
   run bash "$d/tests/script-conventions.sh" "$d"
   expect_rc 1 "$w (more forms)"
-  for n in 3 4 5 6 7 8 9 10 14 15 16 17 18 19; do
+  for n in 3 4 5 6 7 8 9 10 14 15 16 17 18 19 25 26 27 28; do
     expect_out "scripts/fx32b.sh:$n: " "$w (more forms)"
   done
   expect_out "scripts/fx32b.sh:3: \$(dirname starts a process" "$w (a blank after \$( )"
@@ -6648,8 +6654,12 @@ EOF
   expect_out "scripts/fx4b.sh:5: a bare cd into the folder of \$0" "$w (cd -P --)"
   expect_out "scripts/fx4b.sh:6: a bare cd into the folder of \$0" "$w (pushd)"
   expect_out "scripts/fx4b.sh:7: a bare cd into the folder of \$0" "$w (BASH_SOURCE)"
-  expect_out "script-conventions: FAIL — 19 finding(s) above" "$w (more forms)"
-  for n in 11 12 13 20 21 22 23 24; do
+  expect_out "scripts/fx32b.sh:25: read -N or read -i" "$w (\${x%% #*} is no comment)"
+  expect_out "scripts/fx32b.sh:26: read -N or read -i" "$w (an escaped \" outside quotes)"
+  expect_out "scripts/fx32b.sh:27: read -N or read -i" "$w (an escaped ' outside quotes)"
+  expect_out "scripts/fx32b.sh:28: read -N or read -i" "$w (\$'...\\'...')"
+  expect_out "script-conventions: FAIL — 23 finding(s) above" "$w (more forms)"
+  for n in 11 12 13 20 21 22 23 24 29; do
     expect_no_out "scripts/fx32b.sh:$n: " "$w (CDPATH='' cd, read -r, grep -v, a comment or string, bash 3.2 forms)"
   done
   for n in 2 8 9 10; do

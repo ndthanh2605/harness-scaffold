@@ -66,23 +66,37 @@ add 'a fractional read -t timeout' '(^|[^[:alnum:]_-])read([[:space:]]+[^[:space
 add 'a zero-padded {01..10} range' '[{]-?0[0-9]+[.][.]-?[0-9]|[{]-?[0-9]+[.][.]-?0[0-9]'
 add "a negative length \${v:0:-1}" '[$][{][[:alnum:]_]+([[][^]]*[]])?:[^:}]*:[[:space:]]*-'
 
-# REPLY = $1 with each quoted string emptied and a trailing comment (a `#` at
-# the start or after a blank, outside quotes) cut off. An unclosed quote ends
-# the code. A backslash-escaped quote is not handled.
+# REPLY = $1 with each quoted string emptied and a trailing comment cut off.
+# Outside quotes `\X` is kept as a pair; inside "..." and $'...' a backslash
+# escapes the next character. A `#` starts a comment only at the start or after
+# a blank, and not inside an open `${`. An unclosed quote keeps the rest of the
+# line, so the rules still see it.
 strip_code() {
-  local s="$1" out="" q
-  while [[ "$s" =~ ^([^\"\'#]*)(.*)$ ]]; do
-    out="$out${BASH_REMATCH[1]}" s="${BASH_REMATCH[2]}"
-    case "$s" in
-      '') break ;;
-      '#'*)
-        case "$out" in ''|*[[:space:]]) break ;; esac
-        out="$out#" s="${s#?}" ;;
-      *)
-        q="${s%"${s#?}"}" s="${s#?}"
-        case "$s" in *"$q"*) ;; *) break ;; esac
-        out="$out$q$q" s="${s#*"$q"}" ;;
+  local s="$1" out="" c q i=0 j n="${#1}" depth=0 ansi
+  while [ "$i" -lt "$n" ]; do
+    c="${s:i:1}"
+    case "$c" in
+      "\\") out="$out${s:i:2}" i=$((i + 2)); continue ;;
+      '"'|"'")
+        ansi=""
+        if [ "$c" = "'" ]; then case "$out" in *'$') ansi=1 ;; esac; fi
+        j=$((i + 1))
+        while [ "$j" -lt "$n" ]; do
+          q="${s:j:1}"
+          if [ "$q" = "$c" ]; then break; fi
+          if [ "$q" = "\\" ] && { [ "$c" = '"' ] || [ -n "$ansi" ]; }; then j=$((j + 1)); fi
+          j=$((j + 1))
+        done
+        if [ "$j" -ge "$n" ]; then out="$out${s:i}"; break; fi
+        out="$out$c$c" i=$((j + 1)); continue ;;
+      '#')
+        if [ "$depth" -eq 0 ]; then
+          case "$out" in ''|*[[:space:]]) break ;; esac
+        fi ;;
+      '{') case "$out" in *'$') depth=$((depth + 1)) ;; esac ;;
+      '}') if [ "$depth" -gt 0 ]; then depth=$((depth - 1)); fi ;;
     esac
+    out="$out$c" i=$((i + 1))
   done
   REPLY="$out"
 }
