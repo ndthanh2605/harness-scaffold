@@ -141,7 +141,12 @@ toolchain — that keeps the scaffold general.
   lists managed files that are missing, out of date, edited by the project, or
   no longer shipped. It also prints one `opt-out: rung '<rung>' (.harness/<rung>):
   <reason>` line for each rung hook whose only command prints a `skip` line (read,
-  never run); an opt-out is a choice, not a problem. Exit 0 when nothing is found,
+  never run); an opt-out is a choice, not a problem. It knows one plain shape: a
+  single `echo`, `printf` (a format with only `%s`) or `exec echo` of literal
+  words, optionally followed by `>&2`, `; exit 0` or a comment, among comments,
+  `set`, `trap ... ERR` and a last `exit 0`. A hook that prints its skip line
+  any other way (a variable, a heredoc, a pipe) still opts out in `validate.sh`
+  but gets no line here. Exit 0 when nothing is found,
   1 when something is, 2 when it could not run. It does not repeat
   `harness-check.sh`, the gate.
 - **`list-packets.sh [--ref <rev>] [--workpads | --all] [--ids]`** — the one rule for

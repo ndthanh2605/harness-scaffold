@@ -42,6 +42,67 @@ None.
 - 2026-12-28: Decided by the implementer: only the five rung names are read (`quick integration e2e platform release`, the list the doctor already checks), so an `.example` file or a missing hook never yields a line.
 - 2026-12-28: Decided by the implementer: the test case is placed after the other doctor cases in `tests/run.sh` and appended at the end of `ALL_CASES`.
 
+## Supervise fix
+
+An independent supervise after the landing (027b2e0) ran 24 hook shapes through
+the doctor and `validate.sh e2e` and found them disagreeing: D1 false opt-outs
+(the awk took the whole rest of the line, so `echo "skip: no ui"; exit 3` and
+`echo "skip: x" >/dev/null` read as opt-outs), D2 reasons carrying shell text,
+D3 shapes `validate.sh` honours that the doctor missed.
+
+- 2026-12-28: Rebased onto main (fast-forward to 83042e1, which contains 027b2e0).
+- 2026-12-28: New case `doctor_optout_matches_validate`: a 27-row table; each row
+  writes `.harness/e2e`, runs the doctor and `validate.sh e2e`, and requires the
+  same verdict (opt-out with the same reason, or none). Rows marked `miss:` are
+  shapes the doctor leaves out on purpose (heredoc, pipe, variable): it must be
+  silent there while `validate.sh` opts out.
+- 2026-12-28: Red before, against the doctor at 83042e1 (18 rows wrong; the
+  `validate.sh` column matched every expectation):
+  - `FAIL: doctor_optout_matches_validate: hook [echo "skip: no ui"; exit 3]: expected '-' from both, got doctor 'no ui; exit 3', validate.sh '-'`
+  - `hook [echo "skip: x" >/dev/null]: expected '-' from both, got doctor 'x >/dev/null', validate.sh '-'`
+  - `hook [echo "skip: x"; exit 0]: expected 'x' from both, got doctor 'x; exit 0', validate.sh 'x'`
+  - `hook [echo "skip: x" && exit 0]: expected 'x' from both, got doctor 'x && exit 0', validate.sh 'x'`
+  - `hook [echo "skip: x"  # opted out]: expected 'x' from both, got doctor 'x  # opted out', validate.sh 'x'`
+  - `hook [echo "skip: x" >&2]: expected 'x' from both, got doctor 'x >&2', validate.sh 'x'`
+  - `hook [printf 'skip: %s\n' "no ui"]: expected 'no ui' from both, got doctor '%s\n no ui', validate.sh 'no ui'`
+  - `hook [echo 'skip: it'\''s']: expected 'it's' from both, got doctor 'it\s', validate.sh 'it's'`
+  - `hook [exec echo "skip: x"]: expected 'x' from both, got doctor '-', validate.sh 'x'`
+  - `hook [printf '%s\n' "skip: x"]: expected 'x' from both, got doctor '-', validate.sh 'x'`
+  - `hook [echo "skip: x" \n exit 0  # opted out]: expected 'x' from both, got doctor '-', validate.sh 'x'`
+  - `hook [echo -n "skip: x"]: expected 'x' from both, got doctor '-', validate.sh 'x'`
+  - `hook [: \n echo "skip: x"]: expected 'x' from both, got doctor '-', validate.sh 'x'`
+  - `hook [echo "  skip: x"]: expected 'x' from both, got doctor '-', validate.sh 'x'`
+  - `hook [set -x \n echo "skip: x"]: expected '-' from both, got doctor 'x', validate.sh '-'`
+  - `hook [trap 'echo bye' EXIT \n echo "skip: x"]: expected '-' from both, got doctor 'x', validate.sh '-'`
+  - `hook [exit 0 \n echo "skip: x"]: expected '-' from both, got doctor 'x', validate.sh '-'`
+  - `hook [echo "skip: x" | cat]: expected the doctor silent and validate.sh 'x', got doctor 'x | cat', validate.sh 'x'`
+- 2026-12-28: Fix: `optout_reason` in `scripts/harness-doctor.sh` parses the one
+  command line into words (single and double quotes, backslash escapes; any
+  `$`, backtick or glob character means "not reported"), accepts only a
+  trailing `>&2`/`1>&2`/`2>&1`, `; exit [0]`, `&& exit [0]`, `;` and a comment,
+  computes what `echo` (`-n` allowed) or `printf` (escapes `\n`, `\t`, `\\`;
+  conversions `%s` and `%%` only, one argument per `%s`) prints, and then reads
+  that output the way `validate.sh` does (leading blanks dropped, one non-blank
+  line, `skip` or `skip:`). Non-command lines: blank, comments, `:`, `set`
+  without a trace option (`-x`/`-v`/`xtrace`/`verbose`), `trap ... ERR`, and
+  `exit`/`exit 0` with an optional comment; any command after such an `exit`
+  means "not reported". A hook that is not executable or has CRLF line endings
+  gets no opt-out line (it already has a problem line, and `validate.sh` would
+  not run it on Linux).
+- 2026-12-28: Decided by the implementer: the table is a new case next to
+  `doctor_reports_optout_rungs` (kept: it covers `.harness/quick`, a missing
+  hook and the `.example` files on one doctor run), not a rewrite of it.
+- 2026-12-28: Decided by the implementer: where a shape is ambiguous the doctor
+  stays silent (heredoc, pipe, variable, `printf` with another conversion,
+  `echo -e`, a backslash in an `echo` word, which `sh` echo may expand);
+  `scripts/README.md` says which shape it reads and that other shapes get no line.
+- 2026-12-28: Decided by the implementer: the row with real commands uses an
+  unset setting (`NO_SUCH_SETTING`) rather than `command -v make`, as the
+  latter's verdict depends on the machine (Git Bash has no `make`, so
+  `validate.sh` read it as an opt-out).
+- 2026-12-28: Ledger row `static-mirror-diverges-from-runtime` added (count 1,
+  `promoted-L0`, pointing at the table case).
+
 ## Confusions
 
 <!-- only include when something was genuinely unclear during execution -->

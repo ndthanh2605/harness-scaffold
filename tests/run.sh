@@ -4368,6 +4368,64 @@ case_doctor_reports_optout_rungs() {
   expect_out "harness-doctor: no problems found." "harness-doctor.sh (opted-out rungs)"
 }
 
+# The doctor reads a hook; validate.sh runs it. On each shape both must give
+# the same verdict: an opt-out with the same reason, or none. Column one is that
+# verdict ("-" for none); "miss:<reason>" marks a shape the doctor leaves out on
+# purpose (validate.sh opts out with <reason>), as a false opt-out line is worse
+# than a missed one.
+case_doctor_optout_matches_validate() {
+  local d i exp body doc val bad="" rows=() hdr=$'#!/usr/bin/env bash\n'
+  rows+=("no ui" 'echo "skip: no ui"')
+  rows+=("-" 'echo "skip: no ui"; exit 3')
+  rows+=("-" 'echo "skip: x" >/dev/null')
+  rows+=("x" 'echo "skip: x"; exit 0')
+  rows+=("x" 'echo "skip: x" && exit 0')
+  rows+=("x" 'echo "skip: x"  # opted out')
+  rows+=("x" 'echo "skip: x" >&2')
+  rows+=("no ui" "printf 'skip: %s\\n' \"no ui\"")
+  rows+=("it's" "echo 'skip: it'\\''s'")
+  rows+=("x" 'exec echo "skip: x"')
+  rows+=("x" "printf '%s\\n' \"skip: x\"")
+  rows+=("x" $'echo "skip: x"\nexit 0  # opted out')
+  rows+=("x" 'echo -n "skip: x"')
+  rows+=("x" $':\necho "skip: x"')
+  rows+=("x" 'echo "  skip: x"')
+  rows+=("x" $'set -euo pipefail\ntrap \'echo "e2e: FAIL" >&2\' ERR\n# opted out\necho "skip: x"')
+  rows+=("no reason" 'echo skip')
+  rows+=("no reason" "printf 'skip\\n'")
+  rows+=("-" 'echo "skipped"')
+  rows+=("-" $'echo "skip: a"\necho "b"')
+  rows+=("-" $'set -x\necho "skip: x"')
+  rows+=("-" $'trap \'echo bye\' EXIT\necho "skip: x"')
+  rows+=("-" $'exit 0\necho "skip: x"')
+  rows+=("-" $'if [ -n "${NO_SUCH_SETTING:-}" ]; then echo "skip: x"; exit 0; fi\necho "ran the checks"')
+  rows+=("miss:x" $'cat <<EOF\nskip: x\nEOF')
+  rows+=("miss:x" 'echo "skip: x" | cat')
+  rows+=("miss:x" "r=x; echo \"skip: \$r\"")
+  new_fixture d
+  for ((i = 0; i < ${#rows[@]}; i += 2)); do
+    exp="${rows[i]}" body="${rows[i+1]}"
+    printf '%s%s\n' "$hdr" "$body" > "$d/.harness/e2e"
+    chmod +x "$d/.harness/e2e"
+    run bash "$d/scripts/harness-doctor.sh"
+    doc="-"
+    case "$OUT" in *"opt-out: rung 'e2e' (.harness/e2e): "*) doc="${OUT#*"opt-out: rung 'e2e' (.harness/e2e): "}"; doc="${doc%%$'\n'*}" ;; esac
+    run bash "$d/scripts/validate.sh" e2e
+    val="-"
+    case "$OUT" in
+      *"opted out by its hook, with no reason"*) val="no reason" ;;
+      *"skip: rung 'e2e' opted out by its hook: "*) val="${OUT#*"opted out by its hook: "}"; val="${val%%$'\n'*}" ;;
+    esac
+    case "$exp" in
+      miss:*) [ "$doc" = "-" ] && [ "$val" = "${exp#miss:}" ] \
+        || bad+="hook [$body]: expected the doctor silent and validate.sh '${exp#miss:}', got doctor '$doc', validate.sh '$val'; " ;;
+      *) [ "$doc" = "$exp" ] && [ "$val" = "$exp" ] \
+        || bad+="hook [$body]: expected '$exp' from both, got doctor '$doc', validate.sh '$val'; " ;;
+    esac
+  done
+  [ -z "$bad" ] || case_fail "$bad"
+}
+
 # Each extensionless .harness/<name> a shipped skill names in backticks, one
 # per line, that .harness/README.md does not name as .harness/<name>. The
 # doctor skips such paths as opt-in, so a typo in a skill is caught here.
@@ -7329,6 +7387,7 @@ ALL_CASES=(
   deviation_scan_declared_files
   story_id_tracker_keys_epic_row
   doctor_reports_optout_rungs
+  doctor_optout_matches_validate
   commit_lint_story_scope
   commit_lint_story_scope_off_branch
   commit_lint_breaking_marker

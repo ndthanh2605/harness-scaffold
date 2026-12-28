@@ -44,6 +44,10 @@ is no longer flagged and reread on every sweep.
   repository's `.harness/quick`), a missing hook, and a `*.example` file yield no
   `opt-out:` line.
 - An opt-out alone leaves the doctor at exit 0 with `no problems found.`
+- On each hook shape of the table case, the doctor and `validate.sh <rung>`
+  give the same verdict (an opt-out with the same reason, or none); for a shape
+  the doctor does not read (a heredoc, a pipe, a variable) it prints no line
+  rather than a wrong one.
 - The gardener's opted-out-rung step runs the doctor and takes its `opt-out:`
   lines; it no longer carries its own grep.
 - The existing doctor cases still pass.
@@ -81,7 +85,7 @@ Choose proof that fits the kind of change: `docs/EVIDENCE.md`.
 | Layer | Expected proof |
 | --- | --- |
 | Unit | n/a |
-| Integration | `TESTS_ONLY="doctor_reports_optout_rungs doctor_clean_install doctor_lists_problems doctor_optin_by_structure doctor_cannot_run doctor_drift_from_source doctor_in_terminal doctor_drift_cannot_run" bash tests/run.sh`; the new case red before the change |
+| Integration | `TESTS_ONLY="doctor_optout_matches_validate doctor_reports_optout_rungs doctor_clean_install doctor_lists_problems doctor_optin_by_structure doctor_cannot_run doctor_drift_from_source doctor_in_terminal doctor_drift_cannot_run" bash tests/run.sh`; the new case red before the change |
 | E2E | n/a |
 | Platform | shellcheck on `scripts/harness-doctor.sh` and `tests/run.sh` |
 | Release | n/a |
@@ -103,4 +107,5 @@ reports the opt-out shape deterministically, and the gardener reads it.
 - Green at 329a5f7: `TESTS_ONLY="doctor_reports_optout_rungs doctor_clean_install doctor_lists_problems doctor_optin_by_structure doctor_cannot_run doctor_drift_from_source doctor_in_terminal doctor_drift_cannot_run" bash tests/run.sh` → 7 passed, 1 not applicable here (`doctor_in_terminal`, no util-linux `script` on Git Bash).
 - `shellcheck scripts/harness-doctor.sh tests/run.sh` (0.12.0) clean; `scripts/harness-check.sh` and `tests/script-conventions.sh` pass.
 - The doctor on this repository prints no `opt-out:` line for `.harness/quick` and exits 0.
+- Supervise fix (D1 false opt-outs, D2 reasons with shell text, D3 missed shapes): case `doctor_optout_matches_validate`, 27 hook shapes, doctor and `validate.sh e2e` on the same hook; red on 18 rows against the doctor at 83042e1 (listed in the workpad, `## Supervise fix`), then green with the targeted run above (9 cases: 8 passed, 1 not applicable here); shellcheck clean; ledger row `static-mirror-diverges-from-runtime`.
 - Not run here, by the orchestrator's instruction: the full suite, `validate.sh`, `wsl-gate.sh` (one final gate runs after the parallel stories land).

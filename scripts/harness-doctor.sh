@@ -97,6 +97,123 @@ problem() {
 }
 
 # --- hooks -----------------------------------------------------------------------
+# optout_reason <hook>: prints the reason (or "no reason") when the hook is an
+# opt-out (.harness/README.md, "The honest-unconfigured rule"), else exits 1.
+# The hook is read, never run, so this mirrors validate.sh only for one plain
+# shape: a single `echo`, `printf` or `exec echo` of literal words whose output
+# is one `skip` or `skip: <reason>` line. Blank lines, comments, `:`, `set` (no
+# trace option), `trap ... ERR` and a last `exit` or `exit 0` are not commands;
+# on the command line a `>&2`, `; exit 0`, `&& exit 0` or comment may follow.
+# Anything else (another command, an expansion, a pipe, another redirect, a
+# printf format other than none or `%s\n`) is not reported: a missed opt-out is
+# better than a false one.
+optout_reason() {
+  awk '
+    function no() { bad = 1; exit 1 }
+    function trim_ws(t) { sub(/^[[:space:]]+/, "", t); return t }
+    # A tail after the command words: "" when it is only a comment.
+    function drop_comment(t) { t = trim_ws(t); return (t ~ /^#/) ? "" : t }
+    {
+      sub(/\r$/, ""); line = trim_ws($0); sub(/[[:space:]]+$/, "", line)
+      if (line == "" || line ~ /^#/) next
+      if (line ~ /^:([[:space:]]*;)?([[:space:]]+#.*)?$/) next
+      if (line ~ /^set[[:space:]]/ && line !~ /[;&|<>`$]/ && line !~ /(^|[[:space:]])[-+][[:alpha:]]*[xv]/ && line !~ /xtrace|verbose/) next
+      if (line ~ /^trap[[:space:]].*[[:space:]]ERR$/) next
+      if (line ~ /^exit([[:space:]]+0)?([[:space:]]*;)?([[:space:]]+#.*)?$/) { ended = 1; next }
+      if (ended || cmd != "") no()
+      cmd = line
+    }
+    END {
+      if (bad || cmd == "") exit 1
+      s = cmd
+      if (s ~ /^exec[[:space:]]/) s = trim_ws(substr(s, 5))
+      if (s ~ /^echo([[:space:]]|$)/) { prog = "echo"; s = substr(s, 5) }
+      else if (s ~ /^printf[[:space:]]/) { prog = "printf"; s = substr(s, 7) }
+      else exit 1
+      # The words: quotes, a backslash escape; no expansion and no glob.
+      nw = 0; i = 1; L = length(s); dq = "\""; bs = "\\"
+      while (1) {
+        while (i <= L && substr(s, i, 1) ~ /[ \t]/) i++
+        if (i > L) break
+        c = substr(s, i, 1)
+        if (c == "#" || index(";&|<>()", c)) break
+        ws = i; w = ""; bare = 1
+        while (i <= L) {
+          c = substr(s, i, 1)
+          if (c ~ /[ \t]/ || index(";&|<>()", c)) break
+          if (c == "\047") {
+            j = index(substr(s, i + 1), "\047"); if (!j) exit 1
+            w = w substr(s, i + 1, j - 1); i += j + 1; bare = 0; continue
+          }
+          if (c == dq) {
+            i++; bare = 0
+            while (1) {
+              if (i > L) exit 1
+              c = substr(s, i, 1)
+              if (c == dq) { i++; break }
+              if (c == "$" || c == "`") exit 1
+              if (c == bs && index(dq bs "$`", substr(s, i + 1, 1))) { w = w substr(s, i + 1, 1); i += 2; continue }
+              w = w c; i++
+            }
+            continue
+          }
+          if (c == bs) { if (i == L) exit 1; w = w substr(s, i + 1, 1); i += 2; bare = 0; continue }
+          if (index("$`*?[{~!", c)) exit 1
+          w = w c; i++
+        }
+        # 1>&2: digits right before a redirect are its file descriptor.
+        if (bare && w ~ /^[0-9]+$/ && i <= L && index("<>", substr(s, i, 1))) { i = ws; break }
+        word[++nw] = w
+      }
+      t = drop_comment(substr(s, i))
+      if (match(t, /^(1?>&2|2>&1)/)) {
+        t = substr(t, RLENGTH + 1); if (t != "" && t !~ /^[[:space:];&]/) exit 1
+        t = drop_comment(t)
+      }
+      if (match(t, /^(&&|;)[[:space:]]*exit/)) {
+        t = substr(t, RLENGTH + 1)
+        if (match(t, /^[[:space:]]+0/)) t = substr(t, RLENGTH + 1)
+        if (t != "" && t !~ /^[[:space:];]/) exit 1
+        t = drop_comment(t)
+      }
+      if (t ~ /^;/) t = drop_comment(substr(t, 2))
+      if (t != "") exit 1
+      # What the command prints.
+      out = ""
+      if (prog == "echo") {
+        k = 1
+        if (k <= nw && word[k] == "-n") k++
+        if (k <= nw && word[k] ~ /^-/) exit 1
+        for (; k <= nw; k++) {
+          if (index(word[k], bs)) exit 1
+          out = out (out == "" ? "" : " ") word[k]
+        }
+      } else {
+        if (nw < 1 || word[1] ~ /^-/) exit 1
+        # The format once, its %s filled in order from the other words.
+        f = word[1]; a = 2
+        while (match(f, /[%\\]/)) {
+          e = substr(f, RSTART + 1, 1); out = out substr(f, 1, RSTART - 1)
+          if (substr(f, RSTART, 1) == "%") {
+            if (e == "%") e = "%"; else if (e == "s" && a <= nw) e = word[a++]; else exit 1
+          } else if (e == "n") e = "\n"; else if (e == "t") e = "\t"; else if (e != bs) exit 1
+          out = out e; f = substr(f, RSTART + 2)
+        }
+        out = out f
+        if (a != nw + 1) exit 1
+      }
+      # As validate.sh reads it: one non-blank line, after leading blanks.
+      out = trim_ws(out)
+      p = index(out, "\n")
+      if (p) { rest = substr(out, p); out = substr(out, 1, p - 1); if (rest ~ /[^[:space:]]/) exit 1 }
+      sub(/[[:space:]]+$/, "", out)
+      if (out != "skip" && out !~ /^skip:/) exit 1
+      sub(/^skip:?/, "", out); out = trim_ws(out)
+      print (out == "" ? "no reason" : out)
+    }
+  ' "$1"
+}
+
 # validate.sh runs a hook only when [ -x ] holds; a CRLF shebang cannot start in a
 # Linux checkout. A hook that git tracks without the exec bit is harness-check's.
 rungs="quick integration e2e platform release"
@@ -110,23 +227,9 @@ for rung in $rungs; do
   case "$first" in
     *$'\r') problem "$hook has CRLF line endings, so it cannot run in a Linux checkout — convert it to LF and commit (docs/ADOPTION.md, \"Line Endings and the Exec Bit\")" ;;
   esac
-  # An opt-out (.harness/README.md, "The honest-unconfigured rule"): the hook's
-  # only command echoes or printfs a skip line. Read, never run. Blank lines,
-  # comments, set, trap and a bare exit or exit 0 are not commands. A hook that
-  # prints skip: in one branch among other commands is not an opt-out.
-  reason="$(awk '
-    { sub(/\r$/, "") }
-    /^[[:space:]]*(#|$)/ || /^[[:space:]]*(set|trap)[[:space:]]/ || /^[[:space:]]*exit([[:space:]]+0)?[[:space:]]*(;[[:space:]]*)?$/ { next }
-    { n++; cmd = $0 }
-    END {
-      if (n != 1) exit 1
-      if (!sub(/^[[:space:]]*(echo|printf)[[:space:]]+/, "", cmd)) exit 1
-      gsub(/["\047]/, "", cmd); sub(/\\n[[:space:]]*$/, "", cmd); sub(/[[:space:]]+$/, "", cmd)
-      if (cmd != "skip" && cmd !~ /^skip:/) exit 1
-      sub(/^skip:?[[:space:]]*/, "", cmd)
-      print (cmd == "" ? "no reason" : cmd)
-    }
-  ' "$hook")" \
+  case "$first" in *$'\r') continue ;; esac
+  [ -x "$hook" ] || continue
+  reason="$(optout_reason "$hook")" \
     && printf "opt-out: rung '%s' (%s): %s\n" "$rung" "$hook" "$reason"
 done
 
