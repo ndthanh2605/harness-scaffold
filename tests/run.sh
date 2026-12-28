@@ -6496,7 +6496,9 @@ EOF
 # dirname or basename, [[ -v / test -v, read -N / read -i, shopt -s lastpipe in
 # a file that claims bash 3.2, and a bare cd into the folder of $0 in any file
 # (an exported CDPATH can redirect it). CDPATH='' cd, read -r and grep -v pass;
-# the older `CDPATH= cd` (shellcheck SC1007) counts as a bare cd.
+# the older `CDPATH= cd` (shellcheck SC1007) counts as a bare cd. US-110 adds
+# `[ ! -v`, `&& -v`, read -t 0.5, {01..10} and ${x:0:-1}; cd -P --, pushd and
+# BASH_SOURCE lookups; `-i` in a trailing comment or a string passes.
 case_script_conventions_more() {
   local d n w="tests/script-conventions.sh"
   new_fixture d
@@ -6515,16 +6517,32 @@ case "$0" in */*) CDPATH='' cd -- "${0%/*}/.." ;; *) cd .. ;; esac
 read -r line < /dev/null
 grep -v x /dev/null | while read -r l; do :; done
 test -v here
+[ ! -v here ] && echo unset
+[[ -n a && -v here ]] && echo set
+read -t 0.5 line < /dev/null
+for i in {01..10}; do :; done
+short="${here:0:-1}"
+read -r line # see -i
+echo "read -r then -i flag"
+read -t 5 line < /dev/null
+for i in {1..10}; do :; done
+last="${here: -1}" first="${here:0:1}" dflt="${here:-x}"
 EOF
   cat > "$d/scripts/fx4b.sh" <<'EOF'
 #!/usr/bin/env bash
 [[ -v x ]] && shopt -s lastpipe
 cd "$0/.."
 CDPATH= cd -- "${0%/*}/.."
+cd -P -- "${0%/*}/.."
+pushd "${0%/*}/.." > /dev/null
+cd "${BASH_SOURCE[0]%/*}/.."
+CDPATH='' cd -P -- "${0%/*}/.."
+CDPATH='' cd -- "${BASH_SOURCE[0]%/*}/.."
+CDPATH='' pushd -- "${0%/*}/.." > /dev/null
 EOF
   run bash "$d/tests/script-conventions.sh" "$d"
   expect_rc 1 "$w (more forms)"
-  for n in 3 4 5 6 7 8 9 10 14; do
+  for n in 3 4 5 6 7 8 9 10 14 15 16 17 18 19; do
     expect_out "scripts/fx32b.sh:$n: " "$w (more forms)"
   done
   expect_out "scripts/fx32b.sh:3: \$(dirname starts a process" "$w (a blank after \$( )"
@@ -6538,11 +6556,21 @@ EOF
   expect_out "scripts/fx32b.sh:14: the -v test" "$w (test -v)"
   expect_out "scripts/fx4b.sh:3: a bare cd into the folder of \$0" "$w (bare cd, no claim)"
   expect_out "scripts/fx4b.sh:4: a bare cd into the folder of \$0" "$w (CDPATH= cd, the SC1007 form)"
-  expect_out "script-conventions: FAIL — 11 finding(s) above" "$w (more forms)"
-  for n in 11 12 13; do
-    expect_no_out "scripts/fx32b.sh:$n: " "$w (CDPATH='' cd, read -r, grep -v)"
+  expect_out "scripts/fx32b.sh:15: the -v test" "$w ([ ! -v)"
+  expect_out "scripts/fx32b.sh:16: the -v test" "$w (&& -v)"
+  expect_out "scripts/fx32b.sh:17: a fractional read -t timeout" "$w (read -t 0.5)"
+  expect_out "scripts/fx32b.sh:18: a zero-padded {01..10} range" "$w ({01..10})"
+  expect_out "scripts/fx32b.sh:19: a negative length \${v:0:-1}" "$w (\${x:0:-1})"
+  expect_out "scripts/fx4b.sh:5: a bare cd into the folder of \$0" "$w (cd -P --)"
+  expect_out "scripts/fx4b.sh:6: a bare cd into the folder of \$0" "$w (pushd)"
+  expect_out "scripts/fx4b.sh:7: a bare cd into the folder of \$0" "$w (BASH_SOURCE)"
+  expect_out "script-conventions: FAIL — 19 finding(s) above" "$w (more forms)"
+  for n in 11 12 13 20 21 22 23 24; do
+    expect_no_out "scripts/fx32b.sh:$n: " "$w (CDPATH='' cd, read -r, grep -v, a comment or string, bash 3.2 forms)"
   done
-  expect_no_out "scripts/fx4b.sh:2: " "$w (no claim)"
+  for n in 2 8 9 10; do
+    expect_no_out "scripts/fx4b.sh:$n: " "$w (no claim, or CDPATH='' cd/pushd)"
+  done
 }
 
 # A comment that restates the process rules of scripts/README.md fails the check

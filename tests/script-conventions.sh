@@ -11,9 +11,11 @@
 #            backticks: ${p%/*} and ${p##*/} start no process.
 #   cdpath   a `cd` into the folder of `$0` is written `CDPATH='' cd -- …`: with
 #            CDPATH exported, a bare `cd scripts/..` may enter another folder
-#            and print its name.
+#            and print its name. Options before `--`, `pushd`, and a lookup of
+#            `${BASH_SOURCE[0]}` in place of `$0` count too.
 #   bash32   a file with the line `# Shell conventions: scripts/README.md (bash 3.2).`
-#            claims bash 3.2, so it uses no syntax of bash 4 or later.
+#            claims bash 3.2, so it uses no syntax of bash 4 or later. The
+#            `read` rules skip quoted strings and a trailing comment.
 #   comment  a comment (whole-line or trailing) in a common wording of the
 #            process rules (`slow on Git Bash`, `$(exec ...` `one process`,
 #            `costs a fork more` or `of its own`, `one process fewer`):
@@ -33,12 +35,16 @@ COMMENT_RE='^[[:space:]]*#'
 PROCESS_RE='([$][(]|`)[[:space:]]*(dirname|basename)([^[:alnum:]_-]|$)'
 # A comment starts a line or follows a blank, so `${#` is not one.
 COSTRULE_RE='(^|[[:space:]])#.*((slow|cost|dominates)[^.]* on (Windows )?Git Bash|[$][(]exec .*one process|costs? (a|one) (fork|process) (more|of its own)|costs? one more process|(one|a) (process|fork) fewer)'
-# A cd whose argument starts with $0 or ${0...}; `CDPATH='' cd` is masked first.
-ROOTCD_RE='(^|[^[:alnum:]_])cd[[:space:]]+(--[[:space:]]+)?"?[$][{]?0([^[:alnum:]_]|$)'
+# A cd or pushd, options and `--` allowed, whose argument starts with $0,
+# ${0...} or ${BASH_SOURCE...}; `CDPATH='' cd` and `CDPATH='' pushd` are masked
+# first.
+ROOTCD_RE='(^|[^[:alnum:]_])(cd|pushd)([[:space:]]+-[[:alpha:]]+)*([[:space:]]+--)?[[:space:]]+"?[$][{]?(0|BASH_SOURCE)([^[:alnum:]_]|$)'
 
-# Syntax of bash 4 or later: a label and the regex (ERE) that finds it.
-LABELS=() RES=()
-add() { LABELS+=("$1"); RES+=("$2"); }
+# Syntax of bash 4 or later: a label, the regex (ERE) that finds it, and
+# `strip` when the regex is matched against the line with its quoted strings and
+# trailing comment removed (see strip_code).
+LABELS=() RES=() STRIPS=()
+add() { LABELS+=("$1"); RES+=("$2"); STRIPS+=("${3:-}"); }
 add 'declare/local -A, -n, -g, -l or -u' '(declare|local|typeset)[[:space:]]+-[[:alpha:]]*[Agnlu]'
 add 'mapfile or readarray' '(^|[^[:alnum:]_-])(mapfile|readarray)([^[:alnum:]_-]|$)'
 add 'coproc' '(^|[^[:alnum:]_-])coproc([^[:alnum:]_-]|$)'
@@ -54,8 +60,32 @@ add 'wait -n' '(^|[^[:alnum:]_-])wait[[:space:]]+-n'
 add 'BASHPID, EPOCHREALTIME or EPOCHSECONDS' '[$][{]?(BASHPID|EPOCHREALTIME|EPOCHSECONDS)'
 add 'shopt globstar' 'shopt[[:space:]]+-s[[:space:]].*globstar'
 add 'shopt lastpipe' 'shopt[[:space:]]+-s[[:space:]].*lastpipe'
-add 'the -v test of [[ ]], [ ] or test' '(^|[[:space:];&|(!])([[][[]?|test)[[:space:]]+-v[[:space:]]'
-add 'read -N or read -i' '(^|[^[:alnum:]_-])read([[:space:]]+[^[:space:];|&<>()]+)*[[:space:]]+-[[:alpha:]]*[Ni]'
+add 'the -v test of [[ ]], [ ] or test' '(^|[[:space:];&|(!])([[][[]?|test)[[:space:]]+([^]]*[[:space:]](&&|[|][|]|-a|-o)[[:space:]]+)?(![[:space:]]+)?-v[[:space:]]'
+add 'read -N or read -i' '(^|[^[:alnum:]_-])read([[:space:]]+[^[:space:];|&<>()]+)*[[:space:]]+-[[:alpha:]]*[Ni]' strip
+add 'a fractional read -t timeout' '(^|[^[:alnum:]_-])read([[:space:]]+[^[:space:];|&<>()]+)*[[:space:]]+-[[:alpha:]]*t[[:space:]]*[0-9]*[.][0-9]' strip
+add 'a zero-padded {01..10} range' '[{]-?0[0-9]+[.][.]-?[0-9]|[{]-?[0-9]+[.][.]-?0[0-9]'
+add "a negative length \${v:0:-1}" '[$][{][[:alnum:]_]+([[][^]]*[]])?:[^:}]*:[[:space:]]*-'
+
+# REPLY = $1 with each quoted string emptied and a trailing comment (a `#` at
+# the start or after a blank, outside quotes) cut off. An unclosed quote ends
+# the code. A backslash-escaped quote is not handled.
+strip_code() {
+  local s="$1" out="" q
+  while [[ "$s" =~ ^([^\"\'#]*)(.*)$ ]]; do
+    out="$out${BASH_REMATCH[1]}" s="${BASH_REMATCH[2]}"
+    case "$s" in
+      '') break ;;
+      '#'*)
+        case "$out" in ''|*[[:space:]]) break ;; esac
+        out="$out#" s="${s#?}" ;;
+      *)
+        q="${s%"${s#?}"}" s="${s#?}"
+        case "$s" in *"$q"*) ;; *) break ;; esac
+        out="$out$q$q" s="${s#*"$q"}" ;;
+    esac
+  done
+  REPLY="$out"
+}
 
 found=0
 viol() { printf '%s\n' "$1"; found=$((found + 1)); }
@@ -86,6 +116,7 @@ while IFS= read -r hit; do
     viol "$f:$n: ${BASH_REMATCH[1]}${BASH_REMATCH[2]} starts a process — use \${p%/*} for dirname, \${p##*/} for basename (scripts/README.md)"
   fi
   masked="${text//"CDPATH='' cd"/CDPATH=_cd}"
+  masked="${masked//"CDPATH='' pushd"/CDPATH=_pushd}"
   if [[ "$masked" =~ $ROOTCD_RE ]]; then
     viol "$f:$n: a bare cd into the folder of \$0 follows an exported CDPATH — write CDPATH='' cd -- \"\${0%/*}/..\" (scripts/README.md)"
   fi
@@ -99,9 +130,11 @@ if [ "${#claimed[@]}" -gt 0 ]; then
   while IFS= read -r hit; do
     f="${hit%%:*}" rest="${hit#*:}"; n="${rest%%:*}" text="${rest#*:}"
     if [[ "$text" =~ $COMMENT_RE ]]; then continue; fi
+    strip_code "$text"; code="$REPLY"
     i=0
     while [ "$i" -lt "${#RES[@]}" ]; do
-      if [[ "$text" =~ ${RES[$i]} ]]; then
+      if [ -n "${STRIPS[$i]}" ]; then probe="$code"; else probe="$text"; fi
+      if [[ "$probe" =~ ${RES[$i]} ]]; then
         viol "$f:$n: ${LABELS[$i]} needs bash 4 or later, but the file claims bash 3.2 — rewrite it in bash 3.2 syntax (scripts/README.md)"
         break
       fi
