@@ -63,7 +63,7 @@ empty.
   - `FAIL: commit_lint_epic_scope_scan: commit-lint (bare ID on the scan's epic branch): expected exit 1, got 0` (deviation-scan on the same fixture printed "US-901 (named by ...) matches several packets").
   - The later checks of `commit_lint_story_scope` (behind its first failure) probed by hand on the old script: `docs(US-900,<tab>US-901 ): y` rc 1 (want 0), `feat(US-901)!: y` rc 1 (want 0), bare `feat(US-901): y` on `story/E07-US-901-demo` rc 0 (want 1).
   - The no-git check (item 5) passed on arrival: it covers behaviour that already held; no red is possible without breaking the script.
-- Green after `a73c259`: all 12 cases passed; `TESTS_TRACE=1` on them reports nothing for `scripts/commit-lint.sh`; `shellcheck scripts/commit-lint.sh tests/run.sh` clean.
+- Green after `f3d034a`: all 12 cases passed; `TESTS_TRACE=1` on them reports nothing for `scripts/commit-lint.sh`; `shellcheck scripts/commit-lint.sh tests/run.sh` clean.
 - Decision (decided by the orchestrator): items 1 to 6 above, and the ledger rows `lint-accepts-unresolvable-scope` (new), `story-id-shape-duplicated` (+1) and `rebase-orphans-cited-sha` (+1, now `proposed`).
 
 ## Confusions

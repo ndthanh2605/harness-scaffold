@@ -73,9 +73,9 @@ commit-lint now enforces the story scope that deviation-scan relies on.
 
 ## Evidence
 
-- Implementation commit `d9e943b` (landed on main); supervise fix commit `a73c259` on `story/US-109-commit-lint-story-scope`.
+- Implementation commit `d9e943b` (landed on main); supervise fix commit `f3d034a` on `story/US-109-commit-lint-story-scope`.
 - Red before: `commit_lint_story_scope` failed on the unchanged script (`expected exit 1, got 0; output: ok: commit-lint: message passes.`).
 - Green after: `TESTS_ONLY="commit_lint_story_scope commit_lint_story_scope_off_branch commit_lint_valid commit_lint_type commit_lint_length commit_lint_why commit_lint_usage story_id_shape_one" bash tests/run.sh` — all 8 passed; `TESTS_TRACE=1` on them leaves no `scripts/commit-lint.sh` message untraced; `shellcheck scripts/commit-lint.sh tests/run.sh` clean; `bash scripts/harness-check.sh` passed.
-- Supervise fix: each new check red before `a73c259` (workpad `## Supervise fix`); after it `TESTS_ONLY="commit_lint_story_scope commit_lint_story_scope_off_branch commit_lint_breaking_marker commit_lint_epic_scope_scan commit_lint_valid commit_lint_type commit_lint_length commit_lint_why commit_lint_usage story_id_shape_one deviation_scan_declared_files deviation_scan_without_git" bash tests/run.sh` — all 12 passed; `TESTS_TRACE=1` leaves no `scripts/commit-lint.sh` message untraced; shellcheck clean.
+- Supervise fix: each new check red before `f3d034a` (workpad `## Supervise fix`); after it `TESTS_ONLY="commit_lint_story_scope commit_lint_story_scope_off_branch commit_lint_breaking_marker commit_lint_epic_scope_scan commit_lint_valid commit_lint_type commit_lint_length commit_lint_why commit_lint_usage story_id_shape_one deviation_scan_declared_files deviation_scan_without_git" bash tests/run.sh` — all 12 passed; `TESTS_TRACE=1` leaves no `scripts/commit-lint.sh` message untraced; shellcheck clean.
 - Dogfood: on this branch the new rule refused `docs: probe` before the commit and passed `feat(US-109): ...`.
 - Not run (by the orchestrator's instruction): the full suite, `validate.sh`, `wsl-gate.sh`; the orchestrator runs one final gate.
