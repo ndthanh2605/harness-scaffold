@@ -1,0 +1,76 @@
+# US-109 Commit lint holds a story branch's commits to its story scope
+
+## Status
+
+in_progress
+
+<!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
+     States: todo, in_progress, human_review, rework, merging, done, blocked. -->
+
+## Lane
+
+normal
+
+## Blocked By
+
+None
+
+## Product Contract
+
+`scripts/commit-lint.sh` fails (exit 1, the fix printed) a commit message made on a story branch, `story/<ID>-<slug>` or `story/<epic>-<ID>-<slug>`, when the subject's scope does not name that branch's story ID. `.harness/deviation-scan` Check 3 and its commit check read only commits whose scope names a story, so an unscoped commit on a story branch slipped past them. The scope may be the ID, `<epic>-<ID>`, or a comma list holding one of them, in any letter case (as deviation-scan reads it). Off a story branch (any other branch, a detached HEAD, no repository, no git) the rule does not apply. Commits that touch only records (packet, workpad, matrix) get no exemption: they still carry the story ID.
+
+## Relevant Product Docs
+
+- `scripts/README.md` (commit-lint entry)
+- `.claude/skills/harness-git-commit/SKILL.md` (step 5)
+
+## Acceptance Criteria
+
+- On `story/US-901-demo`, `docs: tidy` and `feat(US-902): y` fail with exit 1 and the message `subject scope does not name story US-901 of branch 'story/US-901-demo'`; `feat(US-9010): y` fails (a longer ID is another story).
+- On that branch `feat(US-901)`, `fix(US-900,US-901)`, `docs(US-900, US-901)` and `test(us-901)` pass.
+- On `story/E07-US-901-demo`, `E07-US-901` and `US-901` pass and `E08-US-901` fails; tracker keys (`story/MY_PROJ-12-demo`) and an epic-free `E12-34` branch are read with the shapes of `scripts/list-packets.sh`.
+- On `main`, `story/notes` (no ID), `feature/US-901-demo` and a detached HEAD, an unscoped subject passes; the existing `commit_lint_*` cases still pass.
+
+## Design Notes
+
+- Domain rules: the branch is `git symbolic-ref --short -q HEAD` in the current folder; its ID and epic are parsed with lp_id_shape and lp_epic_shape of `scripts/list-packets.sh`, written letter for letter as the other branch parsers do (`story_id_shape_one` checks the copy).
+
+## Invariants & Flex
+
+- `[INVARIANT]` commit-lint's interface (`--message-file <f>`) and exit codes (0 pass, 1 rule fails with its fix, 2 usage).
+- `[FLEX]` The message wording and case names.
+
+## Declared Files
+
+```files
+scripts/commit-lint.sh
+scripts/README.md
+.claude/skills/harness-git-commit/SKILL.md
+tests/run.sh
+docs/TEST_MATRIX.md
+docs/stories/US-109-commit-lint-story-scope.md
+docs/stories/US-109-commit-lint-story-scope.workpad.md
+```
+
+## Validation
+
+| Layer | Expected proof |
+| --- | --- |
+| Unit | n/a |
+| Integration | `TESTS_ONLY="commit_lint_story_scope commit_lint_story_scope_off_branch commit_lint_valid commit_lint_type commit_lint_length commit_lint_why commit_lint_usage story_id_shape_one" bash tests/run.sh`, red before the change; `TESTS_TRACE=1` on the same cases; `shellcheck scripts/commit-lint.sh tests/run.sh` |
+| E2E | n/a |
+| Platform | n/a |
+| Release | n/a |
+
+## Stop Conditions
+
+Extra stop conditions: none. (The usual ones are in `docs/HARNESS.md` →
+`### Plan Deviation Protocol`.)
+
+## Harness Delta
+
+commit-lint now enforces the story scope that deviation-scan relies on.
+
+## Evidence
+
+Pending.

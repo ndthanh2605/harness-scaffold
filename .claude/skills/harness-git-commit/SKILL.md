@@ -57,8 +57,10 @@ message that explains both what changed and why.
    `type(scope): summary` (types `feat`, `fix`, `docs`, `refactor`, `test`,
    `chore`), at most 72 characters, and a `Why:` line giving the reason is
    required. When the commit belongs to a story, the scope is the story ID
-   (`feat(US-007): ...`; `fix(US-001,US-007): ...` for two). Fix the message and rerun until it passes; each `FAIL:` line
-   states the rule and its fix:
+   (`feat(US-007): ...`; `fix(US-001,US-007): ...` for two). On a story
+   branch (`story/<ID>-<slug>`) the lint enforces it: the scope must name that
+   branch's story, records-only commits included. Fix the message and rerun
+   until it passes; each `FAIL:` line states the rule and its fix:
 
    ```bash
    MSG="$(mktemp)"

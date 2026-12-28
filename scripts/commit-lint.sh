@@ -6,8 +6,13 @@
 #
 # Rules: the subject (line 1) is `type(scope): summary` with type one of
 # feat|fix|docs|refactor|test|chore; the subject is 72 characters or fewer; a
-# later line starts with `Why: `. A closing `🤖` line or an attribution trailer
-# is allowed, never required. Trailing CRs are ignored.
+# later line starts with `Why: `. On a story branch (story/<ID>-<slug> or
+# story/<epic>-<ID>-<slug>, read from the current folder's repository), the
+# scope names that story: `type(<ID>): ...`, `type(<epic>-<ID>): ...`, or a
+# comma list holding one of them, in any letter case; records-only commits too.
+# Off a story branch (another branch, detached HEAD, no repository, no git)
+# this rule does not apply. A closing `🤖` line or an attribution trailer is
+# allowed, never required. Trailing CRs are ignored.
 #
 # Exit 0 = passes. 1 = one or more rules fail (each printed with its fix).
 # 2 = usage error, missing file, or empty message.
@@ -46,6 +51,29 @@ fi
 
 if ! grep -qE '^Why: [^ ]' < <(tail -n +2 <<< "$msg"); then
   lint_fail "no 'Why:' line — add a body line 'Why: <the reason for this change>' after the subject"
+fi
+
+# The story of a story branch. A branch name is not a listed path, so it is
+# parsed here with the epic and story-ID shapes of scripts/list-packets.sh
+# (lp_epic_shape, lp_id_shape), letter for letter. An ID starts with a letter,
+# so story/E07-US-007-x is epic E07 and US-007, while story/E12-34-x is E12-34.
+branch="$(git symbolic-ref --short -q HEAD 2>/dev/null)" || branch=""
+branch_re='^story/(E[0-9]+-)?([A-Za-z][A-Za-z0-9_]*-[0-9]+)(-|$)'
+if [[ "$branch" =~ $branch_re ]]; then
+  story="${BASH_REMATCH[2]}" epic="${BASH_REMATCH[1]}" named=0
+  scope_re='^[a-z]+\(([^)]+)\)'
+  if [[ "$subject" =~ $scope_re ]]; then
+    shopt -s nocasematch
+    IFS=, read -r -a tokens <<< "${BASH_REMATCH[1]}"
+    for t in ${tokens[@]+"${tokens[@]}"}; do
+      t="${t#"${t%%[! ]*}"}"; t="${t%"${t##*[! ]}"}"
+      if [[ "$t" == "$story" ]] || { [ -n "$epic" ] && [[ "$t" == "$epic$story" ]]; }; then named=1; fi
+    done
+    shopt -u nocasematch
+  fi
+  if [ "$named" -eq 0 ]; then
+    lint_fail "subject scope does not name story $story of branch '$branch' — write the subject as 'type($story): summary'; a scope may list several stories, comma-separated, one of them $story"
+  fi
 fi
 
 if [ "$failures" -gt 0 ]; then

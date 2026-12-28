@@ -2648,9 +2648,12 @@ case_secret_scan_fail_closed() {
 
 # --- AC9: scripts/commit-lint.sh --------------------------------------------------
 
-lint() {  # $1 = message text; runs commit-lint on it
+lint() {  # $1 = message text; runs commit-lint on it, outside any git repository
   local f; new_path msg; f="$REPLY"
   printf '%s' "$1" > "$f"
+  # The suite may run on a story branch, whose scope rule these cases do not
+  # test; each case runs in its own process, so the cd stays in it.
+  cd "$WORK" || return
   run bash "$BASE/scripts/commit-lint.sh" --message-file "$f"
 }
 
@@ -2699,6 +2702,66 @@ case_commit_lint_usage() {
   expect_rc 2 "commit-lint (empty message)"
   run bash "$BASE/scripts/commit-lint.sh"
   expect_rc 2 "commit-lint (no arguments)"
+}
+
+# lint_on <branch> <message>: runs commit-lint on <message> in a fresh repo whose
+# HEAD is <branch> (unborn: no commit is needed to read it).
+lint_on() {
+  local r f; new_repo r; new_path msg; f="$REPLY"
+  git -C "$r" symbolic-ref HEAD "refs/heads/$1"
+  printf '%s' "$2" > "$f"
+  cd "$r" || return
+  run bash "$BASE/scripts/commit-lint.sh" --message-file "$f"
+}
+
+case_commit_lint_story_scope() {
+  local m
+  lint_on story/US-901-demo $'docs: tidy\n\nWhy: z.\n'
+  expect_rc 1 "commit-lint (story branch, no scope)"
+  expect_out "subject scope does not name story US-901 of branch 'story/US-901-demo'" "commit-lint (story branch, no scope)"
+  lint_on story/US-901-demo $'feat(US-902): y\n\nWhy: z.\n'
+  expect_rc 1 "commit-lint (story branch, other story)"
+  expect_out "does not name story US-901" "commit-lint (story branch, other story)"
+  # A longer ID that starts with the branch's is another story.
+  lint_on story/US-901-demo $'feat(US-9010): y\n\nWhy: z.\n'
+  expect_rc 1 "commit-lint (story branch, longer ID)"
+  for m in 'feat(US-901): y' 'fix(US-900,US-901): y' 'docs(US-900, US-901): y' 'test(us-901): y'; do
+    lint_on story/US-901-demo "$m"$'\n\nWhy: z.\n'
+    expect_rc 0 "commit-lint (story branch, '$m')"
+  done
+  # An epic story: its ID alone or with the branch's epic; another epic fails.
+  lint_on story/E07-US-901-demo $'feat(E07-US-901): y\n\nWhy: z.\n'
+  expect_rc 0 "commit-lint (epic branch, epic scope)"
+  lint_on story/E07-US-901-demo $'feat(US-901): y\n\nWhy: z.\n'
+  expect_rc 0 "commit-lint (epic branch, ID scope)"
+  lint_on story/E07-US-901-demo $'feat(E08-US-901): y\n\nWhy: z.\n'
+  expect_rc 1 "commit-lint (epic branch, other epic)"
+  expect_out "does not name story US-901 of branch 'story/E07-US-901-demo'" "commit-lint (epic branch, other epic)"
+  # Tracker keys, and E12-34, which is an ID with no epic.
+  lint_on story/MY_PROJ-12-demo $'feat(MY_PROJ-12): y\n\nWhy: z.\n'
+  expect_rc 0 "commit-lint (tracker-key branch)"
+  lint_on story/E12-34-demo $'feat(E12-34): y\n\nWhy: z.\n'
+  expect_rc 0 "commit-lint (branch E12-34)"
+  lint_on story/E12-34-demo $'feat(E12-35): y\n\nWhy: z.\n'
+  expect_rc 1 "commit-lint (branch E12-34, other ID)"
+}
+
+case_commit_lint_story_scope_off_branch() {
+  local r f
+  lint_on main $'docs: tidy\n\nWhy: z.\n'
+  expect_rc 0 "commit-lint (main, no scope)"
+  lint_on story/notes $'docs: tidy\n\nWhy: z.\n'
+  expect_rc 0 "commit-lint (story/ branch with no ID)"
+  lint_on feature/US-901-demo $'docs: tidy\n\nWhy: z.\n'
+  expect_rc 0 "commit-lint (non-story branch naming an ID)"
+  # Detached HEAD (a rebase, a bisect): no branch, so no story.
+  new_repo r; new_path msg; f="$REPLY"
+  gcommit "$r" one --allow-empty
+  git -C "$r" checkout -q --detach
+  printf 'docs: tidy\n\nWhy: z.\n' > "$f"
+  cd "$r" || return
+  run bash "$BASE/scripts/commit-lint.sh" --message-file "$f"
+  expect_rc 0 "commit-lint (detached HEAD)"
 }
 
 # --- AC10: skills call the scripts; the pattern lives only in the script -----------
@@ -7205,6 +7268,8 @@ ALL_CASES=(
   deviation_scan_declared_files
   story_id_tracker_keys_epic_row
   doctor_reports_optout_rungs
+  commit_lint_story_scope
+  commit_lint_story_scope_off_branch
 )
 
 if [ -n "${TESTS_ONLY:-}" ]; then
