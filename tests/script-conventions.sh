@@ -60,10 +60,13 @@ add 'wait -n' '(^|[^[:alnum:]_-])wait[[:space:]]+-n'
 add 'BASHPID, EPOCHREALTIME or EPOCHSECONDS' '[$][{]?(BASHPID|EPOCHREALTIME|EPOCHSECONDS)'
 add 'shopt globstar' 'shopt[[:space:]]+-s[[:space:]].*globstar'
 add 'shopt lastpipe' 'shopt[[:space:]]+-s[[:space:]].*lastpipe'
-add 'the -v test of [[ ]], [ ] or test' '(^|[[:space:];&|(!])([[][[]?|test)[[:space:]]+([^]]*[[:space:]](&&|[|][|]|-a|-o)[[:space:]]+)?(![[:space:]]+)?-v[[:space:]]'
+# Inside the test a ] is passed over only when no blank or ] follows it
+# (${a[0]}), so the match stops at the test's own closing ] or ]].
+add 'the -v test of [[ ]], [ ] or test' '(^|[[:space:];&|(!])([[][[]?|test)[[:space:]]+(([^]]|[]][^][:space:]])*[[:space:]](&&|[|][|]|-a|-o)[[:space:]]+)?(![[:space:]]+)?-v[[:space:]]'
 add 'read -N or read -i' '(^|[^[:alnum:]_-])read([[:space:]]+[^[:space:];|&<>()]+)*[[:space:]]+-[[:alpha:]]*[Ni]' strip
 add 'a fractional read -t timeout' '(^|[^[:alnum:]_-])read([[:space:]]+[^[:space:];|&<>()]+)*[[:space:]]+-[[:alpha:]]*t[[:space:]]*[0-9]*[.][0-9]' strip
 add 'a zero-padded {01..10} range' '[{]-?0[0-9]+[.][.]-?[0-9]|[{]-?[0-9]+[.][.]-?0[0-9]'
+add 'a {a..b..step} range' '[{]-?[[:alnum:]]+[.][.]-?[[:alnum:]]+[.][.]-?[0-9]+[}]'
 add "a negative length \${v:0:-1}" '[$][{][[:alnum:]_]+([[][^]]*[]])?:[^:}]*:[[:space:]]*-'
 
 # REPLY = $1 with each quoted string emptied and a trailing comment cut off.

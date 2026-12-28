@@ -6726,6 +6726,9 @@ case $c in \"*) read -N 1 k ;; esac
 [[ $x == *\'* ]] && read -i a b
 y=$'it\'s'; read -N 1 m
 echo "a \" read -i x"
+for i in {1..10..2} {a..z..3}; do :; done
+[[ -n "${a[0]}" && -v b ]]
+[[ -n "${a[0]}" ]] && grep -v b /dev/null
 EOF
   cat > "$d/scripts/fx4b.sh" <<'EOF'
 #!/usr/bin/env bash
@@ -6741,7 +6744,7 @@ CDPATH='' pushd -- "${0%/*}/.." > /dev/null
 EOF
   run bash "$d/tests/script-conventions.sh" "$d"
   expect_rc 1 "$w (more forms)"
-  for n in 3 4 5 6 7 8 9 10 14 15 16 17 18 19 25 26 27 28; do
+  for n in 3 4 5 6 7 8 9 10 14 15 16 17 18 19 25 26 27 28 30 31; do
     expect_out "scripts/fx32b.sh:$n: " "$w (more forms)"
   done
   expect_out "scripts/fx32b.sh:3: \$(dirname starts a process" "$w (a blank after \$( )"
@@ -6767,8 +6770,10 @@ EOF
   expect_out "scripts/fx32b.sh:26: read -N or read -i" "$w (an escaped \" outside quotes)"
   expect_out "scripts/fx32b.sh:27: read -N or read -i" "$w (an escaped ' outside quotes)"
   expect_out "scripts/fx32b.sh:28: read -N or read -i" "$w (\$'...\\'...')"
-  expect_out "script-conventions: FAIL — 23 finding(s) above" "$w (more forms)"
-  for n in 11 12 13 20 21 22 23 24 29; do
+  expect_out "scripts/fx32b.sh:30: a {a..b..step} range" "$w ({1..10..2})"
+  expect_out "scripts/fx32b.sh:31: the -v test" "$w (-v after \${a[0]})"
+  expect_out "script-conventions: FAIL — 25 finding(s) above" "$w (more forms)"
+  for n in 11 12 13 20 21 22 23 24 29 32; do
     expect_no_out "scripts/fx32b.sh:$n: " "$w (CDPATH='' cd, read -r, grep -v, a comment or string, bash 3.2 forms)"
   done
   for n in 2 8 9 10; do
