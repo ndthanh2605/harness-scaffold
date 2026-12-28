@@ -28,6 +28,20 @@ None.
 - Resolution: <ratified by whom / on what date, or what is needed to ratify>
 -->
 
+## Judgment Calls
+
+Taste and design choices made inside `[FLEX]` that the packet did not settle and
+a reviewer might want made differently (naming, error handling, UX wording,
+internal structure, defaults). Write each one when you make it, not at the end.
+A choice that crosses an `[INVARIANT]` is not a judgment call: it goes in
+`## Deviations`. Leave this reading "None." when empty; skip it in the tiny lane.
+
+None.
+
+<!-- Format for each entry — copy below "None." (and remove "None.") when one occurs:
+- <the choice made> — over: <the other options considered> — because: <one line>
+-->
+
 ## Notes
 
 - YYYY-MM-DD: <progress note>

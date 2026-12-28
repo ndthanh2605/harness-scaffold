@@ -72,6 +72,8 @@ For every non-trivial task:
    - Did the next agent need a clearer instruction?
    - Was the correct skill used for each git operation (worktree, commit, push, pull)?
    - Were any plan deviations recorded and ratified (not silently worked around)?
+   - Were the workpad `## Judgment Calls` shown to the human, with the options
+     considered? One they overrule becomes an `[INVARIANT]` or a decision record.
 7. Update routine harness files directly, or add a proposal to
    `docs/HARNESS_BACKLOG.md` when the change is structural.
 
