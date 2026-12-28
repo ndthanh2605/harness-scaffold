@@ -4065,3 +4065,48 @@ Tiny (docs only).
 ### Status
 
 implemented (US-106, 2026-12-26; human-approved; speed mode; Linux CI run 51933319806 green)
+
+## Missing Harness Capability
+
+### Title
+
+script-conventions.sh Still Misses Some Forms
+
+### Discovered While
+
+Phase 16 backfill review of US-083, 2026-12-25 (nits 4 and 5).
+
+### Current Pain
+
+`tests/script-conventions.sh` is the only check of the shell conventions in
+`scripts/README.md`, and hand probes found forms it lets through and forms it
+flags wrongly, so a shipped script can drift with a green rung or a clean line
+can fail it.
+
+### Evidence
+
+US-083 workpad, `## Backfill review (2026-12-25)`, hand probes:
+
+- Root `cd` rule not flagged: `cd -P -- "${0%/*}/.."`, `pushd "${0%/*}/.."`,
+  `cd "${BASH_SOURCE[0]%/*}/.."` (no shipped script uses them today).
+- bash 3.2 rule not flagged: `[ ! -v x ]`, `[[ -n a && -v b ]]`, and other
+  bash 4 forms the list does not name: `read -t 0.5` (fractional timeout),
+  `{01..10}` (zero-padded range), `${x:0:-1}` (negative length).
+- bash 3.2 rule flagged though clean: `read -r line # see -i` (`-i` in a
+  trailing comment) and `echo "read -r then -i flag"` (text in a string).
+
+### Suggested Improvement
+
+Allow options before `--` in the cd rule and add `pushd` and `BASH_SOURCE`
+lookups; let the `-v` rule see `!` and `&&`/`||` before `-v`; strip trailing
+comments (and, where cheap, quoted strings) before the `read` rule; add the
+three missing bash 4 forms. One fixture line per form in
+`case_script_conventions_more`.
+
+### Risk
+
+Tiny (repo-local checker; nothing ships).
+
+### Status
+
+implemented (US-110, 2026-12-28; human-approved)

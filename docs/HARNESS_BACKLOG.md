@@ -146,51 +146,6 @@ Normal (test suite only for step 1; step 2 needs the human if any case goes).
 
 accepted (2026-12-25 review), partly done: US-085 (Phase 17) cut the Git Bash quick rung from 450 s to 394 s with test-side templates and no proof dropped. The human kept 2m00s (2026-12-25). Phase 19 (US-087..US-090) cut process creations in the shipped scripts and the suite driver: 394 s to 269 s on Git Bash, no proof dropped. Phase 20 (US-091..US-093) took it to 226 s (2026-12-26, about 3.04M System handles leaked at the time, no reboot). Still over 2m00s. Left by Phase 20: `mk_git_shim` sends every git call through /bin/sh; a `mk_installed_repo VAR` form, a REPLY form of `file_url` and fewer git processes in `ev_commit` (US-093 workpad); harness-check evidence costs about 9 processes per story in review (merging them changes edge behaviour, US-093 workpad); a CLAUDE.md the installer creates gets mode 0600 minus umask, kept from the old mktemp copy (US-087 workpad). Superseded 2026-12-26 (human decision, L3): the 2m00s Git Bash target is dropped in favour of "Push Gate Runs in WSL" below; no more Git Bash speed stories. The leftovers above stay as notes, not as work. Fresh-boot measurement (2026-12-27, about 7.7k System handles at start, 201 cases): Git Bash `validate.sh quick` 348 s, about 21k handles leaked; `bash tests/run.sh` alone 266 s (cases 220 s wall, 8 in parallel). Slowest cases, ms: story_worktree_blocked_by_format 50810, story_worktree_remove_scan_fails 48339, install_gitattributes_merge 40414, scout_enrich_languages 30848, story_worktree_remove_checks_first 30435. Recorded for reference only.
 
-## Missing Harness Capability
-
-### Title
-
-script-conventions.sh Still Misses Some Forms
-
-### Discovered While
-
-Phase 16 backfill review of US-083, 2026-12-25 (nits 4 and 5).
-
-### Current Pain
-
-`tests/script-conventions.sh` is the only check of the shell conventions in
-`scripts/README.md`, and hand probes found forms it lets through and forms it
-flags wrongly, so a shipped script can drift with a green rung or a clean line
-can fail it.
-
-### Evidence
-
-US-083 workpad, `## Backfill review (2026-12-25)`, hand probes:
-
-- Root `cd` rule not flagged: `cd -P -- "${0%/*}/.."`, `pushd "${0%/*}/.."`,
-  `cd "${BASH_SOURCE[0]%/*}/.."` (no shipped script uses them today).
-- bash 3.2 rule not flagged: `[ ! -v x ]`, `[[ -n a && -v b ]]`, and other
-  bash 4 forms the list does not name: `read -t 0.5` (fractional timeout),
-  `{01..10}` (zero-padded range), `${x:0:-1}` (negative length).
-- bash 3.2 rule flagged though clean: `read -r line # see -i` (`-i` in a
-  trailing comment) and `echo "read -r then -i flag"` (text in a string).
-
-### Suggested Improvement
-
-Allow options before `--` in the cd rule and add `pushd` and `BASH_SOURCE`
-lookups; let the `-v` rule see `!` and `&&`/`||` before `-v`; strip trailing
-comments (and, where cheap, quoted strings) before the `read` rule; add the
-three missing bash 4 forms. One fixture line per form in
-`case_script_conventions_more`.
-
-### Risk
-
-Tiny (repo-local checker; nothing ships).
-
-### Status
-
-proposed
-
 ## Archived
 
 Closed items (implemented, done, rejected) are kept verbatim, in their
@@ -295,3 +250,4 @@ original order, in `docs/HARNESS_BACKLOG_ARCHIVE.md`. Search there by title.
 - Story Templates Copy Boilerplate Into Every Packet (implemented)
 - Docs Restate Script Behaviour, and the Rung Examples Break the Exit Contract (implemented)
 - Pin the Install Source (implemented)
+- script-conventions.sh Still Misses Some Forms (implemented)

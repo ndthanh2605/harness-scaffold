@@ -2,7 +2,7 @@
 
 ## Status
 
-in_progress
+done
 
 <!-- State machine and the gate for each transition: docs/HARNESS.md → ### State Machine.
      States: todo, in_progress, human_review, rework, merging, done, blocked. -->
@@ -82,4 +82,6 @@ The L1 convention check (`tests/script-conventions.sh`) covers more forms; backl
 
 ## Evidence
 
-Pending.
+- Red before (bbd491c's fixtures on the unchanged checker): 13 findings instead of 19; 8 forms missed (`[ ! -v`, `&& -v`, `read -t 0.5`, `{01..10}`, `${x:0:-1}`, `cd -P --`, `pushd`, `BASH_SOURCE`), 2 clean lines flagged (`read -r line # see -i`, `echo "read -r then -i flag"`); see the workpad.
+- Green on bbd491c: `TESTS_ONLY="script_conventions script_conventions_more script_conventions_comments" bash tests/run.sh` 3 of 3 passed (Git Bash); `bash tests/script-conventions.sh` on the tree: ok, 18 files, 10 claim bash 3.2; shellcheck clean on `tests/script-conventions.sh` and `tests/run.sh`.
+- Not run (per the orchestrator's speed mode): the full suite, `validate.sh`, `wsl-gate.sh`; not pushed.
